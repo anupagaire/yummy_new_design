@@ -113,22 +113,20 @@ const res = await fetch(
       )}
  
       {/* ── CTA ── */}
-      <section className="bg-primary-10 py-16">
+      <section className="bg-primary py-16">
         <div className="max-w-3xl mx-auto px-6 text-center">
           <h2 className="text-4xl font-bold text-white mb-4">Ready for an Amazing Experience?</h2>
-          <p className="text-accent-100 mb-8 text-lg">Book your table now and enjoy a memorable dining experience.</p>
+          <p className="text-white mb-8 text-lg">Book your table now and enjoy a memorable dining experience.</p>
           <Link
             href="/menu"
-            className="inline-flex items-center gap-2 bg-primary text-accent-500 font-bold px-10 py-4 rounded-full hover:bg-accent-50 transition-all hover:scale-105 text-lg"
+            className="inline-flex items-center gap-2 bg-secondary text-accent-500 font-bold px-10 py-4 rounded-full hover:bg-accent-50 transition-all hover:scale-105 text-lg"
           >
             Reserve Your Table <ChevronRight size={20} />
           </Link>
         </div>
       </section>
  
-    </div>
-       {/* <Footer restaurant={restaurant} /> */}
-     
+    </div>     
 
     </>
   )

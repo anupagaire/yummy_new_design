@@ -216,7 +216,7 @@ const Contact = () => {
           grid-template-columns: repeat(4, 1fr);
           gap: 12px;
         }
-        @media (max-width: 900px) { .info-grid { grid-template-columns: repeat(2, 1fr); } }
+        @media (max-width: 900px) { .info-grid { grid-template-columns: repeat(1, 1fr); } }
         @media (max-width: 480px) { .info-grid { grid-template-columns: 1fr 1fr; gap: 8px; } }
 
         .info-card {

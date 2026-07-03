@@ -233,7 +233,7 @@ const handleSearch = (e: React.FormEvent<HTMLFormElement>) => {
         /* ── Search bar ── */
         .hero__search-wrap {
           width: 100%;
-          max-width: 560px;
+          max-width: 460px;
           margin-bottom: 28px;
           transition-delay: 0.4s;
         }

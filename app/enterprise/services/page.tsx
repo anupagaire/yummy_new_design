@@ -3,7 +3,9 @@ import Image from 'next/image';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { headers } from 'next/headers';
-import { CheckCircle, Utensils, Truck, Users, Clock, Star } from 'lucide-react';
+import { CheckCircle, Utensils, Truck, Users, Clock, Star, Award, ChevronRight } from 'lucide-react';
+
+const BASE_URL = process.env.NEXT_PUBLIC_API_URL || '';
 
 interface Photo {
   id: number;
@@ -28,7 +30,7 @@ interface ServicesData {
 async function getServicesPage(restaurantId: number): Promise<ServicesData | null> {
   try {
     const res = await fetch(
-      `${process.env.NEXT_PUBLIC_API_URL}/api/v1/restaurant-site/restaurant/${restaurantId}/services/`,
+      `${BASE_URL}/api/v1/restaurant-site/restaurant/${restaurantId}/services/`,
       { cache: 'no-store', next: { revalidate: 60 } }
     );
     if (!res.ok) return null;
@@ -62,734 +64,366 @@ export default async function EnterpriseServicesPage() {
 
   if (!services) {
     return (
-      <>
-        <style>{styles}</style>
-        <div className="sv-empty">
-          <div className="sv-empty__card">
-            <span className="sv-empty__icon">🍽️</span>
-            <h1>Services Page Not Available</h1>
-            <p>This restaurant hasn&apos;t created their services page yet.</p>
-            <Link href="/" className="sv-empty__link">← Back to Home</Link>
+      <div className="min-h-screen bg-[#faf8f5] flex items-center justify-center p-6">
+        <div className="text-center max-w-md">
+          <div className="w-20 h-20 mx-auto mb-6 rounded-full bg-amber-50 border border-amber-100 flex items-center justify-center text-4xl">
+            🍽️
           </div>
+          <h1 className="text-2xl font-bold text-primary mb-2">Services Page Not Available</h1>
+          <p className="text-gray-500 mb-8 font-light">This restaurant hasn&apos;t created their services page yet.</p>
+          <Link href="/" className="inline-flex items-center gap-2 text-amber-600 hover:text-amber-700 font-semibold text-sm uppercase tracking-widest transition-colors">
+            ← Back to Home
+          </Link>
         </div>
-      </>
+      </div>
     );
   }
 
   if (!services.is_published) {
     return (
-      <>
-        <style>{styles}</style>
-        <div className="sv-empty">
-          <div className="sv-empty__card">
-            <span className="sv-empty__icon">🔒</span>
-            <h1>Page Not Published</h1>
-            <p>This services page is currently unpublished.</p>
-            <Link href="/" className="sv-empty__link">← Back to Home</Link>
+      <div className="min-h-screen bg-[#faf8f5] flex items-center justify-center p-6">
+        <div className="text-center max-w-md">
+          <div className="w-20 h-20 mx-auto mb-6 rounded-full bg-amber-50 border border-amber-100 flex items-center justify-center text-4xl">
+            🔒
           </div>
+          <h1 className="text-2xl font-bold text-primary mb-2">Page Not Published</h1>
+          <p className="text-gray-500 mb-8 font-light">This services page is currently unpublished.</p>
+          <Link href="/" className="inline-flex items-center gap-2 text-amber-600 hover:text-amber-700 font-semibold text-sm uppercase tracking-widest transition-colors">
+            ← Back to Home
+          </Link>
         </div>
-      </>
+      </div>
     );
   }
 
+  const validPhotos = (services.photos || []).filter(p => p.photo_url);
+  const heroPhoto = validPhotos[0];
+  const galleryPhotos = validPhotos.slice(1);
+
   const featureCards = [
     {
-      icon: <Utensils className="sv-feat__icon-svg" />,
+      icon: <Utensils className="w-6 h-6 text-amber-600" />,
       title: 'Fine Dining',
       desc: 'Experience exquisite cuisine in an elegant atmosphere with personalized service.',
-      num: '01',
+      number: '01'
     },
     {
-      icon: <Truck className="sv-feat__icon-svg" />,
+      icon: <Truck className="w-6 h-6 text-amber-600" />,
       title: 'Delivery & Takeout',
       desc: 'Enjoy our delicious meals at home with fast delivery and convenient takeout options.',
-      num: '02',
+      number: '02'
     },
     {
-      icon: <Users className="sv-feat__icon-svg" />,
+      icon: <Users className="w-6 h-6 text-amber-600" />,
       title: 'Private Events',
       desc: 'Host your special occasions in our private dining rooms with custom catering.',
-      num: '03',
+      number: '03'
     },
   ];
 
   const whyItems = [
-    { icon: <CheckCircle className="sv-why__icon-svg" />, title: 'Quality Ingredients', desc: 'We source only the freshest, highest quality ingredients for every dish.' },
-    { icon: <Clock className="sv-why__icon-svg" />,        title: 'Timely Service',      desc: 'Punctual delivery and efficient service for your convenience.' },
-    { icon: <Star className="sv-why__icon-svg" />,         title: 'Expert Chefs',        desc: 'Our experienced chefs bring passion and skill to every meal.' },
-    { icon: <Users className="sv-why__icon-svg" />,        title: 'Customer Focus',      desc: 'Your satisfaction is our priority with personalized attention.' },
+    { icon: <CheckCircle className="w-5 h-5 text-amber-600" />, title: 'Quality Ingredients', desc: 'We source only the freshest, highest quality ingredients for every dish.' },
+    { icon: <Clock className="w-5 h-5 text-amber-600" />, title: 'Timely Service', desc: 'Punctual delivery and efficient service for your convenience.' },
+    { icon: <Star className="w-5 h-5 text-amber-600" />, title: 'Expert Chefs', desc: 'Our experienced chefs bring passion and skill to every meal.' },
+    { icon: <Users className="w-5 h-5 text-amber-600" />, title: 'Customer Focus', desc: 'Your satisfaction is our priority with personalized attention.' },
   ];
 
   return (
-    <>
-      <style>{styles}</style>
+    <div className="min-h-screen bg-[#faf8f5]">
 
-      <div className="sv">
+      {/* FRAMED HERO — boutique card style */}
+      <section className="relative pt-10 pb-28 md:pt-14 md:pb-36 overflow-hidden">
+        <div
+          className="absolute inset-0 opacity-[0.4] pointer-events-none"
+          style={{ backgroundImage: 'radial-gradient(circle at 15% 20%, rgba(217,163,74,0.08) 0%, transparent 45%), radial-gradient(circle at 85% 80%, rgba(217,163,74,0.06) 0%, transparent 40%)' }}
+        />
+        <div className="max-w-7xl mx-auto px-6 md:px-12 relative">
+          <Link
+            href="/"
+            className="inline-flex items-center gap-2 text-primary/40 hover:text-primary mb-8 text-sm transition-colors group"
+          >
+            <span className="w-8 h-8 rounded-full border border-primary/10 flex items-center justify-center group-hover:border-primary/30 transition-all group-hover:scale-110">
+              <ChevronRight className="w-4 h-4 rotate-180 group-hover:-translate-x-1 transition-transform" />
+            </span>
+            Back to Home
+          </Link>
 
-        <header className="sv-hero">
-          {/* LEFT */}
-          <div className="sv-hero__left">
-            <Link href="/" className="sv-hero__back">
-              <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-                <path d="M10 3L5 8L10 13" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
-              </svg>
-              Back to Home
-            </Link>
-
-            <div className="sv-hero__eyebrow">What We Offer</div>
-
-            <h1 className="sv-hero__title">
-              {(services.title || 'Our Services').split(' ').map((word, i) => (
-                <span key={i} className="sv-hero__word" style={{ animationDelay: `${0.1 + i * 0.08}s` }}>
-                  {word}{' '}
-                </span>
-              ))}
-            </h1>
-
-            {services.subtitle && (
-              <p className="sv-hero__sub">{services.subtitle}</p>
+          <div className="relative rounded-[2.25rem] overflow-hidden h-[58vh] min-h-[380px] shadow-2xl shadow-black/10">
+            {heroPhoto ? (
+              <>
+                <Image src={heroPhoto.photo_url} alt={heroPhoto.alt || services.title || 'Services'} fill priority className="object-cover" unoptimized />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/45 via-black/10 to-transparent" />
+              </>
+            ) : (
+              <div className="w-full h-full bg-gradient-to-br from-primary to-secondary flex items-center justify-center">
+                <span className="text-8xl opacity-20">🍴</span>
+              </div>
             )}
-
-            <div className="sv-hero__badges">
-              <span className="sv-badge">Fine Dining</span>
-              <span className="sv-badge sv-badge--outline">Events</span>
-              <span className="sv-badge sv-badge--outline">Delivery</span>
-            </div>
+            <div className="absolute inset-4 border border-white/20 rounded-[1.85rem] pointer-events-none hidden sm:block" />
           </div>
 
-          {/* RIGHT — decorative */}
-          <div className="sv-hero__right">
-            <div className="sv-hero__photo-wrap">
-              {services.photos && services.photos.length > 0 ? (
-                <Image
-                  src={services.photos[0].photo_url}
-                  alt={services.photos[0].alt || 'Service'}
-                  fill
-                  className="sv-hero__photo"
-                  priority
-                  unoptimized
-                />
-              ) : (
-                <div className="sv-hero__placeholder"><span>🍴</span></div>
+          {/* Overlapping title card */}
+          <div className="relative -mt-16 md:-mt-20 mx-4 md:mx-10">
+            <div className="bg-white rounded-[1.75rem] shadow-xl border border-amber-100/70 p-8 md:p-12 max-w-2xl">
+              <div className="flex items-center gap-3 mb-5">
+                <span className="w-2 h-2 rounded-full bg-amber-400" />
+                <span className="text-[0.65rem] font-bold uppercase tracking-[0.3em] text-amber-600">What We Offer</span>
+              </div>
+              <h1 className="text-4xl md:text-5xl lg:text-6xl font-bold text-primary mb-5 leading-[1.05] tracking-tight">
+                {services.title || 'Our Services'}
+              </h1>
+              {services.subtitle && (
+                <p className="text-gray-500 text-lg leading-relaxed font-light">{services.subtitle}</p>
               )}
-              <div className="sv-hero__overlay" />
-              <div className="sv-hero__float-card">
-                <div className="sv-hero__float-dot" />
-                <span>Excellence in every detail</span>
+              <div className="flex flex-wrap items-center gap-3 mt-7">
+                <span
+                  className="px-5 py-2 text-white rounded-full text-sm font-medium"
+                  style={{ background: 'linear-gradient(135deg, #c8914a, #a8722e)' }}
+                >
+                  Fine Dining
+                </span>
+                <span className="px-5 py-2 text-amber-700 rounded-full text-sm font-medium border border-amber-200 bg-amber-50/60">
+                  Events
+                </span>
+                <span className="px-5 py-2 text-amber-700 rounded-full text-sm font-medium border border-amber-200 bg-amber-50/60">
+                  Delivery
+                </span>
               </div>
             </div>
-            <div className="sv-hero__circle sv-hero__circle--1" />
-            <div className="sv-hero__circle sv-hero__circle--2" />
           </div>
-        </header>
+        </div>
+      </section>
 
-        <main className="bg-[#fdf9f4]">
+      <main>
 
-          {/* ── FEATURE CARDS ── */}
-          <section className="sv-feat max-w-7xl">
-            <div className="sv-feat__head">
-              <div className="sv-feat__label">Our Services</div>
-              <h2 className="sv-feat__title">Everything You Need</h2>
-              <div className="sv-feat__rule" />
+        {/* FEATURE CARDS */}
+        <section className="pt-6 pb-20 md:pb-28">
+          <div className="max-w-7xl mx-auto px-6 md:px-12">
+            <div className="flex items-center gap-4 mb-12">
+              <div className="w-10 h-10 rounded-full bg-amber-50 border border-amber-100 flex items-center justify-center text-amber-600 text-xs font-bold">
+                Sv
+              </div>
+              <span className="text-[0.6rem] font-bold uppercase tracking-[0.3em] text-amber-600">Our Services</span>
+              <div className="flex-1 h-px bg-gray-200" />
             </div>
 
-            <div className="sv-feat__grid">
-              {featureCards.map((card, i) => (
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              {featureCards.map((card, index) => (
                 <div
-                  key={i}
-                  className="sv-feat__card"
-                  style={{ animationDelay: `${0.1 + i * 0.12}s` }}
+                  key={index}
+                  className="group relative bg-white rounded-2xl border border-amber-100/70 p-8 shadow-sm hover:shadow-xl transition-all duration-500 hover:-translate-y-1.5 overflow-hidden"
                 >
-                  <div className="sv-feat__num">{card.num}</div>
-                  <div className="sv-feat__icon-wrap">
+                  <span className="absolute top-4 right-5 text-5xl font-bold text-amber-50 leading-none select-none">
+                    {card.number}
+                  </span>
+                  <div className="relative w-14 h-14 rounded-2xl bg-amber-50 flex items-center justify-center mb-5 group-hover:scale-110 transition-transform duration-300">
                     {card.icon}
                   </div>
-                  <h3 className="sv-feat__card-title">{card.title}</h3>
-                  <p className="sv-feat__card-desc">{card.desc}</p>
-                  <div className="sv-feat__card-bar" />
+                  <h3 className="relative text-xl font-bold text-primary mb-3 group-hover:text-amber-600 transition-colors">
+                    {card.title}
+                  </h3>
+                  <p className="relative text-gray-500 font-light leading-relaxed">
+                    {card.desc}
+                  </p>
+                  <div className="absolute bottom-0 left-0 right-0 h-1 bg-gradient-to-r from-amber-400 to-amber-600 scale-x-0 group-hover:scale-x-100 origin-left transition-transform duration-500" />
                 </div>
               ))}
             </div>
-          </section>
+          </div>
+        </section>
 
-          {services.content && (
-            <section className="sv-content bg-background">
-              <div className="sv-content__inner">
-                <div className="sv-content__label">
-                  <span>Details</span>
+        {/* CONTENT SECTION */}
+        {services.content && (
+          <section className="pb-20 md:pb-28">
+            <div className="max-w-4xl mx-auto px-6 md:px-12">
+              <div className="flex items-center gap-4 mb-12">
+                <div className="w-10 h-10 rounded-full bg-amber-50 border border-amber-100 flex items-center justify-center text-amber-600 text-xs font-bold">
+                  Aa
                 </div>
-                <div
-                  className="sv-content__body prose-bistro"
-                  dangerouslySetInnerHTML={{ __html: services.content }}
-                />
+                <span className="text-[0.6rem] font-bold uppercase tracking-[0.3em] text-amber-600">Details</span>
+                <div className="flex-1 h-px bg-gray-200" />
               </div>
-            </section>
-          )}
 
-          <section className="sv-why bg-[#fdf9f4]">
-            <div className="sv-why__head">
-              <div className="sv-why__label">Why Us</div>
-              <h2 className="sv-why__title text-black">Why Choose Our Services</h2>
-              <div className="sv-why__rule" />
+              <div
+                className="prose prose-lg prose-gray max-w-none
+                            prose-headings:text-primary
+                            prose-p:text-gray-600 prose-p:leading-[2] prose-p:font-light
+                            prose-strong:text-primary
+                            prose-a:text-amber-600 prose-a:no-underline hover:prose-a:underline
+                            prose-blockquote:border-l-amber-400 prose-blockquote:bg-amber-50/50 prose-blockquote:p-6 prose-blockquote:rounded-r-xl
+                            [&>*:first-child]:bg-amber-50/60 [&>*:first-child]:border [&>*:first-child]:border-amber-100
+                            [&>*:first-child]:rounded-2xl [&>*:first-child]:p-6 [&>*:first-child]:md:p-8 [&>*:first-child]:italic [&>*:first-child]:text-primary/80"
+              >
+                <div dangerouslySetInnerHTML={{ __html: services.content }} />
+              </div>
+            </div>
+          </section>
+        )}
+
+        {/* WHY CHOOSE US */}
+        <section className="bg-white py-20 md:py-28">
+          <div className="max-w-7xl mx-auto px-6 md:px-12">
+            <div className="text-center max-w-3xl mx-auto mb-16">
+              <div className="inline-flex items-center gap-2 bg-amber-50 px-4 py-2 rounded-full border border-amber-100 mb-4">
+                <Award className="w-4 h-4 text-amber-600" />
+                <span className="text-amber-600 text-xs font-bold uppercase tracking-widest">Why Us</span>
+              </div>
+              <h2 className="text-3xl md:text-4xl lg:text-5xl font-bold text-primary mb-4 tracking-tight">
+                Why Choose Our Services
+              </h2>
+              <p className="text-gray-500 font-light text-lg">
+                We&apos;re committed to providing exceptional service and unforgettable experiences
+              </p>
             </div>
 
-            <div className="sv-why__grid">
-              {whyItems.map((item, i) => (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              {whyItems.map((item, index) => (
                 <div
-                  key={i}
-                  className="sv-why__card"
-                  style={{ animationDelay: `${0.05 + i * 0.1}s` }}
+                  key={index}
+                  className="group bg-[#faf8f5] border border-amber-100/70 rounded-2xl p-6 hover:bg-amber-50/70 hover:shadow-lg transition-all duration-500 hover:-translate-y-1"
                 >
-                  <div className="sv-why__icon-wrap">
-                    {item.icon}
-                  </div>
-                  <div className="sv-why__text">
-                    <h4 className="text-black text-2xl font-bold">{item.title}</h4>
-                    <p className="text-black text-xl font-light">{item.desc}</p>
+                  <div className="flex items-start gap-5">
+                    <div className="w-12 h-12 rounded-xl bg-amber-100/70 flex items-center justify-center flex-shrink-0 group-hover:scale-110 transition-transform duration-300">
+                      {item.icon}
+                    </div>
+                    <div>
+                      <h4 className="text-lg font-bold text-primary mb-1">{item.title}</h4>
+                      <p className="text-gray-500 font-light">{item.desc}</p>
+                    </div>
                   </div>
                 </div>
               ))}
             </div>
-          </section>
+          </div>
+        </section>
 
-          {/* ── HORIZONTAL SCROLL GALLERY ── */}
-          {services.photos && services.photos.length > 0 && (
-            <section className="sv-gallery">
-              <div className="sv-gallery__head">
-                <div className="sv-gallery__label">Gallery</div>
-                <h2 className="sv-gallery__title">Our Services in Action</h2>
-                <p className="sv-gallery__hint">
-                  <svg width="14" height="14" viewBox="0 0 14 14" fill="none" style={{display:'inline',marginRight:'6px'}}>
-                    <path d="M2 7h10M8 3l4 4-4 4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
-                  </svg>
-                  Scroll to explore
-                </p>
+        {/* GALLERY — featured + grid */}
+        {galleryPhotos.length > 0 && (
+          <section className="py-20 md:py-28">
+            <div className="max-w-7xl mx-auto px-6 md:px-12">
+              <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-14">
+                <div>
+                  <div className="flex items-center gap-3 mb-4">
+                    <div className="w-8 h-px bg-amber-400/40" />
+                    <span className="text-[0.6rem] font-bold uppercase tracking-[0.3em] text-amber-600">
+                      Gallery
+                    </span>
+                  </div>
+                  <h2 className="text-3xl md:text-4xl lg:text-5xl font-bold text-primary tracking-tight">
+                    Our Services in Action
+                  </h2>
+                  <p className="text-gray-400 font-light mt-2">A visual journey through our offerings</p>
+                </div>
+                <div className="flex items-center gap-3 text-gray-300 text-sm">
+                  <span className="w-8 h-px bg-gray-200" />
+                  {galleryPhotos.length} {galleryPhotos.length === 1 ? 'photo' : 'photos'}
+                </div>
               </div>
 
-              <div className="sv-gallery__track-wrap">
-                <div className="sv-gallery__track">
-                  {services.photos.map((photo, i) => (
+              {/* Featured first image */}
+              <div className="relative w-full h-[280px] md:h-[420px] rounded-3xl overflow-hidden group mb-6 bg-gray-100">
+                <Image
+                  src={galleryPhotos[0].photo_url}
+                  alt={galleryPhotos[0].alt || 'Service photo 2'}
+                  fill
+                  className="object-cover transition-transform duration-700 group-hover:scale-105"
+                  unoptimized
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500 flex items-end p-6 md:p-8">
+                  <p className="text-white text-base font-light">{galleryPhotos[0].alt || 'Service moment'}</p>
+                </div>
+                <div className="absolute top-5 right-5 w-9 h-9 rounded-full bg-black/30 backdrop-blur-sm flex items-center justify-center text-white/60 text-xs">02</div>
+              </div>
+
+              {/* Remaining grid */}
+              {galleryPhotos.length > 1 && (
+                <div className="grid grid-cols-2 md:grid-cols-3 gap-4 md:gap-6">
+                  {galleryPhotos.slice(1).map((photo, index) => (
                     <div
                       key={photo.id}
-                      className="sv-gallery__card"
-                      style={{ animationDelay: `${i * 0.07}s` }}
+                      className="group relative overflow-hidden rounded-2xl bg-gray-100 aspect-square transition-all duration-500 hover:shadow-2xl hover:shadow-primary/5"
                     >
-                      <div className="sv-gallery__img-wrap">
-                        <Image
-                          src={photo.photo_url}
-                          alt={photo.alt || 'Service photo'}
-                          fill
-                          className="sv-gallery__img"
-                          unoptimized
-                        />
-                        <div className="sv-gallery__caption">
-                          <span>{photo.alt || `Photo ${i + 1}`}</span>
+                      <Image
+                        src={photo.photo_url}
+                        alt={photo.alt || `Service photo ${index + 3}`}
+                        fill
+                        className="object-cover transition-transform duration-700 group-hover:scale-110"
+                        unoptimized
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent opacity-0 group-hover:opacity-100 transition-all duration-500">
+                        <div className="absolute bottom-0 left-0 right-0 p-5 transform translate-y-4 group-hover:translate-y-0 transition-transform duration-500">
+                          <p className="text-white text-sm font-light line-clamp-2">
+                            {photo.alt || `Photo ${index + 3}`}
+                          </p>
                         </div>
                       </div>
-                      <div className="sv-gallery__num">0{i + 1}</div>
+                      <div className="absolute top-4 right-4 w-8 h-8 rounded-full bg-black/30 backdrop-blur-sm flex items-center justify-center text-white/50 text-xs font-light">
+                        {String(index + 3).padStart(2, '0')}
+                      </div>
+                      <div className="absolute top-4 left-4 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
+                        <div className="w-8 h-8 rounded-full bg-white/10 backdrop-blur-sm flex items-center justify-center">
+                          <svg className="w-4 h-4 text-white/60" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                          </svg>
+                        </div>
+                      </div>
                     </div>
                   ))}
                 </div>
-              </div>
-            </section>
-          )}
-
-          {/* ── CTA ── */}
-          <section className="sv-cta bg-accent">
-            <div className="sv-cta__inner">
-              <p className="sv-cta__sub">Ready to experience our services yourself?</p>
-              <div className="sv-cta__btns">
-                <Link href="/menu" className="sv-cta__btn sv-cta__btn--primary">
-                  Reserve a Table
-                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-                    <path d="M3 8h10M9 4l4 4-4 4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-                  </svg>
-                </Link>
-              </div>
-              <Link href="/" className="sv-cta__back">← Back to Home</Link>
+              )}
             </div>
           </section>
+        )}
 
-        </main>
+        {/* CTA */}
+        <div className="relative py-20 overflow-hidden" style={{ background: 'linear-gradient(135deg, #c8914a, #a8722e)' }}>
+          <div className="absolute -top-12 -right-12 w-52 h-52 rounded-full bg-white/10 blur-3xl pointer-events-none" />
+          <div className="absolute -bottom-12 -left-12 w-40 h-40 rounded-full bg-white/10 blur-3xl pointer-events-none" />
+          <div className="max-w-[600px] mx-auto px-6 text-center relative z-10">
+            <div className="w-14 h-14 mx-auto mb-6 rounded-full border border-white/30 flex items-center justify-center bg-white/10">
+              <span className="text-white text-xl">✦</span>
+            </div>
+            <p className="text-2xl md:text-3xl italic text-white mb-8 font-light">
+              Ready to experience our services yourself?
+            </p>
+            <Link
+              href="/menu"
+              className="inline-flex items-center gap-2.5 bg-white hover:bg-amber-50 text-amber-700 font-semibold px-8 py-4 rounded-full transition-all hover:-translate-y-0.5 hover:shadow-lg mb-5"
+            >
+              Reserve a Table
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+                <path d="M3 8h10M9 4l4 4-4 4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </Link>
+            <div>
+              <Link href="/" className="text-white/70 hover:text-white text-sm transition-colors">← Back to Home</Link>
+            </div>
+          </div>
+        </div>
+      </main>
+
+      {/* FOOTER NAVIGATION */}
+      <div className="bg-primary/5 backdrop-blur-sm border-t border-primary/10">
+        <div className="max-w-7xl mx-auto px-6 md:px-12 py-6">
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
+            <Link
+              href="/"
+              className="inline-flex items-center gap-3 text-primary/40 hover:text-primary text-sm transition-colors group"
+            >
+              <span className="w-8 h-8 rounded-full border border-primary/10 flex items-center justify-center group-hover:border-primary/30 transition-all group-hover:scale-110">
+                <ChevronRight className="w-4 h-4 rotate-180 group-hover:-translate-x-1 transition-transform" />
+              </span>
+              <span>Back to Home</span>
+            </Link>
+
+            <div className="flex items-center gap-6 text-primary/20 text-xs uppercase tracking-widest font-light">
+              <span>{services.title}</span>
+              <span className="w-4 h-px bg-primary/20" />
+              <span>{new Date().getFullYear()}</span>
+            </div>
+          </div>
+        </div>
       </div>
-    </>
+    </div>
   );
 }
-
-
-const styles = `
-@import url('https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,700;1,9..144,400&family=Outfit:wght@300;400;500;600&display=swap');
-
-/* ── Keyframes ── */
-@keyframes sv-fadeUp {
-  from { opacity:0; transform:translateY(24px); }
-  to   { opacity:1; transform:translateY(0); }
-}
-@keyframes sv-wordIn {
-  from { opacity:0; transform:translateY(40px) skewY(4deg); }
-  to   { opacity:1; transform:translateY(0) skewY(0deg); }
-}
-@keyframes sv-slideRight {
-  from { opacity:0; transform:translateX(-20px); }
-  to   { opacity:1; transform:translateX(0); }
-}
-@keyframes sv-scaleIn {
-  from { opacity:0; transform:scale(0.94); }
-  to   { opacity:1; transform:scale(1); }
-}
-@keyframes sv-floatCard {
-  0%,100% { transform:translateY(0); }
-  50%      { transform:translateY(-8px); }
-}
-@keyframes sv-spin-slow {
-  from { transform:rotate(0deg); }
-  to   { transform:rotate(360deg); }
-}
-@keyframes sv-ruleGrow {
-  from { width:0; }
-  to   { width:60px; }
-}
-@keyframes sv-barGrow {
-  from { width:0; }
-  to   { width:40px; }
-}
-
-/* ── Root ── */
-.sv {
-  --primary:   #0E0B1B;
-  --primary-l: #d34225;
-  --terra:   #513012;
-  --terra-l: #d34225;
-  --cream:   #f8f4ee;
-  --white:   #ffffff;
-  --ink:     #1a1a1a;
-  --muted:   #6b6b6b;
-  font-family: 'Outfit', sans-serif;
-  color: var(--ink);
-  background: primary/10;
-  min-height: 100vh;
-  overflow-x: hidden;
-}
-
-
-.sv-hero {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  min-height: 92vh;
-}
-
-.sv-hero__left {
-  background: var(--primary);
-  padding: 56px 64px;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  position: relative;
-  overflow: hidden;
-}
-.sv-hero__left::before {
-  content:''; position:absolute; bottom:-80px; right:-80px;
-  width:280px; height:280px; border-radius:50%;
-  background:rgba(255,255,255,0.03); pointer-events:none;
-}
-.sv-hero__left::after {
-  content:''; position:absolute; top:-40px; left:-40px;
-  width:180px; height:180px; border-radius:50%;
-  background:rgba(196,98,45,0.08); pointer-events:none;
-}
-
-.sv-hero__back {
-  display:inline-flex; align-items:center; gap:8px;
-  color:rgba(255,255,255,0.5); font-size:0.8rem; font-weight:500;
-  text-decoration:none; letter-spacing:0.06em; text-transform:uppercase;
-  margin-bottom:52px; transition:color 0.2s; width:fit-content;
-  animation: sv-slideRight 0.5s ease forwards;
-}
-.sv-hero__back:hover { color:rgba(255,255,255,0.9); }
-
-.sv-hero__eyebrow {
-  font-size:0.72rem; font-weight:600; letter-spacing:0.2em;
-  text-transform:uppercase; color:var(--terra-l); margin-bottom:20px;
-  animation: sv-fadeUp 0.6s ease forwards; animation-delay:0.05s; opacity:0;
-}
-
-.sv-hero__title {
-  font-family:'Fraunces',serif;
-  font-size:clamp(2.8rem,5vw,4.4rem);
-  font-weight:700; line-height:1.08;
-  color:var(--white); margin:0 0 28px; overflow:hidden;
-}
-.sv-hero__word {
-  display:inline-block; opacity:0;
-  animation: sv-wordIn 0.6s cubic-bezier(.22,.68,0,1.1) forwards;
-}
-
-.sv-hero__sub {
-  font-size:1.05rem; font-weight:300; line-height:1.7;
-  color:rgba(255,255,255,0.65); max-width:420px; margin:0 0 40px;
-  animation: sv-fadeUp 0.6s ease forwards; animation-delay:0.45s; opacity:0;
-}
-
-.sv-hero__badges {
-  display:flex; gap:10px; flex-wrap:wrap;
-  animation: sv-fadeUp 0.6s ease forwards; animation-delay:0.55s; opacity:0;
-}
-.sv-badge {
-  font-size:0.75rem; font-weight:500; letter-spacing:0.06em;
-  padding:7px 16px; border-radius:100px;
-  background:var(--terra); color:#fff;
-}
-.sv-badge--outline {
-  background:transparent;
-  border:1.5px solid rgba(255,255,255,0.25);
-  color:rgba(255,255,255,0.7);
-}
-
-.sv-hero__right {
-  position:relative; overflow:hidden; background:#1a2e0a;
-}
-.sv-hero__photo-wrap { position:absolute; inset:0; }
-.sv-hero__photo {
-  object-fit:cover; transition:transform 8s ease;
-}
-.sv-hero__right:hover .sv-hero__photo { transform:scale(1.04); }
-.sv-hero__overlay {
-  position:absolute; inset:0;
-  background:linear-gradient(135deg,rgba(26,46,10,0.55) 0%,rgba(0,0,0,0.2) 100%);
-}
-.sv-hero__placeholder {
-  position:absolute; inset:0; display:flex;
-  align-items:center; justify-content:center; font-size:5rem;
-  background:linear-gradient(135deg,#1a2e0a,#2d4a14);
-}
-
-.sv-hero__float-card {
-  position:absolute; bottom:40px; left:40px;
-  background:rgba(255,255,255,0.95); backdrop-filter:blur(12px);
-  border-radius:12px; padding:12px 20px;
-  display:flex; align-items:center; gap:10px;
-  font-size:0.82rem; font-weight:500; color:var(--primary);
-  box-shadow:0 8px 32px rgba(0,0,0,0.2);
-  animation: sv-floatCard 4s ease-in-out infinite; z-index:2;
-}
-.sv-hero__float-dot {
-  width:8px; height:8px; border-radius:50%;
-  background:var(--terra); flex-shrink:0;
-}
-
-.sv-hero__circle {
-  position:absolute; border-radius:50%;
-  border:1px solid rgba(255,255,255,0.1);
-  pointer-events:none; z-index:1;
-}
-.sv-hero__circle--1 {
-  width:300px; height:300px; top:-80px; right:-80px;
-  animation: sv-spin-slow 30s linear infinite;
-}
-.sv-hero__circle--2 {
-  width:180px; height:180px; bottom:60px; right:30px;
-  border-color:rgba(196,98,45,0.2);
-}
-
-
-
-/* section shared header */
-.sv-feat__label, .sv-why__label, .sv-gallery__label {
-  font-size:0.7rem; font-weight:600; letter-spacing:0.2em;
-  text-transform:uppercase; color:var(--terra); margin-bottom:10px;
-}
-.sv-feat__title, .sv-why__title, .sv-gallery__title {
-  font-size:clamp(1.8rem,4vw,2.6rem);
-  font-weight:700; margin:0 0 16px; line-height:1.1;
-}
-.sv-feat__rule, .sv-why__rule, .sv-gallery__rule {
-  height:3px; width:60px;
-  background:linear-gradient(90deg,var(--primary),var(--terra));
-  border-radius:2px;
-  animation: sv-ruleGrow 0.8s cubic-bezier(.22,.68,0,1.2) forwards;
-}
-
-/* ── Feature cards ── */
-.sv-feat {
-   margin:0 auto; padding:80px 48px 60px;
-}
-.sv-feat__head { margin-bottom:48px; }
-
-.sv-feat__grid {
-  display:grid; grid-template-columns:repeat(3,1fr); gap:24px;
-}
-
-.sv-feat__card {
-  background:var(--white);
-  border:1px solid rgba(45,80,22,0.08);
-  border-radius:20px; padding:36px 28px 32px;
-  position:relative; overflow:hidden;
-  opacity:0; animation: sv-fadeUp 0.6s ease forwards;
-  transition: transform 0.25s, box-shadow 0.25s;
-}
-.sv-feat__card:hover {
-  transform:translateY(-6px);
-  box-shadow:0 20px 48px rgba(45,80,22,0.12);
-}
-.sv-feat__card::before {
-  content:'';
-  position:absolute; top:0; left:0; right:0; height:3px;
-  background:linear-gradient(90deg,var(--primary),var(--terra));
-  transform:scaleX(0); transform-origin:left;
-  transition:transform 0.35s ease;
-}
-.sv-feat__card:hover::before { transform:scaleX(1); }
-
-.sv-feat__num {
-   font-size:3.5rem; font-weight:700;
-  color:rgba(45,80,22,0.07); line-height:1;
-  position:absolute; top:16px; right:20px; letter-spacing:-0.02em;
-}
-.sv-feat__icon-wrap {
-  width:52px; height:52px; border-radius:14px;
-  background:rgba(45,80,22,0.08);
-  display:flex; align-items:center; justify-content:center;
-  margin-bottom:20px;
-}
-.sv-feat__icon-svg { width:24px; height:24px; color:var(--primary); }
-
-.sv-feat__card-title {
-  font-family:'Fraunces',serif; font-size:1.3rem;
-  font-weight:700; color:var(--primary); margin:0 0 10px;
-}
-.sv-feat__card-desc {
-  font-size:0.92rem; line-height:1.7; color:var(--muted);
-  font-weight:300; margin:0 0 20px;
-}
-.sv-feat__card-bar {
-  height:2px; width:0;
-  background:var(--terra); border-radius:1px;
-  animation: sv-barGrow 0.6s 0.8s ease forwards;
-}
-
-/* ── Rich text content ── */
-.sv-content {
-  max-width:1100px; margin:0 auto; padding:20px 48px 60px;
-}
-.sv-content__inner {
-  display:grid; grid-template-columns:140px 1fr;
-  gap:48px; align-items:start;
-}
-.sv-content__label { padding-top:8px; position:sticky; top:32px; }
-.sv-content__label span {
-  display:block; font-size:0.7rem; font-weight:600;
-  letter-spacing:0.2em; text-transform:uppercase; color:var(--terra);
-  writing-mode:vertical-rl; transform:rotate(180deg);
-  border-left:2px solid var(--terra); padding-left:10px;
-}
-
-.prose-bistro {
-  font-size:1.05rem; line-height:1.9; color:#2a2a2a; font-weight:300;
-  animation: sv-fadeUp 0.7s ease forwards; animation-delay:0.1s; opacity:0;
-}
-.prose-bistro > p:first-of-type::first-letter {
-  font-family:'Fraunces',serif; font-size:4.5rem; font-weight:700;
-  color:var(--primary); float:left; line-height:0.75;
-  margin-right:8px; margin-top:8px;
-}
-.prose-bistro h1,.prose-bistro h2,.prose-bistro h3 {
-  font-family:'Fraunces',serif; color:var(--primary);
-  margin-top:2em; margin-bottom:0.6em; font-weight:700;
-}
-.prose-bistro h2 { font-size:1.8rem; }
-.prose-bistro h3 { font-size:1.3rem; }
-.prose-bistro p  { margin-bottom:1.4em; }
-.prose-bistro strong { color:var(--primary); font-weight:600; }
-.prose-bistro a {
-  color:var(--terra); text-decoration:none; font-weight:500;
-  border-bottom:1.5px solid rgba(196,98,45,0.3); padding-bottom:1px;
-  transition:border-color 0.2s;
-}
-.prose-bistro a:hover { border-color:var(--terra); }
-.prose-bistro blockquote {
-  margin:2em 0; padding:24px 32px;
-  border-left:4px solid var(--terra);
-  background:rgba(196,98,45,0.05);
-  border-radius:0 12px 12px 0;
-  font-family:'Fraunces',serif; font-style:italic;
-  font-size:1.2rem; color:var(--primary);
-}
-.prose-bistro ul,.prose-bistro ol { padding-left:1.5em; margin-bottom:1.4em; }
-.prose-bistro li { margin-bottom:0.5em; }
-.prose-bistro li::marker { color:var(--terra); }
-
-/* ── Why choose us ── */
-.sv-why {
-  background:var(--primary); padding:80px 48px;
-}
-.sv-why__head { max-width:1100px; margin:0 auto 48px; }
-.sv-why__label { color:var(--terra-l) !important; }
-// .sv-why__title { color:var(--white) !important; }
-.sv-why__rule {
-  background:linear-gradient(90deg,var(--terra-l),rgba(255,255,255,0.3)) !important;
-}
-
-.sv-why__grid {
-  max-width:1100px; margin:0 auto;
-  display:grid; grid-template-columns:repeat(2,1fr); gap:20px;
-}
-
-.sv-why__card {
-  display:flex; gap:20px; align-items:flex-start;
-  background:rgba(255,255,255,0.06);
-  border:1px solid rgba(255,255,255,0.1);
-  border-radius:16px; padding:24px 28px;
-  opacity:0; animation: sv-fadeUp 0.6s ease forwards;
-  transition: background 0.25s, transform 0.25s;
-}
-.sv-why__card:hover {
-  background:rgba(255,255,255,0.1);
-  transform:translateY(-3px);
-}
-
-.sv-why__icon-wrap {
-  width:44px; height:44px; flex-shrink:0;
-  background:rgba(196,98,45,0.25);
-  border-radius:12px;
-  display:flex; align-items:center; justify-content:center;
-}
-.sv-why__icon-svg { width:20px; height:20px; color:var(--terra-l); }
-
-
-
-/* ── Gallery ── */
-.sv-gallery { padding:80px 0; overflow:hidden; }
-.sv-gallery__head { max-width:1100px; margin:0 auto; padding:0 48px 36px; }
-.sv-gallery__hint {
-  font-size:0.82rem; color:var(--muted);
-  display:flex; align-items:center; margin:0;
-}
-
-.sv-gallery__track-wrap {
-  padding:8px 48px 24px; overflow-x:auto;
-  scrollbar-width:thin; scrollbar-color:var(--terra) transparent;
-  cursor:grab;
-}
-.sv-gallery__track-wrap:active { cursor:grabbing; }
-.sv-gallery__track-wrap::-webkit-scrollbar { height:4px; }
-.sv-gallery__track-wrap::-webkit-scrollbar-thumb { background:var(--terra); border-radius:2px; }
-
-.sv-gallery__track {
-  display:flex; gap:20px; width:max-content; padding-bottom:8px;
-}
-
-.sv-gallery__card {
-  flex-shrink:0; width:320px; opacity:0;
-  animation: sv-scaleIn 0.5s ease forwards;
-}
-.sv-gallery__img-wrap {
-  position:relative; width:320px; height:240px;
-  border-radius:16px; overflow:hidden; background:#d0d0d0;
-}
-.sv-gallery__img {
-  object-fit:cover;
-  transition:transform 0.5s cubic-bezier(.22,.68,0,1.1);
-}
-.sv-gallery__card:hover .sv-gallery__img { transform:scale(1.06); }
-.sv-gallery__caption {
-  position:absolute; bottom:0; left:0; right:0;
-  padding:32px 16px 16px;
-  background:linear-gradient(to top,rgba(26,46,10,0.85) 0%,transparent 100%);
-  color:#fff; font-size:0.82rem; font-weight:400;
-  transform:translateY(100%); transition:transform 0.35s ease;
-  border-radius:0 0 16px 16px;
-}
-.sv-gallery__card:hover .sv-gallery__caption { transform:translateY(0); }
-.sv-gallery__num {
-  font-family:'Fraunces',serif; font-size:0.72rem; font-weight:300;
-  color:var(--muted); margin-top:10px; letter-spacing:0.08em;
-}
-
-/* ── CTA ── */
-.sv-cta {  padding:80px 48px; }
-.sv-cta__inner { max-width:600px; margin:0 auto;color:black; text-align:center; }
-
-.sv-cta__sub {
-  font-size:1rem; font-weight:300;
-  margin:0 0 36px; line-height:1.7;
-}
-.sv-cta__btns {
-  display:flex; gap:12px; justify-content:center;
-  flex-wrap:wrap; margin-bottom:20px;
-}
-.sv-cta__btn {
-  display:inline-flex; align-items:center; gap:8px;
-  font-size:0.9rem; font-weight:600; letter-spacing:0.04em;
-  text-decoration:none; padding:13px 28px; border-radius:100px;
-  transition:all 0.25s;
-}
-.sv-cta__btn--primary {
-  background:#fff; color:var(--terra);
-}
-.sv-cta__btn--primary:hover {
-  background:var(--cream); transform:translateY(-2px);
-  box-shadow:0 10px 28px rgba(0,0,0,0.15);
-}
-.sv-cta__btn--outline {
-  background:transparent; color:#fff;
-  border:1.5px solid rgba(255,255,255,0.4);
-}
-.sv-cta__btn--outline:hover {
-  background:rgba(255,255,255,0.12); transform:translateY(-2px);
-}
-.sv-cta__back {
-  display:block; font-size:0.82rem;
-  color:rgba(255,255,255,0.45); text-decoration:none; transition:color 0.2s;
-}
-.sv-cta__back:hover { color:rgba(255,255,255,0.8); }
-
-/* ── Responsive ── */
-@media (max-width:900px) {
-  .sv-hero { grid-template-columns:1fr; min-height:auto; }
-  .sv-hero__right { height:50vw; min-height:280px; position:relative; }
-  .sv-hero__left { padding:40px 32px; }
-  .sv-hero__back { margin-bottom:32px; }
-  .sv-feat { padding:56px 24px 40px; }
-  .sv-feat__grid { grid-template-columns:1fr; }
-  .sv-content { padding:20px 24px 48px; }
-  .sv-content__inner { grid-template-columns:1fr; }
-  .sv-content__label { display:none; }
-  .sv-why { padding:56px 24px; }
-  .sv-why__grid { grid-template-columns:1fr; }
-  .sv-gallery__head { padding:0 24px 28px; }
-  .sv-gallery__track-wrap { padding:8px 24px 24px; }
-  .sv-cta { padding:56px 24px; }
-}
-@media (max-width:540px) {
-  .sv-hero__left { padding:32px 24px; }
-  .sv-hero__title { font-size:2.4rem; }
-  .sv-feat__grid { grid-template-columns:1fr; }
-  .sv-gallery__card { width:260px; }
-  .sv-gallery__img-wrap { width:260px; height:200px; }
-}
-
-/* ── Empty states ── */
-.sv-empty {
-  min-height:100vh; background:#f8f4ee;
-  display:flex; align-items:center; justify-content:center;
-  font-family:'Outfit',sans-serif; padding:24px;
-}
-.sv-empty__card {
-  text-align:center; background:#fff; border-radius:24px;
-  padding:64px 48px; box-shadow:0 4px 40px rgba(0,0,0,0.08);
-  max-width:400px; width:100%;
-  animation: sv-fadeUp 0.6s ease forwards;
-}
-.sv-empty__icon { font-size:3rem; display:block; margin-bottom:20px; }
-.sv-empty__card h1 {
-  font-family:'Fraunces',serif; font-size:1.6rem;
-  color:#2d5016; margin:0 0 10px;
-}
-.sv-empty__card p { color:#888; margin:0 0 28px; font-size:0.95rem; }
-.sv-empty__link {
-  color:#2d5016; font-weight:500; text-decoration:none;
-  border-bottom:1.5px solid rgba(45,80,22,0.3); padding-bottom:2px;
-  transition:border-color 0.2s;
-}
-.sv-empty__link:hover { border-color:#2d5016; }
-`;

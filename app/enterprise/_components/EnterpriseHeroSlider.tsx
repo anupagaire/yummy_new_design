@@ -1,4 +1,3 @@
-
 'use client'
 
 import { useState, useEffect, useCallback } from 'react'
@@ -10,6 +9,7 @@ interface Photo {
   id: number
   photo_url: string
   alt?: string
+  purpose?: string   // 👈 add this
 }
 
 interface Props {
@@ -28,32 +28,32 @@ function resolveUrl(url: string, base: string): string {
 }
 
 export default function EnterpriseHeroSlider({ photos, restaurant }: Props) {
+  // 👇 purpose === 'slider' vaeko matrai filter garne
+  const sliderPhotos = photos.filter(p => p.purpose === 'slider')
+
   const [current, setCurrent] = useState(0)
-  const total = photos.length
+  const total = sliderPhotos.length
 
   const next = useCallback(() => setCurrent(p => (p + 1) % total), [total])
   const prev = () => setCurrent(p => (p - 1 + total) % total)
 
-  // Auto-play every 5 seconds
   useEffect(() => {
     if (total <= 1) return
     const timer = setInterval(next, 5000)
     return () => clearInterval(timer)
   }, [next, total])
 
-  if (photos.length === 0) {
-  return (
-    <section style={{ background: 'linear-gradient(135deg, #1a1a1a 0%, #2d1810 100%)' }}>
-      <HeroContent restaurant={restaurant} />
-    </section>
-  )
-}
+  if (sliderPhotos.length === 0) {
+    return (
+      <section style={{ background: 'linear-gradient(135deg, #1a1a1a 0%, #2d1810 100%)' }}>
+        <HeroContent restaurant={restaurant} />
+      </section>
+    )
+  }
 
   return (
-    <section className="relative h-[85vh] min-h-[500px] flex items-end overflow-hidden">
-
-      {/* Slides */}
-      {photos.map((photo, idx) => (
+    <section className="relative h-[85vh] min-h-125 flex items-end overflow-hidden">
+      {sliderPhotos.map((photo, idx) => (
         <div
           key={photo.id}
           className={`absolute inset-0 transition-opacity duration-1000 ${
@@ -71,13 +71,11 @@ export default function EnterpriseHeroSlider({ photos, restaurant }: Props) {
         </div>
       ))}
 
-      {/* Gradient overlay */}
       <div
         className="absolute inset-0 z-10"
         style={{ background: 'linear-gradient(to top, rgba(0,0,0,0.9) 0%, rgba(0,0,0,0.4) 50%, transparent 100%)' }}
       />
 
-      {/* Prev / Next arrows — only if more than 1 */}
       {total > 1 && (
         <>
           <button
@@ -93,9 +91,8 @@ export default function EnterpriseHeroSlider({ photos, restaurant }: Props) {
             <ChevronRight size={20} />
           </button>
 
-          {/* Dots */}
           <div className="absolute bottom-6 left-1/2 -translate-x-1/2 z-20 flex gap-2">
-            {photos.map((_, i) => (
+            {sliderPhotos.map((_, i) => (
               <button
                 key={i}
                 onClick={() => setCurrent(i)}
@@ -108,7 +105,6 @@ export default function EnterpriseHeroSlider({ photos, restaurant }: Props) {
         </>
       )}
 
-      {/* Content */}
       <HeroContent restaurant={restaurant} />
     </section>
   )
@@ -128,7 +124,6 @@ function HeroContent({ restaurant }: { restaurant: Props['restaurant'] }) {
         {restaurant?.amenities ?? 'Experience the finest dining. Reserve your table today.'}
       </p>
       <div className="flex flex-wrap gap-3">
-        
         <Link
           href="/menu"
           className="bg-secondary backdrop-blur border border-white/20 hover:bg-white/20 text-white font-semibold px-8 py-3.5 rounded-full transition-all flex items-center gap-2"

@@ -8,6 +8,7 @@ import { ChevronRight } from 'lucide-react'
 interface Photo {
   id: number | string
   photo_url: string
+  purpose?: string   // 👈 thapyeko
 }
 
 interface Props {
@@ -24,15 +25,18 @@ function resolveUrl(url: string): string {
 }
 
 export default function EnterpriseGalleryCarousel({ photos, restaurantName, totalCount }: Props) {
+  const galleryPhotos = photos.filter(p => p.purpose === 'gallery')
+
   const [current, setCurrent] = useState(0)
   const touchStartX = useRef(0)
-  const total = photos.length
+  const total = galleryPhotos.length
 
   const move = (dir: number) => {
     setCurrent((prev) => (prev + dir + total) % total)
   }
 
   useEffect(() => {
+    if (total === 0) return
     const handleKey = (e: KeyboardEvent) => {
       if (e.key === 'ArrowLeft') move(-1)
       if (e.key === 'ArrowRight') move(1)
@@ -43,6 +47,7 @@ export default function EnterpriseGalleryCarousel({ photos, restaurantName, tota
 
   // Auto-play
   useEffect(() => {
+    if (total <= 1) return
     const timer = setInterval(() => move(1), 4000)
     return () => clearInterval(timer)
   }, [total])
@@ -70,7 +75,7 @@ export default function EnterpriseGalleryCarousel({ photos, restaurantName, tota
     }
   }
 
-  if (photos.length === 0) return null
+  if (galleryPhotos.length === 0) return null
 
   return (
     <section className=" py-2 overflow-hidden">
@@ -85,7 +90,7 @@ export default function EnterpriseGalleryCarousel({ photos, restaurantName, tota
               A Glimpse Inside
             </h2>
             <p className="text-secondary mt-2 text-sm">
-              {totalCount ?? photos.length} photos from {restaurantName}
+              {totalCount ?? galleryPhotos.length} photos from {restaurantName}
             </p>
           </div>
           <Link
@@ -100,7 +105,7 @@ export default function EnterpriseGalleryCarousel({ photos, restaurantName, tota
       {/* 3D Carousel */}
       <div className="relative">
         <div
-          className="relative h-[320px] md:h-[420px] overflow-hidden"
+          className="relative h-80 md:h-105 overflow-hidden"
           style={{ perspective: '1200px' }}
           onTouchStart={(e) => (touchStartX.current = e.touches[0].clientX)}
           onTouchEnd={(e) => {
@@ -108,13 +113,13 @@ export default function EnterpriseGalleryCarousel({ photos, restaurantName, tota
             if (Math.abs(diff) > 40) move(diff > 0 ? 1 : -1)
           }}
         >
-          {photos.map((photo, i) => {
+          {galleryPhotos.map((photo, i) => {
             const url = resolveUrl(photo.photo_url)
             if (!url) return null
             return (
               <div
                 key={photo.id}
-                className="absolute top-1/2 left-0 w-[220px] md:w-[380px] h-[280px] md:h-[380px] rounded-3xl overflow-hidden cursor-pointer"
+                className="absolute top-1/2 left-0 w-55 md:w-95 h-70 md:h-95 rounded-3xl overflow-hidden cursor-pointer"
                 style={getCardStyle(i)}
                 onClick={() => setCurrent(i)}
               >
@@ -125,15 +130,12 @@ export default function EnterpriseGalleryCarousel({ photos, restaurantName, tota
                   className="object-cover"
                   sizes="380px"
                 />
-                {/* Dark overlay */}
                 <div className="absolute inset-0 bg-secondary/30" />
 
-                {/* Active ring */}
                 {i === current && (
                   <div className="absolute inset-0 rounded-3xl ring-2 ring-accent-500 ring-offset-0" />
                 )}
 
-                {/* Label */}
                 <div className="absolute bottom-0 left-0 right-0 p-4 bg-gradient-to-t from-secondary/70 to-transparent">
                   <p className=" text-sm font-medium">
                     {restaurantName}
@@ -147,7 +149,6 @@ export default function EnterpriseGalleryCarousel({ photos, restaurantName, tota
           })}
         </div>
 
-        {/* Arrow buttons */}
         <button
           onClick={() => move(-1)}
           className="absolute left-4 md:left-12 top-1/2 -translate-y-1/2 z-20  hover:bg-accent-500 text- w-11 h-11 rounded-full flex items-center justify-center text-xl transition-all backdrop-blur-sm"
@@ -166,7 +167,7 @@ export default function EnterpriseGalleryCarousel({ photos, restaurantName, tota
 
       {/* Dots */}
       <div className="flex justify-center gap-2 mt-8">
-        {photos.map((_, i) => (
+        {galleryPhotos.map((_, i) => (
           <button
             key={i}
             onClick={() => setCurrent(i)}

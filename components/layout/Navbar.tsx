@@ -183,16 +183,16 @@ const handleProfileClick = () => {
       <div className="max-w-screen-6xl mx-auto  sm:px-6 lg:px-15">
 
         {/* DESKTOP */}
-        <div className="hidden md:flex h-16 items-center justify-between gap-8">
+        <div className="hidden md:flex h-20 items-center justify-between gap-8">
           <Link href="/">
-         <div className="relative h-[130px] w-[200px]">
+         <div className="relative h-20 w-50">
           
   {resolvedLogo.image && (
     <Image
       src={resolvedLogo.image}
       alt={resolvedLogo.alt}
       fill
-      sizes="160px"
+      sizes="120px"
       className="object-contain"
       
     />
@@ -261,7 +261,7 @@ const handleProfileClick = () => {
         {/* MOBILE */}
         <div className="md:hidden h-16 flex items-center justify-between">
           <Link href="/" >
-            <div className="relative h-40 w-24">
+            <div className="relative h-20 w-24">
   {resolvedLogo.image && (
     <Image
       src={resolvedLogo.image}
@@ -281,14 +281,14 @@ const handleProfileClick = () => {
       setSearchQuery('');
       setSuggestions([]);
     }}
-    className="flex items-center justify-center w-9 h-9 rounded-full text-white hover:bg-white/10 transition"
+    className="flex items-center justify-center w-9 h-9 rounded-full text-black  transition"
   >
     <Search size={18} />
   </button>
 
   {isAuthenticated && currentUser && (
     <>
-      <span className="text-white text-sm font-medium">
+      <span className="text-black text-sm font-medium">
         Hi {currentUser.name.split(" ")[0]}
       </span>
 
@@ -297,7 +297,7 @@ const handleProfileClick = () => {
           logout();
           router.push("/");
         }}
-        className="flex items-center justify-center w-8 h-8 rounded-full  hover:bg-white/10 transition"
+        className="flex items-center justify-center w-8 h-8 rounded-full transition"
         title="Logout"
       >
         <LogOut size={16} />
@@ -310,7 +310,7 @@ const handleProfileClick = () => {
       setIsOpen(!isOpen);
       if (isSearchMobile) setIsSearchMobile(false);
     }}
-    className="flex items-center justify-center w-9 h-9 rounded-full text-white hover:bg-white/10 transition"
+    className="flex items-center justify-center w-9 h-9 rounded-full  hover:bg-white/10 transition"
   >
     {isOpen ? <X size={22} /> : <Menu size={22} />}
   </button>
@@ -327,8 +327,8 @@ const handleProfileClick = () => {
 
         <AnimatePresence>
           {isOpen && (
-            <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} transition={{ duration: 0.25 }} className="md:hidden bg-secondary/90 border-t border-white/10 px-4 py-6">
-              <div className="flex flex-col gap-5 text-white text-base">
+            <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} transition={{ duration: 0.25 }} className="md:hidden  border-t border-white/10 px-4 py-6">
+              <div className="flex flex-col gap-5  text-base">
                 {resolvedLinks.map((link) => (
                   <Link key={link.url} href={link.url} onClick={closeMenu} className="hover:text-[#c45cd1] transition font-medium">
                     {link.name}
@@ -351,7 +351,7 @@ const handleProfileClick = () => {
   </>
 ) : (
   <>
-    <Link href={resolvedLoginBtn.url} onClick={closeMenu} className="block w-full text-center px-5 py-3 rounded-full text-white font-medium border border-white/20 hover:bg-white/10 transition">
+    <Link href={resolvedLoginBtn.url} onClick={closeMenu} className="block w-full text-center px-5 py-3 rounded-full text-white bg-primary font-medium border border-white/20 hover:bg-white/10 transition">
       {resolvedLoginBtn.text}
     </Link>
     <Link href={resolvedRegisterBtn.url} onClick={closeMenu} className="block w-full text-center px-5 py-3 rounded-full text-white font-medium bg-gradient-to-r from-secondary via-primary to-primary hover:opacity-90 transition">

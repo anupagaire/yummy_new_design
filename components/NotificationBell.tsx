@@ -1,0 +1,198 @@
+// components/NotificationBell.tsx
+'use client';
+
+import { useState, useEffect, useRef, useCallback } from 'react';
+import { Bell } from 'lucide-react';
+import { apiFetch } from '@/lib/api';
+
+interface Notification {
+  id: number;
+  notification_type: string;
+  title: string;
+  body: string;
+  data: any;
+  is_read: boolean;
+  created_on: string;
+}
+
+export default function NotificationBell() {
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [notifications, setNotifications] = useState<Notification[]>([]);
+  const [showDropdown, setShowDropdown] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const eventSourceRef = useRef<EventSource | null>(null);
+
+  const fetchUnreadCount = useCallback(async () => {
+    try {
+      const res = await apiFetch('/api/v1/notifications/notifications/unread_count/');
+      if (res.ok) {
+        const data = await res.json();
+        setUnreadCount(data.count ?? 0);
+      }
+    } catch {
+      // fail silently, badge just won't update
+    }
+  }, []);
+
+  const fetchNotifications = useCallback(async () => {
+    try {
+      setLoading(true);
+      const res = await apiFetch('/api/v1/notifications/notifications/?page_size=20');
+      if (res.ok) {
+        const data = await res.json();
+        setNotifications(data.results || []);
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  const markAsRead = async (id: number) => {
+    try {
+      await apiFetch(`/api/v1/notifications/notifications/${id}/mark_read/`, {
+        method: 'POST',
+      });
+      setNotifications(prev =>
+        prev.map(n => (n.id === id ? { ...n, is_read: true } : n))
+      );
+      setUnreadCount(prev => Math.max(0, prev - 1));
+    } catch {
+      // ignore
+    }
+  };
+
+  const markAllAsRead = async () => {
+    try {
+      await apiFetch('/api/v1/notifications/notifications/mark_all_read/', {
+        method: 'POST',
+      });
+      setNotifications(prev => prev.map(n => ({ ...n, is_read: true })));
+      setUnreadCount(0);
+    } catch {
+      // ignore
+    }
+  };
+
+  // Initial load
+  useEffect(() => {
+    fetchUnreadCount();
+  }, [fetchUnreadCount]);
+
+  // SSE connection
+  useEffect(() => {
+    const token = localStorage.getItem('access_token');
+    if (!token) return;
+
+    const es = new EventSource(
+      `/api/v1/notifications/stream/?token=${token}`
+    );
+    eventSourceRef.current = es;
+
+    es.addEventListener('notification', (event: MessageEvent) => {
+      const notif: Notification = JSON.parse(event.data);
+      setNotifications(prev => [notif, ...prev]);
+      setUnreadCount(prev => prev + 1);
+    });
+
+    es.addEventListener('heartbeat', (event: MessageEvent) => {
+      const { unread_count } = JSON.parse(event.data);
+      setUnreadCount(unread_count);
+    });
+
+    es.onerror = () => {
+      console.warn('SSE connection lost. Browser will auto-reconnect.');
+    };
+
+    return () => {
+      es.close();
+    };
+  }, []);
+
+  const handleToggle = () => {
+    setShowDropdown(prev => {
+      const next = !prev;
+      if (next) fetchNotifications();
+      return next;
+    });
+  };
+
+  const formatTime = (dateStr: string) => {
+    const date = new Date(dateStr);
+    const diffMs = Date.now() - date.getTime();
+    const diffMin = Math.floor(diffMs / 60000);
+    if (diffMin < 1) return 'just now';
+    if (diffMin < 60) return `${diffMin}m ago`;
+    const diffHr = Math.floor(diffMin / 60);
+    if (diffHr < 24) return `${diffHr}h ago`;
+    return date.toLocaleDateString();
+  };
+
+  return (
+    <div className="relative">
+      <button
+        onClick={handleToggle}
+        className="relative p-2 rounded-lg hover:bg-primary/5 transition-colors"
+      >
+        <Bell className="w-5 h-5 text-primary" />
+        {unreadCount > 0 && (
+          <span className="absolute -top-1 -right-1 bg-red-500 text-white text-[10px] font-bold rounded-full min-w-[18px] h-[18px] flex items-center justify-center px-1">
+            {unreadCount > 99 ? '99+' : unreadCount}
+          </span>
+        )}
+      </button>
+
+      {showDropdown && (
+        <>
+          <div
+            className="fixed inset-0 z-40"
+            onClick={() => setShowDropdown(false)}
+          />
+          <div className="absolute right-0 mt-2 w-80 max-h-96 overflow-auto bg-white rounded-2xl shadow-xl border border-primary/10 z-50">
+            <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100 sticky top-0 bg-white">
+              <p className="font-semibold text-primary">Notifications</p>
+              {unreadCount > 0 && (
+                <button
+                  onClick={markAllAsRead}
+                  className="text-xs text-accent hover:underline"
+                >
+                  Mark all read
+                </button>
+              )}
+            </div>
+
+            {loading ? (
+              <div className="p-6 text-center text-sm text-gray-500">Loading...</div>
+            ) : notifications.length === 0 ? (
+              <div className="p-6 text-center text-sm text-gray-500">No notifications</div>
+            ) : (
+              notifications.map(n => (
+                <div
+                  key={n.id}
+                  onClick={() => !n.is_read && markAsRead(n.id)}
+                  className={`px-4 py-3 border-b border-gray-50 cursor-pointer hover:bg-primary/5 ${
+                    !n.is_read ? 'bg-primary/[0.03]' : ''
+                  }`}
+                >
+                  <div className="flex items-start gap-2">
+                    {!n.is_read && (
+                      <span className="w-2 h-2 rounded-full bg-red-500 mt-1.5 shrink-0" />
+                    )}
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium text-gray-800 truncate">
+                        {n.title}
+                      </p>
+                      <p className="text-xs text-gray-600 line-clamp-2">{n.body}</p>
+                      <p className="text-[11px] text-gray-400 mt-1">
+                        {formatTime(n.created_on)}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}

@@ -136,12 +136,11 @@ const menuItems: {
       {/* ── MAIN CONTENT ── */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6">
 
-        {topRated.length > 0 && (
+       {topRated.length > 0 && (
           <div className="pt-8 pb-2">
-            {/* Section header */}
             <div className="flex items-center justify-between mb-5">
               <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-full bg-accent flex items-center justify-center text-base">
+                <div className="w-8 h-8 rounded-full bg-secondary flex items-center justify-center text-base">
                   ⭐
                 </div>
                 <div>
@@ -153,13 +152,13 @@ const menuItems: {
                   </p>
                 </div>
               </div>
-              <span className="text-xs bg-secondary border border-accent text-white px-3 py-1 rounded-full font-medium">
+              <span className="text-xs bg-accent border border-accent text-accent px-3 py-1 rounded-full font-medium">
                 Customer picks
               </span>
             </div>
 
-            {/* Cards */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               {topRated.map((item, index) => {
                 const rating = ratingsById[item.id];
                 const medals = ['🥇', '🥈', '🥉'];
@@ -168,8 +167,7 @@ const menuItems: {
                     key={item.id}
                     className="relative bg-white rounded-2xl overflow-hidden border border-gray-100 hover:border-accent hover:shadow-md transition-all duration-200 flex gap-0"
                   >
-                    {/* Left: image */}
-                    <div className="relative w-28 shrink-0 bg-accent">
+                    <div className="relative w-28 shrink-0 ">
                       {item.image ? (
                         <Image
                           src={item.image}
@@ -202,11 +200,11 @@ const menuItems: {
                         )}
                       </div>
                       <div className="mt-2 flex items-center justify-between">
-                        <span className="text-sm font-bold text-secondary">
+                        <span className="text-sm font-bold text-green-600">
                           Rs. {item.price.toLocaleString()}
                         </span>
-                        <div className="flex items-center gap-1 bg-accent px-2 py-0.5 rounded-full">
-                          <span className="text-accent text-xs">★</span>
+                        <div className="flex items-center gap-1 bg-primary px-2 py-0.5 rounded-full">
+                          <span className="text-white text-xs">★</span>
                           <span className="text-xs font-bold text-white">
                             {rating.avg.toFixed(1)}
                           </span>

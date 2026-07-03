@@ -91,9 +91,9 @@ const menuItems: {
 
   return (
     <div className="min-h-screen bg-white">
-      <div className="relative w-full h-36 sm:h-32 bg-primary overflow-hidden">
-        <div className="absolute inset-0 bg-gradient-to-t from-secondary/70 via-secondary/30 to-transparent" />
-
+      <div className="relative w-full h-36 sm:h-32 bg-gradient-to-br from-[#0E0B07] via-[#2B1A0A] via-40% to-[#C8914A] overflow-hidden">
+        {/* <div className="absolute inset-0 bg-gradient-to-t from-secondary/70 via-secondary/30 to-transparent" /> */}
+{/* <section className="bg-gradient-to-br from-[#0E0B07] via-[#2B1A0A] via-40% to-[#C8914A] py-16"> */}
         <div className="absolute bottom-0 left-0 right-0 px-6 pb-6">
           <div className="max-w-7xl mx-auto">
             <h1 className="text-2xl sm:text-4xl font-bold text-white leading-tight">
@@ -125,7 +125,7 @@ const menuItems: {
           <div className="pt-8 pb-2">
             <div className="flex items-center justify-between mb-5">
               <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-full bg-accent flex items-center justify-center text-base">
+                <div className="w-8 h-8 rounded-full bg-secondary flex items-center justify-center text-base">
                   ⭐
                 </div>
                 <div>
@@ -152,7 +152,7 @@ const menuItems: {
                     key={item.id}
                     className="relative bg-white rounded-2xl overflow-hidden border border-gray-100 hover:border-accent hover:shadow-md transition-all duration-200 flex gap-0"
                   >
-                    <div className="relative w-28 shrink-0 bg-accent">
+                    <div className="relative w-28 shrink-0 ">
                       {item.image ? (
                         <Image
                           src={item.image}
@@ -185,12 +185,12 @@ const menuItems: {
                         )}
                       </div>
                       <div className="mt-2 flex items-center justify-between">
-                        <span className="text-sm font-bold text-secondary">
+                        <span className="text-sm font-bold text-green-600">
                           Rs. {item.price.toLocaleString()}
                         </span>
-                        <div className="flex items-center gap-1 bg-accent px-2 py-0.5 rounded-full">
-                          <span className="text-accent text-xs">★</span>
-                          <span className="text-xs font-bold text-accent">
+                        <div className="flex items-center gap-1 bg-primary px-2 py-0.5 rounded-full">
+                          <span className="text-white text-xs">★</span>
+                          <span className="text-xs font-bold text-white">
                             {rating.avg.toFixed(1)}
                           </span>
                           <span className="text-xs text-secondary">

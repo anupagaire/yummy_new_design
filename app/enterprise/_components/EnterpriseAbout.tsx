@@ -27,7 +27,7 @@ interface Restaurant {
   table_count?: number
   menus_count?: number
   cover_photo?: Record<string, string>
-  photos?: { id: number; photo_url: string }[]
+  photos?: { id: number; photo_url: string; purpose?: string }[] 
 }
 
 interface Props {
@@ -36,8 +36,8 @@ interface Props {
 }
 
 export default function EnterpriseAbout({ restaurant, coverPhotoUrl }: Props) {
-  const imageUrl = coverPhotoUrl ?? (restaurant.photos?.[0]?.photo_url ?? null)
-
+  const coverPhoto = restaurant.photos?.find(p => p.purpose === 'cover')
+  const imageUrl = coverPhotoUrl ?? (coverPhoto?.photo_url ?? null)
   const pillars = [
     { icon: '🍽️', label: 'Authentic Flavors', color: '#f97316' },
     { icon: '👨‍🍳', label: 'Expert Chefs', color: '#f97316' },
@@ -53,7 +53,7 @@ export default function EnterpriseAbout({ restaurant, coverPhotoUrl }: Props) {
 
   return (
     <section className="w-full bg-white py-10 px-4 sm:px-8 lg:px-12 font-sans overflow-hidden">
-      <div className="relative w-full flex flex-col lg:flex-row items-stretch justify-between min-h-[460px] gap-6 lg:gap-0 max-w-6xl mx-auto">
+      <div className="relative w-full flex flex-col lg:flex-row items-stretch justify-between min-h-115 gap-6 lg:gap-0 max-w-6xl mx-auto">
 
         {/* ── LEFT CONTENT ── */}
         <div className="w-full lg:w-[54%] flex flex-col justify-between gap-5 z-10 pr-0 lg:pr-10">
@@ -154,10 +154,10 @@ export default function EnterpriseAbout({ restaurant, coverPhotoUrl }: Props) {
         {/* ── RIGHT IMAGE FRAME ── */}
         <motion.div
           variants={scaleIn} initial="hidden" whileInView="show" viewport={{ once: true }}
-          className="w-full lg:w-[44%] relative min-h-[400px] lg:min-h-full flex items-stretch"
+          className="w-full lg:w-[44%] relative min-h-100 lg:min-h-full flex items-stretch"
         >
           {/* Curved container */}
-          <div className="relative w-full h-full min-h-[400px] rounded-t-[14rem] lg:rounded-t-none lg:rounded-l-[24rem] overflow-hidden border-t-[10px] lg:border-t-0 lg:border-l-[10px] border-accent-500 shadow-2xl bg-gray-200">
+          <div className="relative w-full h-full min-h-100 rounded-t-[14rem] lg:rounded-t-none lg:rounded-l-[24rem] overflow-hidden border-t-[10px] lg:border-t-0 lg:border-l-10 border-accent-500 shadow-2xl bg-gray-200">
 
             {/* accent accent inner line */}
             <div className="absolute inset-0 z-10 border-t-[3px] lg:border-t-0 lg:border-l-[3px] border-accent-300 rounded-t-[14rem] lg:rounded-t-none lg:rounded-l-[24rem] pointer-events-none" />
@@ -185,7 +185,7 @@ export default function EnterpriseAbout({ restaurant, coverPhotoUrl }: Props) {
 
             {/* accent wave bottom */}
             <div
-              className="absolute bottom-0 left-0 right-0 h-[72px] bg-accent-500 z-10 pointer-events-none"
+              className="absolute bottom-0 left-0 right-0 h-18 bg-accent-500 z-10 pointer-events-none"
               style={{ clipPath: 'ellipse(110% 100% at 50% 100%)' }}
             />
           </div>

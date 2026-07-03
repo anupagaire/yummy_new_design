@@ -4,6 +4,8 @@ import {Menu, LogOut, ChevronDown } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { apiFetch } from '@/lib/api';
+import NotificationBell from '@/components/NotificationBell';
+
 interface TopHeaderProps {
   title: string;
   onMenuClick?: () => void;
@@ -85,6 +87,7 @@ if (data?.restaurant) {
 
         {/* RIGHT */}
         <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            <NotificationBell />
           {/* Profile */}
           <div className="relative">
             <button

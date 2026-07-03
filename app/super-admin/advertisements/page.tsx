@@ -158,11 +158,7 @@ function ToggleSwitch({ checked, onChange, disabled }: { checked: boolean; onCha
       }}
       aria-label={checked ? "Enabled" : "Disabled"}
     >
-      <span style={{
-        position: "absolute", top: 3, left: checked ? 21 : 3,
-        width: 18, height: 18, borderRadius: "50%", background: "#fff",
-        transition: "left 0.2s", boxShadow: "0 1px 3px rgba(0,0,0,0.2)",
-      }} />
+      
     </button>
   );
 }
@@ -342,7 +338,7 @@ function IllustrationForm({
         </select>
         {!advertisersLoading && advertisers.length === 0 && (
           <p style={{ margin: "6px 0 0", fontSize: 12, color: "#dc2626" }}>
-            No advertisers yet. Switch to the "Advertisers" tab to add one first.
+            No advertisers yet. Switch to the &quot;Advertisers&ldquo; tab to add one first.
           </p>
         )}
       </div>
@@ -613,7 +609,7 @@ export default function AdminIllustrationsPage() {
               {illustrations.length === 0 ? (
                 <div style={styles.empty as CSSProperties}>
                   <div style={{ fontSize: 48, marginBottom: 16 }}>🖼️</div>
-                  <p style={{ margin: 0 }}>No banners yet. Click "Add Banner" to create one.</p>
+                  <p style={{ margin: 0 }}>No banners yet. Click &ldquo;Add Banner&quot; to create one.</p>
                 </div>
               ) : (
                 illustrations.map((item) => (
@@ -651,7 +647,7 @@ export default function AdminIllustrationsPage() {
             {advertisers.length === 0 ? (
               <div style={styles.empty as CSSProperties}>
                 <div style={{ fontSize: 48, marginBottom: 16 }}>📢</div>
-                <p style={{ margin: 0 }}>No advertisers yet. Click "Add Advertiser" to create one.</p>
+                <p style={{ margin: 0 }}>No advertisers yet. Click &quot;Add Advertiser&quot; to create one.</p>
               </div>
             ) : (
               advertisers.map((adv) => (
@@ -702,7 +698,7 @@ export default function AdminIllustrationsPage() {
         <Modal title="Confirm Delete" onClose={() => setDeleteTarget(null)}>
           <div>
             <p style={{ margin: "0 0 20px", fontSize: 14, color: "#374151" }}>
-              Are you sure you want to delete "<strong>{deleteTarget.alt || "Untitled"}</strong>"?
+              Are you sure you want to delete &quot;<strong>{deleteTarget.alt || "Untitled"}</strong>&quot;?
               <br />
               <span style={{ color: "#94a3b8", fontSize: 13 }}>
                 This removes it from the homepage immediately and cannot be undone.
@@ -744,7 +740,7 @@ export default function AdminIllustrationsPage() {
         <Modal title="Confirm Delete" onClose={() => setAdvDeleteTarget(null)}>
           <div>
             <p style={{ margin: "0 0 20px", fontSize: 14, color: "#374151" }}>
-              Are you sure you want to delete "<strong>{advDeleteTarget.title_en}</strong>"?
+              Are you sure you want to delete &quot;<strong>{advDeleteTarget.title_en}</strong>&quot;?
               <br />
               <span style={{ color: "#94a3b8", fontSize: 13 }}>
                 This will fail if any banner still uses this advertiser.

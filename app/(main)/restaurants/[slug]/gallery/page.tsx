@@ -8,7 +8,7 @@ import {
 } from '@/lib/restaurant';
 import { resolveUrl } from '@/lib/utils';
 import RestaurantPhotoGrid from '@/components/restaurant/RestaurantPhotoGrid';
-
+import RestaurantCTA from '@/components/home/CTAA';
 interface PageProps {
   params: Promise<{ slug: string }>;
 }
@@ -54,8 +54,7 @@ export default async function RestaurantGalleryPage({ params }: PageProps) {
 
   return (
     <div className="min-h-screen bg-white">
-      <div className="relative w-full h-52 bg-primary overflow-hidden">
-        <div className="absolute inset-0 bg-gradient-to-t from-secondary/70 via-secondary/30 to-transparent" />
+      <div className="relative w-full h-36 sm:h-32 bg-gradient-to-br from-[#0E0B07] via-[#2B1A0A] via-40% to-[#C8914A] py-20 overflow-hidden">
         
         <div className="absolute bottom-0 left-0 right-0 px-6 pb-8">
           <div className="max-w-7xl mx-auto">
@@ -82,6 +81,7 @@ export default async function RestaurantGalleryPage({ params }: PageProps) {
           perPage={15}
         />
       </div>
+      <RestaurantCTA slug={slug} />
     </div>
   );
 }
