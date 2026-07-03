@@ -1,14 +1,8 @@
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import Image from 'next/image';
-
-
-
 import { fetchRestaurantById } from '@/lib/restaurant'
 import { headers } from 'next/headers'
-
-
-
 import MenuSection from '@/components/menu/MenuSection';
 import {
   getRestaurantDetail,
@@ -104,8 +98,6 @@ const menuItems: {
 
       {/* ── HERO HEADER ── */}
       <div className="relative w-full h-36 sm:h-32 bg-secondary overflow-hidden">
-        
-        {/* Gradient overlay */}
         <div className="absolute inset-0 bg-gradient-to-t from-[secondary]/80 via-transparent to-transparent" />
 
         <div className="absolute bottom-0 left-0 right-0 px-6 pb-6">

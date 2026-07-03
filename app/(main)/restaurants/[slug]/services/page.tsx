@@ -298,17 +298,21 @@ export default async function RestaurantServicesPage({ params }: PageProps) {
                 <div className="flex-1 h-px bg-gray-200" />
               </div>
 
-              <div
-                className="prose prose-lg prose-gray max-w-none
-                            prose-headings:text-primary
-                            prose-p:text-gray-600 prose-p:leading-[2] prose-p:font-light
-                            prose-strong:text-primary
-                            prose-a:text-amber-600 prose-a:no-underline hover:prose-a:underline
-                            prose-blockquote:border-l-amber-400 prose-blockquote:bg-amber-50/50 prose-blockquote:p-6 prose-blockquote:rounded-r-xl
-                            [&>*:first-child]:bg-amber-50/60 [&>*:first-child]:border [&>*:first-child]:border-amber-100
-                            [&>*:first-child]:rounded-2xl [&>*:first-child]:p-6 [&>*:first-child]:md:p-8 [&>*:first-child]:italic [&>*:first-child]:text-primary/80"
-              >
-                <div dangerouslySetInnerHTML={{ __html: services.content }} />
+              <div className="bg-white rounded-2xl sm:rounded-3xl border border-amber-100/70 shadow-sm p-6 sm:p-10 md:p-12">
+                <div
+                  className="prose prose-sm sm:prose-base md:prose-lg prose-neutral max-w-none
+                              prose-headings:font-bold prose-headings:text-primary prose-headings:tracking-tight
+                              prose-h2:text-2xl sm:prose-h2:text-3xl prose-h2:mt-0 prose-h2:mb-4 prose-h2:pb-3 prose-h2:border-b prose-h2:border-amber-100
+                              prose-h3:text-xl prose-h3:mt-8 prose-h3:mb-3 prose-h3:text-amber-700
+                              prose-p:text-gray-600 prose-p:leading-[1.9] prose-p:font-light
+                              prose-strong:text-primary prose-strong:font-semibold
+                              prose-a:text-amber-600 prose-a:no-underline hover:prose-a:underline
+                              prose-ul:my-4 prose-ul:space-y-2 prose-li:text-gray-600 prose-li:font-light prose-li:leading-relaxed prose-li:marker:text-amber-500
+                              prose-ol:my-4 prose-ol:space-y-2
+                              prose-blockquote:not-italic prose-blockquote:border-l-4 prose-blockquote:border-l-amber-400 prose-blockquote:bg-amber-50/60 prose-blockquote:text-primary/80 prose-blockquote:font-normal prose-blockquote:p-5 prose-blockquote:rounded-r-xl"
+                >
+                  <div dangerouslySetInnerHTML={{ __html: services.content }} />
+                </div>
               </div>
             </div>
           </section>
