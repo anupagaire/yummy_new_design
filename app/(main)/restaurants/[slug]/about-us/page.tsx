@@ -149,7 +149,7 @@ export default async function RestaurantAboutPage({ params }: PageProps) {
   const galleryPhotos = validPhotos.slice(1);
 
   return (
-    <div className="min-h-screen bg-[#faf8f5]">
+    <div className="min-h-screen bg-[#faf8f5] overflow-x-hidden">
 
       {/* FRAMED HERO — boutique card style */}
       <section className="relative pt-6 pb-20 sm:pt-10 sm:pb-28 md:pt-14 md:pb-36 overflow-hidden">
@@ -211,9 +211,9 @@ export default async function RestaurantAboutPage({ params }: PageProps) {
             <div className="flex-1 h-px bg-gray-200" />
           </div>
 
-          <div className="bg-white rounded-2xl sm:rounded-3xl border border-amber-100/70 shadow-sm p-6 sm:p-10 md:p-12">
+          <div className="bg-white rounded-2xl sm:rounded-3xl border border-amber-100/70 shadow-sm p-6 sm:p-10 md:p-12 overflow-hidden">
             <div
-              className="prose prose-sm sm:prose-base md:prose-lg prose-neutral max-w-none
+              className="prose prose-sm sm:prose-base md:prose-lg prose-neutral max-w-none break-words
                           prose-headings:font-bold prose-headings:text-primary prose-headings:tracking-tight
                           prose-h2:text-2xl sm:prose-h2:text-3xl prose-h2:mt-0 prose-h2:mb-4 prose-h2:pb-3 prose-h2:border-b prose-h2:border-amber-100
                           prose-h3:text-xl prose-h3:mt-8 prose-h3:mb-3 prose-h3:text-amber-700

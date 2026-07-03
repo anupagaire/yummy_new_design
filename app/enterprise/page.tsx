@@ -38,6 +38,7 @@ const res = await fetch(
         id: p.id,
         photo_url: resolveUrl(p.photo_url, BASE_URL),
         alt: p.alt ?? '',
+        purpose: p.purpose ?? 'slider',
       }))
     }
   } catch {}
