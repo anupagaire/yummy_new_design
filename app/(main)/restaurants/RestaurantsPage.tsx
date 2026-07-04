@@ -329,7 +329,10 @@ useEffect(() => {
   
   const fetchAll = async () => {
     try {
-      const res = await fetch(`${BASE_URL}/api/v1/restaurant/?status=true&page_size=200`, { cache: 'no-store' });
+      const res = await fetch(`${BASE_URL}/api/v1/restaurant/?status=true&page_size=200`, 
+        // next: { revalidate: 60 },
+        // });
+        { cache: 'no-store' });
       if (!res.ok) return;
       const data = await res.json();
       setAllRestaurants(data.results ?? []);

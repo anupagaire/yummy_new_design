@@ -126,9 +126,9 @@ const res = await fetch(
           </Link>
         </div>
       </section>
- 
-    </div>     
+ <div className="w-full h-px bg-gradient-to-r from-transparent via-white to-transparent my-6"></div>  
 
-    </>
+    </div>     
+  </>
   )
 }

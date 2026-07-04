@@ -1,8 +1,11 @@
+// components/layout/DashboardHeader.tsx
 'use client';
 
-import { LogOut, User, Menu, X } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
-import Link from 'next/link';
+import { Menu, LogOut, ChevronDown } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import { useAuth } from '@/context/AuthContext';
+import { apiFetch } from '@/lib/api';
+import NotificationBell from '@/components/NotificationBell';
 
 interface DashboardHeaderProps {
   title: string;
@@ -10,114 +13,106 @@ interface DashboardHeaderProps {
 }
 
 export default function DashboardHeader({ title, onMenuClick }: DashboardHeaderProps) {
+  const { logout } = useAuth();
   const [showProfileMenu, setShowProfileMenu] = useState(false);
-  const menuRef = useRef<HTMLDivElement | null>(null);
+  const [user, setUser] = useState<any>(null);
 
-  const handleLogout = () => {
-    localStorage.clear();
-    sessionStorage.clear();
-
-    document.cookie = "access_token=; path=/; max-age=0";
-    document.cookie = "refresh_token=; path=/; max-age=0";
-    document.cookie = "role=; path=/; max-age=0";
-
-    window.location.href = "/login";
-  };
-
-  // ✅ CLOSE ON OUTSIDE CLICK
   useEffect(() => {
-    function handleClickOutside(event: MouseEvent) {
-      if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
-        setShowProfileMenu(false);
+    const load = async () => {
+      try {
+        const res = await apiFetch('/api/v1/user/me/');
+        if (!res.ok) throw new Error('Failed');
+        const raw = await res.json();
+        const data = raw.data ?? raw;
+        setUser(data);
+      } catch {
+        setUser(null);
       }
-    }
-
-    if (showProfileMenu) {
-      document.addEventListener("mousedown", handleClickOutside);
-    }
-
-    return () => {
-      document.removeEventListener("mousedown", handleClickOutside);
     };
-  }, [showProfileMenu]);
+    load();
+  }, []);
+
+  const displayName =
+    user?.first_name
+      ? `${user.first_name} ${user.last_name || ''}`.trim()
+      : user?.email?.split('@')[0] || 'Admin';
+
+  const initials = displayName
+    .split(' ')
+    .map((w: string) => w[0])
+    .join('')
+    .toUpperCase()
+    .slice(0, 2);
 
   return (
-    <header className="bg-white border-b border-secondary/10 h-16 px-4 md:px-8 flex items-center justify-between sticky top-0 z-50">
+    <header className="sticky top-0 z-50 bg-white border-b border-primary/10 px-3 sm:px-4 md:px-6 py-3">
+      <div className="flex items-center justify-between gap-3">
 
-      {/* Left side */}
-      <div className="flex items-center gap-4">
-        {onMenuClick && (
-          <button
-            onClick={onMenuClick}
-            className="md:hidden p-2 -ml-2 text-secondary hover:bg-secondary/5 rounded-lg"
-          >
-            <Menu className="w-6 h-6" />
-          </button>
-        )}
-
-        <h1 className="text-xl md:text-2xl font-semibold text-secondary truncate">
-          {title}
-        </h1>
-      </div>
-
-      {/* Right side */}
-      <div className="flex items-center gap-4 md:gap-6">
-
-        {/* Profile */}
-        <div className="relative" ref={menuRef}>
-
-          <button
-            onClick={() => setShowProfileMenu(!showProfileMenu)}
-            className="flex items-center gap-3 hover:bg-secondary/5 p-1.5 pr-3 rounded-xl transition-colors"
-          >
-            <div className="w-9 h-9 bg-gradient-to-br from-secondary to-primary rounded-full flex items-center justify-center text-white font-medium border-2 border-white shadow-sm">
-              SA
-            </div>
-          </button>
-
-          {/* Dropdown */}
-          {showProfileMenu && (
-            <div className="absolute right-0 mt-2 w-64 bg-white rounded-xl shadow-xl border border-secondary/10 py-2 z-50">
-
-              {/* Header */}
-              <div className="px-4 py-3 border-b border-gray-100 flex items-center justify-between">
-                <p className="font-medium text-secondary">Super Admin</p>
-
-                {/* Close button */}
-                <button
-                  onClick={() => setShowProfileMenu(false)}
-                  className="p-1 hover:bg-gray-100 rounded-md"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-
-              {/* Menu */}
-              <div className="py-1">
-
-                {/* Profile Settings */}
-                <Link
-                  href="/settings"
-                  onClick={() => setShowProfileMenu(false)}
-                  className="flex items-center gap-3 px-4 py-2.5 text-sm hover:bg-gray-50 text-secondary"
-                >
-                  <User className="w-4 h-4 text-secondary" />
-                  Profile Settings
-                </Link>
-
-                {/* Logout */}
-                <button
-                  onClick={handleLogout}
-                  className="flex items-center gap-3 px-4 py-3 w-full text-red-600 hover:bg-red-50 text-sm font-medium transition-colors"
-                >
-                  <LogOut className="w-5 h-5" />
-                  Logout
-                </button>
-
-              </div>
-            </div>
+        {/* LEFT */}
+        <div className="flex items-center gap-3 min-w-0">
+          {onMenuClick && (
+            <button
+              onClick={onMenuClick}
+              className="md:hidden p-2 rounded-lg hover:bg-primary/5 shrink-0"
+            >
+              <Menu className="w-6 h-6 text-primary" />
+            </button>
           )}
+          <div className="min-w-0">
+            <p className="text-sm sm:text-lg md:text-2xl font-bold text-primary truncate">
+              {title}
+            </p>
+          </div>
+        </div>
 
+        {/* RIGHT */}
+        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+          <NotificationBell />
+
+          {/* Profile */}
+          <div className="relative">
+            <button
+              onClick={() => setShowProfileMenu(p => !p)}
+              className="flex items-center gap-2 rounded-xl p-1.5 sm:pr-3 hover:bg-primary/5 transition-colors"
+            >
+              <div className="hidden md:block text-right max-w-35">
+                <p className="text-sm font-semibold text-primary truncate">{displayName}</p>
+                <p className="text-xs text-primary truncate">{user?.email}</p>
+              </div>
+              <div className="w-9 h-9 rounded-full bg-gradient-to-br from-primary to-primary flex items-center justify-center text-white text-sm font-bold border-2 border-white shadow-sm">
+                {initials}
+              </div>
+              <ChevronDown className="hidden md:block w-4 h-4 text-primary" />
+            </button>
+
+            {showProfileMenu && (
+              <>
+                <div className="fixed inset-0 z-40" onClick={() => setShowProfileMenu(false)} />
+                <div className="absolute right-0 mt-2 w-64 bg-white rounded-2xl shadow-xl border border-primary/10 py-2 z-50">
+                  <div className="px-4 py-3 border-b border-gray-100">
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-full bg-gradient-to-br from-primary to-primary flex items-center justify-center text-white text-sm font-bold">
+                        {initials}
+                      </div>
+                      <div className="min-w-0">
+                        <p className="font-semibold text-primary truncate">{displayName}</p>
+                        <p className="text-xs text-primary truncate">{user?.email}</p>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="py-1 px-2">
+                    <button
+                      onClick={() => { setShowProfileMenu(false); logout(); }}
+                      className="w-full px-3 py-2.5 text-left text-sm rounded-xl hover:bg-red-50 flex items-center gap-3 text-red-600 transition-colors"
+                    >
+                      <LogOut className="w-4 h-4" />
+                      Logout
+                    </button>
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
         </div>
       </div>
     </header>

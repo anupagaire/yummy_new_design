@@ -130,7 +130,7 @@ export default function EnterpriseGalleryCarousel({ photos, restaurantName, tota
                   className="object-cover"
                   sizes="380px"
                 />
-                <div className="absolute inset-0 bg-secondary/30" />
+                {/* <div className="absolute inset-0 bg-secondary/30" /> */}
 
                 {i === current && (
                   <div className="absolute inset-0 rounded-3xl ring-2 ring-accent-500 ring-offset-0" />
