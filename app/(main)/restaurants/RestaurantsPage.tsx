@@ -17,7 +17,9 @@ interface Restaurant {
   city: string;
   status: boolean;
   view_count: number;
-coverPhotoUrl?: string | null;
+  coverPhotoUrl?: string | null;
+  distance_km?: number;
+  photos?: { id: number; photo_url: string; purpose: string }[]; // ✅ Added photos array
 }
 
 function toSlug(name: string) {
@@ -29,6 +31,8 @@ function resolvePhoto(url: string | null | undefined): string | null {
   if (url.startsWith('http://') || url.startsWith('https://')) return url;
   return `${BASE_URL}${url.startsWith('/') ? '' : '/'}${url}`;
 }
+
+// ✅ FIXED: More robust cover photo fetcher
 async function fetchCoverPhoto(restaurantId: number): Promise<string | null> {
   try {
     const res = await fetch(
@@ -37,11 +41,36 @@ async function fetchCoverPhoto(restaurantId: number): Promise<string | null> {
     );
     if (!res.ok) return null;
     const data = await res.json();
-    return data.results?.[0]?.photo_url ?? null;
+    
+    // Handle multiple response formats:
+    // Format 1: { results: [{ photo_url: ... }] }
+    // Format 2: [{ photo_url: ... }] (direct array)
+    // Format 3: { data: [{ photo_url: ... }] }
+    const photos = data.results ?? data.data ?? data ?? [];
+    const coverPhoto = Array.isArray(photos) ? photos[0] : null;
+    
+    return coverPhoto?.photo_url ?? null;
   } catch {
     return null;
   }
 }
+
+// ✅ NEW: Fetch all photos for a restaurant (fallback)
+async function fetchAllPhotos(restaurantId: number): Promise<{ id: number; photo_url: string; purpose: string }[]> {
+  try {
+    const res = await fetch(
+      `${BASE_URL}/api/v1/photo/?type=restaurant&object_id=${restaurantId}`,
+      { cache: 'no-store' }
+    );
+    if (!res.ok) return [];
+    const data = await res.json();
+    const photos = data.results ?? data.data ?? data ?? [];
+    return Array.isArray(photos) ? photos : [];
+  } catch {
+    return [];
+  }
+}
+
 async function fetchAvgRating(restaurantId: number): Promise<{ avg: number; count: number }> {
   try {
     const res = await fetch(
@@ -114,17 +143,17 @@ function InlineStarRating({ restaurantId }: { restaurantId: number }) {
     <div onClick={(e) => e.preventDefault()}>
       {count > 0 && (
         <div className="flex items-center gap-1.5 mt-2 pt-2 border-t border-gray-100">
-          <span className="text-xs font-semibold text-accent">{avg.toFixed(1)}</span>
+          <span className="text-xs font-bold text-primary">{avg.toFixed(1)}</span>
           <div className="flex gap-0.5">
             {[1, 2, 3, 4, 5].map((s) => (
-              <span key={s} className="text-xs" style={{ color: s <= Math.round(avg) ? '#f59e0b' : '#d1d5db' }}>★</span>
+              <span key={s} className="text-xs" style={{ color: s <= Math.round(avg) ? '#FFB703' : '#e5e7eb' }}>★</span>
             ))}
           </div>
-          <span className="text-[10px] text-primary">({count})</span>
+          <span className="text-[10px] text-primary/50">({count})</span>
         </div>
       )}
       <div className="mt-2 pt-2 border-t border-gray-100">
-        <p className="text-[10px] text-primary mb-1">{submitted ? 'Your rating:' : 'Rate this place:'}</p>
+        <p className="text-[10px] text-primary/60 mb-1">{submitted ? 'Your rating:' : 'Rate this place:'}</p>
         <div className="flex gap-0.5">
           {[1, 2, 3, 4, 5].map((star) => (
             <button
@@ -134,11 +163,11 @@ function InlineStarRating({ restaurantId }: { restaurantId: number }) {
               onClick={() => handleRate(star)}
               className="text-base leading-none focus:outline-none transition-transform hover:scale-110 disabled:cursor-default"
             >
-              <span style={{ color: star <= displayRating ? '#f59e0b' : '#d1d5db' }}>★</span>
+              <span style={{ color: star <= displayRating ? '#FFB703' : '#e5e7eb' }}>★</span>
             </button>
           ))}
         </div>
-        <p className="text-[10px] mt-0.5 text-primary">
+        <p className="text-[10px] mt-0.5 text-primary/50">
           {submitting ? 'Saving...' : submitted ? `Saved ${myRating} ★` : 'Tap to rate'}
         </p>
       </div>
@@ -180,34 +209,34 @@ function FloatingRateWidget({ restaurants }: { restaurants: Restaurant[] }) {
     <>
       <button
         onClick={() => setOpen(true)}
-        className="fixed bottom-6 right-6 z-50 bg-primary text-white px-5 py-3 rounded-full shadow-lg hover:bg-[#3d2209] transition-all flex items-center gap-2 text-sm font-medium"
+        className="fixed bottom-5 right-5 sm:bottom-6 sm:right-6 z-50 bg-[#E63946] text-white px-4 sm:px-5 py-3 rounded-full shadow-lg hover:bg-[#c62d39] transition-all flex items-center gap-2 text-sm font-semibold"
       >
-        ⭐ Rate a Restaurant
+        ⭐ <span className="hidden sm:inline">Rate a Restaurant</span>
       </button>
       {open && (
-        <div className="fixed inset-0 z-50 bg-primary/40 flex items-end sm:items-center justify-center p-4" onClick={handleClose}>
+        <div className="fixed inset-0 z-50 bg-primary/60 flex items-end sm:items-center justify-center p-4" onClick={handleClose}>
           <div className="bg-white rounded-2xl w-full max-w-sm p-6 relative" onClick={(e) => e.stopPropagation()}>
-            <button onClick={handleClose} className="absolute top-4 right-4 text-primary hover:text-gray-600 text-xl leading-none">✕</button>
-            <h3 className="text-lg font-semibold text-primary mb-4">Rate a Restaurant</h3>
+            <button onClick={handleClose} className="absolute top-4 right-4 text-primary/50 hover:text-[#E63946] text-xl leading-none transition-colors">✕</button>
+            <h3 className="text-lg font-bold text-primary mb-4">Rate a Restaurant</h3>
             <select
               value={selectedId ?? ''}
               onChange={(e) => setSelectedId(Number(e.target.value))}
-              className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm mb-4 focus:outline-none focus:ring-2 focus:ring-primary"
+              className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm mb-4 focus:outline-none focus:ring-2 focus:ring-[#E63946]/40 focus:border-[#E63946]"
             >
               <option value="" disabled>Select a restaurant...</option>
               {restaurants.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
             </select>
             {selectedRestaurant && (
               <>
-                <p className="text-sm text-primary mb-3">📍 {selectedRestaurant.city}</p>
+                <p className="text-sm text-primary/60 mb-3">📍 {selectedRestaurant.city}</p>
                 {submitted ? (
                   <div className="text-center py-4">
                     <div className="text-4xl mb-2">🎉</div>
-                    <p className="text-primary font-medium">You rated {selectedRestaurant.name}</p>
+                    <p className="text-primary font-semibold">You rated {selectedRestaurant.name}</p>
                     <div className="flex justify-center gap-1 mt-2 text-2xl">
-                      {[1, 2, 3, 4, 5].map((s) => <span key={s} style={{ color: s <= rating ? '#f59e0b' : '#d1d5db' }}>★</span>)}
+                      {[1, 2, 3, 4, 5].map((s) => <span key={s} style={{ color: s <= rating ? '#FFB703' : '#e5e7eb' }}>★</span>)}
                     </div>
-                    <button onClick={() => { setSubmitted(false); setRating(0); }} className="mt-3 text-xs text-primary underline">Rate again</button>
+                    <button onClick={() => { setSubmitted(false); setRating(0); }} className="mt-3 text-xs text-[#E63946] underline">Rate again</button>
                   </div>
                 ) : (
                   <>
@@ -219,12 +248,12 @@ function FloatingRateWidget({ restaurants }: { restaurants: Restaurant[] }) {
                           onClick={() => setRating(star)}
                           className="text-3xl leading-none focus:outline-none transition-transform hover:scale-110"
                         >
-                          <span style={{ color: star <= (hover || rating) ? '#f59e0b' : '#d1d5db' }}>★</span>
+                          <span style={{ color: star <= (hover || rating) ? '#FFB703' : '#e5e7eb' }}>★</span>
                         </button>
                       ))}
                     </div>
                     <button onClick={handleSubmit} disabled={!rating || submitting}
-                      className="w-full bg-primary text-white py-2.5 rounded-xl text-sm font-medium disabled:opacity-40 hover:bg-[#3d2209] transition-colors">
+                      className="w-full bg-[#E63946] text-white py-2.5 rounded-xl text-sm font-semibold disabled:opacity-40 hover:bg-[#c62d39] transition-colors">
                       {submitting ? 'Saving...' : 'Submit Rating'}
                     </button>
                   </>
@@ -253,25 +282,27 @@ export default function RestaurantsPage() {
   const fetchedRef = useRef(false);
   const searchParams = useSearchParams();
   const totalPages = Math.ceil(totalCount / ITEMS_PER_PAGE);
+  const [userLat, setUserLat] = useState<number | null>(null);
+  const [userLng, setUserLng] = useState<number | null>(null);
+  const [radius, setRadius] = useState(10);
 
+  useEffect(() => {
+    const ordering = searchParams.get('ordering');
+    const amenity = searchParams.get('amenities');
+    const city = searchParams.get('city');
 
+    if (city) setSelectedCity(city);
+    if (ordering === '-view_count') setSortBy('most_viewed');
+    if (ordering === '-created_on') setSortBy('default'); // newest
+    if (amenity) {
+      setSearch(amenity);
+    }
+  }, []);
 
-useEffect(() => {
-  const ordering = searchParams.get('ordering');
-  const amenity = searchParams.get('amenities');
-  const city = searchParams.get('city');
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }, []);
 
-  if (city) setSelectedCity(city);
-  if (ordering === '-view_count') setSortBy('most_viewed');
-  if (ordering === '-created_on') setSortBy('default'); // newest
-  if (amenity) {
-    setSearch(amenity);
-  }
-}, []); 
-
-useEffect(() => {
-  window.scrollTo({ top: 0, behavior: 'instant' });
-}, []);
   // Build unique city list from all restaurants
   useEffect(() => {
     if (allRestaurants.length === 0) return;
@@ -279,7 +310,8 @@ useEffect(() => {
     setAvailableCities(cities);
   }, [allRestaurants]);
 
-    const fetchRestaurants = useCallback(async () => {
+  // ✅ FIXED: Better photo fetching with fallback
+  const fetchRestaurants = useCallback(async () => {
     try {
       setLoading(true);
       const params = new URLSearchParams({
@@ -287,26 +319,45 @@ useEffect(() => {
         page: String(currentPage),
         page_size: String(ITEMS_PER_PAGE),
         ...(search && { search }),
+        ...(selectedCity && !userLat && { city: selectedCity }),
+        ...(userLat != null && userLng != null && {
+          lat: String(userLat),
+          lng: String(userLng),
+          radius: String(radius),
+        }),
       });
       const res = await fetch(`${BASE_URL}/api/v1/restaurant/?${params}`, { cache: 'no-store' });
       if (!res.ok) { setRestaurants([]); setTotalCount(0); return; }
       const data = await res.json();
 
-      let results: Restaurant[] = data.results ?? [];
-      if (selectedCity) {
-        results = results.filter((r) =>
-          r.city?.toLowerCase().includes(selectedCity.toLowerCase())
-        );
-      }
+      const results: Restaurant[] = data.results ?? [];
 
+      // ✅ Fetch photos for each restaurant
       const resultsWithPhotos = await Promise.all(
         results.map(async (r) => {
-          const photoUrl = await fetchCoverPhoto(r.id);
-          return { ...r, coverPhotoUrl: photoUrl };
+          // First try to get cover photo
+          let coverPhotoUrl = await fetchCoverPhoto(r.id);
+          
+          // If no cover photo, try to get any photo
+          if (!coverPhotoUrl) {
+            const allPhotos = await fetchAllPhotos(r.id);
+            if (allPhotos.length > 0) {
+              // Prefer cover, then logo, then first photo
+              const cover = allPhotos.find(p => p.purpose === 'cover');
+              const logo = allPhotos.find(p => p.purpose === 'logo');
+              const firstPhoto = allPhotos[0];
+              
+              const selectedPhoto = cover || logo || firstPhoto;
+              coverPhotoUrl = selectedPhoto?.photo_url ?? null;
+            }
+          }
+          
+          return { ...r, coverPhotoUrl };
         })
       );
-      setRestaurants(resultsWithPhotos); 
-      setTotalCount(selectedCity ? resultsWithPhotos.length : (data.count ?? 0));
+      
+      setRestaurants(resultsWithPhotos);
+      setTotalCount(data.count ?? 0);
     } catch (err) {
       console.error(err);
       setRestaurants([]);
@@ -314,58 +365,67 @@ useEffect(() => {
     } finally {
       setLoading(false);
     }
-  }, [currentPage, search, selectedCity]);
-useEffect(() => {
-  if (restaurants.length === 0) return;
-  restaurants.forEach((r) => {
-    fetchAvgRating(r.id).then((data) => {
-      setRatingsMap((prev) => ({ ...prev, [r.id]: data }));
+  }, [currentPage, search, selectedCity, userLat, userLng, radius]);
+
+  useEffect(() => {
+    if (restaurants.length === 0) return;
+    restaurants.forEach((r) => {
+      fetchAvgRating(r.id).then((data) => {
+        setRatingsMap((prev) => ({ ...prev, [r.id]: data }));
+      });
     });
-  });
-}, [restaurants]);
- useEffect(() => {
-  if (fetchedRef.current) return; 
-  fetchedRef.current = true;
-  
-  const fetchAll = async () => {
-    try {
-      const res = await fetch(`${BASE_URL}/api/v1/restaurant/?status=true&page_size=200`, 
-        // next: { revalidate: 60 },
-        // });
-        { cache: 'no-store' });
-      if (!res.ok) return;
-      const data = await res.json();
-      setAllRestaurants(data.results ?? []);
-    } catch { }
-  };
-  fetchAll();
-}, []); 
+  }, [restaurants]);
+
+  useEffect(() => {
+    if (fetchedRef.current) return;
+    fetchedRef.current = true;
+
+    const fetchAll = async () => {
+      try {
+        const res = await fetch(`${BASE_URL}/api/v1/restaurant/?status=true&page_size=200`, { cache: 'no-store' });
+        if (!res.ok) return;
+        const data = await res.json();
+        setAllRestaurants(data.results ?? []);
+      } catch { }
+    };
+    fetchAll();
+  }, []);
 
   useEffect(() => { fetchRestaurants(); }, [fetchRestaurants]);
-useEffect(() => {
-  const timer = setTimeout(() => {
-    setCurrentPage(1);
-  }, 400); // 400ms wait
-  return () => clearTimeout(timer);
-}, [search]);
-const sortedRestaurants = [...restaurants].sort((a, b) => {
-  if (sortBy === 'most_viewed') return b.view_count - a.view_count;
-  if (sortBy === 'most_rated') {
-    const aRating = ratingsMap[a.id]?.avg ?? 0;
-    const bRating = ratingsMap[b.id]?.avg ?? 0;
-    return bRating - aRating;
-  }
-  return 0;
-});
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setCurrentPage(1);
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [search]);
+
+  const sortedRestaurants = [...restaurants].sort((a, b) => {
+    if (sortBy === 'most_viewed') return b.view_count - a.view_count;
+    if (sortBy === 'most_rated') {
+      const aRating = ratingsMap[a.id]?.avg ?? 0;
+      const bRating = ratingsMap[b.id]?.avg ?? 0;
+      return bRating - aRating;
+    }
+    return 0;
+  });
+
   return (
-    <div className="min-h-screen  py-10 ">
-      <div className="max-w-7xl mx-auto px-6 py-12">
-        <h1 className="text-3xl sm:text-5xl font-bold text-primary text-center mb-4">
-          All venues in Nepal
-        </h1>
-        <p className="text-center text-secondary font-medium mb-8">
-          Discover the best venues in Nepal
-        </p>
+    <div className="min-h-screen bg-[#fafafa] py-8 sm:py-10">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 sm:py-12">
+
+        {/* Header */}
+        <div className="text-center mb-8">
+          <span className="inline-block bg-[#FFB703]/15 text-primary text-xs font-bold tracking-widest uppercase px-4 py-1.5 rounded-full mb-4">
+            🍽️ Explore Nepal
+          </span>
+          <h1 className="text-2xl sm:text-4xl md:text-5xl font-bold text-primary mb-2 leading-tight">
+            All Venues in <span className="text-[#E63946]">Nepal</span>
+          </h1>
+          <p className="text-primary/60 text-sm sm:text-base font-medium">
+            Discover the best venues in Nepal
+          </p>
+        </div>
 
         <SearchAndFilterBar
           search={search}
@@ -376,46 +436,54 @@ const sortedRestaurants = [...restaurants].sort((a, b) => {
           availableCities={availableCities}
           locationBanner={locationBanner}
           onLocationBannerChange={setLocationBanner}
+          onLocationChange={(lat, lng, r) => {
+            setUserLat(lat);
+            setUserLng(lng);
+            setRadius(r);
+            setCurrentPage(1);
+          }}
         />
-{/* Sort bar */}
-<div className="flex items-center justify-between flex-wrap gap-4 mt-6 bg-gray-100 rounded-2xl px-5 py-4">
-  <div>
-    <p className="text-sm text-gray-600">
-      Showing <span className="font-semibold text-primary">{totalCount}</span> venues in Nepal
-    </p>
-    <p className="text-xs text-primary mt-0.5">
-      {sortBy === 'default' && 'Default order'}
-      {sortBy === 'most_viewed' && 'Sorted by most viewed'}
-      {sortBy === 'most_rated' && 'Sorted by top rated'}
-    </p>
-  </div>
 
-  <div className="flex gap-1.5 bg-white border border-gray-200 rounded-xl p-1">
-    {[
-      { key: 'default',     label: 'Default',      icon: '↕' },
-      { key: 'most_viewed', label: 'Most viewed',  icon: '👁' },
-      { key: 'most_rated',  label: 'Top rated',    icon: '★' },
-    ].map((opt) => (
-      <button
-        key={opt.key}
-        onClick={() => setSortBy(opt.key as typeof sortBy)}
-        className={`flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-medium transition-all ${
-          sortBy === opt.key
-            ? 'bg-primary text-white'
-            : 'text-primary hover:text-primary hover:bg-accent-50'
-        }`}
-      >
-        <span>{opt.icon}</span>
-        {opt.label}
-      </button>
-    ))}
-  </div>
-</div>
+        {/* Sort bar */}
+        <div className="flex items-center justify-between flex-wrap gap-3 sm:gap-4 mt-6 bg-white border-2 border-primary/5 rounded-2xl px-4 sm:px-5 py-4">
+          <div>
+            <p className="text-sm text-gray-700">
+              Showing <span className="font-bold text-primary">{totalCount}</span> venues in Nepal
+            </p>
+            <p className="text-xs text-primary/50 mt-0.5">
+              {sortBy === 'default' && 'Default order'}
+              {sortBy === 'most_viewed' && 'Sorted by most viewed'}
+              {sortBy === 'most_rated' && 'Sorted by top rated'}
+            </p>
+          </div>
+
+          <div className="flex gap-1 sm:gap-1.5 bg-primary/5 border border-primary/10 rounded-xl p-1 overflow-x-auto max-w-full">
+            {[
+              { key: 'default', label: 'Default', icon: '↕' },
+              { key: 'most_viewed', label: 'Most viewed', icon: '👁' },
+              { key: 'most_rated', label: 'Top rated', icon: '★' },
+            ].map((opt) => (
+              <button
+                key={opt.key}
+                onClick={() => setSortBy(opt.key as typeof sortBy)}
+                className={`flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all whitespace-nowrap ${
+                  sortBy === opt.key
+                    ? 'bg-primary text-white'
+                    : 'text-primary/60 hover:bg-white hover:text-primary'
+                }`}
+              >
+                <span>{opt.icon}</span>
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
         {/* Grid */}
         {loading ? (
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 md:gap-6">
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 md:gap-6 mt-6">
             {[...Array(10)].map((_, i) => (
-              <div key={i} className="bg-primary/30 rounded-3xl overflow-hidden animate-pulse">
+              <div key={i} className="bg-white rounded-3xl overflow-hidden animate-pulse border border-gray-100">
                 <div className="h-40 bg-gray-200" />
                 <div className="p-3 space-y-2">
                   <div className="h-4 bg-gray-200 rounded w-3/4" />
@@ -427,54 +495,58 @@ const sortedRestaurants = [...restaurants].sort((a, b) => {
           </div>
         ) : restaurants.length === 0 ? (
           <div className="text-center py-20">
-            <p className="text-primary text-5xl mb-4">🍽️</p>
-            <p className="text-primary">
+            <p className="text-6xl mb-4">🍽️</p>
+            <p className="text-primary/60 font-medium">
               {selectedCity
                 ? `No restaurants found in ${selectedCity}.`
                 : 'No restaurants found.'}
             </p>
             {selectedCity && (
-              <button onClick={() => setSelectedCity('')} className="mt-3 text-sm text-primary underline">
+              <button onClick={() => setSelectedCity('')} className="mt-3 text-sm text-[#E63946] font-semibold underline">
                 Clear filter
               </button>
             )}
           </div>
         ) : (
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 md:gap-6">
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 md:gap-6 mt-6">
             {sortedRestaurants.map((restaurant) => {
-const photo = resolvePhoto(restaurant.coverPhotoUrl);
+              const photo = resolvePhoto(restaurant.coverPhotoUrl);
               return (
                 <Link
                   key={restaurant.id}
                   href={`/restaurants/${toSlug(restaurant.name)}`}
                   className="group bg-white rounded-3xl overflow-hidden hover:shadow-xl transition-all duration-300 hover:-translate-y-1 border border-gray-100"
                 >
-                  <div className="relative h-40 bg-primary/60">
-                   
-                 
-{photo ? (
-
-  <Image
-  src={photo}
-  alt={restaurant.name}
-  fill
-  sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 20vw"
-  className="object-cover"
-/>
-) : (
-  <div className="w-full h-full flex items-center justify-center text-5xl text-gray-200">🍽️</div>
-)}
+                  <div className="relative h-40 bg-primary/5">
+                    {photo ? (
+                      <Image
+                        src={photo}
+                        alt={restaurant.name}
+                        fill
+                        sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 20vw"
+                        className="object-cover group-hover:scale-105 transition-transform duration-500"
+                      />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center text-5xl text-primary/15">🍽️</div>
+                    )}
                     {restaurant.view_count > 0 && (
-                      <span className="absolute top-2 right-2 bg-primary/50 text-white text-base font-medium px-2 py-0.5 rounded-full flex items-center gap-1">
+                      <span className="absolute top-2 right-2 bg-primary/70 backdrop-blur-sm text-white text-[11px] font-semibold px-2 py-0.5 rounded-full flex items-center gap-1">
                         👀 {restaurant.view_count >= 1000
                           ? `${(restaurant.view_count / 1000).toFixed(1)}k`
                           : restaurant.view_count}
                       </span>
                     )}
+                    {restaurant.distance_km != null && (
+                      <span className="absolute top-2 left-2 bg-[#E63946] text-white text-[11px] font-semibold px-2 py-0.5 rounded-full flex items-center gap-1">
+                        📍 {restaurant.distance_km.toFixed(1)} km
+                      </span>
+                    )}
                   </div>
                   <div className="p-3">
-                    <h3 className="text-sm font-bold text-primary line-clamp-1">{restaurant.name}</h3>
-                    <p className="text-primary text-xs mt-1">📍 {restaurant.city}</p>
+                    <h3 className="text-sm font-bold text-primary line-clamp-1 group-hover:text-[#E63946] transition-colors">
+                      {restaurant.name}
+                    </h3>
+                    <p className="text-primary/60 text-xs mt-1">📍 {restaurant.city}</p>
                     <InlineStarRating restaurantId={restaurant.id} />
                   </div>
                 </Link>
@@ -486,20 +558,39 @@ const photo = resolvePhoto(restaurant.coverPhotoUrl);
         {/* Pagination */}
         {totalPages > 1 && (
           <div className="flex justify-center mt-12 gap-2 flex-wrap">
-            <button onClick={() => setCurrentPage((p) => p - 1)} disabled={currentPage === 1} className="px-4 py-2 rounded-lg border disabled:opacity-50">Prev</button>
+            <button
+              onClick={() => setCurrentPage((p) => p - 1)}
+              disabled={currentPage === 1}
+              className="px-4 py-2 rounded-lg border-2 border-primary/10 text-sm font-medium text-primary disabled:opacity-40 hover:border-primary/30 transition-colors"
+            >
+              Prev
+            </button>
             {Array.from({ length: totalPages }, (_, i) => (
-              <button key={i} onClick={() => setCurrentPage(i + 1)}
-                className={`px-4 py-2 rounded-lg border ${currentPage === i + 1 ? 'bg-primary text-white' : 'bg-white'}`}>
+              <button
+                key={i}
+                onClick={() => setCurrentPage(i + 1)}
+                className={`px-4 py-2 rounded-lg border-2 text-sm font-medium transition-colors ${
+                  currentPage === i + 1
+                    ? 'bg-primary text-white border-primary'
+                    : 'bg-white border-primary/10 text-primary hover:border-primary/30'
+                }`}
+              >
                 {i + 1}
               </button>
             ))}
-            <button onClick={() => setCurrentPage((p) => p + 1)} disabled={currentPage === totalPages} className="px-4 py-2 rounded-lg border disabled:opacity-50">Next</button>
+            <button
+              onClick={() => setCurrentPage((p) => p + 1)}
+              disabled={currentPage === totalPages}
+              className="px-4 py-2 rounded-lg border-2 border-primary/10 text-sm font-medium text-primary disabled:opacity-40 hover:border-primary/30 transition-colors"
+            >
+              Next
+            </button>
           </div>
         )}
       </div>
 
       <FloatingRateWidget restaurants={allRestaurants} />
 
-   </div>
+    </div>
   );
 }

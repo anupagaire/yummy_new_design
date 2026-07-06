@@ -81,7 +81,7 @@ export default function EditUserModal({
     city: '',
     zip: '',
     availability: '',
-    amenities: '',
+    amenities: '',  latitude: '', longitude: '',   
   });
 
   // Load roles
@@ -130,6 +130,8 @@ export default function EditUserModal({
             zip:          r.zip          || '',
             availability: r.availability || '',
             amenities:    r.amenities    || '',
+            latitude:     r.latitude     || '',   
+            longitude:    r.longitude    || '',
           });
         })
         .catch(() => setError('Failed to load restaurant details'))
@@ -216,6 +218,8 @@ if (selectedRoleId) {
         };
         if (restaurantForm.zip?.trim())       restaurantPayload.zip       = restaurantForm.zip;
         if (restaurantForm.amenities?.trim()) restaurantPayload.amenities = restaurantForm.amenities;
+        if (restaurantForm.latitude?.trim())  restaurantPayload.latitude  = restaurantForm.latitude;
+if (restaurantForm.longitude?.trim()) restaurantPayload.longitude = restaurantForm.longitude;
         if (restaurantForm.availability && /^\d{4}-\d{2}-\d{2}$/.test(restaurantForm.availability)) {
           restaurantPayload.availability = restaurantForm.availability;
         }
@@ -326,6 +330,22 @@ if (selectedRoleId) {
                 value={restaurantForm.address}
                 onChange={e => setRestaurantForm({ ...restaurantForm, address: e.target.value })} />
             </div>
+
+
+<div className="grid grid-cols-2 gap-3">
+  <div className="space-y-1">
+    <Label>Latitude</Label>
+    <Input type="number" step="any" disabled={fetchingDetails}
+      value={restaurantForm.latitude}
+      onChange={e => setRestaurantForm({ ...restaurantForm, latitude: e.target.value })} />
+  </div>
+  <div className="space-y-1">
+    <Label>Longitude</Label>
+    <Input type="number" step="any" disabled={fetchingDetails}
+      value={restaurantForm.longitude}
+      onChange={e => setRestaurantForm({ ...restaurantForm, longitude: e.target.value })} />
+  </div>
+</div>
 
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">

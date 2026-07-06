@@ -25,6 +25,8 @@ export interface RestaurantAdmin {
   // Extra fields if you want to show more in future
   address?: string;
   city?: string;
+  latitude?: string;    
+  longitude?: string;
 }
 
 interface Restaurant {
@@ -91,13 +93,15 @@ useEffect(() => {
           restaurantStatus: restaurant?.status ?? true,
           address: restaurant?.address ?? '',
           city: restaurant?.city ?? '',
+          latitude: restaurant?.latitude ?? '',      // ← add
+longitude: restaurant?.longitude ?? '', 
         };
       });
 
-    // Admin user भएका restaurant IDs
+    
     const assignedRestaurantIds = new Set(adminUsers.map((u) => u.restaurantId));
 
-    // Admin नभएका restaurants — no-admin row बनाउने
+   
     const unassignedRestaurants: RestaurantAdmin[] = rawRestaurants
       .filter((r: any) => !assignedRestaurantIds.has(r.id))
       .map((r: any) => ({
@@ -231,16 +235,25 @@ const paginatedUsers = filteredUsers.slice(
                     </TableCell>
 
                     {/* Restaurant Details Column - More Informative */}
-                    <TableCell>
-                      <div className="font-medium text-primary">{user.restaurantName}</div>
-                      {user.address && (
-                        <div className="text-sm text-gray-600 mt-1">{user.address}</div>
-                      )}
-                      {user.city && (
-                        <div className="text-xs text-primary">{user.city}</div>
-                      )}
-                    </TableCell>
-
+                   <TableCell>
+  <div className="font-medium text-primary">{user.restaurantName}</div>
+  {user.address && (
+    <div className="text-sm text-gray-600 mt-1">{user.address}</div>
+  )}
+  {user.city && (
+    <div className="text-xs text-primary">{user.city}</div>
+  )}
+  {user.latitude && user.longitude && (
+    <a
+      href={`https://www.google.com/maps?q=${user.latitude},${user.longitude}`}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="text-xs text-blue-500 underline mt-0.5 inline-block"
+    >
+      📍 {user.latitude}, {user.longitude}
+    </a>
+  )}
+</TableCell>
                     {/* <TableCell>
                       <span className="bg-primary/10 text-primary px-3 py-1 rounded-full text-xs font-medium">
                         {user.role}

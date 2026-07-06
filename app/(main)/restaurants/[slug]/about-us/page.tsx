@@ -17,6 +17,19 @@ interface Photo {
   purpose: string;
 }
 
+interface AboutSeo {
+  title?: string;
+  meta_title?: string;
+  meta_description?: string;
+  description?: string;
+  canonical_url?: string;
+  robots?: string;
+  keywords?: string[];
+  open_graph?: Record<string, string>;
+  twitter?: Record<string, string>;
+  json_ld?: any;
+}
+
 interface AboutData {
   id: number;
   restaurant: number;
@@ -28,6 +41,7 @@ interface AboutData {
   meta_description: string;
   is_published: boolean;
   photos: Photo[];
+  seo?: AboutSeo;   // ← added
 }
 
 function resolvePhotoUrl(url?: string | null): string | null {
@@ -82,6 +96,7 @@ async function getAboutPage(restaurantId: number): Promise<AboutData | null> {
       meta_description: data.meta_description,
       is_published: data.is_published,
       photos: photos,
+      seo: data.seo,   // ← added
     };
   } catch (error) {
     console.error('About page fetch error:', error);
@@ -97,9 +112,31 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const about = await getAboutPage(restaurantId);
   if (!about || !about.is_published) return { title: 'About - Not Available' };
 
+  const seo = about.seo;
+  const pageUrl = seo?.canonical_url ?? '';
+
   return {
-    title: about.meta_title || `${about.title} - About`,
-    description: about.meta_description || about.subtitle,
+    title: seo?.meta_title ?? seo?.title ?? about.meta_title ?? `${about.title} - About`,
+    description: seo?.meta_description ?? seo?.description ?? about.meta_description ?? about.subtitle,
+    keywords: seo?.keywords ?? [],
+    openGraph: {
+      title: seo?.open_graph?.['og:title'],
+      description: seo?.open_graph?.['og:description'],
+      type: 'website',
+      url: seo?.open_graph?.['og:url'] ?? pageUrl,
+      siteName: seo?.open_graph?.['og:site_name'],
+      ...(seo?.open_graph?.['og:image'] && {
+        images: [{ url: seo.open_graph['og:image'], width: 1200, height: 630, alt: about.title }],
+      }),
+    },
+    twitter: {
+      card: (seo?.twitter?.['twitter:card'] as any) ?? 'summary_large_image',
+      title: seo?.twitter?.['twitter:title'],
+      description: seo?.twitter?.['twitter:description'],
+      ...(seo?.twitter?.['twitter:image'] && { images: [seo.twitter['twitter:image']] }),
+    },
+    alternates: pageUrl ? { canonical: pageUrl } : undefined,
+    robots: seo?.robots ?? 'index,follow',
   };
 }
 
@@ -150,6 +187,12 @@ export default async function RestaurantAboutPage({ params }: PageProps) {
 
   return (
     <div className="min-h-screen bg-[#faf8f5] overflow-x-hidden">
+      {about.seo?.json_ld && (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(about.seo.json_ld) }}
+        />
+      )}
 
       {/* FRAMED HERO — boutique card style */}
       <section className="relative pt-6 pb-20 sm:pt-10 sm:pb-28 md:pt-14 md:pb-36 overflow-hidden">

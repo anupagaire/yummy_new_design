@@ -4,6 +4,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { Bell } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
+const BASE_URL = process.env.NEXT_PUBLIC_API_URL;
 
 interface Notification {
   id: number;
@@ -83,10 +84,15 @@ export default function NotificationBell() {
     const token = localStorage.getItem('access_token');
     if (!token) return;
 
-    const es = new EventSource(
-      `/api/v1/notifications/stream/?token=${token}`
-    );
+   const es = new EventSource(
+  `${BASE_URL}/api/v1/notifications/stream/?token=${token}`
+);
     eventSourceRef.current = es;
+
+
+
+
+
 
     es.addEventListener('notification', (event: MessageEvent) => {
       const notif: Notification = JSON.parse(event.data);

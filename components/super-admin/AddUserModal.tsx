@@ -51,6 +51,7 @@ export default function AddUserModal({ isOpen, onClose, onSuccess }: AddUserModa
   // Forms
   const [restaurantForm, setRestaurantForm] = useState({
     name: '', address: '', city: '', availability: '', amenities: '',
+     latitude: '', longitude: '', 
   });
 
   const [userForm, setUserForm] = useState({
@@ -78,7 +79,7 @@ const list: Role[] = (d.data ?? d.results ?? []).map((r: any) => ({ id: r.id, na
     setRestaurantId(null);
     setCreatedUserId(null);
     setSelectedRoleId(null);
-    setRestaurantForm({ name: '', address: '', city: '', availability: '', amenities: '' });
+    setRestaurantForm({ name: '', address: '', city: '', availability: '', amenities: '' , latitude: '', longitude: ''});
     setUserForm({ first_name: '', last_name: '', email: '', password1: '', contact_no: '' });
     onClose();
   };
@@ -97,6 +98,8 @@ const list: Role[] = (d.data ?? d.results ?? []).map((r: any) => ({ id: r.id, na
           city:         restaurantForm.city,
           availability: restaurantForm.availability || null,
           amenities:    restaurantForm.amenities    || null,
+          latitude:     restaurantForm.latitude     || null,  
+          longitude:    restaurantForm.longitude    || null,   
           status:       true,
         }),
       });
@@ -247,6 +250,23 @@ if (!res.ok || data.success === false) { setError(formatError(data.errors ?? dat
               <Input required value={restaurantForm.address}
                 onChange={e => setRestaurantForm({ ...restaurantForm, address: e.target.value })} />
             </div>
+
+
+
+<div className="grid grid-cols-2 gap-3">
+  <div className="space-y-1">
+    <Label>Latitude</Label>
+    <Input type="number" step="any" placeholder="27.7172"
+      value={restaurantForm.latitude}
+      onChange={e => setRestaurantForm({ ...restaurantForm, latitude: e.target.value })} />
+  </div>
+  <div className="space-y-1">
+    <Label>Longitude</Label>
+    <Input type="number" step="any" placeholder="85.3240"
+      value={restaurantForm.longitude}
+      onChange={e => setRestaurantForm({ ...restaurantForm, longitude: e.target.value })} />
+  </div>
+</div>
 
             <div className="space-y-1">
               <Label>Amenities</Label>

@@ -3,11 +3,13 @@
 import { useState, useCallback, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { MapPin, X } from 'lucide-react';
+import { MapPin, X, LocateFixed } from 'lucide-react';
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL;
 const HOME_LIMIT = 6;
 const PAGE_SIZE = 12;
+const RADIUS_OPTIONS = [2, 5, 10, 25, 50];
+
 interface MenuSearchResult {
   id: number;
   restaurant: number;
@@ -18,6 +20,7 @@ interface MenuSearchResult {
   rating_average: string;
   rating_count: number;
   photos: { id: number; photo_url: string; alt: string }[];
+  distance_km?: number;
 }
 
 interface RestaurantInfo {
@@ -86,13 +89,13 @@ function StarRow({ rating, count }: { rating: number; count: number }) {
     <div className="flex items-center gap-1">
       <div className="flex gap-0.5">
         {[1, 2, 3, 4, 5].map((s) => (
-          <span key={s} className="text-sm" style={{ color: s <= Math.round(rating) ? '#f59e0b' : 'secondary' }}>
+          <span key={s} className="text-sm" style={{ color: s <= Math.round(rating) ? '#FFB703' : '#e5e7eb' }}>
             ★
           </span>
         ))}
       </div>
       {count > 0 && (
-        <span className="text-[10px] text-secondary">
+        <span className="text-[10px] text-primary/50">
           {rating.toFixed(1)} ({count})
         </span>
       )}
@@ -114,8 +117,8 @@ function SortButton({
       onClick={onClick}
       className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-all ${
         active
-          ? 'bg-secondary text-white border-secondary'
-          : 'bg-white border-gray-200 text-gray-600 hover:border-secondary hover:text-secondary'
+          ? 'bg-primary text-white border-primary'
+          : 'bg-white border-gray-200 text-gray-600 hover:border-primary hover:text-primary'
       }`}
     >
       {children}
@@ -134,22 +137,22 @@ function MenuCard({
   onUpdateQty: (delta: number) => void;
 }) {
   return (
-    <div className="flex items-center gap-4 bg-white rounded-2xl border border-gray-100 p-4 hover:shadow-md hover:border-secondary/20 transition-all group">
+    <div className="flex items-center gap-4 bg-white rounded-2xl border border-gray-100 p-4 hover:shadow-md hover:border-[#FFB703]/40 transition-all group">
       <div
         className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${
           rank === 0
-            ? 'bg-accent text-white'
+            ? 'bg-[#FFB703] text-primary'
             : rank === 1
             ? 'bg-gray-300 text-gray-700'
             : rank === 2
-            ? 'bg-accent text-white'
-            : 'bg-gray-100 text-secondary'
+            ? 'bg-[#FFB703]/70 text-primary'
+            : 'bg-gray-100 text-primary/60'
         }`}
       >
         {rank === 0 ? '🥇' : rank === 1 ? '🥈' : rank === 2 ? '🥉' : `#${rank + 1}`}
       </div>
 
-      <Link href={`/restaurants/${r.restaurantSlug}`} className="w-16 h-16 rounded-xl overflow-hidden bg-gray-100 flex-shrink-0 relative">
+      <Link href={`/restaurants/${r.restaurantSlug}`} className="relative w-16 h-16 rounded-xl overflow-hidden bg-gray-100 flex-shrink-0">
         {r.restaurantPhoto ? (
           <Image src={r.restaurantPhoto} alt={r.restaurantName} fill className="object-cover" sizes="64px" />
         ) : (
@@ -158,22 +161,25 @@ function MenuCard({
       </Link>
 
       <Link href={`/restaurants/${r.restaurantSlug}`} className="flex-1 min-w-0">
-        <p className="font-semibold text-secondary text-sm group-hover:underline truncate">{r.restaurantName}</p>
-        <p className="text-xs text-secondary mb-1">
-          📍 {r.restaurantCity} · <span className="text-secondary font-medium">{r.name}</span>
+        <p className="font-semibold text-primary text-sm group-hover:underline truncate">{r.restaurantName}</p>
+        <p className="text-xs text-primary/60 mb-1">
+          📍 {r.restaurantCity} · <span className="text-primary/80 font-medium">{r.name}</span>
+          {r.distance_km != null && (
+            <span className="ml-1.5 text-secondary font-semibold">· {r.distance_km.toFixed(1)} km</span>
+          )}
         </p>
-        {r.description && <p className="text-xs text-secondary truncate">{r.description}</p>}
+        {r.description && <p className="text-xs text-primary/50 truncate">{r.description}</p>}
         <div className="mt-1">
           {r.rating_count > 0 ? (
             <StarRow rating={r.ratingNum} count={r.rating_count} />
           ) : (
-            <span className="text-[10px] text-secondary">No ratings yet</span>
+            <span className="text-[10px] text-primary/40">No ratings yet</span>
           )}
         </div>
       </Link>
 
       <div className="text-right shrink-0 flex flex-col items-end gap-2">
-        <p className="text-sm font-bold text-gray-800">Rs. {r.priceNum.toLocaleString()}</p>
+        <p className="text-sm font-bold text-primary">Rs. {r.priceNum.toLocaleString()}</p>
       </div>
     </div>
   );
@@ -188,7 +194,7 @@ interface MenuComparisonProps {
   getQty?: (itemId: number) => number;
   onAdd?: (item: CartableItem) => void;
   onUpdateQty?: (itemId: number, delta: number) => void;
-  
+
   // --- City Filtering Props ---
   selectedCity?: string;
   onCityChange?: (city: string) => void;
@@ -208,7 +214,6 @@ export default function MenuComparison({
   const [internalSelectedCity, setInternalSelectedCity] = useState('');
   const [internalAvailableCities, setInternalAvailableCities] = useState<string[]>([]);
 
-  // Use external props if provided, otherwise fallback to internal state
   const selectedCity = externalSelectedCity !== undefined ? externalSelectedCity : internalSelectedCity;
   const onCityChange = externalOnCityChange || setInternalSelectedCity;
   const availableCities = externalAvailableCities.length > 0 ? externalAvailableCities : internalAvailableCities;
@@ -220,6 +225,13 @@ export default function MenuComparison({
   const [error, setError] = useState('');
   const [sortBy, setSortBy] = useState<SortKey>('rating');
   const [page, setPage] = useState(1);
+
+  // ── Proximity ("Near Me") state ──
+  const [userLat, setUserLat] = useState<number | null>(null);
+  const [userLng, setUserLng] = useState<number | null>(null);
+  const [radius, setRadius] = useState(10);
+  const [nearMeActive, setNearMeActive] = useState(false);
+  const [nearMeLoading, setNearMeLoading] = useState(false);
 
   // Fetch available cities if not provided externally
   useEffect(() => {
@@ -240,24 +252,29 @@ export default function MenuComparison({
     }
   }, [externalAvailableCities.length, internalAvailableCities.length]);
 
-  // Filter raw results by selected city dynamically (no re-fetch needed)
+  // City filter is client-side only (backend doesn't filter menu search by city directly,
+  // it filters by proximity instead) — kept as-is for non-proximity mode.
   const allResults = useMemo(() => {
+    if (nearMeActive) return rawResults; // proximity mode: trust backend's distance ordering fully
     if (!selectedCity) return rawResults;
     return rawResults.filter((r) => r.restaurantCity.toLowerCase() === selectedCity.toLowerCase());
-  }, [rawResults, selectedCity]);
+  }, [rawResults, selectedCity, nearMeActive]);
 
-  const sorted = [...allResults].sort((a, b) => {
-    if (sortBy === 'price_low') return a.priceNum - b.priceNum;
-    if (sortBy === 'price_high') return b.priceNum - a.priceNum;
-    return b.ratingNum - a.ratingNum;
-  });
+  const sorted = useMemo(() => {
+    if (nearMeActive) return allResults; // keep backend's distance/relevance order
+    return [...allResults].sort((a, b) => {
+      if (sortBy === 'price_low') return a.priceNum - b.priceNum;
+      if (sortBy === 'price_high') return b.priceNum - a.priceNum;
+      return b.ratingNum - a.ratingNum;
+    });
+  }, [allResults, sortBy, nearMeActive]);
 
   const totalPages = Math.ceil(sorted.length / PAGE_SIZE);
   const paginated = isHomePage
     ? sorted.slice(0, HOME_LIMIT)
     : sorted.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
-  const fetchResults = useCallback(async (term: string) => {
+  const fetchResults = useCallback(async (term: string, lat?: number | null, lng?: number | null, rad?: number) => {
     setLoading(true);
     setError('');
     setRawResults([]);
@@ -265,15 +282,19 @@ export default function MenuComparison({
     setPage(1);
 
     try {
-      const res = await fetch(
-        `${BASE_URL}/api/v1/menu/search/?search=${encodeURIComponent(term)}&page_size=200`,
-        { cache: 'no-store' }
-      );
+      const params = new URLSearchParams({ q: term, page_size: '200' });
+      if (lat != null && lng != null) {
+        params.set('lat', String(lat));
+        params.set('lng', String(lng));
+        params.set('radius', String(rad ?? radius));
+      }
+
+      const res = await fetch(`${BASE_URL}/api/v1/menu/search/?${params}`, { cache: 'no-store' });
       if (!res.ok) throw new Error('Search failed');
       const data = await res.json();
 
       const menus: MenuSearchResult[] = (data.results ?? []).filter(
-        (m: MenuSearchResult) => m.status && m.name.toLowerCase().includes(term.toLowerCase())
+        (m: MenuSearchResult) => m.status
       );
 
       if (menus.length === 0) { setLoading(false); return; }
@@ -306,21 +327,69 @@ export default function MenuComparison({
     } finally {
       setLoading(false);
     }
-  }, []);
-useEffect(() => {
-  if (initialQuery.trim()) {
-    fetchResults(initialQuery.trim());
-  }
-}, [initialQuery, fetchResults]);
+  }, [radius]);
+
+  useEffect(() => {
+    if (initialQuery.trim()) {
+      fetchResults(initialQuery.trim());
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialQuery]);
+
   const handleSearch = (term?: string) => {
     const t = (term ?? query).trim();
     if (!t) return;
-    fetchResults(t);
+    fetchResults(t, nearMeActive ? userLat : null, nearMeActive ? userLng : null, radius);
   };
 
   const handleQuick = (term: string) => {
     setQuery(term);
-    fetchResults(term);
+    fetchResults(term, nearMeActive ? userLat : null, nearMeActive ? userLng : null, radius);
+  };
+
+  const handleNearMe = () => {
+    if (!navigator.geolocation) {
+      alert('Geolocation is not supported by your browser.');
+      return;
+    }
+    setNearMeLoading(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const lat = pos.coords.latitude;
+        const lng = pos.coords.longitude;
+        setUserLat(lat);
+        setUserLng(lng);
+        setNearMeActive(true);
+        setNearMeLoading(false);
+        onCityChange(''); // mutually exclusive with city filter
+        if (searched) fetchResults(searched, lat, lng, radius);
+      },
+      () => {
+        setNearMeLoading(false);
+        alert('Could not get your location. Please try again or use city filter.');
+      }
+    );
+  };
+
+  const handleRadiusChange = (km: number) => {
+    setRadius(km);
+    if (nearMeActive && searched) {
+      fetchResults(searched, userLat, userLng, km);
+    }
+  };
+
+  const clearNearMe = () => {
+    setNearMeActive(false);
+    setUserLat(null);
+    setUserLng(null);
+    if (searched) fetchResults(searched);
+  };
+
+  const handleCitySelect = (city: string) => {
+    setNearMeActive(false);
+    setUserLat(null);
+    setUserLng(null);
+    onCityChange(city);
   };
 
   return (
@@ -329,28 +398,41 @@ useEffect(() => {
 
         {isHomePage && (
           <div className="text-center mb-10">
-            <span className="inline-block bg-secondary/10 text-secondary text-xs font-semibold tracking-widest uppercase px-4 py-1.5 rounded-full mb-4">
+            <span className="inline-block bg-[#FFB703]/15 text-primary text-xs font-semibold tracking-widest uppercase px-4 py-1.5 rounded-full mb-4">
               Menu Finder
             </span>
-            <h2 className="text-3xl md:text-4xl font-serif text-[#1a0a00] mb-3">
+            <h2 className="text-3xl md:text-4xl font-serif text-primary mb-3">
               Find the Best <span className="text-secondary italic">Dish</span> Near You
             </h2>
-            <p className="text-secondary text-sm max-w-md mx-auto">
+            <p className="text-primary/60 text-sm max-w-md mx-auto">
               Search any dish and compare it across restaurants — ranked by rating or price.
             </p>
           </div>
         )}
 
-        {/* City Filter UI */}
-        {availableCities.length > 0 && (
-          <div className="flex justify-center mb-4">
-            {selectedCity ? (
-              <span className="bg-secondary/10 text-secondary text-sm px-4 py-1.5 rounded-full flex items-center gap-2">
-                <MapPin size={13} />
+        {/* Near Me + City Filter UI */}
+        <div className="flex flex-wrap justify-center items-center gap-2 mb-3">
+          <button
+            onClick={nearMeActive ? clearNearMe : handleNearMe}
+            disabled={nearMeLoading}
+            className={`flex items-center gap-1.5 px-4 py-1.5 rounded-full text-sm font-semibold border transition-all disabled:opacity-60 ${
+              nearMeActive
+                ? 'bg-secondary text-white border-secondary'
+                : 'bg-[#FFB703]/15 text-primary border-[#FFB703]/40 hover:bg-[#FFB703]/25'
+            }`}
+          >
+            <LocateFixed size={13} className={nearMeLoading ? 'animate-pulse' : ''} />
+            {nearMeLoading ? 'Detecting...' : nearMeActive ? 'Near Me (on)' : 'Near Me'}
+          </button>
+
+          {availableCities.length > 0 && !nearMeActive && (
+            selectedCity ? (
+              <span className="bg-primary/5 text-primary text-sm px-4 py-1.5 rounded-full flex items-center gap-2 border border-primary/10">
+                <MapPin size={13} className="text-secondary" />
                 Showing menus in <strong>{selectedCity}</strong>
                 <button
                   onClick={() => onCityChange('')}
-                  className="ml-1 hover:text-red-500 transition-colors"
+                  className="ml-1 hover:text-secondary transition-colors"
                 >
                   <X size={13} />
                 </button>
@@ -358,22 +440,42 @@ useEffect(() => {
             ) : (
               <select
                 value=""
-                onChange={(e) => onCityChange(e.target.value)}
-                className="bg-white border border-gray-200 text-sm text-gray-600 rounded-full px-4 py-1.5 focus:outline-none focus:ring-2 focus:ring-secondary cursor-pointer hover:border-secondary transition-colors"
+                onChange={(e) => handleCitySelect(e.target.value)}
+                className="bg-white border border-gray-200 text-sm text-gray-600 rounded-full px-4 py-1.5 focus:outline-none focus:ring-2 focus:ring-secondary/30 cursor-pointer hover:border-primary/30 transition-colors"
               >
                 <option value="" disabled>📍 Filter by City</option>
                 {availableCities.map((city) => (
                   <option key={city} value={city}>{city}</option>
                 ))}
               </select>
-            )}
+            )
+          )}
+        </div>
+
+        {/* Radius selector — only when Near Me is active */}
+        {nearMeActive && (
+          <div className="flex flex-wrap justify-center items-center gap-1.5 mb-4">
+            <span className="text-xs text-primary/50 font-medium mr-1">Radius:</span>
+            {RADIUS_OPTIONS.map((km) => (
+              <button
+                key={km}
+                onClick={() => handleRadiusChange(km)}
+                className={`px-3 py-1 rounded-full text-xs font-semibold border transition-all ${
+                  radius === km
+                    ? 'bg-primary text-white border-primary'
+                    : 'bg-white border-gray-200 text-gray-600 hover:border-primary/40'
+                }`}
+              >
+                {km}km
+              </button>
+            ))}
           </div>
         )}
 
         {/* Search bar */}
         <div className="flex gap-2 mb-4">
           <div className="flex-1 relative">
-            <span className="absolute left-4 top-1/2 -translate-y-1/2 text-secondary text-lg">🔍</span>
+            <span className="absolute left-4 top-1/2 -translate-y-1/2 text-primary/40 text-lg">🔍</span>
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
@@ -385,7 +487,7 @@ useEffect(() => {
           <button
             onClick={() => handleSearch()}
             disabled={loading || !query.trim()}
-            className="bg-secondary text-white px-6 py-3.5 rounded-2xl text-sm font-semibold disabled:opacity-40 hover:bg-[#3d2209] transition-colors shadow-sm whitespace-nowrap"
+            className="bg-secondary text-white px-6 py-3.5 rounded-2xl text-sm font-semibold disabled:opacity-40 hover:bg-[#16283d] transition-colors shadow-sm whitespace-nowrap"
           >
             {loading ? '...' : 'Compare'}
           </button>
@@ -397,17 +499,17 @@ useEffect(() => {
             <button
               key={term}
               onClick={() => handleQuick(term)}
-              className="px-3 py-1.5 rounded-full text-xs font-medium bg-white border border-gray-200 text-gray-600 hover:border-secondary hover:text-secondary transition-colors"
+              className="px-3 py-1.5 rounded-full text-xs font-medium bg-white border border-gray-200 text-gray-600 hover:border-primary/40 hover:text-primary transition-colors"
             >
               {term}
             </button>
           ))}
         </div>
 
-        {/* Sort controls */}
-        {allResults.length > 0 && (
+        {/* Sort controls — hidden while Near Me is active (backend controls order by distance) */}
+        {allResults.length > 0 && !nearMeActive && (
           <div className="flex items-center gap-2 mb-5 flex-wrap">
-            <span className="text-xs text-secondary font-medium">Sort by:</span>
+            <span className="text-xs text-primary/50 font-medium">Sort by:</span>
             <SortButton active={sortBy === 'rating'} onClick={() => { setSortBy('rating'); setPage(1); }}>
               ⭐ Top Rated
             </SortButton>
@@ -426,27 +528,36 @@ useEffect(() => {
             {[1, 2, 3].map((i) => (
               <div key={i} className="h-24 bg-white rounded-2xl animate-pulse border border-gray-100" />
             ))}
-            <p className="text-center text-xs text-secondary mt-2">Searching across all restaurants...</p>
+            <p className="text-center text-xs text-primary/50 mt-2">Searching across all restaurants...</p>
           </div>
         )}
 
         {/* Error */}
-        {error && <p className="text-center text-red-400 text-sm py-8">{error}</p>}
+        {error && <p className="text-center text-secondary text-sm py-8">{error}</p>}
 
         {/* No results */}
         {!loading && searched && allResults.length === 0 && !error && (
           <div className="text-center py-12">
             <p className="text-4xl mb-3">🍽️</p>
-            <p className="text-secondary text-sm">
-              {selectedCity 
+            <p className="text-primary/60 text-sm">
+              {nearMeActive
+                ? `No restaurants within ${radius}km serve `
+                : selectedCity
                 ? `No restaurants in ${selectedCity} serve `
                 : `No restaurants serve `}
               <strong>&quot;{searched}&quot;</strong> right now.
             </p>
-            {selectedCity && (
-              <button 
-                onClick={() => onCityChange('')} 
-                className="mt-3 text-sm text-secondary underline hover:text-[#3d2209]"
+            {nearMeActive ? (
+              <button
+                onClick={clearNearMe}
+                className="mt-3 text-sm text-secondary underline hover:text-[#c62d39]"
+              >
+                Clear Near Me to see all results
+              </button>
+            ) : selectedCity && (
+              <button
+                onClick={() => onCityChange('')}
+                className="mt-3 text-sm text-secondary underline hover:text-[#c62d39]"
               >
                 Clear city filter to see all results
               </button>
@@ -457,20 +568,22 @@ useEffect(() => {
         {/* Results */}
         {!loading && paginated.length > 0 && (
           <div>
-            <p className="text-sm text-secondary mb-4">
+            <p className="text-sm text-primary/60 mb-4">
               {isHomePage ? (
                 <>
                   Showing top{' '}
-                  <span className="font-semibold text-secondary">{Math.min(HOME_LIMIT, sorted.length)}</span> of{' '}
-                  <span className="font-semibold text-secondary">{sorted.length}</span> results for{' '}
+                  <span className="font-semibold text-primary">{Math.min(HOME_LIMIT, sorted.length)}</span> of{' '}
+                  <span className="font-semibold text-primary">{sorted.length}</span> results for{' '}
                   <span className="font-semibold">&quot;{searched}&quot;</span>
-                  {selectedCity && <span> in <strong>{selectedCity}</strong></span>}
+                  {nearMeActive && <span className="text-secondary"> within {radius}km</span>}
+                  {!nearMeActive && selectedCity && <span> in <strong>{selectedCity}</strong></span>}
                 </>
               ) : (
                 <>
-                  <span className="font-semibold text-secondary">{sorted.length}</span> results for{' '}
+                  <span className="font-semibold text-primary">{sorted.length}</span> results for{' '}
                   <span className="font-semibold">&quot;{searched}&quot;</span>
-                  {selectedCity && <span> in <strong>{selectedCity}</strong></span>}
+                  {nearMeActive && <span className="text-secondary"> within {radius}km</span>}
+                  {!nearMeActive && selectedCity && <span> in <strong>{selectedCity}</strong></span>}
                 </>
               )}
             </p>
@@ -501,7 +614,7 @@ useEffect(() => {
             {isHomePage && sorted.length > HOME_LIMIT && (
               <Link
                 href={`/menu-search?q=${encodeURIComponent(searched)}${selectedCity ? `&city=${encodeURIComponent(selectedCity)}` : ''}`}
-                className="flex items-center justify-center gap-2 mt-5 py-3 rounded-2xl border-2 border-secondary text-secondary text-sm font-semibold hover:bg-secondary hover:text-white transition-colors"
+                className="flex items-center justify-center gap-2 mt-5 py-3 rounded-2xl border-2 border-primary text-primary text-sm font-semibold hover:bg-primary hover:text-white transition-colors"
               >
                 See all {sorted.length} results for &quot;{searched}&quot; →
               </Link>
@@ -523,7 +636,7 @@ useEffect(() => {
                     onClick={() => setPage(i + 1)}
                     className={`px-4 py-2 rounded-lg border text-sm transition-colors ${
                       page === i + 1
-                        ? 'bg-secondary text-white border-secondary'
+                        ? 'bg-primary text-white border-primary'
                         : 'border-gray-200 bg-white hover:bg-gray-50'
                     }`}
                   >

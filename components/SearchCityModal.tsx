@@ -12,35 +12,16 @@ interface SearchAndFilterBarProps {
   availableCities: string[];
   locationBanner?: string;
   onLocationBannerChange?: (banner: string) => void;
+  onLocationChange?: (lat: number | null, lng: number | null, radius: number) => void;
 }
 
-// Reverse geocode lat/lng → city name using free OpenStreetMap Nominatim API
-async function getCityFromCoords(lat: number, lng: number): Promise<string | null> {
-  try {
-    const res = await fetch(
-      `https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lng}&format=json`,
-      { headers: { 'Accept-Language': 'en' } }
-    );
-    const data = await res.json();
-    return (
-      data.address?.city ||
-      data.address?.town ||
-      data.address?.village ||
-      data.address?.county ||
-      null
-    );
-  } catch {
-    return null;
-  }
-}
+const RADIUS_OPTIONS = [2, 5, 10, 25, 50];
 
 function CityPickerModal({
   cities,
   selectedCity,
   onSelect,
   onClear,
-  detecting,
-  onDetect,
   open,
   onClose,
   onOpen,
@@ -49,8 +30,6 @@ function CityPickerModal({
   selectedCity: string;
   onSelect: (city: string) => void;
   onClear: () => void;
-  detecting: boolean;
-  onDetect: () => void;
   open: boolean;
   onClose: () => void;
   onOpen: () => void;
@@ -63,63 +42,54 @@ function CityPickerModal({
 
   return (
     <>
-      <div className="flex items-center justify-center gap-3">
-        <button
-          onClick={onDetect}
-          disabled={detecting}
-          className="flex items-center gap-2 px-4 py-2 rounded-full border border-primary text-primary text-sm font-medium hover:bg-primary hover:text-white transition-all disabled:opacity-60"
-        >
-          <LocateFixed size={14} className={detecting ? 'animate-spin' : ''} />
-          {detecting ? 'Detecting...' : 'Near Me'}
-        </button>
-
-        <button
-          onClick={onOpen}
-          className="flex items-center gap-2 px-4 py-2 rounded-full border border-gray-300 text-primary text-sm font-medium hover:border-primary hover:text-primary transition-all"
-        >
-          <MapPin size={14} />
+      <button
+        onClick={onOpen}
+        className="flex items-center gap-2 px-4 py-2.5 rounded-full border-2 border-primary/15 text-primary text-sm font-medium hover:border-primary/40 transition-all bg-white shrink-0"
+      >
+        <MapPin size={14} className="text-[#E63946]" />
+        <span className="truncate max-w-[100px] sm:max-w-none">
           {selectedCity ? selectedCity : 'Select City'}
-          {selectedCity && (
-            <span
-              onClick={(e) => {
-                e.stopPropagation();
-                onClear();
-              }}
-              className="ml-1 text-primary hover:text-red-500"
-            >
-              <X size={12} />
-            </span>
-          )}
-        </button>
-      </div>
+        </span>
+        {selectedCity && (
+          <span
+            onClick={(e) => {
+              e.stopPropagation();
+              onClear();
+            }}
+            className="ml-0.5 text-primary/50 hover:text-[#E63946] transition-colors"
+          >
+            <X size={13} />
+          </span>
+        )}
+      </button>
 
       {open && (
         <div
-          className="fixed inset-0 z-50 bg-primary/40 flex items-end sm:items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-primary/50 flex items-end sm:items-center justify-center p-4"
           onClick={onClose}
         >
           <div
-            className="bg-white rounded-2xl w-full max-w-md p-6 relative max-h-[80vh] flex flex-col"
+            className="bg-white rounded-2xl w-full max-w-md p-5 sm:p-6 relative max-h-[80vh] flex flex-col"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Header */}
             <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-semibold text-primary">Select a City</h3>
-              <button onClick={onClose} className="text-primary hover:text-gray-600">
+              <h3 className="text-lg font-bold text-primary">Select a City</h3>
+              <button onClick={onClose} className="text-primary/50 hover:text-[#E63946] transition-colors">
                 <X size={20} />
               </button>
             </div>
 
             {/* Search input */}
             <div className="relative mb-4">
-              <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-primary" />
+              <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-primary/40" />
               <input
                 type="text"
                 placeholder="Search city..."
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 autoFocus
-                className="w-full pl-9 pr-4 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+                className="w-full pl-9 pr-4 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#E63946]/40 focus:border-[#E63946]"
               />
             </div>
 
@@ -130,16 +100,16 @@ function CityPickerModal({
                   onClear();
                   onClose();
                 }}
-                className={`w-full text-left px-4 py-2.5 rounded-xl text-sm mb-2 transition-all
+                className={`w-full text-left px-4 py-2.5 rounded-xl text-sm mb-2 transition-all font-medium
                   ${!selectedCity
-                    ? 'bg-primary text-white font-medium'
+                    ? 'bg-primary text-white'
                     : 'text-gray-600 hover:bg-gray-50'}`}
               >
                 🌐 All Cities
               </button>
 
               {filtered.length === 0 ? (
-                <p className="text-center text-primary text-sm py-6">No city found</p>
+                <p className="text-center text-primary/50 text-sm py-6">No city found</p>
               ) : (
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                   {filtered.map((city) => (
@@ -150,13 +120,13 @@ function CityPickerModal({
                         onClose();
                         setQuery('');
                       }}
-                      className={`flex items-center gap-2 px-3 py-2.5 rounded-xl text-sm border transition-all
+                      className={`flex items-center gap-1.5 px-3 py-2.5 rounded-xl text-sm border transition-all font-medium
                         ${selectedCity === city
-                          ? 'bg-primary text-white border-primary font-medium'
-                          : 'bg-white text-gray-600 border-gray-200 hover:border-primary hover:text-primary'}`}
+                          ? 'bg-primary text-white border-primary'
+                          : 'bg-white text-gray-600 border-gray-200 hover:border-primary/40 hover:text-primary'}`}
                     >
-                      <MapPin size={12} />
-                      {city}
+                      <MapPin size={12} className={selectedCity === city ? 'text-[#FFB703]' : 'text-primary/40'} />
+                      <span className="truncate">{city}</span>
                     </button>
                   ))}
                 </div>
@@ -178,9 +148,12 @@ export default function SearchAndFilterBar({
   availableCities,
   locationBanner = '',
   onLocationBannerChange,
+  onLocationChange,
 }: SearchAndFilterBarProps) {
   const [detecting, setDetecting] = useState(false);
   const [cityModalOpen, setCityModalOpen] = useState(false);
+  const [radius, setRadius] = useState(10);
+  const [nearMeActive, setNearMeActive] = useState(false);
 
   // ── Detect user location ──
   const handleDetectLocation = () => {
@@ -190,35 +163,19 @@ export default function SearchAndFilterBar({
     }
     setDetecting(true);
     navigator.geolocation.getCurrentPosition(
-      async (pos) => {
-        const city = await getCityFromCoords(pos.coords.latitude, pos.coords.longitude);
+      (pos) => {
+        const lat = pos.coords.latitude;
+        const lng = pos.coords.longitude;
         setDetecting(false);
-        if (!city) {
-          alert('Could not detect your city. Please select manually.');
-          return;
-        }
-        // Try to match detected city with available cities (fuzzy)
-        const match = availableCities.find(
-          (c) =>
-            c.toLowerCase().includes(city.toLowerCase()) ||
-            city.toLowerCase().includes(c.toLowerCase())
-        );
-        if (match) {
-          onCityChange(match);
-          onLocationBannerChange?.(`📍 Showing restaurants near ${match}`);
-        } else {
-          onLocationBannerChange?.(
-            `📍 No restaurants found near ${city}. Showing all.`
-          );
-          onClear();
-        }
+        setNearMeActive(true);
+        onCityChange(''); // mutually exclusive with city filter
+        onLocationChange?.(lat, lng, radius);
+        onLocationBannerChange?.(`Showing restaurants within ${radius}km of you`);
       },
       (err) => {
         setDetecting(false);
         if (err.code === err.PERMISSION_DENIED) {
-          alert(
-            'Location permission denied. Please allow location access and try again.'
-          );
+          alert('Location permission denied. Please allow location access and try again.');
         } else {
           alert('Could not get your location. Please select a city manually.');
         }
@@ -226,65 +183,120 @@ export default function SearchAndFilterBar({
     );
   };
 
+  const handleRadiusChange = (newRadius: number) => {
+    setRadius(newRadius);
+    if (nearMeActive) {
+      navigator.geolocation.getCurrentPosition((pos) => {
+        onLocationChange?.(pos.coords.latitude, pos.coords.longitude, newRadius);
+        onLocationBannerChange?.(`Showing restaurants within ${newRadius}km of you`);
+      });
+    }
+  };
+
+  const clearNearMe = () => {
+    setNearMeActive(false);
+    onLocationChange?.(null, null, radius);
+    onLocationBannerChange?.('');
+  };
+
+  const handleCitySelect = (city: string) => {
+    setNearMeActive(false);
+    onLocationChange?.(null, null, radius);
+    onCityChange(city);
+    onLocationBannerChange?.('');
+  };
+
   return (
     <div className="w-full">
-      <div className="flex justify-center mb-6">
-        <input
-          type="text"
-          placeholder="Search venues..."
-          value={search}
-          onChange={(e) => onSearchChange(e.target.value)}
-          className="w-full max-w-md px-5 py-3 rounded-xl border border-gray-300 focus:outline-none focus:ring-2 focus:ring-primary"
-        />
+      {/* Search input */}
+      <div className="flex justify-center mb-4 px-1">
+        <div className="relative w-full max-w-md">
+          <Search size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-primary/40" />
+          <input
+            type="text"
+            placeholder="Search venues..."
+            value={search}
+            onChange={(e) => onSearchChange(e.target.value)}
+            className="w-full pl-11 pr-4 py-3 rounded-xl border-2 border-primary/10 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-[#E63946]/30 focus:border-[#E63946] transition-all"
+          />
+        </div>
       </div>
 
-      {/* City picker and location detection */}
-      {availableCities.length > 0 && (
-        <div className="flex justify-center mb-8">
+      {/* Near Me + City picker */}
+      <div className="flex flex-wrap justify-center items-center gap-2 mb-3 px-1">
+        <button
+          onClick={handleDetectLocation}
+          disabled={detecting}
+          className={`flex items-center gap-2 px-4 py-2.5 rounded-full text-sm font-semibold transition-all disabled:opacity-60 shrink-0 ${
+            nearMeActive
+              ? 'bg-[#E63946] text-white'
+              : 'bg-[#FFB703]/15 text-primary border-2 border-[#FFB703]/40 hover:bg-[#FFB703]/25'
+          }`}
+        >
+          <LocateFixed size={14} className={detecting ? 'animate-spin' : ''} />
+          {detecting ? 'Detecting...' : 'Near Me'}
+        </button>
+
+        {availableCities.length > 0 && (
           <CityPickerModal
             cities={availableCities}
             selectedCity={selectedCity}
-            onSelect={(city) => {
-              onCityChange(city);
-              onLocationBannerChange?.('');
-            }}
+            onSelect={handleCitySelect}
             onClear={() => {
               onClear();
               onLocationBannerChange?.('');
             }}
-            detecting={detecting}
-            onDetect={handleDetectLocation}
             open={cityModalOpen}
             onClose={() => setCityModalOpen(false)}
             onOpen={() => setCityModalOpen(true)}
           />
+        )}
+      </div>
+
+      {/* Radius selector — only when Near Me is active */}
+      {nearMeActive && (
+        <div className="flex flex-wrap justify-center items-center gap-1.5 mb-4 px-1">
+          <span className="text-xs text-primary/50 font-medium mr-1">Radius:</span>
+          {RADIUS_OPTIONS.map((km) => (
+            <button
+              key={km}
+              onClick={() => handleRadiusChange(km)}
+              className={`px-3 py-1.5 rounded-full text-xs font-semibold border-2 transition-all ${
+                radius === km
+                  ? 'bg-primary text-white border-primary'
+                  : 'bg-white border-gray-200 text-gray-600 hover:border-primary/40'
+              }`}
+            >
+              {km}km
+            </button>
+          ))}
         </div>
       )}
 
       {/* Location banner */}
       {locationBanner && (
-        <div className="flex items-center justify-center mb-6">
-          <div className="bg-accent border border-accent text-accent text-sm px-4 py-2 rounded-full flex items-center gap-2">
-            {locationBanner}
-            <button
-              onClick={() => onLocationBannerChange?.('')}
-              className="ml-1 text-accent0 hover:text-accent"
-            >
-              <X size={12} />
+        <div className="flex items-center justify-center mb-4 px-1">
+          <div className="flex items-center gap-2 bg-[#FFB703]/15 border-2 border-[#FFB703]/40 text-primary text-xs sm:text-sm px-4 py-2 rounded-full max-w-full">
+            <MapPin size={13} className="text-[#E63946] shrink-0" />
+            <span className="truncate">{locationBanner}</span>
+            <button onClick={clearNearMe} className="ml-1 text-primary/50 hover:text-[#E63946] transition-colors shrink-0">
+              <X size={13} />
             </button>
           </div>
         </div>
       )}
 
-      {/* Active filter tag */}
+      {/* Active city filter tag */}
       {selectedCity && !locationBanner && (
-        <div className="flex justify-center mb-6">
-          <span className="bg-primary/10 text-primary text-sm px-4 py-1.5 rounded-full flex items-center gap-2">
-            <MapPin size={13} />
-            Showing restaurants in <strong>{selectedCity}</strong>
+        <div className="flex justify-center mb-4 px-1">
+          <span className="flex items-center gap-2 bg-primary/5 border-2 border-primary/10 text-primary text-xs sm:text-sm px-4 py-1.5 rounded-full max-w-full">
+            <MapPin size={13} className="text-[#E63946] shrink-0" />
+            <span className="truncate">
+              Showing restaurants in <strong>{selectedCity}</strong>
+            </span>
             <button
               onClick={() => onClear()}
-              className="ml-1 hover:text-red-500"
+              className="ml-1 text-primary/50 hover:text-[#E63946] transition-colors shrink-0"
             >
               <X size={13} />
             </button>

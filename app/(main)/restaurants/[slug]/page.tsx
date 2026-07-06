@@ -1,4 +1,3 @@
-
 import Image from 'next/image';
 import RestaurantTabs from '@/components/home/RestaurantTabs';
 import { Eye } from 'lucide-react';
@@ -15,6 +14,7 @@ interface ApiPhoto {
   id: number;
   object_id: number;
   photo_url: string;
+  purpose: string; // ✅ Added purpose field
 }
 
 interface ApiMenu {
@@ -44,7 +44,9 @@ interface ApiRestaurant {
   custom_domain_verified?: boolean;
   seo?: {
     title?: string;
+    meta_title?: string;
     meta_description?: string;
+    description?: string;
     keywords?: string[];
     canonical_url?: string;
     robots?: string;
@@ -105,20 +107,6 @@ async function getRestaurantDetail(id: number): Promise<ApiRestaurant | null> {
   }
 }
 
-async function getRestaurantCoverPhoto(restaurantId: number): Promise<string | null> {
-  try {
-    const res = await fetch(
-      `${BASE_URL}/api/v1/photo/?type=restaurant&object_id=${restaurantId}&purpose=cover`,
-      { cache: 'no-store' }
-    );
-    if (!res.ok) return null;
-    const data = await res.json();
-    return data.results?.[0]?.photo_url ?? null;
-  } catch {
-    return null;
-  }
-}
-
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { slug } = await params;
 
@@ -128,14 +116,16 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const restaurant = await getRestaurantDetail(result.id);
   if (!restaurant) return { title: 'Restaurant Not Found' };
 
-  // NO redirect here — redirect only works in page components, not metadata
   const seo = restaurant.seo;
-  const coverPhoto = seo?.open_graph?.['og:image'] ?? resolveUrl(restaurant.photos?.[0]?.photo_url);
+  
+  // ✅ Find cover photo from photos array
+  const coverPhoto = restaurant.photos?.find(p => p.purpose === 'cover');
+  const coverPhotoUrl = seo?.open_graph?.['og:image'] ?? resolveUrl(coverPhoto?.photo_url) ?? resolveUrl(restaurant.photos?.[0]?.photo_url);
   const pageUrl = seo?.canonical_url ?? '';
 
   return {
-    title: seo?.title,
-    description: seo?.meta_description,
+    title: seo?.meta_title ?? seo?.title,
+    description: seo?.meta_description ?? seo?.description,
     keywords: seo?.keywords ?? [],
     openGraph: {
       title: seo?.open_graph?.['og:title'],
@@ -143,8 +133,8 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
       type: 'website',
       url: seo?.open_graph?.['og:url'] ?? pageUrl,
       siteName: seo?.open_graph?.['og:site_name'],
-      ...(coverPhoto && {
-        images: [{ url: coverPhoto, width: 1200, height: 630, alt: restaurant.name }],
+      ...(coverPhotoUrl && {
+        images: [{ url: coverPhotoUrl, width: 1200, height: 630, alt: restaurant.name }],
       }),
     },
     twitter: {
@@ -173,9 +163,13 @@ export default async function RestaurantPage({ params }: PageProps) {
   const restaurant = await getRestaurantDetail(result.id);
   if (!restaurant) return notFound();
 
-  const coverPhotoUrl = await getRestaurantCoverPhoto(result.id);
+  // ✅ Find cover photo and logo from the photos array
+  const coverPhoto = restaurant.photos?.find(p => p.purpose === 'cover');
+  const logoPhoto = restaurant.photos?.find(p => p.purpose === 'logo');
+
+  // ✅ Use cover photo for hero section, fallback to first photo or placeholder
   const restaurantImage =
-    resolveUrl(coverPhotoUrl) ??
+    resolveUrl(coverPhoto?.photo_url) ??
     resolveUrl(restaurant.photos?.[0]?.photo_url) ??
     '/placeholder-restaurant.jpg';
 
@@ -198,7 +192,7 @@ export default async function RestaurantPage({ params }: PageProps) {
   });
 
   return (
-    <div style={{ background: '#faf8f5', minHeight: '100vh' }}>
+    <div className="min-h-screen bg-[#fafafa]">
       <ScrollToTop />
       {restaurant.seo?.json_ld && (
         <script
@@ -208,7 +202,7 @@ export default async function RestaurantPage({ params }: PageProps) {
       )}
 
       {/* Hero Section */}
-      <div className="relative h-[60vh] min-h-[400px] w-full overflow-hidden">
+      <div className="relative h-[60vh] min-h-150 w-full overflow-hidden">
         <Image
           src={restaurantImage}
           alt={restaurant.name}
@@ -216,21 +210,29 @@ export default async function RestaurantPage({ params }: PageProps) {
           priority
           style={{ objectFit: 'cover' }}
         />
-        <div className="absolute inset-0" style={{
-          background: 'linear-gradient(to top, rgba(0,0,0,0.85) 0%, rgba(0,0,0,0.3) 50%, transparent 100%)'
-        }} />
-        <div className="absolute bottom-0  text-7xl font-bold text-white left-0 right-0 p-8 md:p-12">
-          <h1 style={{
-            lineHeight: 1.1,
-            marginBottom: 16,
-            textShadow: '0 2px 12px rgba(0,0,0,0.4)',
-          }}>
+        <div
+          className="absolute inset-0"
+          style={{
+            background: 'linear-gradient(to top, rgba(13,27,42,0.92) 0%, rgba(13,27,42,0.35) 55%, transparent 100%)',
+          }}
+        />
+        
+      
+
+        <div className="absolute bottom-0 left-0 right-0 p-6 sm:p-8 md:p-12">
+          <h1
+            className="text-3xl sm:text-5xl md:text-7xl font-bold text-white"
+            style={{
+              lineHeight: 1.1,
+              marginBottom: 16,
+              textShadow: '0 2px 12px rgba(0,0,0,0.5)',
+            }}
+          >
             {restaurant.name}
           </h1>
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
             {restaurant.view_count > 0 && (
-              <span className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm"
-                style={{ background: 'rgba(255,255,255,0.15)', backdropFilter: 'blur(8px)', color: '#fff' }}>
+              <span className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs sm:text-sm font-medium bg-[#E63946] text-white shadow-md">
                 <Eye size={13} />
                 {restaurant.view_count >= 1000
                   ? `${(restaurant.view_count / 1000).toFixed(1)}k views`
@@ -238,14 +240,15 @@ export default async function RestaurantPage({ params }: PageProps) {
               </span>
             )}
             {restaurant.availability && (
-              <span className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm"
-                style={{ background: 'rgba(255,255,255,0.15)', backdropFilter: 'blur(8px)', color: '#fff' }}>
+              <span className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs sm:text-sm font-medium bg-[#FFB703] text-primary shadow-md">
                 🕒 {restaurant.availability}
               </span>
             )}
             {restaurant.address && (
-              <span className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm"
-                style={{ background: 'rgba(255,255,255,0.15)', backdropFilter: 'blur(8px)', color: '#fff' }}>
+              <span
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs sm:text-sm font-medium text-white"
+                style={{ background: 'rgba(255,255,255,0.15)', backdropFilter: 'blur(8px)' }}
+              >
                 📍 {restaurant.address}{restaurant.city ? `, ${restaurant.city}` : ''}
               </span>
             )}
@@ -255,7 +258,7 @@ export default async function RestaurantPage({ params }: PageProps) {
 
       <RestaurantAbout restaurant={restaurant} />
 
-      <div style={{ maxWidth: 1300, margin: '0 auto', padding: '24px 24px 80px' }}>
+      <div className="max-w-[1300px] mx-auto px-4 sm:px-6 pt-6 pb-16 sm:pb-20">
         <RestaurantTabs
           menuItems={menuItems}
           restaurantId={result.id}
@@ -264,4 +267,3 @@ export default async function RestaurantPage({ params }: PageProps) {
     </div>
   );
 }
-

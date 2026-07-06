@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
- 
+
 const MAIN_DOMAIN = process.env.NEXT_PUBLIC_DOMAIN ?? 'localhost:3000';
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? '';
 
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
-  
+
   if (
     pathname.startsWith('/enterprise') ||
     pathname.startsWith('/not-found') ||
@@ -25,26 +25,33 @@ export async function middleware(request: NextRequest) {
     hostname.includes('127.0.0.1') ||
     hostname.endsWith('.vercel.app');
 
-  if (!isMainDomain) {    
+  if (!isMainDomain) {
     try {
-      const apiUrl = `${API_URL}/api/v1/restaurant/lookup/?host=${encodeURIComponent(hostname)}`;      
+      const apiUrl = `${API_URL}/api/v1/restaurant/lookup/?host=${encodeURIComponent(hostname)}`;
       const res = await fetch(apiUrl, { next: { revalidate: 60 } });
 
       if (res.ok) {
         const restaurant = await res.json();
-        
+
         const url = request.nextUrl.clone();
         url.pathname = pathname === '/' ? '/enterprise' : `/enterprise${pathname}`;
-        const response = NextResponse.rewrite(url);
 
-        response.headers.set('x-restaurant-id', String(restaurant.id));
-        response.headers.set('x-is-enterprise', 'true');
-        response.headers.set('x-restaurant-name', restaurant.name ?? '');
-        return response;
+        // ✅ Fix: headers must be attached to the *request* passed to the
+        // rewritten destination — response.headers.set() never reaches it.
+        const requestHeaders = new Headers(request.headers);
+        requestHeaders.set('x-restaurant-id', String(restaurant.id));
+        requestHeaders.set('x-is-enterprise', 'true');
+        requestHeaders.set('x-restaurant-name', restaurant.name ?? '');
+
+        return NextResponse.rewrite(url, {
+          request: { headers: requestHeaders },
+        });
       } else {
         const errorText = await res.text();
+        console.error('Restaurant lookup failed:', res.status, errorText);
       }
     } catch (e) {
+      console.error('Restaurant lookup error:', e);
     }
 
     return NextResponse.redirect(new URL('/not-found', request.url));
@@ -81,7 +88,6 @@ export async function middleware(request: NextRequest) {
     if (pathname.startsWith("/restaurant-admin") && role === "super_admin") {
       return NextResponse.redirect(new URL("/super-admin", request.url));
     }
-    // Customer trying to access admin → send to customer dashboard
     if (role === "customer") {
       return NextResponse.redirect(new URL("/customer", request.url));
     }
@@ -90,15 +96,11 @@ export async function middleware(request: NextRequest) {
   return NextResponse.next();
 }
 
-
-
-
 export const config = {
   matcher: [
     "/super-admin/:path*",
     "/restaurant-admin/:path*",
     "/customer/:path*",
     "/((?!_next|enterprise|favicon\\.ico|api|not-found).*)",
-    
   ],
 };

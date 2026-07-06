@@ -63,15 +63,15 @@ export default async function MenuPage({ params }: PageProps) {
 
   const activeMenus = (restaurant.menus ?? []).filter((item: any) => item.status);
 
-const menuItems: {
-  id: number;
-  name: string;
-  description: string;
-  price: number;
-  image: string;
-  category: string;
-}[] = activeMenus.map((item: any) => ({
-      id: item.id,
+  const menuItems: {
+    id: number;
+    name: string;
+    description: string;
+    price: number;
+    image: string;
+    category: string;
+  }[] = activeMenus.map((item: any) => ({
+    id: item.id,
     name: item.name,
     description: item.description || '',
     price: parseFloat(item.price),
@@ -91,21 +91,20 @@ const menuItems: {
 
   return (
     <div className="min-h-screen bg-white">
-      <div className="relative w-full h-36 sm:h-32 bg-gradient-to-br from-[#0E0B07] via-[#2B1A0A] via-40% to-[#C8914A] overflow-hidden">
-        {/* <div className="absolute inset-0 bg-gradient-to-t from-secondary/70 via-secondary/30 to-transparent" /> */}
-{/* <section className="bg-gradient-to-br from-[#0E0B07] via-[#2B1A0A] via-40% to-[#C8914A] py-16"> */}
+
+      <div className="relative w-full h-36 sm:h-32 bg-gradient-to-br from-primary via-[#132842] to-primary overflow-hidden">
         <div className="absolute bottom-0 left-0 right-0 px-6 pb-6">
           <div className="max-w-7xl mx-auto">
             <h1 className="text-2xl sm:text-4xl font-bold text-white leading-tight">
-             Menu of {restaurant.name}
+              Menu of {restaurant.name}
             </h1>
             <div className="flex flex-wrap items-center gap-3 mt-2">
-              
+
               <span className="text-white/40 text-xs">•</span>
               <span className="text-sm text-white/75">
                 {totalItems} items
               </span>
-              
+
               {restaurant.address && (
                 <>
                   <span className="text-white/40 text-xs">•</span>
@@ -123,21 +122,21 @@ const menuItems: {
 
         {topRated.length > 0 && (
           <div className="pt-8 pb-2">
-            <div className="flex items-center justify-between mb-5">
+            <div className="flex items-center justify-between mb-5 flex-wrap gap-2">
               <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-full bg-secondary flex items-center justify-center text-base">
+                <div className="w-8 h-8 rounded-full bg-accent flex items-center justify-center text-base shrink-0">
                   ⭐
                 </div>
                 <div>
-                  <h2 className="text-lg font-bold text-secondary leading-none">
+                  <h2 className="text-lg font-bold text-primary leading-none">
                     Top Rated
                   </h2>
-                  <p className="text-xs text-secondary mt-0.5">
+                  <p className="text-xs text-primary/50 mt-0.5">
                     Loved by customers
                   </p>
                 </div>
               </div>
-              <span className="text-xs bg-accent border border-accent text-accent px-3 py-1 rounded-full font-medium">
+              <span className="text-xs bg-secondary/10 border border-secondary/30 text-secondary px-3 py-1 rounded-full font-semibold">
                 Customer picks
               </span>
             </div>
@@ -152,7 +151,7 @@ const menuItems: {
                     key={item.id}
                     className="relative bg-white rounded-2xl overflow-hidden border border-gray-100 hover:border-accent hover:shadow-md transition-all duration-200 flex gap-0"
                   >
-                    <div className="relative w-28 shrink-0 ">
+                    <div className="relative w-28 shrink-0 bg-primary/5">
                       {item.image ? (
                         <Image
                           src={item.image}
@@ -175,25 +174,25 @@ const menuItems: {
                     {/* Right: info */}
                     <div className="flex-1 p-3 flex flex-col justify-between min-w-0">
                       <div>
-                        <p className="font-semibold text-sm text-gray-900 line-clamp-1">
+                        <p className="font-semibold text-sm text-primary line-clamp-1">
                           {item.name}
                         </p>
                         {item.description && (
-                          <p className="text-xs text-secondary mt-0.5 line-clamp-2 leading-relaxed">
+                          <p className="text-xs text-primary/50 mt-0.5 line-clamp-2 leading-relaxed">
                             {item.description}
                           </p>
                         )}
                       </div>
                       <div className="mt-2 flex items-center justify-between">
-                        <span className="text-sm font-bold text-green-600">
+                        <span className="text-sm font-bold text-primary">
                           Rs. {item.price.toLocaleString()}
                         </span>
-                        <div className="flex items-center gap-1 bg-primary px-2 py-0.5 rounded-full">
+                        <div className="flex items-center gap-1 bg-secondary px-2 py-0.5 rounded-full">
                           <span className="text-white text-xs">★</span>
                           <span className="text-xs font-bold text-white">
                             {rating.avg.toFixed(1)}
                           </span>
-                          <span className="text-xs text-secondary">
+                          <span className="text-xs text-white/70">
                             ({rating.count})
                           </span>
                         </div>
@@ -207,7 +206,7 @@ const menuItems: {
             {/* Divider into menu */}
             <div className="flex items-center gap-3 mt-8 mb-2">
               <div className="flex-1 h-px bg-gray-100" />
-              <span className="text-xs text-secondary font-medium px-2">Full Menu</span>
+              <span className="text-xs text-primary/50 font-medium px-2">Full Menu</span>
               <div className="flex-1 h-px bg-gray-100" />
             </div>
           </div>

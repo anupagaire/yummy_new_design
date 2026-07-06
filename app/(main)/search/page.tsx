@@ -8,6 +8,7 @@ import { Search, MapPin, Eye, Star, X, SlidersHorizontal, ChevronDown } from 'lu
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL;
 const ITEMS_PER_PAGE = 12;
+const RADIUS_OPTIONS = [2, 5, 10, 25, 50];
 
 interface Restaurant {
   id: number;
@@ -17,6 +18,7 @@ interface Restaurant {
   status: boolean;
   view_count: number;
   photos: { id: number; photo_url: string }[];
+  distance_km?: number;
 }
 
 interface RatingCache {
@@ -34,10 +36,10 @@ function resolvePhoto(url: string | null | undefined): string | null {
 }
 
 function StarDisplay({ avg, count }: { avg: number; count: number }) {
-  if (count === 0) return <span className="text-xs text-secondary">No ratings yet</span>;
+  if (count === 0) return <span className="text-xs text-primary/50">No ratings yet</span>;
   return (
     <div className="flex items-center gap-1.5">
-      <span className="text-xs font-semibold text-accent">{avg.toFixed(1)}</span>
+      <span className="text-xs font-semibold text-primary">{avg.toFixed(1)}</span>
       <div className="flex gap-0.5">
         {[1, 2, 3, 4, 5].map((s) => (
           <Star key={s} size={11}
@@ -45,7 +47,7 @@ function StarDisplay({ avg, count }: { avg: number; count: number }) {
           />
         ))}
       </div>
-      <span className="text-[10px] text-secondary">({count})</span>
+      <span className="text-[10px] text-primary/50">({count})</span>
     </div>
   );
 }
@@ -64,23 +66,29 @@ function RestaurantCard({ restaurant, rating }: { restaurant: Restaurant; rating
             className="object-cover group-hover:scale-105 transition-transform duration-500"
           />
         ) : (
-          <div className="w-full h-full flex items-center justify-center text-5xl text-gray-200 bg-gradient-to-br from-accent to-accent-50">
+          <div className="w-full h-full flex items-center justify-center text-5xl text-gray-200 bg-gradient-to-br from-accent/20 to-accent/5">
             🍽️
           </div>
         )}
         {restaurant.view_count > 0 && (
-          <span className="absolute top-2 right-2 bg-secondary/50 backdrop-blur-sm text-white text-[10px] font-medium px-2 py-0.5 rounded-full flex items-center gap-1">
+          <span className="absolute top-2 right-2 bg-primary/60 backdrop-blur-sm text-white text-[10px] font-medium px-2 py-0.5 rounded-full flex items-center gap-1">
             <Eye size={10} />
             {restaurant.view_count >= 1000 ? `${(restaurant.view_count / 1000).toFixed(1)}k` : restaurant.view_count}
           </span>
         )}
+        {restaurant.distance_km != null && (
+          <span className="absolute top-2 left-2 bg-secondary text-white text-[10px] font-semibold px-2 py-0.5 rounded-full flex items-center gap-1">
+            <MapPin size={10} />
+            {restaurant.distance_km.toFixed(1)} km
+          </span>
+        )}
       </div>
       <div className="p-3.5 flex flex-col gap-1.5 flex-1">
-        <h3 className="text-sm font-bold text-secondary line-clamp-1 group-hover:text-[#7a4a1e] transition-colors">
+        <h3 className="text-sm font-bold text-primary line-clamp-1 group-hover:text-secondary transition-colors">
           {restaurant.name}
         </h3>
-        <div className="flex items-center gap-1 text-secondary">
-          <MapPin size={11} className="shrink-0 text-secondary" />
+        <div className="flex items-center gap-1 text-primary/60">
+          <MapPin size={11} className="shrink-0" />
           <p className="text-xs line-clamp-1">{restaurant.city}</p>
         </div>
         {rating && <StarDisplay avg={rating.avg} count={rating.count} />}
@@ -93,7 +101,7 @@ function SearchPageContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const initialQuery = searchParams.get('q') ?? '';
-const cityScrollRef = useRef<HTMLDivElement>(null);
+  const cityScrollRef = useRef<HTMLDivElement>(null);
   const [inputValue, setInputValue] = useState(initialQuery);
   const [query, setQuery] = useState(initialQuery);
   const [results, setResults] = useState<Restaurant[]>([]);
@@ -106,6 +114,13 @@ const cityScrollRef = useRef<HTMLDivElement>(null);
   const [showFilters, setShowFilters] = useState(false);
   const [sortBy, setSortBy] = useState<'default' | 'views' | 'name'>('default');
   const [nearMeLoading, setNearMeLoading] = useState(false);
+
+  // ── Proximity ("Near Me") state ──
+  const [userLat, setUserLat] = useState<number | null>(null);
+  const [userLng, setUserLng] = useState<number | null>(null);
+  const [radius, setRadius] = useState(10);
+  const [nearMeActive, setNearMeActive] = useState(false);
+
   const totalPages = Math.ceil(totalCount / ITEMS_PER_PAGE);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -132,7 +147,8 @@ const cityScrollRef = useRef<HTMLDivElement>(null);
   }, [searchParams]);
 
   const fetchResults = useCallback(async () => {
-    if (!query.trim() && !selectedCity) {
+    const hasProximity = userLat != null && userLng != null;
+    if (!query.trim() && !selectedCity && !hasProximity) {
       setResults([]);
       setTotalCount(0);
       return;
@@ -141,17 +157,25 @@ const cityScrollRef = useRef<HTMLDivElement>(null);
     try {
       const params = new URLSearchParams({ status: 'true', page_size: '200' });
       if (query.trim()) params.set('search', query.trim());
+      if (hasProximity) {
+        params.set('lat', String(userLat));
+        params.set('lng', String(userLng));
+        params.set('radius', String(radius));
+      } else if (selectedCity) {
+        params.set('city', selectedCity);
+      }
 
       const res = await fetch(`${BASE_URL}/api/v1/restaurant/?${params}`, { cache: 'no-store' });
       if (!res.ok) { setResults([]); setTotalCount(0); return; }
       const data = await res.json();
       let items: Restaurant[] = data.results ?? [];
 
-      if (selectedCity) {
-        items = items.filter((r) => r.city?.toLowerCase().includes(selectedCity.toLowerCase()));
+      // Client-side sort only applies when NOT using proximity (backend already
+      // orders by distance_km or search_rank in that case — don't fight it).
+      if (!hasProximity) {
+        if (sortBy === 'views') items = [...items].sort((a, b) => b.view_count - a.view_count);
+        if (sortBy === 'name') items = [...items].sort((a, b) => a.name.localeCompare(b.name));
       }
-      if (sortBy === 'views') items = [...items].sort((a, b) => b.view_count - a.view_count);
-      if (sortBy === 'name') items = [...items].sort((a, b) => a.name.localeCompare(b.name));
 
       const total = items.length;
       const start = (currentPage - 1) * ITEMS_PER_PAGE;
@@ -187,7 +211,7 @@ const cityScrollRef = useRef<HTMLDivElement>(null);
       setLoading(false);
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [query, currentPage, selectedCity, sortBy]);
+  }, [query, currentPage, selectedCity, sortBy, userLat, userLng, radius]);
 
   useEffect(() => { fetchResults(); }, [fetchResults]);
 
@@ -206,39 +230,55 @@ const cityScrollRef = useRef<HTMLDivElement>(null);
     inputRef.current?.focus();
   };
 
+  const selectCity = (city: string) => {
+    setNearMeActive(false);
+    setUserLat(null);
+    setUserLng(null);
+    setSelectedCity(city);
+    setCurrentPage(1);
+  };
+
+  const clearCity = () => {
+    setSelectedCity('');
+    setCurrentPage(1);
+  };
+
   const handleNearMe = () => {
     if (!navigator.geolocation) return;
     setNearMeLoading(true);
     navigator.geolocation.getCurrentPosition(
-      async (pos) => {
-        try {
-          const res = await fetch(
-            `https://nominatim.openstreetmap.org/reverse?lat=${pos.coords.latitude}&lon=${pos.coords.longitude}&format=json`,
-            { headers: { 'Accept-Language': 'en' } }
-          );
-          const data = await res.json();
-          const detectedCity = data.address?.city || data.address?.town || data.address?.village;
-          if (!detectedCity) return;
-          const match = allCities.find(
-            (c) =>
-              c.toLowerCase().includes(detectedCity.toLowerCase()) ||
-              detectedCity.toLowerCase().includes(c.toLowerCase())
-          );
-          if (match) { setSelectedCity(match); setCurrentPage(1); }
-        } finally {
-          setNearMeLoading(false);
-        }
+      (pos) => {
+        setSelectedCity('');           // mutually exclusive with city filter
+        setUserLat(pos.coords.latitude);
+        setUserLng(pos.coords.longitude);
+        setNearMeActive(true);
+        setCurrentPage(1);
+        setNearMeLoading(false);
       },
       () => setNearMeLoading(false),
       { timeout: 8000 }
     );
   };
 
+  const handleRadiusChange = (km: number) => {
+    setRadius(km);
+    setCurrentPage(1);
+    // re-fetch happens automatically via fetchResults dep on `radius`,
+    // but geolocation coords are already in state — no need to re-prompt.
+  };
+
+  const clearNearMe = () => {
+    setNearMeActive(false);
+    setUserLat(null);
+    setUserLng(null);
+    setCurrentPage(1);
+  };
+
   return (
     <div className="min-h-screen bg-gray-50 py-12">
 
       {/* ── HERO ── */}
-      <div className="bg-gradient-to-br from-secondary via-[#3d1a08] to-[#1a0b02] py-14 px-4">
+      <div className="bg-gradient-to-br from-primary via-[#132842] to-primary py-14 px-4">
         <div className="max-w-2xl mx-auto">
           <p className="text-accent text-xs font-semibold uppercase tracking-widest mb-3 text-center">
             🍽️ Discover Nepal&apos;s Best
@@ -247,13 +287,13 @@ const cityScrollRef = useRef<HTMLDivElement>(null);
             Find Your Next<br />
             <span className="text-accent">Favourite Restaurant</span>
           </h1>
-          <p className="text-white text-sm text-center mb-8">
+          <p className="text-white/70 text-sm text-center mb-8">
             Search across hundreds of venues in Nepal
           </p>
 
           {/* Search bar */}
           <div className="flex items-center bg-white rounded-2xl shadow-2xl p-2 gap-2">
-            <Search size={18} className="ml-2 text-secondary shrink-0" />
+            <Search size={18} className="ml-2 text-primary/60 shrink-0" />
             <input
               ref={inputRef}
               type="text"
@@ -261,7 +301,7 @@ const cityScrollRef = useRef<HTMLDivElement>(null);
               onChange={(e) => setInputValue(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
               placeholder="Restaurant name, cuisine, city..."
-              className="flex-1 px-2 py-2.5 text-sm text-gray-800 outline-none placeholder:text-secondary bg-transparent"
+              className="flex-1 px-2 py-2.5 text-sm text-primary outline-none placeholder:text-primary/40 bg-transparent"
               autoFocus
             />
             {inputValue && (
@@ -272,71 +312,96 @@ const cityScrollRef = useRef<HTMLDivElement>(null);
             <button
               onClick={handleSearch}
               disabled={!inputValue.trim()}
-              className="px-5 py-2.5 bg-secondary text-white rounded-xl text-sm font-semibold hover:bg-[#3d2209] disabled:opacity-40 transition-colors shrink-0"
+              className="px-5 py-2.5 bg-secondary text-white rounded-xl text-sm font-semibold hover:bg-[#c62d39] disabled:opacity-40 transition-colors shrink-0"
             >
               Search
             </button>
           </div>
 
           {/* City pills */}
-         {/* City pills — arrows सहित */}
-{allCities.length > 0 && (
-  <div className="relative mt-4">
-    {/* Left fade */}
-    <div className="absolute left-0 top-0 bottom-0 w-8 bg-gradient-to-r from-secondary to-transparent z-10 pointer-events-none" />
-    {/* Right fade */}
-    <div className="absolute right-0 top-0 bottom-0 w-8 bg-gradient-to-l from-[#1a0b02] to-transparent z-10 pointer-events-none" />
+          {allCities.length > 0 && (
+            <div className="relative mt-4">
+              <div
+                ref={cityScrollRef}
+                className="flex gap-2 overflow-x-auto pb-1"
+                style={{ scrollbarWidth: 'none' }}
+              >
+                {/* All */}
+                <button
+                  onClick={clearCity}
+                  className={`flex-shrink-0 px-4 py-1.5 rounded-full text-xs font-semibold transition-all ${
+                    !selectedCity && !nearMeActive ? 'bg-accent text-primary' : 'bg-white/10 text-white'
+                  }`}
+                >
+                  All
+                </button>
 
-    <div
-      ref={cityScrollRef}
-      className="flex gap-2 overflow-x-auto pb-1"
-      style={{ scrollbarWidth: 'none' }}
-    >
-      {/* All */}
-      <button
-        onClick={() => { setSelectedCity(''); setCurrentPage(1); }}
-        className={`flex-shrink-0 px-4 py-1.5 rounded-full text-xs font-semibold transition-all ${
-          !selectedCity ? ' text-white' : 'bg-white/10 text-white '
-        }`}
-      >
-        All
-      </button>
+                {/* Near Me */}
+                <button
+                  onClick={handleNearMe}
+                  disabled={nearMeLoading}
+                  className={`flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-semibold border transition-all disabled:opacity-60 ${
+                    nearMeActive
+                      ? 'bg-secondary text-white border-secondary'
+                      : 'bg-accent/15 text-accent border-accent/30 hover:bg-accent/25'
+                  }`}
+                >
+                  <MapPin size={11} className={nearMeLoading ? 'animate-pulse' : ''} />
+                  {nearMeLoading ? 'Detecting...' : 'Near Me'}
+                </button>
 
-      {/* Near Me */}
-      <button
-        onClick={handleNearMe}
-        disabled={nearMeLoading}
-        className="flex items-center gap-1.5 px-4 py-1.5 rounded-full text-sm font-semibold bg-accent0/20 text-accent border border-accent/30 hover:bg-accent/30 transition-all disabled:opacity-60"
-      >
-        <MapPin size={11} className={nearMeLoading ? 'animate-pulse' : ''} />
-        {nearMeLoading ? 'Detecting...' : 'Near Me'}
-      </button>
+                {/* Cities */}
+                {allCities.map((city) => (
+                  <button
+                    key={city}
+                    onClick={() => selectCity(city)}
+                    className={`flex-shrink-0 px-4 py-1.5 rounded-full text-xs font-semibold transition-all ${
+                      selectedCity === city
+                        ? 'bg-accent text-primary'
+                        : 'bg-white/10 text-white/70 hover:bg-white/20'
+                    }`}
+                  >
+                    {city}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
 
-      {/* Cities */}
-      {allCities.map((city) => (
-        <button
-          key={city}
-          onClick={() => { setSelectedCity(city); setCurrentPage(1); }}
-          className={`px-4 py-1.5 rounded-full text-sm font-bold transition-all ${
-            selectedCity === city
-              ? 'bg-accent text-white'
-              : 'bg-white/10 text-white/70 hover:bg-white/20'
-          }`}
-        >
-          {city}
-        </button>
-      ))}
-    </div>
-  </div>
-)}
+          {/* Radius selector — shown only when Near Me is active */}
+          {nearMeActive && (
+            <div className="flex justify-center items-center gap-2 mt-4 flex-wrap">
+              <span className="text-xs text-white/60">Radius:</span>
+              {RADIUS_OPTIONS.map((km) => (
+                <button
+                  key={km}
+                  onClick={() => handleRadiusChange(km)}
+                  className={`px-3 py-1 rounded-full text-xs font-semibold border transition-all ${
+                    radius === km
+                      ? 'bg-secondary text-white border-secondary'
+                      : 'bg-white/10 text-white/70 border-white/20 hover:bg-white/20'
+                  }`}
+                >
+                  {km}km
+                </button>
+              ))}
+            </div>
+          )}
 
-          {/* Active city badge */}
-          {selectedCity && (
+          {/* Active filter badge */}
+          {(selectedCity || nearMeActive) && (
             <div className="flex justify-center mt-3">
-              <span className="flex items-center gap-2 bg-accent/20 border border-accent/30 text-white text-xs px-3 py-1.5 rounded-full">
-                <MapPin size={11} />
-                Showing in <strong>{selectedCity}</strong>
-                <button onClick={() => setSelectedCity('')} className="hover:text-white transition-colors">
+              <span className="flex items-center gap-2 bg-accent/15 border border-accent/30 text-white text-xs px-3 py-1.5 rounded-full">
+                <MapPin size={11} className="text-accent" />
+                {nearMeActive ? (
+                  <>Within <strong>{radius}km</strong> of you</>
+                ) : (
+                  <>Showing in <strong>{selectedCity}</strong></>
+                )}
+                <button
+                  onClick={nearMeActive ? clearNearMe : clearCity}
+                  className="hover:text-secondary transition-colors"
+                >
                   <X size={11} />
                 </button>
               </span>
@@ -349,19 +414,20 @@ const cityScrollRef = useRef<HTMLDivElement>(null);
       <div className="max-w-6xl mx-auto px-4 py-8">
 
         {/* Results header + filters */}
-        {(query || selectedCity) && (
+        {(query || selectedCity || nearMeActive) && (
           <div className="flex items-center justify-between mb-5 flex-wrap gap-3">
             <div>
               {loading ? (
-                <p className="text-secondary text-sm">Searching...</p>
+                <p className="text-primary/50 text-sm">Searching...</p>
               ) : (
                 <p className="text-gray-700 text-sm">
                   {totalCount > 0 ? (
                     <>
-                      <span className="font-semibold text-secondary">{totalCount}</span>{' '}
+                      <span className="font-semibold text-primary">{totalCount}</span>{' '}
                       result{totalCount !== 1 ? 's' : ''}
                       {query && <> for <span className="font-semibold">&ldquo;{query}&rdquo;</span></>}
-                      {selectedCity && <span className="text-secondary"> in {selectedCity}</span>}
+                      {selectedCity && <span className="text-primary/60"> in {selectedCity}</span>}
+                      {nearMeActive && <span className="text-primary/60"> within {radius}km</span>}
                     </>
                   ) : (
                     <>No results{query && <> for <span className="font-semibold">&ldquo;{query}&rdquo;</span></>}</>
@@ -375,20 +441,22 @@ const cityScrollRef = useRef<HTMLDivElement>(null);
                 <select
                   value={sortBy}
                   onChange={(e) => { setSortBy(e.target.value as typeof sortBy); setCurrentPage(1); }}
-                  className="appearance-none pl-3 pr-8 py-1.5 rounded-lg border border-gray-200 text-xs text-gray-600 bg-white focus:outline-none focus:ring-1 focus:ring-secondary cursor-pointer"
+                  disabled={nearMeActive}
+                  title={nearMeActive ? 'Sorted by distance while Near Me is active' : ''}
+                  className="appearance-none pl-3 pr-8 py-1.5 rounded-lg border border-gray-200 text-xs text-gray-600 bg-white focus:outline-none focus:ring-1 focus:ring-secondary cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <option value="default">Sort: Default</option>
                   <option value="views">Most viewed</option>
                   <option value="name">A – Z</option>
                 </select>
-                <ChevronDown size={12} className="absolute right-2 top-1/2 -translate-y-1/2 text-secondary pointer-events-none" />
+                <ChevronDown size={12} className="absolute right-2 top-1/2 -translate-y-1/2 text-primary/40 pointer-events-none" />
               </div>
 
               <button
                 onClick={() => setShowFilters(!showFilters)}
                 className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors ${
                   showFilters || selectedCity
-                    ? 'bg-secondary text-white border-secondary'
+                    ? 'bg-primary text-white border-primary'
                     : 'border-gray-200 text-gray-600 bg-white hover:bg-gray-50'
                 }`}
               >
@@ -406,7 +474,7 @@ const cityScrollRef = useRef<HTMLDivElement>(null);
             <div className="flex items-center justify-between mb-3">
               <p className="text-sm font-semibold text-gray-700">Filter by city</p>
               {selectedCity && (
-                <button onClick={() => setSelectedCity('')} className="text-xs text-secondary hover:underline">
+                <button onClick={clearCity} className="text-xs text-secondary hover:underline">
                   Clear
                 </button>
               )}
@@ -415,11 +483,11 @@ const cityScrollRef = useRef<HTMLDivElement>(null);
               {allCities.map((city) => (
                 <button
                   key={city}
-                  onClick={() => { setSelectedCity(selectedCity === city ? '' : city); setCurrentPage(1); }}
+                  onClick={() => selectCity(selectedCity === city ? '' : city)}
                   className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
                     selectedCity === city
-                      ? 'bg-secondary text-white border-secondary'
-                      : 'border-gray-200 text-gray-600 hover:border-secondary hover:text-secondary'
+                      ? 'bg-primary text-white border-primary'
+                      : 'border-gray-200 text-gray-600 hover:border-primary hover:text-primary'
                   }`}
                 >
                   {city}
@@ -430,22 +498,22 @@ const cityScrollRef = useRef<HTMLDivElement>(null);
         )}
 
         {/* Empty state */}
-        {!query && !selectedCity && !loading && (
+        {!query && !selectedCity && !nearMeActive && !loading && (
           <div className="text-center py-20">
             <div className="text-7xl mb-4">🔍</div>
             <h2 className="text-xl font-bold text-gray-700 mb-2">Search for a restaurant</h2>
-            <p className="text-secondary text-sm max-w-sm mx-auto mb-8">
+            <p className="text-primary/50 text-sm max-w-sm mx-auto mb-8">
               Type a restaurant name, cuisine type, or city name above to get started.
             </p>
             {allCities.length > 0 && (
               <>
-                <p className="text-xs text-secondary uppercase tracking-widest mb-4">Or browse by city</p>
+                <p className="text-xs text-primary/40 uppercase tracking-widest mb-4">Or browse by city</p>
                 <div className="flex flex-wrap justify-center gap-2 max-w-lg mx-auto">
                   {allCities.map((city) => (
                     <button
                       key={city}
-                      onClick={() => { setSelectedCity(city); setCurrentPage(1); }}
-                      className="px-4 py-2 rounded-full border border-gray-200 text-sm text-gray-600 hover:border-secondary hover:text-secondary hover:bg-accent transition-colors flex items-center gap-1.5"
+                      onClick={() => selectCity(city)}
+                      className="px-4 py-2 rounded-full border border-gray-200 text-sm text-gray-600 hover:border-primary hover:text-primary hover:bg-accent/10 transition-colors flex items-center gap-1.5"
                     >
                       <MapPin size={12} />
                       {city}
@@ -474,23 +542,30 @@ const cityScrollRef = useRef<HTMLDivElement>(null);
         )}
 
         {/* No results */}
-        {!loading && (query || selectedCity) && results.length === 0 && (
+        {!loading && (query || selectedCity || nearMeActive) && results.length === 0 && (
           <div className="text-center py-20">
             <div className="text-6xl mb-4">😕</div>
             <h2 className="text-lg font-bold text-gray-700 mb-2">No results found</h2>
-            <p className="text-secondary text-sm mb-6">
+            <p className="text-primary/50 text-sm mb-6">
               {query && <>No restaurants matching &ldquo;{query}&rdquo;</>}
-              {selectedCity && <> in {selectedCity}</>}.
+              {selectedCity && <> in {selectedCity}</>}
+              {nearMeActive && <> within {radius}km of you</>}.
             </p>
             <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
               {selectedCity && (
-                <button onClick={() => setSelectedCity('')}
+                <button onClick={clearCity}
                   className="px-4 py-2 rounded-xl border border-gray-200 text-sm text-gray-600 hover:bg-gray-50">
                   Search all cities
                 </button>
               )}
+              {nearMeActive && (
+                <button onClick={clearNearMe}
+                  className="px-4 py-2 rounded-xl border border-gray-200 text-sm text-gray-600 hover:bg-gray-50">
+                  Clear Near Me
+                </button>
+              )}
               <button onClick={clearSearch}
-                className="px-4 py-2 rounded-xl bg-secondary text-white text-sm font-medium hover:bg-[#3d2209]">
+                className="px-4 py-2 rounded-xl bg-secondary text-white text-sm font-medium hover:bg-[#c62d39]">
                 Clear search
               </button>
               <Link href="/restaurants"
@@ -521,7 +596,7 @@ const cityScrollRef = useRef<HTMLDivElement>(null);
               <button key={i} onClick={() => setCurrentPage(i + 1)}
                 className={`px-4 py-2 rounded-lg border text-sm transition-colors ${
                   currentPage === i + 1
-                    ? 'bg-secondary text-white border-secondary'
+                    ? 'bg-primary text-white border-primary'
                     : 'border-gray-200 bg-white hover:bg-gray-50'
                 }`}>
                 {i + 1}
@@ -544,7 +619,7 @@ export default function SearchPage() {
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
         <div className="text-center">
           <div className="animate-spin w-8 h-8 border-2 border-secondary border-t-transparent rounded-full mx-auto mb-3" />
-          <p className="text-secondary text-sm">Loading...</p>
+          <p className="text-primary/50 text-sm">Loading...</p>
         </div>
       </div>
     }>

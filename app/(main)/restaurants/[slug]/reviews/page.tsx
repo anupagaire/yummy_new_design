@@ -85,64 +85,37 @@ export default async function ReviewPage({
   if (!restaurant) return notFound();
 
   return (
-    <div className="min-h-screen bg-white">
-      
-      {/* ── HERO HEADER ── */}
-      <div className="relative w-full h-36 sm:h-32 bg-primary overflow-hidden">
-        
-        {/* Gradient overlay */}
-        <div className="absolute inset-0 bg-gradient-to-t from-secondary/70 via-secondary/30 to-transparent" />
 
-        <div className="absolute bottom-0 left-0 right-0 px-6 pb-6">
-          <div className="max-w-7xl mx-auto">
+<div className="min-h-screen ">
+     <div className="relative w-full h-32   bg-gradient-to-br from-primary via-[#132842] to-primary py-24 md:py-32 overflow-hidden">
+
+        <div className="absolute bottom-0 left-0 right-0 px-6 pb-8">
+       <div className="max-w-7xl mx-auto">
             
-            <h1 className="text-2xl sm:text-4xl font-bold text-white leading-tight">
-              Reviews of {restaurant.name}
-            </h1>
 
-            <div className="flex flex-wrap items-center gap-3 mt-2">
-
-              <span className="text-sm text-white/75">
-                Customer feedback & ratings
-              </span>
-
-              {restaurant.address && (
-                <>
-                  <span className="text-white/40 text-xs">•</span>
-
-                  <span className="text-sm text-white/75 truncate max-w-xs">
-                    {restaurant.address}
-                  </span>
-                </>
-              )}
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* ── MAIN CONTENT ── */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8">
-
-        <div className="mb-6">
-          <div className="flex items-center gap-2.5">
+        <h1 className="text-white text-3xl sm:text-4xl md:text-5xl font-bold text-center mb-2 leading-tight">
+            Reviews of <br />
+            <span className="text-accent">{restaurant.name}</span>
+          </h1>
+         
             
-            <div className="w-8 h-8 rounded-full bg-accent flex items-center justify-center text-base">
-              ⭐
-            </div>
-
-            <div>
-              <h2 className="text-lg font-bold text-secondary leading-none">
-                Customer Reviews
-              </h2>
-
-              <p className="text-xs text-secondary mt-0.5">
+         
+      <p className="text-white/70 text-xl text-center mb-8">
+                ⭐ Customer Reviews
+                 <p className="text-base text-secondary mt-0.5">
                 What people are saying
               </p>
-            </div>
-          </div>
-        </div>
+             </p>
 
-        {/* ── REVIEW SECTION ── */}
+          </div>
+   </div>
+      </div> 
+
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8">
+
+        
+
+      
         <ReviewSection restaurantId={restaurantId} />
 
       </div>

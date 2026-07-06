@@ -10,15 +10,21 @@ function MenuSearchContent() {
   return (
     <div className="min-h-screen bg-[#fdf8f3] py-12">
       {/* Header */}
-      <div className="bg-gradient-to-br from-secondary via-[#3d1a08] to-[#1a0b02] py-10 px-6 text-center">
-        <p className="text-accent/60 text-xs font-medium uppercase tracking-widest mb-2">Menu Finder</p>
-        <h1 className="text-white text-2xl sm:text-3xl font-bold mb-1">
-          Compare Dishes Across Restaurants
-        </h1>
-        <p className="text-accent/60 text-sm">Ranked by rating · Filter by price</p>
+      <div className="bg-gradient-to-br from-primary via-[#132842] to-primary py-14 px-4">
+
+ <p className="text-accent text-xs font-semibold uppercase tracking-widest mb-3 text-center">
+            Menu Finder
+          </p>
+          <h1 className="text-white text-3xl sm:text-4xl font-bold text-center mb-2 leading-tight">
+           Compare Dishes Across <br />
+            <span className="text-accent">Favourite Restaurant</span>
+          </h1>
+          <p className="text-white/70 text-sm text-center mb-8">
+          Ranked by rating · Filter by price
+          </p>
       </div>
 
-      {/* Component in full-page mode */}
+
       <MenuComparison isHomePage={false} initialQuery={q} />
     </div>
   );
