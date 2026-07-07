@@ -65,7 +65,7 @@ export default function SectionHeader({
   badgeBgColor = 'bg-accent/30',
   badgeTextColor = 'text-primary',
   linkBgColor = 'bg-transparent',
-  linkTextColor = 'text-primary',
+  linkTextColor = 'text-secondary',
   linkHoverBgColor = 'hover:bg-secondary',
   linkHoverTextColor = 'hover:text-white',
   dividerColor = 'bg-primary/10',
@@ -101,7 +101,7 @@ export default function SectionHeader({
         {linkText && linkHref && (
           <Link
             href={linkHref}
-            className={`inline-flex items-center gap-2 text-sm font-semibold border border-secondary/30 rounded-xl px-4 py-2 transition-all ${linkBgColor} ${linkTextColor} ${linkHoverBgColor} ${linkHoverTextColor} ${linkClassName}`}
+            className={`inline-flex items-center gap-2 text-sm font-semibold border border-secondary rounded-xl px-4 py-2 transition-all ${linkBgColor} ${linkTextColor} ${linkHoverBgColor} ${linkHoverTextColor} ${linkClassName}`}
           >
             {linkText}
             <svg 

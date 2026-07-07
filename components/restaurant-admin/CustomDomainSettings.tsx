@@ -42,7 +42,25 @@ export default function CustomDomainSettings() {
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
   const [copied, setCopied] = useState<'name' | 'value' | null>(null)
+const [reverifying, setReverifying] = useState(false)
 
+const handleReverify = async () => {
+  setReverifying(true)
+  setError('')
+  setSuccess('')
+  try {
+    // POST /api/v1/restaurant/custom-domain/reverify/
+    const res = await apiFetch('/api/v1/restaurant/custom-domain/reverify/', {
+      method: 'POST',
+    })
+    setData(res)
+    setSuccess('New verification token generated. Update your DNS TXT record with the new value below.')
+  } catch (e: any) {
+    setError(e.message)
+  } finally {
+    setReverifying(false)
+  }
+}
   const load = async () => {
     try {
       const res = await apiFetch('/api/v1/restaurant/custom-domain/')
@@ -278,6 +296,13 @@ export default function CustomDomainSettings() {
               : <><CheckCircle2 size={14} /> I've Added the TXT Record — Verify Now</>
             }
           </button>
+          <button
+  onClick={handleReverify}
+  disabled={reverifying}
+  className="w-full text-center text-xs text-secondary hover:text-accent-600 underline disabled:opacity-40 transition-colors"
+>
+  {reverifying ? 'Generating new token...' : "Lost your TXT record or it expired? Generate a new token"}
+</button>
         </div>
       )}
 
@@ -307,11 +332,11 @@ export default function CustomDomainSettings() {
             </p>
           )}
           <button
-            onClick={() => { setData(prev => prev ? { ...prev, custom_domain_verified: false } : prev) }}
-            className="text-xs text-green-600 underline"
-          >
-            Change domain
-          </button>
+  onClick={handleRemove}
+  className="text-xs text-green-600 underline"
+>
+  Change domain
+</button>
         </div>
       )}
 

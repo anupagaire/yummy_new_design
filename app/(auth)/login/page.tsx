@@ -1,6 +1,6 @@
 "use client";
 
-import { useState,useEffect } from "react";
+import { useState, useEffect } from "react";
 import { apiFetch } from "@/lib/api";
 import { useAuth } from '@/context/AuthContext';
 import { Eye, EyeOff } from 'lucide-react';
@@ -8,19 +8,59 @@ import { useRouter } from "next/navigation";
 
 const Base_URL = process.env.NEXT_PUBLIC_API_URL;
 
+// ── Skeleton Component ──────────────────────────────────────
+function LoginSkeleton() {
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-[#FAF9F6]">
+      <div className="bg-white p-8 rounded-2xl shadow-md w-full max-w-md space-y-6 animate-pulse">
+        {/* Header Skeleton */}
+        <div className="text-center space-y-3">
+          <div className="h-8 w-48 bg-primary/10 rounded-full mx-auto" />
+          <div className="h-4 w-32 bg-primary/5 rounded-full mx-auto" />
+        </div>
+
+        {/* Email Field Skeleton */}
+        <div className="space-y-2">
+          <div className="h-4 w-16 bg-primary/10 rounded-full" />
+          <div className="h-12 w-full bg-primary/5 rounded-xl" />
+        </div>
+
+        {/* Password Field Skeleton */}
+        <div className="space-y-2">
+          <div className="h-4 w-20 bg-primary/10 rounded-full" />
+          <div className="h-12 w-full bg-primary/5 rounded-xl" />
+        </div>
+
+        {/* Button Skeleton */}
+        <div className="h-12 w-full bg-secondary/20 rounded-xl" />
+
+        {/* Footer Skeleton */}
+        <div className="h-4 w-48 bg-primary/5 rounded-full mx-auto" />
+      </div>
+    </div>
+  );
+}
+
 export default function LoginPage() {
-  const [email, setEmail]       = useState("");
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [loading, setLoading]   = useState(false);
-  const [error, setError]       = useState("");
-  const [showPw, setShowPw]     = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [showPw, setShowPw] = useState(false);
+  const [initialLoading, setInitialLoading] = useState(true);
   const { login } = useAuth();
-const router = useRouter();
+  const router = useRouter();
   const { isAuthenticated, isLoading, currentUser } = useAuth();
 
   useEffect(() => {
-    if (isLoading) return; 
-    if (!isAuthenticated) return; 
+    // Simulate initial page load
+    const timer = setTimeout(() => setInitialLoading(false), 500);
+    return () => clearTimeout(timer);
+  }, []);
+
+  useEffect(() => {
+    if (isLoading) return;
+    if (!isAuthenticated) return;
 
     const role = currentUser?.role?.toLowerCase();
     if (role === 'super_admin') {
@@ -31,13 +71,11 @@ const router = useRouter();
       router.replace('/restaurant-admin');
     }
   }, [isAuthenticated, isLoading, currentUser, router]);
-   if (isLoading || isAuthenticated) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-50">
-        <div className="w-8 h-8 border-4 border-primary border-t-transparent rounded-full animate-spin" />
-      </div>
-    );
+
+  if (initialLoading || isLoading || isAuthenticated) {
+    return <LoginSkeleton />;
   }
+
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
@@ -56,17 +94,23 @@ const router = useRouter();
         return;
       }
 
-      const access  = data?.access  ?? data?.data?.access;
+      const access = data?.access ?? data?.data?.access;
       const refresh = data?.refresh ?? data?.data?.refresh;
-      if (!access) { setError("Token missing from response"); return; }
+      if (!access) {
+        setError("Token missing from response");
+        return;
+      }
 
-      localStorage.setItem("access_token",  access);
+      localStorage.setItem("access_token", access);
       localStorage.setItem("refresh_token", refresh);
       document.cookie = `access_token=${access}; path=/; max-age=86400; SameSite=Lax`;
 
       const meRes = await apiFetch("/api/v1/user/me/");
       const meRaw = await meRes.json();
-      if (!meRes.ok) { setError("Failed to fetch user profile"); return; }
+      if (!meRes.ok) {
+        setError("Failed to fetch user profile");
+        return;
+      }
 
       const me = meRaw.data ?? meRaw;
       localStorage.setItem("user", JSON.stringify(me));
@@ -82,13 +126,13 @@ const router = useRouter();
       let primaryRole: string;
 
       if (!hasRestaurant) {
-        const isCustomer   = roleNames.some(r =>
+        const isCustomer = roleNames.some(r =>
           r.includes('customer') || r.includes('public') || r.includes('customergroup')
         );
         const isSuperAdmin = roleNames.some(r => r.includes('super'));
-        if (isCustomer)        primaryRole = 'customer';
+        if (isCustomer) primaryRole = 'customer';
         else if (isSuperAdmin) primaryRole = 'super_admin';
-        else                   primaryRole = 'super_admin';
+        else primaryRole = 'super_admin';
       } else {
         const isCustomer = roleNames.some(r =>
           r.includes('customer') || r.includes('customergroup')
@@ -116,18 +160,18 @@ const router = useRouter();
       const isStaff = primaryRole === 'staff';
 
       login({
-        id:    me.id,
-        name:  `${me.first_name || ""} ${me.last_name || ""}`.trim() || me.email,
+        id: me.id,
+        name: `${me.first_name || ""} ${me.last_name || ""}`.trim() || me.email,
         email: me.email,
-        role:  primaryRole,
+        role: primaryRole,
         permissions: {
-          viewOrders:     isAdmin || isStaff,
-          manageOrders:   isAdmin || isStaff,
-          addMenuItems:   isAdmin || isStaff,
-          editMenuItems:  isAdmin || isStaff,
-          menuSettings:   isAdmin,
+          viewOrders: isAdmin || isStaff,
+          manageOrders: isAdmin || isStaff,
+          addMenuItems: isAdmin || isStaff,
+          editMenuItems: isAdmin || isStaff,
+          menuSettings: isAdmin,
           globalSettings: isAdmin,
-          manageStaff:    isAdmin,
+          manageStaff: isAdmin,
         },
       });
 
@@ -138,7 +182,6 @@ const router = useRouter();
       } else if (primaryRole === 'customer') {
         window.location.href = "/customer";
       } else {
-        // admin or staff
         window.location.href = "/restaurant-admin";
       }
 
@@ -150,21 +193,25 @@ const router = useRouter();
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50">
+    <div className="min-h-screen flex items-center justify-center bg-[#FAF9F6] relative overflow-hidden">
+      {/* Background Blobs */}
+      <div className="absolute top-0 right-0 w-[500px] h-[500px] bg-[#FFB703]/10 rounded-full blur-[120px] -translate-y-1/2 translate-x-1/4" />
+      <div className="absolute bottom-0 left-0 w-[500px] h-[500px] bg-secondary/10 rounded-full blur-[120px] translate-y-1/2 -translate-x-1/4" />
+
       <form
         onSubmit={handleLogin}
-        className="bg-white p-8 rounded-2xl shadow-md w-full max-w-md space-y-4"
+        className="relative z-10 bg-white p-8 rounded-2xl shadow-xl w-full max-w-md space-y-5 border border-primary/5"
       >
         <div className="text-center mb-2">
           <h2 className="text-2xl font-bold text-primary">Welcome Back</h2>
-          <p className="text-primary text-sm mt-1">Sign in to your account</p>
+          <p className="text-primary/60 text-sm mt-1">Sign in to your account</p>
         </div>
 
         {/* Email */}
-        <div className="space-y-1">
-          <label className="text-sm font-medium text-gray-700">Email</label>
+        <div className="space-y-1.5">
+          <label className="text-sm font-semibold text-primary/80">Email</label>
           <input
-            className="w-full border border-gray-200 p-3 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-all"
+            className="w-full border border-primary/10 p-3 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#FFB703]/30 focus:border-[#FFB703] transition-all text-primary placeholder:text-primary/30"
             type="email"
             placeholder="you@example.com"
             value={email}
@@ -174,11 +221,11 @@ const router = useRouter();
         </div>
 
         {/* Password with eye toggle */}
-        <div className="space-y-1">
-          <label className="text-sm font-medium text-gray-700">Password</label>
+        <div className="space-y-1.5">
+          <label className="text-sm font-semibold text-primary/80">Password</label>
           <div className="relative">
             <input
-              className="w-full border border-gray-200 p-3 pr-11 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-all"
+              className="w-full border border-primary/10 p-3 pr-11 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#FFB703]/30 focus:border-[#FFB703] transition-all text-primary placeholder:text-primary/30"
               type={showPw ? "text" : "password"}
               placeholder="••••••••"
               value={password}
@@ -188,7 +235,7 @@ const router = useRouter();
             <button
               type="button"
               onClick={() => setShowPw(p => !p)}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-primary hover:text-gray-600 transition-colors"
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-primary/40 hover:text-[#FFB703] transition-colors"
             >
               {showPw ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
             </button>
@@ -196,7 +243,7 @@ const router = useRouter();
         </div>
 
         {error && (
-          <div className="bg-red-50 border border-red-200 text-secondary text-sm px-4 py-3 rounded-xl text-center">
+          <div className="bg-secondary/10 border border-secondary/30 text-secondary text-sm px-4 py-3 rounded-xl text-center font-medium">
             {error}
           </div>
         )}
@@ -204,19 +251,27 @@ const router = useRouter();
         <button
           type="submit"
           disabled={loading}
-          className="w-full bg-secondary text-white py-3 rounded-xl font-semibold hover:bg-primary transition-colors disabled:opacity-60 mt-2"
+          className="w-full bg-secondary text-white py-3 rounded-xl font-semibold hover:bg-[#c9303c] transition-all disabled:opacity-60 disabled:cursor-not-allowed shadow-lg shadow-secondary/20 hover:shadow-secondary/40 mt-2"
         >
-          {loading ? "Logging in..." : "Login"}
+          {loading ? (
+            <span className="flex items-center justify-center gap-2">
+              <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+              Logging in...
+            </span>
+          ) : (
+            "Login"
+          )}
         </button>
-        <p className="text-center text-sm text-gray-500 mt-2">
-  Don&apos;t have an account?{" "}
-  <a
-    href="/register"
-    className="text-secondary font-semibold hover:underline"
-  >
-    Register
-  </a>
-</p>
+
+        <p className="text-center text-sm text-primary/60 mt-2">
+          Don&apos;t have an account?{" "}
+          <a
+            href="/register"
+            className="text-secondary font-semibold hover:text-[#c9303c] hover:underline transition-colors"
+          >
+            Register
+          </a>
+        </p>
       </form>
     </div>
   );

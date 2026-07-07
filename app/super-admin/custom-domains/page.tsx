@@ -72,6 +72,28 @@ const [page, setPage] = useState(1);
   const [setDomainModal, setSetDomainModal] = useState<RestaurantDomain | null>(null)
   const [domainInput, setDomainInput] = useState('')
   const [settingDomain, setSettingDomain] = useState(false)
+const [reverifying, setReverifying] = useState<number | null>(null)
+
+const handleReverify = async (r: RestaurantDomain) => {
+  setReverifying(r.id)
+  try {
+    const res = await apiFetch(`/api/v1/restaurant/admin-domains/${r.id}/reverify-domain/`, {
+      method: 'POST',
+    })
+    if (res.ok) {
+      showMsg('success', `New token generated for ${r.name}`)
+      setRestaurants(prev => prev.map(x => x.id === r.id ? { ...x, ...res.data } : x))
+      setExpanded(r.id) // reopen to show the new token
+    } else {
+      showMsg('error', 'Failed to regenerate token')
+    }
+  } catch {
+    showMsg('error', 'Network error')
+  } finally {
+    setReverifying(null)
+  }
+}
+
 
   const showMsg = (type: 'success' | 'error', text: string) => {
     setMsg({ type, text })
@@ -84,7 +106,9 @@ const [page, setPage] = useState(1);
     try {
       const params = new URLSearchParams({ page_size: '1000' })
       if (searchTerm) params.set('search', searchTerm)
-      const res = await apiFetch(`/api/v1/admin/restaurant-domain/?${params}`)
+      
+    const res = await apiFetch(`/api/v1/restaurant/admin-domains/?${params}`)
+
       if (res.ok) {
         setRestaurants(res.data?.results ?? [])
       } else {
@@ -371,7 +395,29 @@ const paginated = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
                             }
                             Verify DNS
                           </button>
+                          
                         )}
+                        {entry.custom_domain && !entry.custom_domain_verified && (
+  <>
+    <button
+      onClick={() => handleVerify(entry)}
+      disabled={verifying === entry.id}
+      className="flex items-center gap-1.5 px-3 py-1.5 bg-accent-500 hover:bg-accent-600 text-white rounded-lg text-xs font-semibold transition-colors disabled:opacity-40"
+    >
+      {verifying === entry.id ? <RefreshCw size={11} className="animate-spin" /> : <Shield size={11} />}
+      Verify DNS
+    </button>
+    <button
+      onClick={() => handleReverify(entry)}
+      disabled={reverifying === entry.id}
+      className="flex items-center gap-1.5 px-3 py-1.5 border border-gray-200 text-gray-600 hover:bg-gray-50 rounded-lg text-xs font-medium transition-colors disabled:opacity-40"
+      title="Generate a new verification token"
+    >
+      {reverifying === entry.id ? <RefreshCw size={11} className="animate-spin" /> : <RefreshCw size={11} />}
+      Reverify
+    </button>
+  </>
+)}
 
                         {/* Verified badge */}
                         {entry.custom_domain_verified && (

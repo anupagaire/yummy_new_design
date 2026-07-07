@@ -13,9 +13,7 @@ interface LinkItem {
   href: string;
   label: string;
 }
-interface FooterProps {
-  data?: FooterData | null;
-}
+
 interface ContactItems {
   email: string;
   phone: string;
@@ -41,6 +39,11 @@ interface FooterData {
   socials: Social[];
 }
 
+interface FooterProps {
+  data?: FooterData | null;
+  loading?: boolean;
+}
+
 function SocialIcon({ icon }: { icon: string }) {
   const cls = 'w-4 h-4';
   switch (icon.toLowerCase()) {
@@ -51,6 +54,93 @@ function SocialIcon({ icon }: { icon: string }) {
   }
 }
 
+// ── Skeleton Components ─────────────────────────────────────
+function SkeletonBrandSection() {
+  return (
+    <div className="text-center sm:text-left animate-pulse">
+      <div className="flex items-center justify-center sm:justify-start gap-3 mb-4">
+        <div className="relative w-32 h-20 sm:w-40 sm:h-24 shrink-0 bg-primary/10 rounded-lg" />
+        <div className="h-8 w-32 bg-primary/10 rounded-full" />
+      </div>
+      <div className="space-y-2">
+        <div className="h-3 w-full bg-primary/5 rounded-full" />
+        <div className="h-3 w-5/6 bg-primary/5 rounded-full" />
+        <div className="h-3 w-4/6 bg-primary/5 rounded-full" />
+      </div>
+      <div className="h-3 w-32 bg-accent/20 rounded-full mt-3" />
+    </div>
+  );
+}
+
+function SkeletonLinksColumn() {
+  return (
+    <div className="text-center sm:text-left animate-pulse">
+      <div className="h-5 w-24 bg-accent/30 rounded-full mb-4" />
+      <div className="space-y-3">
+        {[...Array(5)].map((_, i) => (
+          <div key={i} className="h-3 w-full bg-primary/10 rounded-full" />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function SkeletonContactColumn() {
+  return (
+    <div className="text-center sm:text-left animate-pulse">
+      <div className="h-5 w-28 bg-accent/30 rounded-full mb-4" />
+      <div className="space-y-4 flex flex-col items-center sm:items-start">
+        <div className="flex items-start gap-3">
+          <div className="w-5 h-5 rounded-full bg-secondary/20 shrink-0 mt-0.5" />
+          <div className="space-y-2">
+            <div className="h-3 w-40 bg-primary/10 rounded-full" />
+            <div className="h-3 w-32 bg-primary/10 rounded-full" />
+          </div>
+        </div>
+        <div className="flex items-center gap-3">
+          <div className="w-5 h-5 rounded-full bg-secondary/20 shrink-0" />
+          <div className="h-3 w-28 bg-primary/10 rounded-full" />
+        </div>
+        <div className="flex items-center gap-3">
+          <div className="w-5 h-5 rounded-full bg-secondary/20 shrink-0" />
+          <div className="h-3 w-36 bg-primary/10 rounded-full" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function SkeletonSocialIcon() {
+  return <div className="w-9 h-9 rounded-full bg-primary/10 animate-pulse" />;
+}
+
+function SkeletonFooter() {
+  return (
+    <footer className="bg-primary/[0.03] text-primary">
+      <div className="max-w-7xl mx-auto px-5 sm:px-6 lg:px-8 py-10 sm:py-12 lg:py-16">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8 sm:gap-10">
+          <div className="sm:col-span-2 lg:col-span-1">
+            <SkeletonBrandSection />
+          </div>
+          <SkeletonLinksColumn />
+          <SkeletonLinksColumn />
+          <SkeletonContactColumn />
+        </div>
+
+        <div className="border-t border-primary/10 mt-10 sm:mt-12 pt-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs sm:text-sm">
+          <div className="h-3 w-48 bg-primary/10 rounded-full animate-pulse" />
+          <div className="flex items-center gap-3">
+            {[...Array(3)].map((_, i) => (
+              <SkeletonSocialIcon key={i} />
+            ))}
+          </div>
+        </div>
+      </div>
+    </footer>
+  );
+}
+
+// ── Real Components ─────────────────────────────────────────
 function BrandSection({ brand }: { brand: Brand }) {
   return (
     <div className="text-center sm:text-left">
@@ -70,16 +160,16 @@ function BrandSection({ brand }: { brand: Brand }) {
           </div>
         ) : null}
 
-        <h2 className="text-2xl sm:text-3xl font-bold text-black group-hover:text-[#FFB703] transition-colors">
+        <h2 className="text-2xl sm:text-3xl font-bold text-primary group-hover:text-accent transition-colors">
           {brand.name}
         </h2>
       </Link>
 
       <div
-        className="text-black/60 text-sm leading-relaxed"
+        className="text-primary/60 text-sm leading-relaxed"
         dangerouslySetInnerHTML={{ __html: brand.description }}
       />
-      <p className="text-black/60 text-sm mt-2">{brand.tagline}</p>
+      <p className="text-primary/60 text-sm mt-2">{brand.tagline}</p>
     </div>
   );
 }
@@ -88,13 +178,13 @@ function LinksColumn({ column }: { column: Column }) {
   const items = column.items as LinkItem[];
   return (
     <div className="text-center sm:text-left">
-      <h3 className="font-bold mb-4 text-base sm:text-lg text-[#FFB703]">{column.title}</h3>
-      <div className="space-y-2.5 sm:space-y-3 text-black/60">
+      <h3 className="font-bold mb-4 text-base sm:text-lg text-primary">{column.title}</h3>
+      <div className="space-y-2.5 sm:space-y-3 text-primary/60">
         {items.map((item) => (
           <Link
             key={item.href}
             href={item.href}
-            className="block text-sm hover:text-[#E63946] transition-colors"
+            className="block text-sm hover:text-secondary transition-colors"
           >
             {item.label}
           </Link>
@@ -108,10 +198,10 @@ function ContactColumn({ column }: { column: Column }) {
   const contact = column.items as ContactItems;
   return (
     <div className="text-center sm:text-left">
-      <h3 className="font-bold mb-4 text-base sm:text-lg text-[#FFB703]">{column.title}</h3>
-      <div className="space-y-3 sm:space-y-4 text-black/60 flex flex-col items-center sm:items-start">
+      <h3 className="font-bold mb-4 text-base sm:text-lg text-primary">{column.title}</h3>
+      <div className="space-y-3 sm:space-y-4 text-primary/60 flex flex-col items-center sm:items-start">
         <div className="flex items-start gap-3 text-sm">
-          <MapPin className="mt-0.5 w-4 h-4 sm:w-5 sm:h-5 shrink-0 text-[#E63946]" />
+          <MapPin className="mt-0.5 w-4 h-4 sm:w-5 sm:h-5 shrink-0 text-secondary" />
           <div className="text-left">
             {contact.addressLine1}
             <br />
@@ -120,14 +210,14 @@ function ContactColumn({ column }: { column: Column }) {
         </div>
 
         <div className="flex items-center gap-3 text-sm">
-          <Phone className="w-4 h-4 sm:w-5 sm:h-5 shrink-0 text-[#E63946]" />
-          <a href={`tel:${contact.phone}`} className="hover:text-black transition-colors">
+          <Phone className="w-4 h-4 sm:w-5 sm:h-5 shrink-0 text-secondary" />
+          <a href={`tel:${contact.phone}`} className="hover:text-primary transition-colors">
             {contact.phone}
           </a>
         </div>
         <div className="flex items-center gap-3 text-sm">
-          <Mail className="w-4 h-4 sm:w-5 sm:h-5 shrink-0 text-[#E63946]" />
-          <a href={`mailto:${contact.email}`} className="hover:text-black transition-colors break-all">
+          <Mail className="w-4 h-4 sm:w-5 sm:h-5 shrink-0 text-secondary" />
+          <a href={`mailto:${contact.email}`} className="hover:text-primary transition-colors break-all">
             {contact.email}
           </a>
         </div>
@@ -136,12 +226,18 @@ function ContactColumn({ column }: { column: Column }) {
   );
 }
 
-export default function Footer({ data }: FooterProps) {
+// ── Main Footer Component ───────────────────────────────────
+export default function Footer({ data, loading = false }: FooterProps) {
+  if (loading) return <SkeletonFooter />;
   if (!data) return null;
 
   return (
-    <footer className="bg-primary/10 text-black">
-      <div className="max-w-7xl mx-auto px-5 sm:px-6 lg:px-8 py-10 sm:py-12 lg:py-16">
+    <footer className="bg-primary/[0.03] text-primary relative overflow-hidden">
+      {/* Subtle background blobs */}
+      <div className="absolute top-0 left-0 w-[300px] h-[300px] bg-accent/5 rounded-full blur-[100px] -translate-y-1/2 -translate-x-1/4" />
+      <div className="absolute bottom-0 right-0 w-[300px] h-[300px] bg-secondary/5 rounded-full blur-[100px] translate-y-1/2 translate-x-1/4" />
+
+      <div className="relative z-10 max-w-7xl mx-auto px-5 sm:px-6 lg:px-8 py-10 sm:py-12 lg:py-16">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8 sm:gap-10">
           <div className="sm:col-span-2 lg:col-span-1">
             <BrandSection brand={data.brand} />
@@ -155,7 +251,7 @@ export default function Footer({ data }: FooterProps) {
           )}
         </div>
 
-        <div className="border-t border-black/10 mt-10 sm:mt-12 pt-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs sm:text-sm text-black/50 text-center sm:text-left">
+        <div className="border-t border-primary/10 mt-10 sm:mt-12 pt-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs sm:text-sm text-primary/50 text-center sm:text-left">
           <span>© {new Date().getFullYear()} Yummy Nepal. All rights reserved.</span>
           {data.socials.length > 0 && (
             <div className="flex items-center gap-3">
@@ -166,7 +262,7 @@ export default function Footer({ data }: FooterProps) {
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label={s.name}
-                  className="w-9 h-9 rounded-full bg-black/10 flex items-center justify-center text-black hover:bg-[#E63946] transition-all"
+                  className="w-9 h-9 rounded-full bg-primary/5 flex items-center justify-center text-primary/80 hover:bg-secondary hover:text-white transition-all duration-300"
                 >
                   <SocialIcon icon={s.icon} />
                 </a>

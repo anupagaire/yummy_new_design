@@ -18,7 +18,6 @@ interface NavbarProps {
   links?: NavLink[];
   loginBtn?: NavButton;
   registerBtn?: NavButton;
-  /** Pass true on pages with a dark hero behind the navbar (e.g. the homepage). */
   darkBg?: boolean;
 }
 
@@ -41,9 +40,10 @@ export default function Navbar({ logo, links, loginBtn, registerBtn, darkBg = fa
   const searchRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const { currentUser, isAuthenticated, logout } = useAuth();
+  // const { currentUser, isAuthenticated, logout } = useAuth();
+  const { currentUser, isAuthenticated, logout, isLoading: isAuthLoading } = useAuth(); 
   const [scrolled, setScrolled] = useState(false);
-
+const [isLogoLoaded, setIsLogoLoaded] = useState(false);
   useEffect(() => {
     const handleScroll = () => setScrolled(window.scrollY > 50);
     window.addEventListener('scroll', handleScroll);
@@ -58,14 +58,6 @@ export default function Navbar({ logo, links, loginBtn, registerBtn, darkBg = fa
     image: logo?.image?.trim() || '/horizontal.svg',
     alt: logo?.alt || 'Logo',
   };
-
-
-// const resolvedLogo = {
-//   image: isTransparent 
-//     ? '/horizontal-white.svg' 
-//     : (logo?.image?.trim() || '/horizontal.svg'),
-//   alt: logo?.alt || 'Logo',
-// };
 
   const resolvedLinks = links ?? DEFAULT_LINKS;
   const resolvedLoginBtn = loginBtn ?? { text: 'Login', url: '/login' };
@@ -153,7 +145,7 @@ export default function Navbar({ logo, links, loginBtn, registerBtn, darkBg = fa
           <X size={14} />
         </button>
       )}
-      <button onClick={() => handleSearch()} disabled={!searchQuery.trim()} className="px-3 py-1 rounded-lg text-xs font-medium bg-[#E63946] text-white hover:bg-[#c9303c] disabled:opacity-40 transition-colors">
+      <button onClick={() => handleSearch()} disabled={!searchQuery.trim()} className="px-3 py-1 rounded-lg text-xs font-medium bg-secondary text-white hover:bg-[#c9303c] disabled:opacity-40 transition-colors">
         Go
       </button>
       <AnimatePresence>
@@ -163,20 +155,25 @@ export default function Navbar({ logo, links, loginBtn, registerBtn, darkBg = fa
             transition={{ duration: 0.15 }}
             className="absolute top-full left-0 right-0 mt-1 bg-white border border-gray-100 rounded-xl shadow-xl z-50 overflow-hidden"
           >
-            {loadingSuggestions ? (
-              <div className="px-4 py-3 text-xs text-gray-500 flex items-center gap-2">
-                <span className="animate-spin inline-block w-3 h-3 border border-gray-300 border-t-[#E63946] rounded-full" />
-                Searching...
-              </div>
-            ) : (
+           {loadingSuggestions ? (
+  <div className="p-2 space-y-1">
+    {/* Render 4 skeleton rows */}
+    {[...Array(4)].map((_, i) => (
+      <div key={i} className="flex items-center gap-3 px-3 py-2.5">
+        <div className={`w-4 h-4 rounded animate-pulse ${dark ? 'bg-white/20' : 'bg-gray-200'}`} />
+        <div className={`flex-1 h-4 rounded animate-pulse ${dark ? 'bg-white/20' : 'bg-gray-200'}`} />
+      </div>
+    ))}
+  </div>
+) : (
               suggestions.map((name, i) => (
-                <button key={i} onClick={() => handleSearch(name)} className="w-full text-left px-4 py-2.5 text-sm text-gray-700 hover:bg-[#FFB703]/10 hover:text-[#1A0D06] flex items-center gap-2 transition-colors border-b border-gray-50 last:border-0">
+                <button key={i} onClick={() => handleSearch(name)} className="w-full text-left px-4 py-2.5 text-sm text-gray-700 hover:bg-accent/10 hover:text-[#1A0D06] flex items-center gap-2 transition-colors border-b border-gray-50 last:border-0">
                   <Search size={12} className="text-gray-300" />
                   {name}
                 </button>
               ))
             )}
-            <button onClick={() => handleSearch()} className="w-full text-left px-4 py-2.5 text-xs text-[#E63946] font-medium hover:bg-[#FFB703]/10 border-t border-gray-100 flex items-center gap-1">
+            <button onClick={() => handleSearch()} className="w-full text-left px-4 py-2.5 text-xs text-secondary font-medium hover:bg-accent/10 border-t border-gray-100 flex items-center gap-1">
               <Search size={11} /> Search all results for &ldquo;{searchQuery}&rdquo;
             </button>
           </motion.div>
@@ -199,24 +196,31 @@ export default function Navbar({ logo, links, loginBtn, registerBtn, darkBg = fa
         <div className="hidden md:flex h-20 items-center justify-between gap-8">
           <Link href="/">
             <div className="relative h-14 w-40">
-              {resolvedLogo.image && (
-                <Image
-                  src={resolvedLogo.image}
-                  alt={resolvedLogo.alt}
-                  fill
-                  sizes="160px"
-                  className={`object-contain object-left  ''}`}
-                />
-              )}
-            </div>
+  {/* Skeleton loader */}
+  {!isLogoLoaded && (
+    <div className={`absolute inset-0 animate-pulse rounded-lg ${isTransparent ? 'bg-white/20' : 'bg-gray-200'}`} />
+  )}
+  
+  {resolvedLogo.image && (
+    <Image
+      src={resolvedLogo.image}
+      alt={resolvedLogo.alt}
+      fill
+      sizes="160px"
+      // Fade in the image once loaded
+      className={`object-contain object-left transition-opacity duration-500 ${isLogoLoaded ? 'opacity-100' : 'opacity-0'}`}
+      onLoad={() => setIsLogoLoaded(true)}
+    />
+  )}
+</div>
           </Link>
 
-          <div className={`flex items-center gap-8 text-sm font-medium ${isTransparent ? 'text-[#F2E8D5]/90' : 'text-[#1A0D06]/80'}`}>
+          <div className={`flex items-center gap-8 text-lg font-bold ${isTransparent ? 'text-white' : 'text-[#1A0D06]/80'}`}>
             {resolvedLinks.map((link) => (
               <Link
                 key={link.url}
                 href={link.url}
-                className="hover:text-[#FFB703] transition-colors whitespace-nowrap"
+                className="hover:text-accent transition-colors whitespace-nowrap"
               >
                 {link.name}
               </Link>
@@ -229,10 +233,10 @@ export default function Navbar({ logo, links, loginBtn, registerBtn, darkBg = fa
                 onClick={() => { setIsSearchDesktop(!isSearchDesktop); setSearchQuery(''); setSuggestions([]); }}
                 className={`flex items-center gap-2 px-4 py-2 rounded-full border transition text-sm font-medium ${
                   isSearchDesktop
-                    ? 'bg-[#E63946] border-[#E63946] text-white'
+                    ? 'bg-secondary border-secondary text-white'
                     : isTransparent
                       ? 'border-[#F2E8D5]/40 text-[#F2E8D5] hover:bg-[#F2E8D5]/10'
-                      : 'border-[#1A0D06]/15 text-[#1A0D06] hover:bg-[#FFB703]/10'
+                      : 'border-[#1A0D06]/15 text-[#1A0D06] hover:bg-accent/10'
                 }`}
               >
                 <Search size={15} /><span>Search</span>
@@ -244,14 +248,20 @@ export default function Navbar({ logo, links, loginBtn, registerBtn, darkBg = fa
                     transition={{ duration: 0.18 }}
                     className="absolute right-0 top-[calc(100%+10px)] w-[420px] bg-[#1A0D06]/95 border border-[#F2E8D5]/10 rounded-2xl p-4 shadow-2xl"
                   >
-                    <p className="text-xs mb-2 font-medium tracking-wide text-[#FFB703] uppercase">Search venues</p>
+                    <p className="text-xs mb-2 font-medium tracking-wide text-accent uppercase">Search venues</p>
                     {renderSearchBox(true)}
                   </motion.div>
                 )}
               </AnimatePresence>
             </div>
 
-            {isAuthenticated && currentUser ? (
+           {isAuthLoading ? (
+  // Skeleton for Auth State
+  <div className="flex items-center gap-3">
+    <div className={`w-24 h-4 animate-pulse rounded ${isTransparent ? 'bg-white/20' : 'bg-gray-200'}`} />
+    <div className={`w-9 h-9 animate-pulse rounded-full ${isTransparent ? 'bg-white/20' : 'bg-gray-200'}`} />
+  </div>
+) : isAuthenticated && currentUser ? (
               <>
                 <span
                   onClick={handleProfileClick}
@@ -262,7 +272,7 @@ export default function Navbar({ logo, links, loginBtn, registerBtn, darkBg = fa
                 <button
                   onClick={() => { logout(); router.push("/"); }}
                   className={`p-2 rounded-full border transition ${
-                    isTransparent ? 'border-[#F2E8D5]/40 text-[#F2E8D5] hover:bg-[#F2E8D5]/10' : 'border-[#1A0D06]/15 text-[#1A0D06] hover:bg-[#FFB703]/10'
+                    isTransparent ? 'border-[#F2E8D5]/40 text-[#F2E8D5] hover:bg-[#F2E8D5]/10' : 'border-[#1A0D06]/15 text-[#1A0D06] hover:bg-accent/10'
                   }`}
                   title="Logout"
                 >
@@ -274,14 +284,14 @@ export default function Navbar({ logo, links, loginBtn, registerBtn, darkBg = fa
                 <Link
                   href={resolvedLoginBtn.url}
                   className={`whitespace-nowrap px-4 py-2 rounded-full border text-sm font-medium transition ${
-                    isTransparent ? 'border-[#F2E8D5]/40 text-[#F2E8D5] hover:bg-[#F2E8D5]/10' : 'border-[#1A0D06]/15 text-[#1A0D06] hover:bg-[#FFB703]/10'
+                    isTransparent ? 'border-[#F2E8D5]/40 text-[#F2E8D5] hover:bg-[#F2E8D5]/10' : 'border-[#1A0D06]/15 text-[#1A0D06] hover:bg-accent/10'
                   }`}
                 >
                   {resolvedLoginBtn.text}
                 </Link>
                 <Link
                   href={resolvedRegisterBtn.url}
-                  className="whitespace-nowrap px-5 py-2 rounded-full bg-[#E63946] hover:bg-[#c9303c] text-white text-sm font-medium transition-colors"
+                  className="whitespace-nowrap px-5 py-2 rounded-full bg-secondary hover:bg-[#c9303c] text-white text-sm font-medium transition-colors"
                 >
                   {resolvedRegisterBtn.text}
                 </Link>
@@ -300,7 +310,7 @@ export default function Navbar({ logo, links, loginBtn, registerBtn, darkBg = fa
                   alt={resolvedLogo.alt}
                   fill
                   sizes="112px"
-                  className={`object-contain object-left ${isTransparent ? 'brightness-0 invert' : ''}`}
+                  className={`object-contain object-left ${isTransparent  }`}
                 />
               )}
             </div>
@@ -340,7 +350,7 @@ export default function Navbar({ logo, links, loginBtn, registerBtn, darkBg = fa
                 if (isSearchMobile) setIsSearchMobile(false);
               }}
               className={`flex items-center justify-center w-9 h-9 rounded-full transition ${
-                isTransparent ? 'text-[#F2E8D5] hover:bg-[#F2E8D5]/10' : 'text-[#1A0D06] hover:bg-[#FFB703]/10'
+                isTransparent ? 'text-[#F2E8D5] hover:bg-[#F2E8D5]/10' : 'text-[#1A0D06] hover:bg-accent/10'
               }`}
             >
               {isOpen ? <X size={22} /> : <Menu size={22} />}
@@ -369,7 +379,7 @@ export default function Navbar({ logo, links, loginBtn, registerBtn, darkBg = fa
             >
               <div className="flex flex-col gap-5 text-base">
                 {resolvedLinks.map((link) => (
-                  <Link key={link.url} href={link.url} onClick={closeMenu} className="text-[#1A0D06] hover:text-[#E63946] transition font-medium">
+                  <Link key={link.url} href={link.url} onClick={closeMenu} className="text-[#1A0D06] hover:text-secondary transition font-medium">
                     {link.name}
                   </Link>
                 ))}
@@ -379,14 +389,14 @@ export default function Navbar({ logo, links, loginBtn, registerBtn, darkBg = fa
                       <Link
                         href={resolvedLoginBtn.url}
                         onClick={closeMenu}
-                        className="block w-full text-center px-5 py-3 rounded-full border border-[#1A0D06]/15 text-[#1A0D06] font-medium hover:bg-[#FFB703]/10 transition"
+                        className="block w-full text-center px-5 py-3 rounded-full border border-[#1A0D06]/15 text-[#1A0D06] font-medium hover:bg-accent/10 transition"
                       >
                         {resolvedLoginBtn.text}
                       </Link>
                       <Link
                         href={resolvedRegisterBtn.url}
                         onClick={closeMenu}
-                        className="block w-full text-center px-5 py-3 rounded-full text-white font-medium bg-[#E63946] hover:bg-[#c9303c] transition"
+                        className="block w-full text-center px-5 py-3 rounded-full text-white font-medium bg-secondary hover:bg-[#c9303c] transition"
                       >
                         {resolvedRegisterBtn.text}
                       </Link>

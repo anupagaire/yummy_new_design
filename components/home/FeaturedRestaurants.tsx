@@ -6,6 +6,7 @@ import Image from 'next/image';
 import { motion } from 'framer-motion';
 import { MapPin, Eye } from 'lucide-react';
 import SectionHeader from '@/components/layout/SectionHeader';
+
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL;
 
 interface Restaurant {
@@ -104,72 +105,104 @@ function StarRating({ restaurantId }: { restaurantId: number }) {
   const displayRating = hover || myRating;
 
   return (
-    <div onClick={(e) => e.preventDefault()} className="mt-auto pt-3 border-t border-primary/10">
-      {/* Avg stars row */}
+    <div onClick={(e) => e.preventDefault()} className="mt-auto pt-2 border-t border-primary/10">
       {count > 0 && (
-        <div className="flex items-center gap-1.5 mb-2">
-          <span className="text-accent text-xs font-medium">{avg.toFixed(1)}</span>
+        <div className="flex items-center gap-1.5 mb-1">
+          <span className="text-secondary text-[10px] font-bold">{avg.toFixed(1)}</span>
           <div className="flex gap-0.5">
             {[1,2,3,4,5].map((s) => (
-              <span key={s} className="text-xs" style={{ color: s <= Math.round(avg) ? '#cf8319' : 'rgba(255,255,255,0.19)' }}>★</span>
+              <span key={s} className="text-[10px]" style={{ color: s <= Math.round(avg) ? '#FFB703' : '#0D1B2A20' }}>★</span>
             ))}
           </div>
-          <span className="text-[10px] text-primary/30">({count})</span>
+          <span className="text-[9px] text-primary/40 font-medium">({count})</span>
         </div>
       )}
 
-      {/* Interactive rating */}
       <div>
-  <p className="text-xs text-primary/65 tracking-[0.2em] uppercase mb-1">
-    {submitted ? 'Rated' : 'Rate this place'}
-  </p>
+        <p className="text-[9px] text-primary/50 tracking-[0.2em] uppercase mb-1 font-semibold">
+          {submitted ? 'Rated' : 'Rate'}
+        </p>
 
-  <div className="flex gap-0.5">
-    {[1, 2, 3, 4, 5].map((star) => (
-      <button
-        key={star}
-        type="button"
-        disabled={submitted || submitting}
-        onMouseEnter={() => !submitted && setHover(star)}
-        onMouseLeave={() => !submitted && setHover(0)}
-        onClick={() => !submitted && handleRate(star)}
-        className="text-base leading-none focus:outline-none transition-transform hover:scale-110 disabled:cursor-default"
-        aria-label={`Rate ${star} stars`}
-      >
-        <span
-          style={{
-            color: star <= displayRating
-              ? '#d4b78f' // selected/hovered stars
-              : '#cfcfcf', // always visible inactive stars
-          }}
-        >
-          ★
-        </span>
-      </button>
-    ))}
-  </div>
-
-  <p className="text-sm mt-0.5 text-primary/60">
-    {submitting
-      ? 'Saving…'
-      : submitted
-      ? `Saved ${myRating} ★`
-      : 'Tap to rate'}
-  </p>
-</div>
+        <div className="flex gap-0.5">
+          {[1, 2, 3, 4, 5].map((star) => (
+            <button
+              key={star}
+              type="button"
+              disabled={submitted || submitting}
+              onMouseEnter={() => !submitted && setHover(star)}
+              onMouseLeave={() => !submitted && setHover(0)}
+              onClick={() => !submitted && handleRate(star)}
+              className="text-sm leading-none focus:outline-none transition-transform hover:scale-125 disabled:cursor-default"
+              aria-label={`Rate ${star} stars`}
+            >
+              <span
+                style={{
+                  color: star <= displayRating ? '#FFB703' : '#0D1B2A30',
+                  textShadow: star <= displayRating ? '0 0 4px rgba(255, 183, 3, 0.4)' : 'none'
+                }}
+              >
+                ★
+              </span>
+            </button>
+          ))}
+        </div>
+      </div>
     </div>
   );
 }
 
-// ── Skeleton card ────────────────────────────────────────────
+// ── Skeleton Card (Desktop/Tablet) ───────────────────────────
 function SkeletonCard() {
   return (
-    <div className="rounded-[1.5rem] overflow-hidden bg-primary/[0.04] border border-primary/8 animate-pulse">
-      <div className="h-48 bg-primary/10" />
-      <div className="p-5 space-y-3">
+    <div className="rounded-[1.5rem] overflow-hidden bg-white border border-primary/5 animate-pulse relative h-full flex flex-col shadow-sm">
+      <div className="relative h-44 sm:h-48 bg-primary/5 shrink-0">
+        <div className="absolute top-3 left-3 h-5 w-16 rounded-full bg-accent/30" />
+        <div className="absolute top-3 right-3 h-6 w-12 rounded-full bg-secondary/20" />
+      </div>
+      <div className="flex flex-col flex-1 p-4 sm:p-5 gap-2">
+        <div className="h-5 bg-primary/10 rounded-full w-3/4" />
+        <div className="flex items-center gap-1.5">
+          <div className="w-3.5 h-3.5 rounded-full bg-accent/30 shrink-0" />
+          <div className="h-3 bg-primary/10 rounded-full w-1/2" />
+        </div>
+        <div className="flex-1" />
+        <div className="mt-auto pt-3 border-t border-primary/5 space-y-2">
+          <div className="h-3 bg-secondary/20 rounded-full w-1/4" />
+          <div className="flex gap-1">
+            {[...Array(5)].map((_, i) => (
+              <div key={i} className="w-4 h-4 rounded-full bg-accent/30" />
+            ))}
+          </div>
+          <div className="h-2.5 bg-primary/10 rounded-full w-1/3" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── Skeleton Card (Mobile - Horizontal) ─────────────────────
+function SkeletonCardMobile() {
+  return (
+    <div className="rounded-2xl overflow-hidden bg-white border border-primary/5 animate-pulse flex shadow-sm">
+      <div className="relative w-32 h-32 sm:w-40 sm:h-32 bg-primary/5 shrink-0">
+        <div className="absolute top-2 left-2 h-4 w-12 rounded-full bg-accent/30" />
+        <div className="absolute top-2 right-2 h-5 w-10 rounded-full bg-secondary/20" />
+      </div>
+      <div className="flex flex-col flex-1 p-3 sm:p-4 gap-2">
         <div className="h-4 bg-primary/10 rounded-full w-3/4" />
-        <div className="h-3 bg-primary/8 rounded-full w-1/2" />
-        <div className="h-3 bg-primary/8 rounded-full w-2/3" />
+        <div className="flex items-center gap-1.5">
+          <div className="w-3 h-3 rounded-full bg-accent/30 shrink-0" />
+          <div className="h-3 bg-primary/10 rounded-full w-1/2" />
+        </div>
+        <div className="flex-1" />
+        <div className="mt-auto pt-2 border-t border-primary/5 space-y-1.5">
+          <div className="h-2.5 bg-secondary/20 rounded-full w-1/3" />
+          <div className="flex gap-0.5">
+            {[...Array(5)].map((_, i) => (
+              <div key={i} className="w-3.5 h-3.5 rounded-full bg-accent/30" />
+            ))}
+          </div>
+        </div>
       </div>
     </div>
   );
@@ -184,7 +217,8 @@ export default function FeaturedRestaurants() {
     const fetchRestaurantsWithPhotos = async () => {
       try {
         setLoading(true);
-        const res = await fetch(`${BASE_URL}/api/v1/restaurant/?status=true&page_size=8`, { cache: 'no-store' });
+        const res = await fetch(`${BASE_URL}/api/v1/restaurant/?status=true&page_size=10`, 
+          { cache: 'no-store' });
         if (!res.ok) { setRestaurants([]); return; }
         const data = await res.json();
         const restaurantList: Restaurant[] = data.results ?? [];
@@ -202,96 +236,169 @@ export default function FeaturedRestaurants() {
   }, []);
 
   return (
-    <section className="relative  py-8 overflow-hidden">
-      {/* Top gold rule */}
+    <section className="relative py-8 overflow-hidden bg-[#FAF9F6]">
       <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-accent/40 to-transparent" />
 
       <div className="relative z-10 max-w-7xl mx-auto px-6 sm:px-12 lg:px-16">
         <SectionHeader
-  title="Featured"
-  highlight="Restaurants"
-  linkText="View all"
-  linkHref="/restaurants"
-/>
+               badge="DISCOVER THE BEST • ›"
+ 
+          title="Featured"
+          highlight="Restaurants"
+          subtitle="Handpicked places bringing you authentic flavors, warm hospitality, and unforgettable dining experiences across Nepal."
+          // linkText="View all"
+          // linkHref="/restaurants"
+        />
 
-       
         {loading ? (
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 lg:grid-cols-5 gap-4 md:gap-5">
-            {[...Array(8)].map((_, i) => <SkeletonCard key={i} />)}
-          </div>
+          <>
+            {/* Mobile Skeleton - Horizontal Cards */}
+            <div className="sm:hidden flex flex-col gap-3 mt-8">
+              {[...Array(4)].map((_, i) => <SkeletonCardMobile key={i} />)}
+            </div>
+            <div className="hidden sm:grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 md:gap-6 mt-8">
+              {[...Array(10)].map((_, i) => <SkeletonCard key={i} />)}
+            </div>
+          </>
         ) : restaurants.length === 0 ? (
-          <p className="text-center text-primary/30 py-10 font-light">No restaurants available at the moment</p>
+          <p className="text-center text-primary/40 py-10 font-light">No restaurants available at the moment</p>
         ) : (
-          <motion.div
-            initial="hidden"
-            whileInView="show"
-            viewport={{ once: true }}
-            variants={{ hidden: {}, show: { transition: { staggerChildren: 0.08 } } }}
-            className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 md:gap-5"
-          >
-            {restaurants.map((restaurant) => {
-              const photo = resolvePhoto(restaurant.coverPhotoUrl);
-              return (
-                <motion.div
-                  key={restaurant.id}
-                  variants={{ hidden: { opacity: 0, y: 24 }, show: { opacity: 1, y: 0, transition: { duration: 0.55, ease: 'easeOut' } } }}
-                >
-                  <Link
-                    href={`/restaurants/${toSlug(restaurant.name)}`}
-                    className="group flex flex-col rounded-[1.5rem] overflow-hidden border border-primary/8 hover:border-accent/35 bg-primary/[0.04] hover:bg-primary/[0.08] transition-all duration-400 h-full"
+          <>
+            {/* Mobile - Horizontal Cards Vertical List */}
+            <div className="sm:hidden flex flex-col gap-3 mt-8">
+              {restaurants.map((restaurant, index) => {
+                const photo = resolvePhoto(restaurant.coverPhotoUrl);
+                return (
+                  <motion.div
+                    key={restaurant.id}
+                    initial={{ opacity: 0, x: -20 }}
+                    whileInView={{ opacity: 1, x: 0 }}
+                    viewport={{ once: true }}
+                    transition={{ duration: 0.4, delay: index * 0.05 }}
                   >
-                    {/* Image */}
-                    <div className="relative h-44 sm:h-48 overflow-hidden bg-primary/5 shrink-0">
-                      {photo ? (
-                        <Image
-                          src={photo}
-                          alt={restaurant.name}
-                          fill
-                          sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
-                          className="object-cover transition-transform duration-700 group-hover:scale-105"
-                        />
-                      ) : (
-                        <div className="flex items-center justify-center h-full">
-                          <span className="text-5xl opacity-30">🍽️</span>
-                        </div>
-                      )}
-
-
-                      {/* Availability badge */}
-                      {restaurant.availability && !/^\d{4}-\d{2}-\d{2}/.test(restaurant.availability) && (
-                        <span className="absolute top-3 left-3 bg-accent text-primarytext-[9px] font-medium px-2.5 py-1 rounded-full tracking-[0.15em] uppercase z-10">
-                          {restaurant.availability}
-                        </span>
-                      )}
-
-                      {/* View count */}
-                      {restaurant.view_count > 0 && (
-                        <span className="absolute top-3 right-3 bg-primary/50 text-white text-base px-2 py-0.5 rounded-full flex items-center gap-1 z-10">
-                          <Eye className="w-3 h-3" />
-                          {restaurant.view_count >= 1000
-                            ? `${(restaurant.view_count / 1000).toFixed(1)}k`
-                            : restaurant.view_count}
-                        </span>
-                      )}
-                    </div>
-
-                    {/* Card body */}
-                    <div className="flex flex-col flex-1 p-4 sm:p-5 gap-2">
-                      <h3 className="font-medium text-primary text-base sm:text-lg leading-snug line-clamp-1  ">
-                        {restaurant.name}
-                      </h3>
-                      <div className="flex items-center gap-1.5 ">
-                        <MapPin className="w-3 h-3 shrink-0" />
-                        <p className="text-xs font-light truncate">{restaurant.city}</p>
+                    <Link
+                      href={`/restaurants/${toSlug(restaurant.name)}`}
+                      className="group flex rounded-2xl overflow-hidden border border-primary/10 hover:border-accent/50 bg-white shadow-sm hover:shadow-md transition-all duration-300"
+                    >
+                      {/* Image Section */}
+                      <div className="relative w-32 h-32 shrink-0 overflow-hidden bg-primary/5">
+                        {photo ? (
+                          <Image
+                            src={photo}
+                            alt={restaurant.name}
+                            fill
+                            sizes="128px"
+                            className="object-cover group-hover:scale-105 transition-transform duration-500"
+                          />
+                        ) : (
+                          <div className="flex items-center justify-center h-full">
+                            <span className="text-3xl opacity-30">🍽️</span>
+                          </div>
+                        )}
+                        
+                        {restaurant.view_count > 0 && (
+                          <span className="absolute top-2 right-2 bg-secondary text-white text-[9px] font-medium px-1.5 py-0.5 rounded-full flex items-center gap-0.5 z-10">
+                            <Eye className="w-2.5 h-2.5" />
+                            {restaurant.view_count >= 1000
+                              ? `${(restaurant.view_count / 1000).toFixed(1)}k`
+                              : restaurant.view_count}
+                          </span>
+                        )}
                       </div>
 
-                      <StarRating restaurantId={restaurant.id} />
-                    </div>
-                  </Link>
-                </motion.div>
-              );
-            })}
-          </motion.div>
+                      {/* Content Section */}
+                      <div className="flex flex-col flex-1 p-3 gap-1.5">
+                        <h3 className="font-semibold text-primary text-sm leading-tight line-clamp-1 group-hover:text-secondary transition-colors">
+                          {restaurant.name}
+                        </h3>
+                        <div className="flex items-center gap-1">
+                          <MapPin className="w-3 h-3 shrink-0 text-accent" />
+                          <p className="text-[10px] font-medium text-primary/60 truncate">{restaurant.city}</p>
+                        </div>
+                        <div className="flex-1" />
+                        <StarRating restaurantId={restaurant.id} />
+                      </div>
+                    </Link>
+                  </motion.div>
+                );
+              })}
+            </div>
+
+            {/* Desktop/Tablet - Grid Layout */}
+            <motion.div
+              initial="hidden"
+              whileInView="show"
+              viewport={{ once: true }}
+              variants={{ hidden: {}, show: { transition: { staggerChildren: 0.08 } } }}
+              className="hidden sm:grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 md:gap-6 mt-8"
+            >
+              {restaurants.map((restaurant) => {
+                const photo = resolvePhoto(restaurant.coverPhotoUrl);
+                return (
+                  <motion.div
+                    key={restaurant.id}
+                    variants={{ hidden: { opacity: 0, y: 24 }, show: { opacity: 1, y: 0, transition: { duration: 0.55, ease: 'easeOut' } } }}
+                  >
+                    <Link
+                      href={`/restaurants/${toSlug(restaurant.name)}`}
+                      className="group flex flex-col rounded-[1.5rem] overflow-hidden border border-primary/10 hover:border-accent/50 bg-white shadow-sm hover:shadow-lg hover:shadow-accent/5 transition-all duration-300 h-full"
+                    >
+                      <div className="relative h-44 sm:h-40 overflow-hidden bg-primary/5 shrink-0">
+                        {photo ? (
+                          <Image
+                            src={photo}
+                            alt={restaurant.name}
+                            fill
+                            sizes="(max-width: 768px) 50vw, (max-width: 1024px) 33vw, 25vw"
+                            className="object-cover transition-transform duration-700 group-hover:scale-105"
+                          />
+                        ) : (
+                          <div className="flex items-center justify-center h-full bg-gradient-to-br from-accent/10 to-secondary/10">
+                            <span className="text-5xl opacity-30">🍽️</span>
+                          </div>
+                        )}
+
+                        {restaurant.availability && !/^\d{4}-\d{2}-\d{2}/.test(restaurant.availability) && (
+                          <span className="absolute top-3 left-3 bg-accent text-primary text-[9px] font-bold px-2.5 py-1 rounded-full tracking-[0.15em] uppercase z-10 shadow-sm">
+                            {restaurant.availability}
+                          </span>
+                        )}
+
+                        {restaurant.view_count > 0 && (
+                          <span className="absolute top-3 right-3 bg-secondary text-white text-[10px] font-medium px-2 py-0.5 rounded-full flex items-center gap-1 z-10 shadow-sm">
+                            <Eye className="w-3 h-3" />
+                            {restaurant.view_count >= 1000
+                              ? `${(restaurant.view_count / 1000).toFixed(1)}k`
+                              : restaurant.view_count}
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="flex flex-col flex-1 p-4 sm:p-5 gap-2">
+                        <h3 className="font-semibold text-primary text-base sm:text-lg leading-snug line-clamp-1 group-hover:text-secondary transition-colors">
+                          {restaurant.name}
+                        </h3>
+                        <div className="flex items-center gap-1.5">
+                          <MapPin className="w-3.5 h-3.5 shrink-0 text-accent" />
+                          <p className="text-xs font-medium text-primary/70 truncate">{restaurant.city}</p>
+                        </div>
+                        <StarRating restaurantId={restaurant.id} />
+                      </div>
+                    </Link>
+                  </motion.div>
+                );
+              })}
+            </motion.div>
+        <div className="flex justify-center mt-8">
+  <Link
+    href="/restaurants"
+
+    className="inline-flex items-center gap-2 text-sm font-semibold border rounded-xl px-4 py-2 transition-all  hover:bg-secondary text-red-600  border-secondary  duration-300 shadow-lg hover:shadow-xl"
+  >
+    View All Restaurants
+  </Link>
+</div>
+          </>
         )}
       </div>
     </section>

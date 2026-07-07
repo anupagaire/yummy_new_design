@@ -142,7 +142,7 @@ export default function SettingsPage() {
   };
 
   if (loading) return (
-    <div className="flex justify-center items-center min-h-[400px]">
+    <div className="flex justify-center items-center min-h-100">
       <Loader2 className="w-8 h-8 animate-spin text-secondary" />
     </div>
   );

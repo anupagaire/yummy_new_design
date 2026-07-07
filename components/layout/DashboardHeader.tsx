@@ -1,4 +1,4 @@
-// components/layout/DashboardHeader.tsx
+
 'use client';
 
 import { Menu, LogOut, ChevronDown } from 'lucide-react';
