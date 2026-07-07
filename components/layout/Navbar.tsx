@@ -58,6 +58,15 @@ export default function Navbar({ logo, links, loginBtn, registerBtn, darkBg = fa
     image: logo?.image?.trim() || '/horizontal.svg',
     alt: logo?.alt || 'Logo',
   };
+
+
+// const resolvedLogo = {
+//   image: isTransparent 
+//     ? '/horizontal-white.svg' 
+//     : (logo?.image?.trim() || '/horizontal.svg'),
+//   alt: logo?.alt || 'Logo',
+// };
+
   const resolvedLinks = links ?? DEFAULT_LINKS;
   const resolvedLoginBtn = loginBtn ?? { text: 'Login', url: '/login' };
   const resolvedRegisterBtn = registerBtn ?? { text: 'List Your Venue', url: '/register-restaurant' };
@@ -196,7 +205,7 @@ export default function Navbar({ logo, links, loginBtn, registerBtn, darkBg = fa
                   alt={resolvedLogo.alt}
                   fill
                   sizes="160px"
-                  className={`object-contain object-left ${isTransparent ? 'brightness-0 invert' : ''}`}
+                  className={`object-contain object-left  ''}`}
                 />
               )}
             </div>

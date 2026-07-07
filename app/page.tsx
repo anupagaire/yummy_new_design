@@ -8,7 +8,6 @@ import NewArrivals from '@/components/home/NewArrivals';
 import CTA from '@/components/home/CTA';
 import TopRatedCuisines from "@/components/home/TopRatedCuisines";
 import MoodCollections from "@/components/home/MoodCollections";
-
 import AdBanner from "@/components/home/AdBanner";
 
 import FeaturedRestaurants from '@/components/home/FeaturedRestaurants';
@@ -17,7 +16,8 @@ export default async function HomePage() {
 
   return (
     <>
-    <div className="bg-background pt-16">
+  <div className="bg-background">
+    
       <Hero  />
        <FeaturedRestaurants />
        <MoodCollections /> 

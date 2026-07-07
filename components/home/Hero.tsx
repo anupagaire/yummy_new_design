@@ -20,6 +20,12 @@ const TRUST_BADGES = [
   { title: "24/7 Customer Support", sub: "We're Always Here", icon: "🎧" },
 ];
 
+function formatCity(city: string) {
+  return city.charAt(0).toUpperCase() + city.slice(1).toLowerCase();
+}
+
+
+
 export default function HeroSection() {
   // ── search state (UNCHANGED logic — still drives /menusearch?q=) ──
   const [query, setQuery] = useState("");
@@ -37,10 +43,18 @@ export default function HeroSection() {
 
   const handleSearch = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (query.trim()) {
-      const params = new URLSearchParams({ q: query.trim() });
-      if (location.trim()) params.set("location", location.trim());
+    const q = query.trim();
+    const city = location.trim();
+
+    if (!q && !city) return; // दुबै खाली भए केही नगर्ने
+
+    if (q) {
+      const params = new URLSearchParams({ q });
+      if (city) params.set("city", formatCity(city));
       window.location.href = `/menusearch?${params.toString()}`;
+    } else {
+      // dish छैन, location मात्र — restaurant listing मा city filter सहित जाने
+      window.location.href = `/restaurants?city=${encodeURIComponent(formatCity(city))}`;
     }
   };
 

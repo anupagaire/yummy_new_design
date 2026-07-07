@@ -27,7 +27,7 @@ const isHomePage = pathname === '/';
 
   return (
     <AuthProvider>
-        {!shouldHideLayout && <Navbar {...navbarProps} darkBg={!isHomePage} />}
+        {!shouldHideLayout && <Navbar {...navbarProps} darkBg={isHomePage} />}
       {/* {!shouldHideLayout && <Navbar {...navbarProps} />} */}
       {children}
       {  <Footer  data={footerData} />}
