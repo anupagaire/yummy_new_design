@@ -236,7 +236,7 @@ export default function FeaturedRestaurants() {
   }, []);
 
   return (
-    <section className="relative py-8 overflow-hidden bg-[#FAF9F6]">
+    <section className="relative py-8 overflow-hidden bg-[#FDF8F0]">
       <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-accent/40 to-transparent" />
 
       <div className="relative z-10 max-w-7xl mx-auto px-6 sm:px-12 lg:px-16">

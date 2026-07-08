@@ -209,7 +209,7 @@ export default function WhyMultiCuisineClient({ initialData }: Props) {
         >
           <div className="absolute inset-0 bg-gradient-to-r from-[#FDF8F0] via-[#FDF8F0]/60 to-transparent z-10" />
           
-          <motion.img
+          {/* <motion.img
             initial={{ opacity: 0, x: -30 }}
             whileInView={{ opacity: 1, x: 0 }}
             viewport={{ once: true }}
@@ -218,7 +218,7 @@ export default function WhyMultiCuisineClient({ initialData }: Props) {
             alt=""
             className="w-full h-full object-contain opacity-50"
           />
-          
+           */}
           <Leaf className="absolute top-1/4 left-8 w-16 rotate-[-15deg] opacity-40 z-20" />
         </div>
 

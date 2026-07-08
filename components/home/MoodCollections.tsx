@@ -3,8 +3,16 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
-import { ArrowRight, Coffee, Pizza, MapPin, Star } from 'lucide-react';
-import SectionHeader from '@/components/layout/SectionHeader';
+import {
+  ArrowRight,
+  Coffee,
+  Pizza,
+  MapPin,
+  Star,
+  Sparkles,
+  Award,
+  Heart,
+} from 'lucide-react';
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL;
 
@@ -54,6 +62,40 @@ const MOODS: MoodCardData[] = [
     staticPhoto: '/pizza.jpg',
   },
 ];
+
+const TRUST_ITEMS = [
+  {
+    icon: Star,
+    title: 'Curated with Care',
+    subtitle: 'Handpicked places by locals',
+    color: 'rose',
+  },
+  {
+    icon: MapPin,
+    title: 'Local & Trusted',
+    subtitle: 'Real reviews from real people',
+    color: 'orange',
+  },
+  {
+    icon: Award,
+    title: "Quality You'll Love",
+    subtitle: 'Top-rated for taste, ambience & service',
+    color: 'emerald',
+  },
+  {
+    icon: Heart,
+    title: 'Places for Every Mood',
+    subtitle: 'Cafés, bites, dinners and everything in between',
+    color: 'indigo',
+  },
+];
+
+const trustColorClasses: Record<string, string> = {
+  rose: 'bg-rose-50 text-rose-500',
+  orange: 'bg-orange-50 text-orange-500',
+  emerald: 'bg-emerald-50 text-emerald-500',
+  indigo: 'bg-indigo-50 text-indigo-500',
+};
 
 function resolvePhoto(url?: string | null): string | null {
   if (!url) return null;
@@ -150,7 +192,7 @@ function RatingStars({ rating }: { rating: number }) {
 // ── Skeleton Mood Card ──────────────────────────────────────
 function SkeletonMoodCard() {
   return (
-    <div className="relative flex-1 min-h-100 h-[60vh] max-h-150 rounded-3xl overflow-hidden bg-gray-300 border border-white/5 animate-pulse shadow-xl">
+    <div className="relative flex-1 min-h-80 sm:min-h-100 h-[50vh] sm:h-[60vh] max-h-150 rounded-3xl overflow-hidden bg-gray-300 border border-white/5 animate-pulse shadow-xl">
       <div className="relative h-full flex flex-col justify-between p-6 sm:p-8 lg:p-10">
         <div className="flex items-start justify-between">
           <div className="w-14 h-14 rounded-2xl bg-white/10" />
@@ -216,7 +258,7 @@ function MoodCard({ mood, index }: { mood: MoodCardData; index: number }) {
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, margin: '-50px' }}
       transition={{ duration: 0.6, delay: index * 0.15, ease: 'easeOut' }}
-      className="relative flex-1 min-h-100 h-[60vh] max-h-150 rounded-3xl overflow-hidden shadow-2xl group border border-white/5"
+      className="relative flex-1 min-h-80 sm:min-h-100 h-[50vh] sm:h-[60vh] max-h-150 rounded-3xl overflow-hidden shadow-2xl group border border-white/5"
     >
       {/* Background Image */}
       <div className="absolute inset-0 overflow-hidden bg-primary">
@@ -228,13 +270,13 @@ function MoodCard({ mood, index }: { mood: MoodCardData; index: number }) {
         <div className="absolute inset-0 bg-gradient-to-t from-primary via-primary/70 to-transparent" />
       </div>
 
-      <div className="relative h-full flex flex-col justify-between p-6 sm:p-8 lg:p-10">
+      <div className="relative h-full flex flex-col justify-between p-5 sm:p-8 lg:p-10">
         {/* Top section */}
         <div className="flex items-start justify-between">
           {/* Mood icon */}
           <div className="relative">
             <div className="absolute inset-0 bg-accent/20 blur-2xl rounded-2xl group-hover:bg-accent/40 transition-colors duration-500" />
-            <div className="relative w-14 h-14 rounded-2xl bg-primary/60 backdrop-blur-md border border-accent/30 flex items-center justify-center text-accent shadow-lg">
+            <div className="relative w-11 h-11 sm:w-14 sm:h-14 rounded-2xl bg-primary/60 backdrop-blur-md border border-accent/30 flex items-center justify-center text-accent shadow-lg">
               {mood.icon}
             </div>
           </div>
@@ -245,14 +287,14 @@ function MoodCard({ mood, index }: { mood: MoodCardData; index: number }) {
               initial={{ scale: 0, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               transition={{ delay: 0.3, type: 'spring', stiffness: 200 }}
-              className="text-[10px] font-bold tracking-[0.2em] uppercase px-4 py-2 rounded-full border bg-secondary/20 backdrop-blur-sm border-secondary/30 text-accent"
+              className="text-[9px] sm:text-[10px] font-bold tracking-[0.2em] uppercase px-3 sm:px-4 py-1.5 sm:py-2 rounded-full border bg-secondary/20 backdrop-blur-sm border-secondary/30 text-accent"
             >
               {meta.count} {meta.count === 1 ? 'place' : 'places'}
             </motion.span>
           )}
         </div>
 
-        <div className="space-y-5">
+        <div className="space-y-3 sm:space-y-5">
           <div className="flex items-center gap-3">
             <div className="w-10 h-0.5 bg-accent" />
             <p className="text-xs font-bold tracking-[0.25em] uppercase text-accent/80">
@@ -260,8 +302,7 @@ function MoodCard({ mood, index }: { mood: MoodCardData; index: number }) {
             </p>
           </div>
 
-          
-          <h3 className="text-2xl sm:text-3xl lg:text-4xl font-serif font-bold text-white leading-tight max-w-md drop-shadow-lg">
+          <h3 className="text-xl sm:text-2xl lg:text-4xl font-serif font-bold text-white leading-tight max-w-md drop-shadow-lg">
             {mood.headline}
           </h3>
 
@@ -283,10 +324,10 @@ function MoodCard({ mood, index }: { mood: MoodCardData; index: number }) {
           )}
 
           {/* CTA Button */}
-          <motion.div whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }} className="pt-2">
+          <motion.div whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }} className="pt-1 sm:pt-2">
             <Link
               href={`/menusearch?q=${encodeURIComponent(mood.query)}`}
-              className="inline-flex items-center gap-3 px-6 sm:px-8 py-3 sm:py-4 rounded-2xl text-sm font-semibold transition-all duration-300 bg-secondary text-white shadow-lg shadow-secondary/20 hover:bg-[#c9303c] hover:shadow-secondary/40 group/btn"
+              className="inline-flex items-center gap-3 px-5 sm:px-8 py-2.5 sm:py-4 rounded-2xl text-sm font-semibold transition-all duration-300 bg-secondary text-white shadow-lg shadow-secondary/20 hover:bg-[#c9303c] hover:shadow-secondary/40 group/btn"
             >
               <span>{mood.cta}</span>
               <ArrowRight className="w-4 h-4 transition-transform duration-300 group-hover/btn:translate-x-1.5" />
@@ -298,35 +339,81 @@ function MoodCard({ mood, index }: { mood: MoodCardData; index: number }) {
   );
 }
 
+// ── Trust Bar ──────────────────────────────────────────────
+function TrustBar() {
+  return (
+    <div className="mt-10 sm:mt-12 lg:mt-14 grid grid-cols-1 md:grid-cols-4 gap-4 sm:gap-5 rounded-3xl border border-primary/8 bg-white/60 p-5 sm:p-6">
+      {TRUST_ITEMS.map((item, i) => {
+        const Icon = item.icon;
+        return (
+          <div
+            key={i}
+            className="flex flex-row md:flex-col lg:flex-row items-center md:items-center lg:items-start text-left md:text-center lg:text-left gap-3"
+          >
+            <div
+              className={`shrink-0 w-11 h-11 rounded-full flex items-center justify-center ${trustColorClasses[item.color]}`}
+            >
+              <Icon size={18} />
+            </div>
+            <div>
+              <p className="text-sm font-semibold text-primary leading-tight">{item.title}</p>
+              <p className="text-xs font-light text-primary/50 mt-0.5 leading-snug">
+                {item.subtitle}
+              </p>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 // ── Main Component ──────────────────────────────────────────
 export default function MoodCollections() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // Simulate a quick initial load to show the beautiful skeleton layout
     const timer = setTimeout(() => setLoading(false), 800);
     return () => clearTimeout(timer);
   }, []);
 
   return (
-    <section className="py-20 bg-[#FAF9F6] overflow-hidden relative">
+    <section className="py-14 sm:py-16 lg:py-20 bg-[#FDF8F0] overflow-hidden relative">
       {/* Background Blobs */}
-      <div className="absolute bottom-0 left-0 w-125 h-125 bg-secondary/15 rounded-full blur-[120px] translate-y-1/2 -translate-x-1/4" />
-      <div className="absolute top-1/2 left-1/2 w-100 h-100 bg-primary/5 rounded-full blur-[100px] -translate-x-1/2 -translate-y-1/2" />
+      <div className="absolute bottom-0 left-0 w-80 sm:w-100 lg:w-125 h-80 sm:h-100 lg:h-125 bg-secondary/15 rounded-full blur-[120px] translate-y-1/2 -translate-x-1/4" />
+      <div className="absolute top-1/2 left-1/2 w-60 sm:w-80 lg:w-100 h-60 sm:h-80 lg:h-100 bg-primary/5 rounded-full blur-[100px] -translate-x-1/2 -translate-y-1/2" />
+
       <div className="relative z-10 max-w-7xl mx-auto px-6 sm:px-8 lg:px-10">
         {/* Header */}
-        <div className="mb-12 text-center lg:text-left">
-          <SectionHeader
-            title="Find the Right Place,"
-            highlight="Right Now"
-            subtitle="Discover curated collections of the best dining experiences"
-            withAnimation={false}
-            withDivider={false}
-          />
+        <div className="mb-10 sm:mb-12 grid grid-cols-1 lg:grid-cols-[1fr_auto] items-center gap-6">
+          <div>
+            <span className="inline-flex items-center gap-1.5 text-secondary text-xs font-bold tracking-[0.2em] uppercase mb-4">
+              Discover the Best
+              <Sparkles size={13} className="text-accent" />
+            </span>
+
+            <h2 className="font-serif text-3xl sm:text-4xl lg:text-5xl leading-tight text-primary mb-4">
+              Find the Right Place,{' '}
+              <span className="block italic text-secondary">Right Now</span>
+            </h2>
+
+            <p className="text-sm sm:text-base font-light text-primary/60 max-w-md">
+              Discover curated collections of the best dining experiences
+            </p>
+          </div>
+
+          {/* Illustration slot — desktop only */}
+          <div className="hidden lg:flex items-center justify-center w-124 h-64 shrink-0">
+            <img
+              src="/illa.png"
+              alt="Café illustration"
+              className="w-full h-full object-contain"
+            />
+          </div>
         </div>
 
         {/* Cards Grid */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-8">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 sm:gap-6 lg:gap-8">
           {loading ? (
             <>
               <SkeletonMoodCard />
@@ -336,6 +423,9 @@ export default function MoodCollections() {
             MOODS.map((mood, i) => <MoodCard key={mood.query} mood={mood} index={i} />)
           )}
         </div>
+
+        {/* Trust Bar */}
+        <TrustBar />
       </div>
     </section>
   );

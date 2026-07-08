@@ -32,7 +32,49 @@ function resolveUrl(url: string): string {
   if (url.startsWith('http')) return url
   return `${API}${url.startsWith('/') ? '' : '/'}${url}`
 }
+// --- add this above the component, or in a separate utils file and import it ---
+async function compressImage(
+  file: File,
+  targetSizeKB = 300,
+  maxWidth = 1600,
+): Promise<File> {
+  if (file.size / 1024 <= targetSizeKB) return file
+  if (!file.type.startsWith('image/')) return file // safety: skip non-images
 
+  const imageBitmap = await createImageBitmap(file)
+
+  let { width, height } = imageBitmap
+  if (width > maxWidth) {
+    height = Math.round((height * maxWidth) / width)
+    width = maxWidth
+  }
+
+  const canvas = document.createElement('canvas')
+  canvas.width = width
+  canvas.height = height
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return file
+  ctx.drawImage(imageBitmap, 0, 0, width, height)
+
+  let quality = 0.9
+  let blob: Blob | null = await new Promise((resolve) =>
+    canvas.toBlob(resolve, 'image/jpeg', quality),
+  )
+
+  while (blob && blob.size / 1024 > targetSizeKB && quality > 0.1) {
+    quality -= 0.1
+    blob = await new Promise((resolve) =>
+      canvas.toBlob(resolve, 'image/jpeg', quality),
+    )
+  }
+
+  if (!blob) return file
+
+  return new File([blob], file.name.replace(/\.[^/.]+$/, '.jpg'), {
+    type: 'image/jpeg',
+    lastModified: Date.now(),
+  })
+}
 export default function HeroSliderPage() {
   const [photos, setPhotos] = useState<SliderPhoto[]>([])
   const [loading, setLoading] = useState(true)
@@ -107,14 +149,20 @@ useEffect(() => {
     let successCount = 0
 
     for (const file of Array.from(files)) {
+    let uploadFile = file
+    try {
+      uploadFile = await compressImage(file, 300, 1600) // 👈 compress before upload
+    } catch (err) {
+      console.error('Compression failed, uploading original file', err)
+    }
       const formData = new FormData()
       formData.append('type', 'restaurant')      
 formData.append('object_id', rid)            
 formData.append('purpose', 'slider')
 
 
-      formData.append('alt', file.name.replace(/\.[^.]+$/, ''))
-      formData.append('photo', file)
+formData.append('alt', uploadFile.name.replace(/\.[^.]+$/, ''))
+    formData.append('photo', uploadFile) 
 
 
 

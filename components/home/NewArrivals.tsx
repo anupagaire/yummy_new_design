@@ -148,9 +148,8 @@ export default function NewArrivals() {
   if (!loading && restaurants.length === 0) return null;
 
   return (
-    <section className="relative py-10 overflow-hidden">
-      {/* Top rule */}
-      <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-accent/30 to-transparent" />
+    <section className="relative py-10 bg-[#FDF8F0] overflow-hidden">
+   
 
       <div className="relative z-10 max-w-7xl mx-auto px-6 sm:px-12 lg:px-16">
 <SectionHeader

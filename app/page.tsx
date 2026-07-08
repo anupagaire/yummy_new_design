@@ -23,12 +23,14 @@ export default async function HomePage() {
        <MoodCollections /> 
        <AdBanner />
        <TopRatedCuisines />
-         <CTA />
-       {/* <CuratedCollections />  */}
-  <NewArrivals/>
-  
-         <WhyMultiCusine />
+        <WhyMultiCusine />
             <HowItWorks />  
+         <CTA />
+
+  
+  
+        
+            <NewArrivals/>
                         <Testimonials data={content?.testimonials_section ?? null} />
       <CTASection />
       </div>

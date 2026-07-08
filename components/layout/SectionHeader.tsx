@@ -117,11 +117,19 @@ export default function SectionHeader({
             </span>
           )}
 
-          <h2 className={`text-4xl md:text-5xl lg:text-6xl font-light ${titleColor} leading-tight tracking-tight ${titleClassName}`}>
+
+
+
+
+
+
+
+          <h2 className={`text-4xl sm:text-5xl lg:text-6xl font-bold ${titleColor} mb-4 ${titleClassName}`}>
             {title}{' '}
             {highlight && (
-              <span className={`italic ${highlightColor}`}>
+              <span className={`italic  text-red-500 relative${highlightColor}`}>
                 {highlight}
+                
               </span>
             )}
           </h2>
