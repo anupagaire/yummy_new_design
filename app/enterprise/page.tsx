@@ -5,6 +5,8 @@ import Link from 'next/link'
 import EnterpriseGalleryCarousel from "./_components/EnterpriseGalleryCarousel";
 import EnterpriseAbout from "./_components/EnterpriseAbout";
 import EnterpriseHeroSlider from "./_components/EnterpriseHeroSlider";
+import EnterpriseLocation from "./_components/EnterpriseLocation";
+
 function resolveUrl(url: string, base: string): string {
   if (!url) return ''
   if (url.startsWith('http')) return url
@@ -104,7 +106,8 @@ const res = await fetch(
         restaurant={restaurant}
         coverPhotoUrl={sliderPhotos[0]?.photo_url ?? null}
       />
- 
+       <EnterpriseLocation restaurant={restaurant} />
+
       {galleryPhotos.length > 0 && (
         <EnterpriseGalleryCarousel
           photos={galleryPhotos}
@@ -126,7 +129,7 @@ const res = await fetch(
           </Link>
         </div>
       </section>
- <div className="w-full h-px bg-gradient-to-r from-transparent via-white to-transparent my-6"></div>  
+ <div className="w-full h-px bg-gradient-to-r from-transparent via-white to-transparent my-2"></div>  
 
     </div>     
   </>

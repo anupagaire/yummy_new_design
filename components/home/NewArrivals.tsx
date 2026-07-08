@@ -156,7 +156,7 @@ export default function NewArrivals() {
   badge="  Just Launched"
   title="New"
   highlight=" Arrivals"
-  subtitle=" Fresh additions to our platform. Explore the latest restaurants that have joined our community in the past month."
+  subtitle=" Fresh additions to our platpriciform. Explore the latest restaurants that have joined our community in the past month."
   linkText="  View all"
   linkHref="/restaurants"
   withDivider={false}

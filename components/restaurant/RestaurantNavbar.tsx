@@ -20,10 +20,11 @@ export default function RestaurantNavbar({
 
   const links = [
     { href: base,             label: 'Home' },
+        { href: `${base}/about-us`,label: 'About Us' },
+
     { href: `${base}/menu`,   label: 'Menu' },
     { href: `${base}/reviews`,label: 'Reviews' },
     { href: `${base}/gallery`,label: 'Gallery' },
-    { href: `${base}/about-us`,label: 'About Us' },
     { href: `${base}/services`,label: 'Services' },
     { href: `/register-restaurant`,   label: 'List Your Venue' },
     { href: `/login`,   label: 'Login' },

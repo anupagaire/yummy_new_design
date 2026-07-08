@@ -81,45 +81,8 @@ function PromoInput({
 
   return (
     <div className="max-w-md mx-auto mb-10">
-      <div className="flex gap-2">
-        <div className="relative flex-1">
-          <Tag size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-secondary" />
-          <input
-            type="text"
-            value={code}
-            onChange={(e) => {
-              setCode(e.target.value.toUpperCase());
-              setStatus('idle');
-              setMessage('');
-            }}
-            onKeyDown={(e) => e.key === 'Enter' && handleApply()}
-            placeholder="Enter promo code"
-            className="w-full pl-9 pr-4 py-3 rounded-xl text-sm border outline-none"
-            style={{
-              borderColor:
-                status === 'valid' ? '#16a34a' : status === 'invalid' ? '#dc2626' : '#e5e7eb',
-              background: '#fff',
-            }}
-          />
-        </div>
-        <button
-          onClick={handleApply}
-          disabled={status === 'loading'}
-          className="px-5 py-3 rounded-xl text-sm font-bold flex items-center gap-2"
-          style={{ background: '#513012', color: '#fff' }}
-        >
-          {status === 'loading' ? <Loader2 size={14} className="animate-spin" /> : 'Apply'}
-        </button>
-      </div>
-      {message && (
-        <p
-          className="text-xs mt-2 text-center font-semibold"
-          style={{ color: status === 'valid' ? '#16a34a' : '#dc2626' }}
-        >
-          {status === 'valid' ? '🎉 ' : '❌ '}
-          {message}
-        </p>
-      )}
+      
+      
     </div>
   );
 }

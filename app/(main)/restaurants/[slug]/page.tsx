@@ -5,6 +5,7 @@ import type { Metadata } from 'next';
 import RestaurantAbout from '@/components/restaurant/RestaurantAbout';
 import { notFound, redirect } from 'next/navigation';
 import ScrollToTop from '@/components/ScrollToTop';
+import RestaurantLocation from '@/components/restaurant/RestaurantLocation'
 
 interface PageProps {
   params: Promise<{ slug: string }>;
@@ -257,6 +258,7 @@ export default async function RestaurantPage({ params }: PageProps) {
       </div>
 
       <RestaurantAbout restaurant={restaurant} />
+<RestaurantLocation restaurant={restaurant} />
 
       <div className="max-w-325 mx-auto px-4 sm:px-6 pt-6 pb-16 sm:pb-20">
         <RestaurantTabs
