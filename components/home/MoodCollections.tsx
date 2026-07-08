@@ -134,8 +134,8 @@ function RatingStars({ rating }: { rating: number }) {
             key={star}
             className="w-4 h-4"
             style={{
-              fill: star <= Math.round(rating) ? '#FFB703' : 'rgba(255,255,255,0.2)',
-              color: star <= Math.round(rating) ? '#FFB703' : 'rgba(255,255,255,0.2)',
+              fill: star <= Math.round(rating) ? 'accent' : 'rgba(255,255,255,0.2)',
+              color: star <= Math.round(rating) ? 'accent' : 'rgba(255,255,255,0.2)',
             }}
           />
         ))}

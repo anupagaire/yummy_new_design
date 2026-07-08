@@ -12,7 +12,7 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
-import { Upload, X, Plus } from 'lucide-react';
+import { Upload, X, Plus, Loader2 } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
 
 interface Category {
@@ -35,11 +35,138 @@ interface MenuModalProps {
   isOpen: boolean;
   onClose: () => void;
   editingItem: MenuItem | null;
-  // onSubmit now receives the selectedFile so the parent can upload after creating the menu item
   onSubmit: (data: any, imageFile: File | null) => Promise<void>;
   categories: Category[];
   restaurantId: number;
   onCategoryCreated: () => Promise<void>;
+}
+
+// ── Skeleton Component ──────────────────────────────────────
+function ModalSkeleton() {
+  return (
+    <div className="space-y-6 animate-pulse">
+      {/* Header Skeleton */}
+      <div className="space-y-2">
+        <div className="h-6 w-48 bg-primary/10 rounded-full" />
+        <div className="h-4 w-64 bg-primary/5 rounded-full" />
+      </div>
+
+      {/* Form Fields Skeleton */}
+      <div className="space-y-6">
+        {/* Name Field */}
+        <div className="space-y-2">
+          <div className="h-4 w-24 bg-primary/10 rounded-full" />
+          <div className="h-10 w-full bg-primary/5 rounded-lg" />
+        </div>
+
+        {/* Description Field */}
+        <div className="space-y-2">
+          <div className="h-4 w-28 bg-primary/10 rounded-full" />
+          <div className="h-24 w-full bg-primary/5 rounded-lg" />
+        </div>
+
+        {/* Price & Category Grid */}
+        <div className="grid grid-cols-2 gap-4">
+          <div className="space-y-2">
+            <div className="h-4 w-20 bg-primary/10 rounded-full" />
+            <div className="h-10 w-full bg-primary/5 rounded-lg" />
+          </div>
+          <div className="space-y-2">
+            <div className="flex justify-between">
+              <div className="h-4 w-20 bg-primary/10 rounded-full" />
+              <div className="h-4 w-24 bg-secondary/20 rounded-full" />
+            </div>
+            <div className="h-10 w-full bg-primary/5 rounded-lg" />
+          </div>
+        </div>
+
+        {/* Image Upload Skeleton */}
+        <div className="space-y-4">
+          <div className="h-4 w-32 bg-primary/10 rounded-full" />
+          <div className="h-32 w-full bg-primary/5 rounded-xl border-2 border-dashed border-primary/10" />
+          <div className="h-4 w-16 bg-primary/5 rounded-full mx-auto" />
+          <div className="h-10 w-full bg-primary/5 rounded-lg" />
+        </div>
+
+        {/* Switch Skeleton */}
+        <div className="flex justify-between items-center">
+          <div className="space-y-1">
+            <div className="h-4 w-32 bg-primary/10 rounded-full" />
+            <div className="h-3 w-40 bg-primary/5 rounded-full" />
+          </div>
+          <div className="h-6 w-11 bg-primary/10 rounded-full" />
+        </div>
+
+        {/* Footer Buttons Skeleton */}
+        <div className="flex justify-end gap-3">
+          <div className="h-10 w-24 bg-primary/5 rounded-lg" />
+          <div className="h-10 w-28 bg-secondary/20 rounded-lg" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── Image Compression Function ──────────────────────────────
+async function compressImage(file: File, targetSizeKB: number): Promise<File> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        let width = img.width;
+        let height = img.height;
+
+        // Resize if too large
+        const maxDimension = 1200;
+        if (width > maxDimension || height > maxDimension) {
+          if (width > height) {
+            height = (height / width) * maxDimension;
+            width = maxDimension;
+          } else {
+            width = (width / height) * maxDimension;
+            height = maxDimension;
+          }
+        }
+
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          reject(new Error('Canvas context not available'));
+          return;
+        }
+
+        ctx.drawImage(img, 0, 0, width, height);
+        
+        // Compress with quality adjustment
+        let quality = 0.8;
+        let dataUrl = canvas.toDataURL('image/jpeg', quality);
+        
+        // Reduce quality if still too large
+        while (dataUrl.length > targetSizeKB * 1024 * 1.37 && quality > 0.1) {
+          quality -= 0.1;
+          dataUrl = canvas.toDataURL('image/jpeg', quality);
+        }
+
+        // Convert back to blob
+        const byteString = atob(dataUrl.split(',')[1]);
+        const ab = new ArrayBuffer(byteString.length);
+        const ia = new Uint8Array(ab);
+        for (let i = 0; i < byteString.length; i++) {
+          ia[i] = byteString.charCodeAt(i);
+        }
+        const blob = new Blob([ab], { type: 'image/jpeg' });
+        const compressedFile = new File([blob], file.name, { type: 'image/jpeg' });
+        resolve(compressedFile);
+      };
+      img.onerror = reject;
+      img.src = e.target?.result as string;
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
 }
 
 export default function MenuModal({
@@ -68,7 +195,95 @@ export default function MenuModal({
   const [isCreatingCategory, setIsCreatingCategory] = useState(false);
   const [categoryError, setCategoryError] = useState('');
   const [uploadError, setUploadError] = useState('');
-const [previewImage, setPreviewImage] = useState<string | null>(null);
+  const [isCompressing, setIsCompressing] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+const [suggestedImages, setSuggestedImages] = useState<
+  { photo_url: string; menu_name: string }[]
+>([]);
+const [loadingSuggestions, setLoadingSuggestions] = useState(false);
+
+useEffect(() => {
+  if (formData.name.trim().length < 2 || selectedFile || editingItem) {
+    setSuggestedImages([]);
+    return;
+  }
+
+ const timer = setTimeout(async () => {
+  setLoadingSuggestions(true);
+  try {
+    const res = await apiFetch(
+      `/api/v1/menu/?search=${encodeURIComponent(formData.name)}&page_size=20`
+    );
+    const data = await res.json();
+
+    const query = formData.name.trim().toLowerCase();
+    const seen = new Set<string>();
+    const unique: { photo_url: string; menu_name: string }[] = [];
+
+    for (const item of data.results ?? []) {
+      // Sirf name field ma matra match vayeko item matra lin
+      if (!item.name?.toLowerCase().includes(query)) continue;
+
+      for (const photo of item.photos ?? []) {
+        if (photo.photo_url && !seen.has(photo.photo_url)) {
+          seen.add(photo.photo_url);
+          unique.push({ photo_url: photo.photo_url, menu_name: item.name });
+        }
+        if (unique.length >= 5) break;
+      }
+      if (unique.length >= 5) break;
+    }
+
+    setSuggestedImages(unique);
+  } catch (err) {
+    console.error(err);
+  } finally {
+    setLoadingSuggestions(false);
+  }
+}, 500);
+
+  return () => clearTimeout(timer);
+}, [formData.name, selectedFile, editingItem]);
+  const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!file.type.startsWith('image/')) {
+      setUploadError('Please select a valid image file');
+      return;
+    }
+
+    if (file.size > 10 * 1024 * 1024) {
+      setUploadError('Image must be under 10MB');
+      return;
+    }
+
+    setUploadError('');
+    setIsCompressing(true);
+
+    try {
+      const processedFile = await compressImage(file, 300);
+      setSelectedFile(processedFile);
+
+      const reader = new FileReader();
+      reader.onload = (event) => setPreviewUrl(event.target?.result as string);
+      reader.readAsDataURL(processedFile);
+    } catch (err) {
+      console.error(err);
+      setUploadError('Failed to process image');
+    } finally {
+      setIsCompressing(false);
+    }
+  };
+
+  useEffect(() => {
+    if (isOpen) {
+      setIsLoading(true);
+      const timer = setTimeout(() => setIsLoading(false), 300);
+      return () => clearTimeout(timer);
+    }
+  }, [isOpen]);
+
   useEffect(() => {
     if (editingItem) {
       setFormData({
@@ -97,23 +312,6 @@ const [previewImage, setPreviewImage] = useState<string | null>(null);
     setCategoryError('');
     setUploadError('');
   }, [editingItem, categories, isOpen]);
-
-  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    if (!file.type.startsWith('image/')) {
-      setUploadError('Please select a valid image file');
-      return;
-    }
-
-    setSelectedFile(file);
-    setUploadError('');
-
-    const reader = new FileReader();
-    reader.onload = (event) => setPreviewUrl(event.target?.result as string);
-    reader.readAsDataURL(file);
-  };
 
   const handleCreateCategory = async () => {
     const trimmed = newCategoryName.trim();
@@ -188,170 +386,259 @@ const [previewImage, setPreviewImage] = useState<string | null>(null);
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle className="text-secondary">
-            {editingItem ? 'Edit Menu Item' : 'Add New Menu Item'}
-          </DialogTitle>
-          <DialogDescription>
-            {editingItem ? 'Update menu item details' : 'Create a new item for your restaurant menu'}
-          </DialogDescription>
-        </DialogHeader>
+        {isLoading ? (
+          <>
+            <DialogHeader>
+              <div className="h-6 w-48 bg-primary/10 rounded-full animate-pulse" />
+              <div className="h-4 w-64 bg-primary/5 rounded-full animate-pulse" />
+            </DialogHeader>
+            <ModalSkeleton />
+          </>
+        ) : (
+          <>
+            <DialogHeader>
+              <DialogTitle className="text-primary">
+                {editingItem ? 'Edit Menu Item' : 'Add New Menu Item'}
+              </DialogTitle>
+              <DialogDescription className="text-primary/60">
+                {editingItem ? 'Update menu item details' : 'Create a new item for your restaurant menu'}
+              </DialogDescription>
+            </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-6">
-          {/* Item Name */}
-          <div className="space-y-2">
-            <Label>Item Name *</Label>
-            <Input
-              value={formData.name}
-              onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-              placeholder="e.g. Butter Chicken"
-              required
-            />
-          </div>
-
-          {/* Description */}
-          <div className="space-y-2">
-            <Label>Description</Label>
-            <Textarea
-              value={formData.description}
-              onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-              placeholder="Short description of the dish"
-              rows={3}
-            />
-          </div>
-
-          <div className="grid grid-cols-2 gap-4">
-            {/* Price */}
-            <div className="space-y-2">
-              <Label>Price (Rs.) *</Label>
-              <Input
-                type="number"
-                step="0.01"
-                value={formData.price}
-                onChange={(e) => setFormData({ ...formData, price: e.target.value })}
-                required
-              />
-            </div>
-
-            {/* Category */}
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <Label>Category *</Label>
-                <button
-                  type="button"
-                  onClick={() => setShowAddCategory(!showAddCategory)}
-                  className="text-xs text-secondary underline hover:opacity-80 flex items-center gap-1"
-                >
-                  <Plus className="w-3 h-3" /> New Category
-                </button>
-              </div>
-
-              <Select
-                value={formData.category ? formData.category.toString() : ''}
-                onValueChange={(value) => setFormData({ ...formData, category: Number(value) })}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Select category" />
-                </SelectTrigger>
-                <SelectContent>
-                  {categories.map((cat) => (
-                    <SelectItem key={cat.id} value={cat.id.toString()}>
-                      {cat.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-
-          {showAddCategory && (
-            <div className="p-4 bg-gray-50 border border-dashed border-secondary/30 rounded-xl space-y-3">
-              <Label>New Category Name</Label>
-              <div className="flex gap-2">
+            <form onSubmit={handleSubmit} className="space-y-6">
+              {/* Item Name */}
+              <div className="space-y-2">
+                <Label className="text-primaryfont-semibold">Item Name *</Label>
                 <Input
-                  value={newCategoryName}
-                  onChange={(e) => setNewCategoryName(e.target.value)}
-                  placeholder="e.g. Starters, Main Course..."
+                  value={formData.name}
+                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                  placeholder="e.g. Butter Chicken"
+                  required
+                  className="border-primary/10 focus:border-accent focus:ring-accent/20"
                 />
-                <Button
-                  type="button"
-                  onClick={handleCreateCategory}
-                  disabled={isCreatingCategory || !newCategoryName.trim()}
-                  className="bg-secondary"
+              </div>
+
+              {/* Description */}
+              <div className="space-y-2">
+                <Label className="text-primaryfont-semibold">Description</Label>
+                <Textarea
+                  value={formData.description}
+                  onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                  placeholder="Short description of the dish"
+                  rows={3}
+                  className="border-primary/10 focus:border-accent focus:ring-accent/20"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                {/* Price */}
+                <div className="space-y-2">
+                  <Label className="text-primaryfont-semibold">Price (Rs.) *</Label>
+                  <Input
+                    type="number"
+                    step="0.01"
+                    value={formData.price}
+                    onChange={(e) => setFormData({ ...formData, price: e.target.value })}
+                    required
+                    className="border-primary/10 focus:border-accent focus:ring-accent/20"
+                  />
+                </div>
+
+                {/* Category */}
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <Label className="text-primaryfont-semibold">Category *</Label>
+                    <button
+                      type="button"
+                      onClick={() => setShowAddCategory(!showAddCategory)}
+                      className="text-xs text-secondary underline hover:opacity-80 flex items-center gap-1"
+                    >
+                      <Plus className="w-3 h-3" /> New Category
+                    </button>
+                  </div>
+
+                  <Select
+                    value={formData.category ? formData.category.toString() : ''}
+                    onValueChange={(value) => setFormData({ ...formData, category: Number(value) })}
+                  >
+                    <SelectTrigger className="border-primary/10 focus:border-accent focus:ring-accent/20">
+                      <SelectValue placeholder="Select category" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {categories.map((cat) => (
+                        <SelectItem key={cat.id} value={cat.id.toString()}>
+                          {cat.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+
+              {showAddCategory && (
+                <div className="p-4 bg-[#FAF9F6] border border-dashed border-secondary/30 rounded-xl space-y-3">
+                  <Label className="text-primaryfont-semibold">New Category Name</Label>
+                  <div className="flex gap-2">
+                    <Input
+                      value={newCategoryName}
+                      onChange={(e) => setNewCategoryName(e.target.value)}
+                      placeholder="e.g. Starters, Main Course..."
+                      className="border-primary/10 focus:border-accent focus:ring-accent/20"
+                    />
+                    <Button
+                      type="button"
+                      onClick={handleCreateCategory}
+                      disabled={isCreatingCategory || !newCategoryName.trim()}
+                      className="bg-secondary hover:bg-[#c9303c] disabled:opacity-60"
+                    >
+                      {isCreatingCategory ? (
+                        <>
+                          <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                          Creating...
+                        </>
+                      ) : (
+                        'Create'
+                      )}
+                    </Button>
+                  </div>
+                  {categoryError && <p className="text-secondary text-sm font-medium">{categoryError}</p>}
+                </div>
+              )}
+
+              <div className="space-y-4">
+                <Label className="text-primaryfont-semibold">Menu Item Image</Label>
+
+                <label className="cursor-pointer block">
+                  <div className="border-2 border-dashed border-primary/20 hover:border-accent rounded-xl p-8 text-center transition-all bg-[#FAF9F6]">
+                    {isCompressing ? (
+                      <>
+                        <Loader2 className="w-10 h-10 mx-auto text-accent mb-3 animate-spin" />
+                        <p className="font-medium text-sm text-primary">Compressing image...</p>
+                        <p className="text-xs text-primary/60 mt-1">Optimizing for web</p>
+                      </>
+                    ) : (
+                      <>
+                        <Upload className="w-10 h-10 mx-auto text-accent mb-3" />
+                        <p className="font-medium text-sm text-primary">Click to upload image</p>
+                        <p className="text-xs text-primary/60 mt-1">JPG, PNG, JPEG • Max 10MB</p>
+                      </>
+                    )}
+                    
+                  </div>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={handleFileSelect}
+                    className="hidden"
+                    disabled={isCompressing}
+                  />
+                </label>
+
+                {previewUrl && (
+                  <div className="relative w-40 h-40 mx-auto border-2 border-accent/30 rounded-xl overflow-hidden shadow-lg">
+                    <img src={previewUrl} alt="preview" className="w-full h-full object-cover" />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPreviewUrl('');
+                        setSelectedFile(null);
+                      }}
+                      className="absolute top-2 right-2 bg-secondary text-white p-1.5 rounded-full hover:bg-[#c9303c] transition-colors shadow-lg"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                )}
+
+                <p className="text-center text-xs text-primary/50 font-medium">— OR —</p>
+
+                <Input
+                  value={formData.image}
+                  onChange={(e) => setFormData({ ...formData, image: e.target.value })}
+                  placeholder="Paste direct image URL"
+                  disabled={!!selectedFile || isCompressing}
+                  className="border-primary/10 focus:border-accent focus:ring-accent/20 disabled:opacity-50"
+                />
+              </div>
+{loadingSuggestions && (
+  <p className="text-xs text-primary/50 flex items-center gap-1">
+    <Loader2 className="w-3 h-3 animate-spin" /> Looking for similar photos...
+  </p>
+)}
+
+{suggestedImages.length > 0 && !selectedFile && !loadingSuggestions && (
+  <div className="space-y-2">
+    <p className="text-xs text-primary/60 font-medium">
+      Similar items found — choose an existing photo:
+    </p>
+    <div className="flex gap-2 overflow-x-auto pb-1">
+      {suggestedImages.map((item, idx) => (
+        <button
+          key={idx}
+          type="button"
+          onClick={() => {
+            setFormData((prev) => ({ ...prev, image: item.photo_url }));
+            setPreviewUrl(item.photo_url);
+            setSelectedFile(null);
+          }}
+          className={`shrink-0 w-16 h-16 rounded-lg overflow-hidden border-2 ${
+            formData.image === item.photo_url ? 'border-accent' : 'border-primary/10'
+          }`}
+        >
+          <img src={item.photo_url} alt={item.menu_name} className="w-full h-full object-cover" />
+        </button>
+      ))}
+    </div>
+  </div>
+)}
+              {/* Available */}
+              <div className="flex items-center justify-between p-4 bg-[#FAF9F6] rounded-xl">
+                <div>
+                  <Label className="text-primaryfont-semibold">Available on Menu</Label>
+                  <p className="text-xs text-primary/60 mt-1">Show this item to customers</p>
+                </div>
+                <Switch
+                  checked={formData.isAvailable}
+                  onCheckedChange={(checked) => setFormData({ ...formData, isAvailable: checked })}
+                />
+              </div>
+
+              {uploadError && (
+                <p className="text-secondary text-sm font-medium bg-secondary/10 p-3 rounded-lg">
+                  {uploadError}
+                </p>
+              )}
+
+              <DialogFooter>
+                <Button 
+                  type="button" 
+                  variant="outline" 
+                  onClick={onClose} 
+                  disabled={isSubmitting}
+                  className="border-primary/10 text-primaryhover:bg-primary/5"
                 >
-                  {isCreatingCategory ? 'Creating...' : 'Create'}
+                  Cancel
                 </Button>
-              </div>
-              {categoryError && <p className="text-red-600 text-sm">{categoryError}</p>}
-            </div>
-          )}
-
-          <div className="space-y-4">
-            <Label>Menu Item Image</Label>
-
-            <label className="cursor-pointer block">
-              <div className="border-2 border-dashed border-gray-300 hover:border-secondary rounded-xl p-8 text-center transition-all">
-                <Upload className="w-10 h-10 mx-auto text-secondary mb-3" />
-                <p className="font-medium text-sm">Click to upload image</p>
-                <p className="text-sm text-secondary mt-1">JPG, PNG, JPEG • Max 5MB</p>
-              </div>
-              <input
-                type="file"
-                accept="image/*"
-                onChange={handleFileSelect}
-                className="hidden"
-              />
-            </label>
-
-            {previewUrl && (
-              <div className="relative w-40 h-40 mx-auto border rounded-xl overflow-hidden">
-                <img src={previewUrl} alt="preview" className="w-full h-full object-cover" />
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPreviewUrl('');
-                    setSelectedFile(null);
-                  }}
-                  className="absolute top-2 right-2 bg-red-500 text-white p-1 rounded-full"
+                <Button 
+                  type="submit" 
+                  disabled={isSubmitting || isCompressing} 
+                  className="bg-secondary hover:bg-[#c9303c] disabled:opacity-60"
                 >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-            )}
-
-            <p className="text-center text-xs text-secondary">— OR —</p>
-
-            <Input
-              value={formData.image}
-              onChange={(e) => setFormData({ ...formData, image: e.target.value })}
-              placeholder="Paste direct image URL"
-              disabled={!!selectedFile}
-            />
-          </div>
-
-          {/* Available */}
-          <div className="flex items-center justify-between">
-            <div>
-              <Label>Available on Menu</Label>
-              <p className="text-xs text-secondary">Show this item to customers</p>
-            </div>
-            <Switch
-              checked={formData.isAvailable}
-              onCheckedChange={(checked) => setFormData({ ...formData, isAvailable: checked })}
-            />
-          </div>
-
-          {uploadError && <p className="text-red-600 text-sm">{uploadError}</p>}
-
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={onClose} disabled={isSubmitting}>
-              Cancel
-            </Button>
-            <Button type="submit" disabled={isSubmitting} className="bg-secondary">
-              {isSubmitting ? 'Saving...' : editingItem ? 'Update Item' : 'Add Item'}
-            </Button>
-          </DialogFooter>
-        </form>
+                  {isSubmitting ? (
+                    <>
+                      <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                      Saving...
+                    </>
+                  ) : editingItem ? (
+                    'Update Item'
+                  ) : (
+                    'Add Item'
+                  )}
+                </Button>
+              </DialogFooter>
+            </form>
+          </>
+        )}
       </DialogContent>
     </Dialog>
   );

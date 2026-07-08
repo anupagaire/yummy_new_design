@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback, useRef, Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import Image from 'next/image';
-import { Search, MapPin, Eye, Star, X, SlidersHorizontal, ChevronDown } from 'lucide-react';
+import { Search, MapPin, Eye, Star, X, SlidersHorizontal, ChevronDown, Loader2 } from 'lucide-react';
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL;
 const ITEMS_PER_PAGE = 12;
@@ -35,6 +35,31 @@ function resolvePhoto(url: string | null | undefined): string | null {
   return `${BASE_URL}${url.startsWith('/') ? '' : '/'}${url}`;
 }
 
+// ── Skeleton Card ────────────────────────────────────────────
+function SkeletonCard() {
+  return (
+    <div className="bg-white rounded-2xl overflow-hidden border border-primary/5 shadow-sm animate-pulse">
+      <div className="relative h-44 bg-primary/5">
+        <div className="absolute top-2 right-2 h-5 w-12 rounded-full bg-secondary/20" />
+        <div className="absolute top-2 left-2 h-5 w-16 rounded-full bg-accent/30" />
+      </div>
+      <div className="p-3.5 space-y-2.5">
+        <div className="h-4 bg-primary/10 rounded-full w-3/4" />
+        <div className="h-3 bg-primary/5 rounded-full w-1/2" />
+        <div className="flex items-center gap-1.5 pt-1">
+          <div className="w-3 h-3 rounded-full bg-accent/30" />
+          <div className="h-3 bg-primary/5 rounded-full w-1/3" />
+        </div>
+        <div className="flex gap-1 pt-1">
+          {[...Array(5)].map((_, i) => (
+            <div key={i} className="w-3 h-3 rounded-full bg-accent/20" />
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function StarDisplay({ avg, count }: { avg: number; count: number }) {
   if (count === 0) return <span className="text-xs text-primary/50">No ratings yet</span>;
   return (
@@ -57,43 +82,92 @@ function RestaurantCard({ restaurant, rating }: { restaurant: Restaurant; rating
   return (
     <Link
       href={`/restaurants/${toSlug(restaurant.name)}`}
-      className="group bg-white rounded-2xl overflow-hidden hover:shadow-xl transition-all duration-300 hover:-translate-y-1 border border-gray-100 flex flex-col"
+      className="group bg-white rounded-2xl overflow-hidden hover:shadow-xl hover:shadow-accent/10 transition-all duration-300 hover:-translate-y-1 border border-primary/5 flex flex-col"
     >
-      <div className="relative h-44 bg-gray-100 flex-shrink-0">
+      <div className="relative h-44 bg-primary/5 flex-shrink-0 overflow-hidden">
         {photo ? (
           <Image src={photo} alt={restaurant.name} fill
             sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
             className="object-cover group-hover:scale-105 transition-transform duration-500"
           />
         ) : (
-          <div className="w-full h-full flex items-center justify-center text-5xl text-gray-200 bg-gradient-to-br from-accent/20 to-accent/5">
+          <div className="w-full h-full flex items-center justify-center text-5xl text-primary/20 bg-gradient-to-br from-accent/20 to-secondary/10">
             🍽️
           </div>
         )}
         {restaurant.view_count > 0 && (
-          <span className="absolute top-2 right-2 bg-primary/60 backdrop-blur-sm text-white text-[10px] font-medium px-2 py-0.5 rounded-full flex items-center gap-1">
+          <span className="absolute top-2 right-2 bg-primary/80 backdrop-blur-sm text-white text-[10px] font-medium px-2 py-0.5 rounded-full flex items-center gap-1">
             <Eye size={10} />
             {restaurant.view_count >= 1000 ? `${(restaurant.view_count / 1000).toFixed(1)}k` : restaurant.view_count}
           </span>
         )}
         {restaurant.distance_km != null && (
-          <span className="absolute top-2 left-2 bg-secondary text-white text-[10px] font-semibold px-2 py-0.5 rounded-full flex items-center gap-1">
+          <span className="absolute top-2 left-2 bg-secondary text-white text-[10px] font-semibold px-2 py-0.5 rounded-full flex items-center gap-1 shadow-lg">
             <MapPin size={10} />
             {restaurant.distance_km.toFixed(1)} km
           </span>
         )}
       </div>
       <div className="p-3.5 flex flex-col gap-1.5 flex-1">
-        <h3 className="text-sm font-bold text-primary line-clamp-1 group-hover:text-secondary transition-colors">
+        <h3 className="text-sm font-bold text-primaryline-clamp-1 group-hover:text-secondary transition-colors">
           {restaurant.name}
         </h3>
         <div className="flex items-center gap-1 text-primary/60">
-          <MapPin size={11} className="shrink-0" />
+          <MapPin size={11} className="shrink-0 text-accent" />
           <p className="text-xs line-clamp-1">{restaurant.city}</p>
         </div>
         {rating && <StarDisplay avg={rating.avg} count={rating.count} />}
       </div>
     </Link>
+  );
+}
+
+// ── Search Page Skeleton ────────────────────────────────────
+function SearchPageSkeleton() {
+  return (
+    <div className="min-h-screen bg-[#FAF9F6]">
+      {/* Hero Skeleton */}
+      <div className="bg-gradient-to-br from-primaryvia-[#132842] to-primarypy-14 px-4">
+        <div className="max-w-2xl mx-auto">
+          <div className="h-3 w-32 bg-accent/30 rounded-full mx-auto mb-3 animate-pulse" />
+          <div className="h-8 w-48 bg-white/20 rounded-full mx-auto mb-2 animate-pulse" />
+          <div className="h-8 w-64 bg-accent/20 rounded-full mx-auto mb-2 animate-pulse" />
+          <div className="h-4 w-56 bg-white/10 rounded-full mx-auto mb-8 animate-pulse" />
+          
+          {/* Search Bar Skeleton */}
+          <div className="flex items-center bg-white rounded-2xl shadow-2xl p-2 gap-2">
+            <div className="w-5 h-5 bg-primary/10 rounded-full ml-2" />
+            <div className="flex-1 h-10 bg-primary/5 rounded-xl animate-pulse" />
+            <div className="w-20 h-10 bg-secondary/20 rounded-xl animate-pulse" />
+          </div>
+
+          {/* City Pills Skeleton */}
+          <div className="flex gap-2 mt-4 overflow-hidden">
+            {[...Array(5)].map((_, i) => (
+              <div key={i} className="h-8 w-20 bg-white/10 rounded-full animate-pulse" />
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* Content Skeleton */}
+      <div className="max-w-6xl mx-auto px-4 py-8">
+        <div className="flex justify-between mb-5">
+          <div className="h-4 w-32 bg-primary/10 rounded-full animate-pulse" />
+          <div className="flex gap-2">
+            <div className="h-8 w-32 bg-white rounded-lg border border-primary/5 animate-pulse" />
+            <div className="h-8 w-24 bg-white rounded-lg border border-primary/5 animate-pulse" />
+          </div>
+        </div>
+
+        {/* Grid Skeleton */}
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+          {[...Array(8)].map((_, i) => (
+            <SkeletonCard key={i} />
+          ))}
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -275,11 +349,15 @@ function SearchPageContent() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 py-12">
+    <div className="min-h-screen bg-[#FAF9F6]">
 
-      {/* ── HERO ── */}
-      <div className="bg-gradient-to-br from-primary via-[#132842] to-primary py-14 px-4">
-        <div className="max-w-2xl mx-auto">
+      {/* ── HERO ─ */}
+      <div className="relative bg-gradient-to-br from-primaryvia-[#132842] to-primarypy-14 px-4 overflow-hidden">
+        {/* Background Blobs */}
+        <div className="absolute top-0 right-0 w-[400px] h-[400px] bg-accent/10 rounded-full blur-[100px] -translate-y-1/2 translate-x-1/4" />
+        <div className="absolute bottom-0 left-0 w-[300px] h-[300px] bg-secondary/10 rounded-full blur-[100px] translate-y-1/2 -translate-x-1/4" />
+        
+        <div className="relative z-10 max-w-2xl mx-auto">
           <p className="text-accent text-xs font-semibold uppercase tracking-widest mb-3 text-center">
             🍽️ Discover Nepal&apos;s Best
           </p>
@@ -292,7 +370,7 @@ function SearchPageContent() {
           </p>
 
           {/* Search bar */}
-          <div className="flex items-center bg-white rounded-2xl shadow-2xl p-2 gap-2">
+          <div className="flex items-center bg-white rounded-2xl shadow-2xl p-2 gap-2 border border-primary/10">
             <Search size={18} className="ml-2 text-primary/60 shrink-0" />
             <input
               ref={inputRef}
@@ -301,11 +379,11 @@ function SearchPageContent() {
               onChange={(e) => setInputValue(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
               placeholder="Restaurant name, cuisine, city..."
-              className="flex-1 px-2 py-2.5 text-sm text-primary outline-none placeholder:text-primary/40 bg-transparent"
+              className="flex-1 px-2 py-2.5 text-sm text-primaryoutline-none placeholder:text-primary/40 bg-transparent"
               autoFocus
             />
             {inputValue && (
-              <button onClick={clearSearch} className="text-gray-300 hover:text-secondary p-1 transition-colors">
+              <button onClick={clearSearch} className="text-primary/40 hover:text-secondary p-1 transition-colors">
                 <X size={16} />
               </button>
             )}
@@ -408,6 +486,9 @@ function SearchPageContent() {
             </div>
           )}
         </div>
+
+        {/* Bottom accent line */}
+        <div className="absolute bottom-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-accent/40 to-transparent" />
       </div>
 
       {/* ── CONTENT ── */}
@@ -418,9 +499,11 @@ function SearchPageContent() {
           <div className="flex items-center justify-between mb-5 flex-wrap gap-3">
             <div>
               {loading ? (
-                <p className="text-primary/50 text-sm">Searching...</p>
+                <p className="text-primary/50 text-sm flex items-center gap-2">
+                  <Loader2 size={14} className="animate-spin" /> Searching...
+                </p>
               ) : (
-                <p className="text-gray-700 text-sm">
+                <p className="text-primary/70 text-sm">
                   {totalCount > 0 ? (
                     <>
                       <span className="font-semibold text-primary">{totalCount}</span>{' '}
@@ -443,7 +526,7 @@ function SearchPageContent() {
                   onChange={(e) => { setSortBy(e.target.value as typeof sortBy); setCurrentPage(1); }}
                   disabled={nearMeActive}
                   title={nearMeActive ? 'Sorted by distance while Near Me is active' : ''}
-                  className="appearance-none pl-3 pr-8 py-1.5 rounded-lg border border-gray-200 text-xs text-gray-600 bg-white focus:outline-none focus:ring-1 focus:ring-secondary cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="appearance-none pl-3 pr-8 py-1.5 rounded-lg border border-primary/10 text-xs text-primary/70 bg-white focus:outline-none focus:ring-1 focus:ring-secondary cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <option value="default">Sort: Default</option>
                   <option value="views">Most viewed</option>
@@ -456,8 +539,8 @@ function SearchPageContent() {
                 onClick={() => setShowFilters(!showFilters)}
                 className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors ${
                   showFilters || selectedCity
-                    ? 'bg-primary text-white border-primary'
-                    : 'border-gray-200 text-gray-600 bg-white hover:bg-gray-50'
+                    ? 'bg-primarytext-white border-primary'
+                    : 'border-primary/10 text-primary/70 bg-white hover:bg-primary/5'
                 }`}
               >
                 <SlidersHorizontal size={13} />
@@ -470,9 +553,9 @@ function SearchPageContent() {
 
         {/* Filter panel */}
         {showFilters && (
-          <div className="bg-white border border-gray-100 rounded-2xl p-4 mb-5 shadow-sm">
+          <div className="bg-white border border-primary/5 rounded-2xl p-4 mb-5 shadow-sm">
             <div className="flex items-center justify-between mb-3">
-              <p className="text-sm font-semibold text-gray-700">Filter by city</p>
+              <p className="text-sm font-semibold text-primary">Filter by city</p>
               {selectedCity && (
                 <button onClick={clearCity} className="text-xs text-secondary hover:underline">
                   Clear
@@ -486,8 +569,8 @@ function SearchPageContent() {
                   onClick={() => selectCity(selectedCity === city ? '' : city)}
                   className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
                     selectedCity === city
-                      ? 'bg-primary text-white border-primary'
-                      : 'border-gray-200 text-gray-600 hover:border-primary hover:text-primary'
+                      ? 'bg-primarytext-white border-primary'
+                      : 'border-primary/10 text-primary/70 hover:border-accent hover:text-accent'
                   }`}
                 >
                   {city}
@@ -501,7 +584,7 @@ function SearchPageContent() {
         {!query && !selectedCity && !nearMeActive && !loading && (
           <div className="text-center py-20">
             <div className="text-7xl mb-4">🔍</div>
-            <h2 className="text-xl font-bold text-gray-700 mb-2">Search for a restaurant</h2>
+            <h2 className="text-xl font-bold text-primarymb-2">Search for a restaurant</h2>
             <p className="text-primary/50 text-sm max-w-sm mx-auto mb-8">
               Type a restaurant name, cuisine type, or city name above to get started.
             </p>
@@ -513,9 +596,9 @@ function SearchPageContent() {
                     <button
                       key={city}
                       onClick={() => selectCity(city)}
-                      className="px-4 py-2 rounded-full border border-gray-200 text-sm text-gray-600 hover:border-primary hover:text-primary hover:bg-accent/10 transition-colors flex items-center gap-1.5"
+                      className="px-4 py-2 rounded-full border border-primary/10 text-sm text-primary/70 hover:border-accent hover:text-accent hover:bg-accent/10 transition-colors flex items-center gap-1.5"
                     >
-                      <MapPin size={12} />
+                      <MapPin size={12} className="text-accent" />
                       {city}
                     </button>
                   ))}
@@ -529,14 +612,7 @@ function SearchPageContent() {
         {loading && (
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
             {[...Array(8)].map((_, i) => (
-              <div key={i} className="bg-white rounded-2xl overflow-hidden animate-pulse border border-gray-100">
-                <div className="h-44 bg-gray-200" />
-                <div className="p-3.5 space-y-2">
-                  <div className="h-3.5 bg-gray-200 rounded w-3/4" />
-                  <div className="h-3 bg-gray-200 rounded w-1/2" />
-                  <div className="h-3 bg-gray-200 rounded w-2/3" />
-                </div>
-              </div>
+              <SkeletonCard key={i} />
             ))}
           </div>
         )}
@@ -545,7 +621,7 @@ function SearchPageContent() {
         {!loading && (query || selectedCity || nearMeActive) && results.length === 0 && (
           <div className="text-center py-20">
             <div className="text-6xl mb-4">😕</div>
-            <h2 className="text-lg font-bold text-gray-700 mb-2">No results found</h2>
+            <h2 className="text-lg font-bold text-primarymb-2">No results found</h2>
             <p className="text-primary/50 text-sm mb-6">
               {query && <>No restaurants matching &ldquo;{query}&rdquo;</>}
               {selectedCity && <> in {selectedCity}</>}
@@ -554,13 +630,13 @@ function SearchPageContent() {
             <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
               {selectedCity && (
                 <button onClick={clearCity}
-                  className="px-4 py-2 rounded-xl border border-gray-200 text-sm text-gray-600 hover:bg-gray-50">
+                  className="px-4 py-2 rounded-xl border border-primary/10 text-sm text-primary/70 hover:bg-primary/5">
                   Search all cities
                 </button>
               )}
               {nearMeActive && (
                 <button onClick={clearNearMe}
-                  className="px-4 py-2 rounded-xl border border-gray-200 text-sm text-gray-600 hover:bg-gray-50">
+                  className="px-4 py-2 rounded-xl border border-primary/10 text-sm text-primary/70 hover:bg-primary/5">
                   Clear Near Me
                 </button>
               )}
@@ -569,7 +645,7 @@ function SearchPageContent() {
                 Clear search
               </button>
               <Link href="/restaurants"
-                className="px-4 py-2 rounded-xl border border-gray-200 text-sm text-gray-600 hover:bg-gray-50">
+                className="px-4 py-2 rounded-xl border border-primary/10 text-sm text-primary/70 hover:bg-primary/5">
                 Browse all venues
               </Link>
             </div>
@@ -589,21 +665,21 @@ function SearchPageContent() {
         {totalPages > 1 && !loading && (
           <div className="flex justify-center mt-10 gap-2 flex-wrap">
             <button onClick={() => setCurrentPage((p) => p - 1)} disabled={currentPage === 1}
-              className="px-4 py-2 rounded-lg border border-gray-200 text-sm disabled:opacity-40 hover:bg-gray-50 transition-colors">
+              className="px-4 py-2 rounded-lg border border-primary/10 text-sm disabled:opacity-40 hover:bg-primary/5 transition-colors">
               ← Prev
             </button>
             {Array.from({ length: totalPages }, (_, i) => (
               <button key={i} onClick={() => setCurrentPage(i + 1)}
                 className={`px-4 py-2 rounded-lg border text-sm transition-colors ${
                   currentPage === i + 1
-                    ? 'bg-primary text-white border-primary'
-                    : 'border-gray-200 bg-white hover:bg-gray-50'
+                    ? 'bg-primarytext-white border-primary'
+                    : 'border-primary/10 bg-white hover:bg-primary/5'
                 }`}>
                 {i + 1}
               </button>
             ))}
             <button onClick={() => setCurrentPage((p) => p + 1)} disabled={currentPage === totalPages}
-              className="px-4 py-2 rounded-lg border border-gray-200 text-sm disabled:opacity-40 hover:bg-gray-50 transition-colors">
+              className="px-4 py-2 rounded-lg border border-primary/10 text-sm disabled:opacity-40 hover:bg-primary/5 transition-colors">
               Next →
             </button>
           </div>
@@ -615,14 +691,7 @@ function SearchPageContent() {
 
 export default function SearchPage() {
   return (
-    <Suspense fallback={
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <div className="text-center">
-          <div className="animate-spin w-8 h-8 border-2 border-secondary border-t-transparent rounded-full mx-auto mb-3" />
-          <p className="text-primary/50 text-sm">Loading...</p>
-        </div>
-      </div>
-    }>
+    <Suspense fallback={<SearchPageSkeleton />}>
       <SearchPageContent />
     </Suspense>
   );

@@ -195,7 +195,7 @@ export default function LoginPage() {
   return (
     <div className="min-h-screen flex items-center justify-center bg-[#FAF9F6] relative overflow-hidden">
       {/* Background Blobs */}
-      <div className="absolute top-0 right-0 w-[500px] h-[500px] bg-[#FFB703]/10 rounded-full blur-[120px] -translate-y-1/2 translate-x-1/4" />
+      <div className="absolute top-0 right-0 w-[500px] h-[500px] bg-accent/10 rounded-full blur-[120px] -translate-y-1/2 translate-x-1/4" />
       <div className="absolute bottom-0 left-0 w-[500px] h-[500px] bg-secondary/10 rounded-full blur-[120px] translate-y-1/2 -translate-x-1/4" />
 
       <form
@@ -211,7 +211,7 @@ export default function LoginPage() {
         <div className="space-y-1.5">
           <label className="text-sm font-semibold text-primary/80">Email</label>
           <input
-            className="w-full border border-primary/10 p-3 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#FFB703]/30 focus:border-[#FFB703] transition-all text-primary placeholder:text-primary/30"
+            className="w-full border border-primary/10 p-3 rounded-xl focus:outline-none focus:ring-2 focus:ring-accent/30 focus:border-accent transition-all text-primary placeholder:text-primary/30"
             type="email"
             placeholder="you@example.com"
             value={email}
@@ -225,7 +225,7 @@ export default function LoginPage() {
           <label className="text-sm font-semibold text-primary/80">Password</label>
           <div className="relative">
             <input
-              className="w-full border border-primary/10 p-3 pr-11 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#FFB703]/30 focus:border-[#FFB703] transition-all text-primary placeholder:text-primary/30"
+              className="w-full border border-primary/10 p-3 pr-11 rounded-xl focus:outline-none focus:ring-2 focus:ring-accent/30 focus:border-accent transition-all text-primary placeholder:text-primary/30"
               type={showPw ? "text" : "password"}
               placeholder="••••••••"
               value={password}
@@ -235,7 +235,7 @@ export default function LoginPage() {
             <button
               type="button"
               onClick={() => setShowPw(p => !p)}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-primary/40 hover:text-[#FFB703] transition-colors"
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-primary/40 hover:text-accent transition-colors"
             >
               {showPw ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
             </button>

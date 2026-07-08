@@ -111,7 +111,7 @@ function StarRating({ restaurantId }: { restaurantId: number }) {
           <span className="text-secondary text-[10px] font-bold">{avg.toFixed(1)}</span>
           <div className="flex gap-0.5">
             {[1,2,3,4,5].map((s) => (
-              <span key={s} className="text-[10px]" style={{ color: s <= Math.round(avg) ? '#FFB703' : '#0D1B2A20' }}>★</span>
+              <span key={s} className="text-[10px]" style={{ color: s <= Math.round(avg) ? 'accent' : '#0D1B2A20' }}>★</span>
             ))}
           </div>
           <span className="text-[9px] text-primary/40 font-medium">({count})</span>
@@ -137,7 +137,7 @@ function StarRating({ restaurantId }: { restaurantId: number }) {
             >
               <span
                 style={{
-                  color: star <= displayRating ? '#FFB703' : '#0D1B2A30',
+                  color: star <= displayRating ? 'accent' : '#0D1B2A30',
                   textShadow: star <= displayRating ? '0 0 4px rgba(255, 183, 3, 0.4)' : 'none'
                 }}
               >
@@ -155,25 +155,25 @@ function StarRating({ restaurantId }: { restaurantId: number }) {
 function SkeletonCard() {
   return (
     <div className="rounded-[1.5rem] overflow-hidden bg-white border border-primary/5 animate-pulse relative h-full flex flex-col shadow-sm">
-      <div className="relative h-44 sm:h-48 bg-primary/5 shrink-0">
-        <div className="absolute top-3 left-3 h-5 w-16 rounded-full bg-accent/30" />
-        <div className="absolute top-3 right-3 h-6 w-12 rounded-full bg-secondary/20" />
+      <div className="relative h-44 sm:h-48 bg-gray-200 shrink-0">
+        <div className="absolute top-3 left-3 h-5 w-16 rounded-full bg-gray-200" />
+        <div className="absolute top-3 right-3 h-6 w-12 rounded-full bg-gray-200" />
       </div>
       <div className="flex flex-col flex-1 p-4 sm:p-5 gap-2">
-        <div className="h-5 bg-primary/10 rounded-full w-3/4" />
+        <div className="h-5 bg-gray-200 rounded-full w-3/4" />
         <div className="flex items-center gap-1.5">
-          <div className="w-3.5 h-3.5 rounded-full bg-accent/30 shrink-0" />
-          <div className="h-3 bg-primary/10 rounded-full w-1/2" />
+          <div className="w-3.5 h-3.5 rounded-full bg-gray-200 shrink-0" />
+          <div className="h-3 bg-gray-200 rounded-full w-1/2" />
         </div>
         <div className="flex-1" />
-        <div className="mt-auto pt-3 border-t border-primary/5 space-y-2">
-          <div className="h-3 bg-secondary/20 rounded-full w-1/4" />
+        <div className="mt-auto pt-3 border-t border-gray-200 space-y-2">
+          <div className="h-3 bg-gray-200 rounded-full w-1/4" />
           <div className="flex gap-1">
             {[...Array(5)].map((_, i) => (
-              <div key={i} className="w-4 h-4 rounded-full bg-accent/30" />
+              <div key={i} className="w-4 h-4 rounded-full bg-gray-200" />
             ))}
           </div>
-          <div className="h-2.5 bg-primary/10 rounded-full w-1/3" />
+          <div className="h-2.5 bg-gray-200 rounded-full w-1/3" />
         </div>
       </div>
     </div>
@@ -184,22 +184,22 @@ function SkeletonCard() {
 function SkeletonCardMobile() {
   return (
     <div className="rounded-2xl overflow-hidden bg-white border border-primary/5 animate-pulse flex shadow-sm">
-      <div className="relative w-32 h-32 sm:w-40 sm:h-32 bg-primary/5 shrink-0">
-        <div className="absolute top-2 left-2 h-4 w-12 rounded-full bg-accent/30" />
-        <div className="absolute top-2 right-2 h-5 w-10 rounded-full bg-secondary/20" />
+      <div className="relative w-32 h-32 sm:w-40 sm:h-32 bg-gray-200 shrink-0">
+        <div className="absolute top-2 left-2 h-4 w-12 rounded-full bg-gray-200" />
+        <div className="absolute top-2 right-2 h-5 w-10 rounded-full bg-gray-200" />
       </div>
       <div className="flex flex-col flex-1 p-3 sm:p-4 gap-2">
-        <div className="h-4 bg-primary/10 rounded-full w-3/4" />
+        <div className="h-4 bg-gray-200 rounded-full w-3/4" />
         <div className="flex items-center gap-1.5">
-          <div className="w-3 h-3 rounded-full bg-accent/30 shrink-0" />
-          <div className="h-3 bg-primary/10 rounded-full w-1/2" />
+          <div className="w-3 h-3 rounded-full bg-gray-200 shrink-0" />
+          <div className="h-3 bg-gray-200 rounded-full w-1/2" />
         </div>
         <div className="flex-1" />
-        <div className="mt-auto pt-2 border-t border-primary/5 space-y-1.5">
-          <div className="h-2.5 bg-secondary/20 rounded-full w-1/3" />
+        <div className="mt-auto pt-2 border-t border-gray-200 space-y-1.5">
+          <div className="h-2.5 bg-gray-200 rounded-full w-1/3" />
           <div className="flex gap-0.5">
             {[...Array(5)].map((_, i) => (
-              <div key={i} className="w-3.5 h-3.5 rounded-full bg-accent/30" />
+              <div key={i} className="w-3.5 h-3.5 rounded-full bg-gray-200" />
             ))}
           </div>
         </div>

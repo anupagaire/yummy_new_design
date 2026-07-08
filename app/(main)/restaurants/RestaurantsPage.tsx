@@ -146,7 +146,7 @@ function InlineStarRating({ restaurantId }: { restaurantId: number }) {
           <span className="text-xs font-bold text-primary">{avg.toFixed(1)}</span>
           <div className="flex gap-0.5">
             {[1, 2, 3, 4, 5].map((s) => (
-              <span key={s} className="text-xs" style={{ color: s <= Math.round(avg) ? '#FFB703' : '#e5e7eb' }}>★</span>
+              <span key={s} className="text-xs" style={{ color: s <= Math.round(avg) ? 'accent' : '#e5e7eb' }}>★</span>
             ))}
           </div>
           <span className="text-[10px] text-primary/50">({count})</span>
@@ -163,7 +163,7 @@ function InlineStarRating({ restaurantId }: { restaurantId: number }) {
               onClick={() => handleRate(star)}
               className="text-base leading-none focus:outline-none transition-transform hover:scale-110 disabled:cursor-default"
             >
-              <span style={{ color: star <= displayRating ? '#FFB703' : '#e5e7eb' }}>★</span>
+              <span style={{ color: star <= displayRating ? 'accent' : '#e5e7eb' }}>★</span>
             </button>
           ))}
         </div>
@@ -209,19 +209,19 @@ function FloatingRateWidget({ restaurants }: { restaurants: Restaurant[] }) {
     <>
       <button
         onClick={() => setOpen(true)}
-        className="fixed bottom-5 right-5 sm:bottom-6 sm:right-6 z-50 bg-[#E63946] text-white px-4 sm:px-5 py-3 rounded-full shadow-lg hover:bg-[#c62d39] transition-all flex items-center gap-2 text-sm font-semibold"
+        className="fixed bottom-5 right-5 sm:bottom-6 sm:right-6 z-50 bg-secondary text-white px-4 sm:px-5 py-3 rounded-full shadow-lg hover:bg-[#c62d39] transition-all flex items-center gap-2 text-sm font-semibold"
       >
         ⭐ <span className="hidden sm:inline">Rate a Restaurant</span>
       </button>
       {open && (
         <div className="fixed inset-0 z-50 bg-primary/60 flex items-end sm:items-center justify-center p-4" onClick={handleClose}>
           <div className="bg-white rounded-2xl w-full max-w-sm p-6 relative" onClick={(e) => e.stopPropagation()}>
-            <button onClick={handleClose} className="absolute top-4 right-4 text-primary/50 hover:text-[#E63946] text-xl leading-none transition-colors">✕</button>
+            <button onClick={handleClose} className="absolute top-4 right-4 text-primary/50 hover:text-secondary text-xl leading-none transition-colors">✕</button>
             <h3 className="text-lg font-bold text-primary mb-4">Rate a Restaurant</h3>
             <select
               value={selectedId ?? ''}
               onChange={(e) => setSelectedId(Number(e.target.value))}
-              className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm mb-4 focus:outline-none focus:ring-2 focus:ring-[#E63946]/40 focus:border-[#E63946]"
+              className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm mb-4 focus:outline-none focus:ring-2 focus:ring-secondary/40 focus:border-secondary"
             >
               <option value="" disabled>Select a restaurant...</option>
               {restaurants.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
@@ -234,9 +234,9 @@ function FloatingRateWidget({ restaurants }: { restaurants: Restaurant[] }) {
                     <div className="text-4xl mb-2">🎉</div>
                     <p className="text-primary font-semibold">You rated {selectedRestaurant.name}</p>
                     <div className="flex justify-center gap-1 mt-2 text-2xl">
-                      {[1, 2, 3, 4, 5].map((s) => <span key={s} style={{ color: s <= rating ? '#FFB703' : '#e5e7eb' }}>★</span>)}
+                      {[1, 2, 3, 4, 5].map((s) => <span key={s} style={{ color: s <= rating ? 'accent' : '#e5e7eb' }}>★</span>)}
                     </div>
-                    <button onClick={() => { setSubmitted(false); setRating(0); }} className="mt-3 text-xs text-[#E63946] underline">Rate again</button>
+                    <button onClick={() => { setSubmitted(false); setRating(0); }} className="mt-3 text-xs text-secondary underline">Rate again</button>
                   </div>
                 ) : (
                   <>
@@ -248,12 +248,12 @@ function FloatingRateWidget({ restaurants }: { restaurants: Restaurant[] }) {
                           onClick={() => setRating(star)}
                           className="text-3xl leading-none focus:outline-none transition-transform hover:scale-110"
                         >
-                          <span style={{ color: star <= (hover || rating) ? '#FFB703' : '#e5e7eb' }}>★</span>
+                          <span style={{ color: star <= (hover || rating) ? 'accent' : '#e5e7eb' }}>★</span>
                         </button>
                       ))}
                     </div>
                     <button onClick={handleSubmit} disabled={!rating || submitting}
-                      className="w-full bg-[#E63946] text-white py-2.5 rounded-xl text-sm font-semibold disabled:opacity-40 hover:bg-[#c62d39] transition-colors">
+                      className="w-full bg-secondary text-white py-2.5 rounded-xl text-sm font-semibold disabled:opacity-40 hover:bg-[#c62d39] transition-colors">
                       {submitting ? 'Saving...' : 'Submit Rating'}
                     </button>
                   </>
@@ -416,11 +416,11 @@ export default function RestaurantsPage() {
 
         {/* Header */}
         <div className="text-center mb-8">
-          <span className="inline-block bg-[#FFB703]/15 text-primary text-xs font-bold tracking-widest uppercase px-4 py-1.5 rounded-full mb-4">
+          <span className="inline-block bg-accent/15 text-primary text-xs font-bold tracking-widest uppercase px-4 py-1.5 rounded-full mb-4">
             🍽️ Explore Nepal
           </span>
           <h1 className="text-2xl sm:text-4xl md:text-5xl font-bold text-primary mb-2 leading-tight">
-            All Venues in <span className="text-[#E63946]">Nepal</span>
+            All Venues in <span className="text-secondary">Nepal</span>
           </h1>
           <p className="text-primary/60 text-sm sm:text-base font-medium">
             Discover the best venues in Nepal
@@ -502,7 +502,7 @@ export default function RestaurantsPage() {
                 : 'No restaurants found.'}
             </p>
             {selectedCity && (
-              <button onClick={() => setSelectedCity('')} className="mt-3 text-sm text-[#E63946] font-semibold underline">
+              <button onClick={() => setSelectedCity('')} className="mt-3 text-sm text-secondary font-semibold underline">
                 Clear filter
               </button>
             )}
@@ -537,13 +537,13 @@ export default function RestaurantsPage() {
                       </span>
                     )}
                     {restaurant.distance_km != null && (
-                      <span className="absolute top-2 left-2 bg-[#E63946] text-white text-[11px] font-semibold px-2 py-0.5 rounded-full flex items-center gap-1">
+                      <span className="absolute top-2 left-2 bg-secondary text-white text-[11px] font-semibold px-2 py-0.5 rounded-full flex items-center gap-1">
                         📍 {restaurant.distance_km.toFixed(1)} km
                       </span>
                     )}
                   </div>
                   <div className="p-3">
-                    <h3 className="text-sm font-bold text-primary line-clamp-1 group-hover:text-[#E63946] transition-colors">
+                    <h3 className="text-sm font-bold text-primary line-clamp-1 group-hover:text-secondary transition-colors">
                       {restaurant.name}
                     </h3>
                     <p className="text-primary/60 text-xs mt-1">📍 {restaurant.city}</p>

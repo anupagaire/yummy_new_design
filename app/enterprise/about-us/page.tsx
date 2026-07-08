@@ -330,7 +330,7 @@ export default async function EnterpriseAboutPage() {
       <div className="relative py-14 sm:py-20 overflow-hidden" style={{ background: 'linear-gradient(135deg, #c8914a, #a8722e)' }}>
         <div className="absolute -top-12 -right-12 w-52 h-52 rounded-full bg-white/10 blur-3xl pointer-events-none" />
         <div className="absolute -bottom-12 -left-12 w-40 h-40 rounded-full bg-white/10 blur-3xl pointer-events-none" />
-        <div className="max-w-[600px] mx-auto px-6 text-center relative z-10">
+        <div className="max-w-150 mx-auto px-6 text-center relative z-10">
           <div className="w-14 h-14 mx-auto mb-6 rounded-full border border-white/30 flex items-center justify-center bg-white/10">
             <span className="text-white text-xl">✦</span>
           </div>

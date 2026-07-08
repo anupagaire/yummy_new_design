@@ -293,7 +293,7 @@ const handleReverify = async () => {
           >
             {verifying
               ? <><RefreshCw size={14} className="animate-spin" /> Checking DNS...</>
-              : <><CheckCircle2 size={14} /> I've Added the TXT Record — Verify Now</>
+              : <><CheckCircle2 size={14} /> I&apos;ve Added the TXT Record — Verify Now</>
             }
           </button>
           <button

@@ -89,7 +89,7 @@ function StarRow({ rating, count }: { rating: number; count: number }) {
     <div className="flex items-center gap-1">
       <div className="flex gap-0.5">
         {[1, 2, 3, 4, 5].map((s) => (
-          <span key={s} className="text-sm" style={{ color: s <= Math.round(rating) ? '#FFB703' : '#e5e7eb' }}>
+          <span key={s} className="text-sm" style={{ color: s <= Math.round(rating) ? 'accent' : '#e5e7eb' }}>
             ★
           </span>
         ))}
@@ -137,15 +137,15 @@ function MenuCard({
   onUpdateQty: (delta: number) => void;
 }) {
   return (
-    <div className="flex items-center gap-4 bg-white rounded-2xl border border-gray-100 p-4 hover:shadow-md hover:border-[#FFB703]/40 transition-all group">
+    <div className="flex items-center gap-4 bg-white rounded-2xl border border-gray-100 p-4 hover:shadow-md hover:border-accent/40 transition-all group">
       <div
         className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${
           rank === 0
-            ? 'bg-[#FFB703] text-primary'
+            ? 'bg-accent text-primary'
             : rank === 1
             ? 'bg-gray-300 text-gray-700'
             : rank === 2
-            ? 'bg-[#FFB703]/70 text-primary'
+            ? 'bg-accent/70 text-primary'
             : 'bg-gray-100 text-primary/60'
         }`}
       >
@@ -398,7 +398,7 @@ export default function MenuComparison({
 
         {isHomePage && (
           <div className="text-center mb-10">
-            <span className="inline-block bg-[#FFB703]/15 text-primary text-xs font-semibold tracking-widest uppercase px-4 py-1.5 rounded-full mb-4">
+            <span className="inline-block bg-accent/15 text-primary text-xs font-semibold tracking-widest uppercase px-4 py-1.5 rounded-full mb-4">
               Menu Finder
             </span>
             <h2 className="text-3xl md:text-4xl font-serif text-primary mb-3">
@@ -418,7 +418,7 @@ export default function MenuComparison({
             className={`flex items-center gap-1.5 px-4 py-1.5 rounded-full text-sm font-semibold border transition-all disabled:opacity-60 ${
               nearMeActive
                 ? 'bg-secondary text-white border-secondary'
-                : 'bg-[#FFB703]/15 text-primary border-[#FFB703]/40 hover:bg-[#FFB703]/25'
+                : 'bg-accent/15 text-primary border-accent/40 hover:bg-accent/25'
             }`}
           >
             <LocateFixed size={13} className={nearMeLoading ? 'animate-pulse' : ''} />

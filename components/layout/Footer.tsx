@@ -232,9 +232,9 @@ export default function Footer({ data, loading = false }: FooterProps) {
   if (!data) return null;
 
   return (
-    <footer className="bg-primary/[0.03] text-primary relative overflow-hidden">
+    <footer className="bg-primary/3 text-primary relative overflow-hidden">
       {/* Subtle background blobs */}
-      <div className="absolute top-0 left-0 w-[300px] h-[300px] bg-accent/5 rounded-full blur-[100px] -translate-y-1/2 -translate-x-1/4" />
+      <div className="absolute top-0 left-0 w-75 h-[300px] bg-accent/5 rounded-full blur-[100px] -translate-y-1/2 -translate-x-1/4" />
       <div className="absolute bottom-0 right-0 w-[300px] h-[300px] bg-secondary/5 rounded-full blur-[100px] translate-y-1/2 translate-x-1/4" />
 
       <div className="relative z-10 max-w-7xl mx-auto px-5 sm:px-6 lg:px-8 py-10 sm:py-12 lg:py-16">

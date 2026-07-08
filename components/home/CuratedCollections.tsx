@@ -139,9 +139,8 @@ export default function HeroSection() {
         </div>
 
         {/* Main content */}
-        <div className="relative z-50 flex flex-col items-center text-center px-5 w-full max-w-[860px]">
+        <div className="relative z-50 flex flex-col items-center text-center px-5 w-full max-w-215">
 
-          {/* Eyebrow */}
           <p className={`${animClass("delay-75")} flex items-center gap-3 font-outfit text-[11px] font-normal tracking-[0.32em] uppercase mb-[18px]`}
             style={{ color: "#C9973A" }}>
             <span className="inline-block w-7 h-px opacity-60" style={{ background: "#C9973A" }} />
@@ -163,7 +162,7 @@ export default function HeroSection() {
           </h1>
 
           {/* Gold rule */}
-          <div className={`${animClass("delay-200")} flex items-center gap-[14px] my-[22px]`}>
+          <div className={`${animClass("delay-200")} flex items-center gap-3.5 my-[22px]`}>
             <span
               className="flex-1 h-px"
               style={{ maxWidth: 120, background: "linear-gradient(90deg, transparent, rgba(201,151,58,0.5))" }}
@@ -180,7 +179,7 @@ export default function HeroSection() {
 
           {/* Subtitle */}
           <p
-            className={`${animClass("delay-300")} font-outfit font-light tracking-[0.04em] leading-[1.65] max-w-[480px] mb-9`}
+            className={`${animClass("delay-300")} font-outfit font-light tracking-[0.04em] leading-[1.65] max-w-120 mb-9`}
             style={{ fontSize: "clamp(13px, 1.6vw, 16px)", color: "rgba(242,232,213,0.65)" }}
           >
             Discover, compare menus &amp; book tables at the best restaurants
@@ -226,7 +225,7 @@ export default function HeroSection() {
               {POPULAR_SEARCHES.map((tag) => (
                 <button
                   key={tag}
-                  className="font-outfit text-[11px] font-normal tracking-[0.1em] px-[14px] py-[5px] rounded-sm cursor-pointer transition-all"
+                  className="font-outfit text-[11px] font-normal tracking-[0.1em] px-3.5 py-[5px] rounded-sm cursor-pointer transition-all"
                   style={{
                     color: "rgba(242,232,213,0.5)",
                     border: "1px solid rgba(242,232,213,0.12)",
@@ -261,13 +260,13 @@ export default function HeroSection() {
               style={{ background: "#C9973A", color: "#1A0D06" }}
             >
               Browse Restaurants
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-[14px] h-[14px]">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-3.5 h-3.5">
                 <path d="M5 12h14M12 5l7 7-7 7" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
             </Link>
             <Link
               href="/menusearch"
-              className="inline-flex items-center gap-[10px] font-outfit text-[12px] font-normal tracking-[0.22em] uppercase px-[18px] py-[2px] rounded-sm transition-all hover:-translate-y-0.5 max-sm:w-full max-sm:justify-center"
+              className="inline-flex items-center gap-[10px] font-outfit text-[12px] font-normal tracking-[0.22em] uppercase px-[18px] py-0.5 rounded-sm transition-all hover:-translate-y-0.5 max-sm:w-full max-sm:justify-center"
               style={{
                 border: "1px solid rgba(242,232,213,0.3)",
                 color: "#F2E8D5",

@@ -177,7 +177,7 @@ const Testimonials = ({ data }: Props) => {
             </div>
 
             {/* Bottom animated gold line */}
-            <div className="absolute bottom-0 left-0 h-[2px] w-0 group-hover:w-full bg-accent/50 transition-all duration-500 ease-out rounded-b-[1.75rem]" />
+            <div className="absolute bottom-0 left-0 h-0.5 w-0 group-hover:w-full bg-accent/50 transition-all duration-500 ease-out rounded-b-[1.75rem]" />
           </motion.div>
         ))}
       </motion.div>

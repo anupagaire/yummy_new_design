@@ -42,12 +42,12 @@ function daysAgo(dateStr: string): string {
 // ── Skeleton ──────────────────────────────────────────────────────────────────
 function Skeleton() {
   return (
-    <div className="flex-shrink-0 w-52 rounded-2xl overflow-hidden bg-secondary/[0.04] border border-secondary/8 animate-pulse">
-      <div className="h-36 bg-secondary/10" />
+    <div className="flex-shrink-0 w-52 rounded-2xl overflow-hidden bg-gray-200 border border-gray-200 animate-pulse">
+      <div className="h-36 bg-gray-200" />
       <div className="p-4 space-y-2">
-        <div className="h-3.5 bg-secondary/10 rounded-full w-3/4" />
-        <div className="h-3 bg-secondary/8 rounded-full w-1/2" />
-        <div className="h-3 bg-secondary/6 rounded-full w-2/3" />
+        <div className="h-3.5 bg-gray-200 rounded-full w-3/4" />
+        <div className="h-3 bg-gray-200 rounded-full w-1/2" />
+        <div className="h-3 bg-gray-200 rounded-full w-2/3" />
       </div>
     </div>
   );
@@ -67,10 +67,10 @@ const slug = toSlug(r.name);
     >
       <Link
         href={`/restaurants/${slug}`}
-        className="group flex flex-col rounded-2xl overflow-hidden border border-secondary/8 hover:border-accent/50 bg-secondary/[0.03] hover:bg-secondary/[0.06] transition-all duration-300 h-full"
+        className="group flex flex-col rounded-2xl overflow-hidden border border-gray-200 hover:border-accent/50 bg-gray-100 hover:bg-gray-200 transition-all duration-300 h-full"
       >
         {/* Image */}
-        <div className="relative h-36 overflow-hidden bg-secondary/5 shrink-0">
+        <div className="relative h-36 overflow-hidden bg-gray-200 shrink-0">
           {photo ? (
             <Image
               src={photo}

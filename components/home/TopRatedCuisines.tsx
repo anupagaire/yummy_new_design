@@ -106,7 +106,7 @@ function Stars({ rating }: { rating: number }) {
           key={s}
           className="text-xs"
           style={{ 
-            color: "#FFB703", 
+            color: "accent", 
             opacity: s <= Math.round(rating) ? 1 : 0.2 
           }}
         >

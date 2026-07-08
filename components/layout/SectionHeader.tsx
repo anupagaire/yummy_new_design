@@ -15,6 +15,7 @@ interface SectionHeaderProps {
   // Animation & Layout
   withAnimation?: boolean;
   withDivider?: boolean;
+  skeleton?: boolean;
   
   // Custom Classes
   className?: string;
@@ -37,6 +38,35 @@ interface SectionHeaderProps {
   dividerColor?: string;
 }
 
+// ── Skeleton Component ──────────────────────────────────────
+function SectionHeaderSkeleton() {
+  return (
+    <div className="mb-14 md:mb-18 animate-pulse">
+      <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
+        <div className="space-y-3">
+          {/* Badge Skeleton */}
+          <div className="h-5 w-24 bg-accent/20 rounded-full" />
+          
+          {/* Title Skeleton */}
+          <div className="space-y-2">
+            <div className="h-10 w-48 bg-primary/10 rounded-full" />
+            <div className="h-10 w-32 bg-secondary/20 rounded-full" />
+          </div>
+          
+          {/* Subtitle Skeleton */}
+          <div className="h-4 w-64 bg-primary/5 rounded-full" />
+        </div>
+
+        {/* Link Button Skeleton */}
+        <div className="h-10 w-32 bg-primary/10 rounded-xl" />
+      </div>
+      
+      {/* Divider Skeleton */}
+      <div className="mt-8 w-full h-px bg-primary/5" />
+    </div>
+  );
+}
+
 export default function SectionHeader({
   // Content
   title,
@@ -49,6 +79,7 @@ export default function SectionHeader({
   // Animation & Layout
   withAnimation = true,
   withDivider = true,
+  skeleton = false,
   
   // Custom Classes
   className = '',
@@ -61,8 +92,8 @@ export default function SectionHeader({
   // Custom Colors (defaults to theme colors)
   titleColor = 'text-primary',
   highlightColor = 'text-secondary',
-  subtitleColor = 'text-primary',
-  badgeBgColor = 'bg-accent/30',
+  subtitleColor = 'text-primary/60',
+  badgeBgColor = 'bg-accent/20',
   badgeTextColor = 'text-primary',
   linkBgColor = 'bg-transparent',
   linkTextColor = 'text-secondary',
@@ -71,10 +102,15 @@ export default function SectionHeader({
   dividerColor = 'bg-primary/10',
 }: SectionHeaderProps) {
   
+  // Return skeleton if in skeleton mode
+  if (skeleton) {
+    return <SectionHeaderSkeleton />;
+  }
+
   const content = (
     <div className={`mb-14 md:mb-18 ${className}`}>
       <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
-                <div>
+        <div>
           {badge && (
             <span className={`inline-block ${badgeBgColor} ${badgeTextColor} text-xs font-bold tracking-widest uppercase px-3 py-1 rounded-full mb-3 ${badgeClassName}`}>
               {badge}

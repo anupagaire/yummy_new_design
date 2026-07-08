@@ -46,7 +46,7 @@ function CityPickerModal({
         onClick={onOpen}
         className="flex items-center gap-2 px-4 py-2.5 rounded-full border-2 border-primary/15 text-primary text-sm font-medium hover:border-primary/40 transition-all bg-white shrink-0"
       >
-        <MapPin size={14} className="text-[#E63946]" />
+        <MapPin size={14} className="text-secondary" />
         <span className="truncate max-w-[100px] sm:max-w-none">
           {selectedCity ? selectedCity : 'Select City'}
         </span>
@@ -56,7 +56,7 @@ function CityPickerModal({
               e.stopPropagation();
               onClear();
             }}
-            className="ml-0.5 text-primary/50 hover:text-[#E63946] transition-colors"
+            className="ml-0.5 text-primary/50 hover:text-secondary transition-colors"
           >
             <X size={13} />
           </span>
@@ -75,7 +75,7 @@ function CityPickerModal({
             {/* Header */}
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-lg font-bold text-primary">Select a City</h3>
-              <button onClick={onClose} className="text-primary/50 hover:text-[#E63946] transition-colors">
+              <button onClick={onClose} className="text-primary/50 hover:text-secondary transition-colors">
                 <X size={20} />
               </button>
             </div>
@@ -89,7 +89,7 @@ function CityPickerModal({
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 autoFocus
-                className="w-full pl-9 pr-4 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#E63946]/40 focus:border-[#E63946]"
+                className="w-full pl-9 pr-4 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-secondary/40 focus:border-secondary"
               />
             </div>
 
@@ -125,7 +125,7 @@ function CityPickerModal({
                           ? 'bg-primary text-white border-primary'
                           : 'bg-white text-gray-600 border-gray-200 hover:border-primary/40 hover:text-primary'}`}
                     >
-                      <MapPin size={12} className={selectedCity === city ? 'text-[#FFB703]' : 'text-primary/40'} />
+                      <MapPin size={12} className={selectedCity === city ? 'text-accent' : 'text-primary/40'} />
                       <span className="truncate">{city}</span>
                     </button>
                   ))}
@@ -218,7 +218,7 @@ export default function SearchAndFilterBar({
             placeholder="Search venues..."
             value={search}
             onChange={(e) => onSearchChange(e.target.value)}
-            className="w-full pl-11 pr-4 py-3 rounded-xl border-2 border-primary/10 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-[#E63946]/30 focus:border-[#E63946] transition-all"
+            className="w-full pl-11 pr-4 py-3 rounded-xl border-2 border-primary/10 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-secondary/30 focus:border-secondary transition-all"
           />
         </div>
       </div>
@@ -230,8 +230,8 @@ export default function SearchAndFilterBar({
           disabled={detecting}
           className={`flex items-center gap-2 px-4 py-2.5 rounded-full text-sm font-semibold transition-all disabled:opacity-60 shrink-0 ${
             nearMeActive
-              ? 'bg-[#E63946] text-white'
-              : 'bg-[#FFB703]/15 text-primary border-2 border-[#FFB703]/40 hover:bg-[#FFB703]/25'
+              ? 'bg-secondary text-white'
+              : 'bg-accent/15 text-primary border-2 border-accent/40 hover:bg-accent/25'
           }`}
         >
           <LocateFixed size={14} className={detecting ? 'animate-spin' : ''} />
@@ -277,10 +277,10 @@ export default function SearchAndFilterBar({
       {/* Location banner */}
       {locationBanner && (
         <div className="flex items-center justify-center mb-4 px-1">
-          <div className="flex items-center gap-2 bg-[#FFB703]/15 border-2 border-[#FFB703]/40 text-primary text-xs sm:text-sm px-4 py-2 rounded-full max-w-full">
-            <MapPin size={13} className="text-[#E63946] shrink-0" />
+          <div className="flex items-center gap-2 bg-accent/15 border-2 border-accent/40 text-primary text-xs sm:text-sm px-4 py-2 rounded-full max-w-full">
+            <MapPin size={13} className="text-secondary shrink-0" />
             <span className="truncate">{locationBanner}</span>
-            <button onClick={clearNearMe} className="ml-1 text-primary/50 hover:text-[#E63946] transition-colors shrink-0">
+            <button onClick={clearNearMe} className="ml-1 text-primary/50 hover:text-secondary transition-colors shrink-0">
               <X size={13} />
             </button>
           </div>
@@ -291,13 +291,13 @@ export default function SearchAndFilterBar({
       {selectedCity && !locationBanner && (
         <div className="flex justify-center mb-4 px-1">
           <span className="flex items-center gap-2 bg-primary/5 border-2 border-primary/10 text-primary text-xs sm:text-sm px-4 py-1.5 rounded-full max-w-full">
-            <MapPin size={13} className="text-[#E63946] shrink-0" />
+            <MapPin size={13} className="text-secondary shrink-0" />
             <span className="truncate">
               Showing restaurants in <strong>{selectedCity}</strong>
             </span>
             <button
               onClick={() => onClear()}
-              className="ml-1 text-primary/50 hover:text-[#E63946] transition-colors shrink-0"
+              className="ml-1 text-primary/50 hover:text-secondary transition-colors shrink-0"
             >
               <X size={13} />
             </button>

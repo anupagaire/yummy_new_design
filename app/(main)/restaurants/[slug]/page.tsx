@@ -232,7 +232,7 @@ export default async function RestaurantPage({ params }: PageProps) {
           </h1>
           <div className="flex flex-wrap items-center gap-2 sm:gap-3">
             {restaurant.view_count > 0 && (
-              <span className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs sm:text-sm font-medium bg-[#E63946] text-white shadow-md">
+              <span className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs sm:text-sm font-medium bg-secondary text-white shadow-md">
                 <Eye size={13} />
                 {restaurant.view_count >= 1000
                   ? `${(restaurant.view_count / 1000).toFixed(1)}k views`
@@ -240,7 +240,7 @@ export default async function RestaurantPage({ params }: PageProps) {
               </span>
             )}
             {restaurant.availability && (
-              <span className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs sm:text-sm font-medium bg-[#FFB703] text-primary shadow-md">
+              <span className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs sm:text-sm font-medium bg-accent text-primary shadow-md">
                 🕒 {restaurant.availability}
               </span>
             )}
@@ -258,7 +258,7 @@ export default async function RestaurantPage({ params }: PageProps) {
 
       <RestaurantAbout restaurant={restaurant} />
 
-      <div className="max-w-[1300px] mx-auto px-4 sm:px-6 pt-6 pb-16 sm:pb-20">
+      <div className="max-w-325 mx-auto px-4 sm:px-6 pt-6 pb-16 sm:pb-20">
         <RestaurantTabs
           menuItems={menuItems}
           restaurantId={result.id}
