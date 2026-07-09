@@ -1,28 +1,34 @@
 'use client'
 import Link from 'next/link'
 import RestaurantPhotoSlider from './RestaurantPhotoSlider'
-import { 
-  MapPin, 
-  Utensils, 
-  ChevronRight, 
-  Sparkles, 
-  Star, 
-  Users, 
-  Leaf, 
+import {
+  MapPin,
+  Utensils,
+  ChevronRight,
+  Star,
+  Users,
+  Leaf,
   Award,
-  Clock,
   Coffee,
-
   Heart,
   Crown,
   Shield,
   ChefHat,
   Truck,
-  ThumbsUp
+  Ticket,
+  Quote,
+  Check,
+  CalendarCheck,
 } from 'lucide-react'
 import { motion, Variants } from 'framer-motion'
 import Image from 'next/image'
 import { useState, useEffect } from 'react'
+
+// ── PALETTE (do not remove — governs the whole page) ──
+// Cream base   #FDF8F0
+// Ink / navy   primary
+// Gold accent  #FFB703
+// Red accent   #E63946
 
 // ── ANIMATION VARIANTS ──
 const fadeUp: Variants = {
@@ -44,14 +50,14 @@ const scaleIn: Variants = {
   show: { opacity: 1, scale: 1, transition: { duration: 0.9, ease: [0.22, 1, 0.36, 1] } },
 }
 
-const slideInLeft: Variants = {
-  hidden: { opacity: 0, x: -60 },
-  show: { opacity: 1, x: 0, transition: { duration: 0.8, ease: [0.22, 1, 0.36, 1] } },
-}
-
-const slideInRight: Variants = {
-  hidden: { opacity: 0, x: 60 },
-  show: { opacity: 1, x: 0, transition: { duration: 0.8, ease: [0.22, 1, 0.36, 1] } },
+const stampIn: Variants = {
+  hidden: { opacity: 0, scale: 0.6, rotate: -18 },
+  show: {
+    opacity: 1,
+    scale: 1,
+    rotate: -8,
+    transition: { duration: 0.7, ease: [0.22, 1, 0.36, 1], delay: 0.5 },
+  },
 }
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL || ''
@@ -80,13 +86,32 @@ function resolvePhoto(url?: string | null): string | null {
   return `${BASE_URL}${url.startsWith('/') ? '' : '/'}${url}`
 }
 
+// ── EYEBROW LABEL (perforation-dot motif, used everywhere instead of plain lines) ──
+const Eyebrow = ({ children }: { children: React.ReactNode }) => (
+  <div className="flex items-center justify-center gap-2 mb-3">
+    <span className="w-1.5 h-1.5 rounded-full bg-secondary" />
+    <span className="text-[11px] tracking-[0.35em] uppercase font-semibold text-primary/50">
+      {children}
+    </span>
+    <span className="w-1.5 h-1.5 rounded-full bg-accent" />
+  </div>
+)
+
+// ── TICKET NOTCH (simulates a torn/perforated card edge against the page bg) ──
+const TicketNotches = () => (
+  <>
+    <span className="absolute -left-3 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-[#FDF8F0]" />
+    <span className="absolute -right-3 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-[#FDF8F0]" />
+  </>
+)
+
 // ── SKELETON COMPONENTS ──
 const SkeletonText = ({ className = '' }: { className?: string }) => (
   <div className={`animate-pulse bg-primary/5 rounded ${className}`} />
 )
 
 const SkeletonImage = () => (
-  <div className="relative w-full aspect-[4/5] max-h-[580px] rounded-[2.5rem] overflow-hidden bg-primary/5 animate-pulse">
+  <div className="relative w-full aspect-[4/5] max-h-[580px] rounded-[2rem] overflow-hidden bg-primary/5 animate-pulse">
     <div className="absolute inset-0 flex items-center justify-center">
       <div className="w-20 h-20 rounded-full bg-primary/10" />
     </div>
@@ -112,11 +137,11 @@ const SkeletonStats = () => (
 )
 
 const SkeletonPillars = () => (
-  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
     {[1, 2, 3, 4].map((i) => (
-      <div key={i} className="rounded-2xl p-5 border border-primary/5 animate-pulse">
+      <div key={i} className="rounded-2xl p-6 border border-primary/8 bg-white animate-pulse">
         <div className="w-10 h-10 rounded-xl bg-primary/5" />
-        <div className="mt-3 space-y-2">
+        <div className="mt-4 space-y-2">
           <div className="h-4 bg-primary/5 rounded w-3/4" />
           <div className="h-3 bg-primary/5 rounded w-full" />
         </div>
@@ -126,7 +151,7 @@ const SkeletonPillars = () => (
 )
 
 const SkeletonGallery = () => (
-  <div className="rounded-3xl overflow-hidden border border-primary/5 animate-pulse">
+  <div className="rounded-3xl overflow-hidden border border-primary/8 animate-pulse">
     <div className="h-[400px] bg-primary/5" />
   </div>
 )
@@ -134,12 +159,11 @@ const SkeletonGallery = () => (
 const SkeletonCTA = () => (
   <div className="relative rounded-3xl overflow-hidden p-14 lg:p-20 bg-primary/5 animate-pulse">
     <div className="max-w-4xl mx-auto text-center space-y-6">
-      <div className="h-4 bg-primary/5 rounded w-48 mx-auto" />
-      <div className="h-12 bg-primary/5 rounded w-96 mx-auto" />
-      <div className="h-6 bg-primary/5 rounded w-64 mx-auto" />
+      <div className="h-4 bg-primary/10 rounded w-48 mx-auto" />
+      <div className="h-12 bg-primary/10 rounded w-96 mx-auto" />
+      <div className="h-6 bg-primary/10 rounded w-64 mx-auto" />
       <div className="flex justify-center gap-4">
-        <div className="h-12 bg-primary/5 rounded-full w-40" />
-        <div className="h-12 bg-primary/5 rounded-full w-40" />
+        <div className="h-12 bg-primary/10 rounded-full w-40" />
       </div>
     </div>
   </div>
@@ -151,7 +175,7 @@ export default function RestaurantAbout({ restaurant }: RestaurantAboutProps) {
   const slug = toSlug(restaurant.name)
   const [isLoading, setIsLoading] = useState(true)
 
-  const galleryPhotos = restaurant.photos?.filter(p => p.purpose === 'gallery') ?? []
+  const galleryPhotos = restaurant.photos?.filter((p) => p.purpose === 'gallery') ?? []
   const imageUrl = resolvePhoto(galleryPhotos[0]?.photo_url)
 
   useEffect(() => {
@@ -160,55 +184,55 @@ export default function RestaurantAbout({ restaurant }: RestaurantAboutProps) {
     return () => clearTimeout(timer)
   }, [])
 
-  // ── STATIC PILLARS WITH FRESH INGREDIENTS ──
+  // ── STATIC PILLARS — shown as kitchen order tickets ──
   const pillars = [
-    { 
-      icon: Star, 
-      label: 'Authentic Flavors', 
+    {
+      icon: Star,
+      no: '01',
+      label: 'Authentic Flavors',
       desc: 'Traditional recipes passed through generations with a modern touch.',
-      color: 'from-amber-500/20 to-amber-600/10'
     },
-    { 
-      icon: Users, 
-      label: 'Expert Chefs', 
+    {
+      icon: Users,
+      no: '02',
+      label: 'Expert Chefs',
       desc: 'Our culinary masters craft each dish with precision and passion.',
-      color: 'from-rose-500/20 to-rose-600/10'
     },
-    { 
-      icon: Leaf, 
-      label: 'Fresh Ingredients', 
+    {
+      icon: Leaf,
+      no: '03',
+      label: 'Fresh Ingredients',
       desc: 'Sourced daily from local farms for the freshest, highest quality produce.',
-      color: 'from-emerald-500/20 to-emerald-600/10'
     },
-    { 
-      icon: Award, 
-      label: 'Premium Quality', 
+    {
+      icon: Award,
+      no: '04',
+      label: 'Premium Quality',
       desc: 'Every detail perfected to deliver an exceptional dining experience.',
-      color: 'from-violet-500/20 to-violet-600/10'
     },
   ]
 
   // ── STATIC VALUE PROPOSITIONS ──
   const valueProps = [
-    { 
-      icon: ChefHat, 
+    {
+      icon: ChefHat,
       label: 'Expertly Crafted',
-      desc: 'Each dish is meticulously prepared with years of culinary expertise'
+      desc: 'Each dish is meticulously prepared with years of culinary expertise',
     },
-    { 
-      icon: Truck, 
+    {
+      icon: Truck,
       label: 'Fresh Daily',
-      desc: 'Ingredients sourced from local farms and markets every morning'
+      desc: 'Ingredients sourced from local farms and markets every morning',
     },
-    { 
-      icon: Shield, 
+    {
+      icon: Shield,
       label: 'Hygienic & Safe',
-      desc: 'Your health and safety are our top priority with strict protocols'
+      desc: 'Your health and safety are our top priority with strict protocols',
     },
-    { 
-      icon: Heart, 
+    {
+      icon: Heart,
       label: 'Warm Hospitality',
-      desc: 'We treat every guest like family with personalized service'
+      desc: 'We treat every guest like family with personalized service',
     },
   ]
 
@@ -219,33 +243,32 @@ export default function RestaurantAbout({ restaurant }: RestaurantAboutProps) {
     { value: '5★', label: 'Rated', icon: Star },
   ]
 
-  // ── STATIC AMENITIES ──
+  // ── STATIC AMENITIES — shown as a printed menu list ──
   const amenities = [
     'Free WiFi',
     'Parking Available',
     'Outdoor Seating',
     'Air Conditioning',
     'Family Friendly',
-    'Wheelchair Access'
+    'Wheelchair Access',
   ]
 
   return (
     <div className="overflow-hidden bg-[#FDF8F0] text-primary">
-      
       {/* ── SECTION 1: HERO ABOUT ── */}
-      <section className="relative px-5 sm:px-10 lg:px-20 py-16 lg:py-20 overflow-hidden">
+      <section className="relative px-5 sm:px-10 lg:px-2 py-6 lg:py-4 overflow-hidden">
         {/* Background decorations */}
         <div className="absolute inset-0 pointer-events-none">
-          <div className="absolute top-0 right-0 w-1/2 h-full bg-gradient-to-l from-accent/5 to-transparent" />
-          <div className="absolute bottom-0 left-0 w-1/3 h-1/2 bg-gradient-to-t from-accent/10 to-transparent" />
-          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] rounded-full blur-[120px] bg-accent/5" />
-          <div className="absolute top-20 right-20 w-[200px] h-[200px] border border-accent/5 rounded-full" />
-          <div className="absolute bottom-20 left-20 w-[300px] h-[300px] border border-accent/5 rounded-full" />
+          <div className="absolute top-0 right-0 w-1/2 h-full bg-gradient-to-l from-accent/[0.06] to-transparent" />
+          <div className="absolute -bottom-24 -left-24 w-[420px] h-[420px] rounded-full blur-[110px] bg-secondary/[0.06]" />
+          <div className="absolute top-24 right-24 w-40 h-40 border border-primary/[0.06] rounded-full hidden lg:block" />
+          <svg className="absolute top-10 left-1/2 -translate-x-1/2 opacity-[0.04]" width="900" height="2" viewBox="0 0 900 2">
+            <line x1="0" y1="1" x2="900" y2="1" stroke="primary" strokeWidth="2" strokeDasharray="2 10" />
+          </svg>
         </div>
 
         <div className="relative max-w-7xl mx-auto">
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-16 items-center">
-            
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 lg:gap-16 items-center">
             {/* LEFT — Text */}
             <div className="flex flex-col gap-7">
               {isLoading ? (
@@ -262,36 +285,20 @@ export default function RestaurantAbout({ restaurant }: RestaurantAboutProps) {
               ) : (
                 <>
                   <div>
-                    <motion.p
-                      variants={fadeUp}
-                      initial="hidden"
-                      whileInView="show"
-                      viewport={{ once: true }}
-                      custom={1}
-                      className="text-xs tracking-[0.3em] uppercase text-accent font-light mb-3"
-                    >
-                      Welcome To
-                    </motion.p>
-                    <motion.h2
-                      variants={fadeUp}
-                      initial="hidden"
-                      whileInView="show"
-                      viewport={{ once: true }}
-                      custom={2}
-                      className="font-serif text-5xl sm:text-6xl lg:text-7xl leading-[1.05] text-primary"
-                    >
-                      <span className="text-secondary">{restaurant.name}</span>
-                    </motion.h2>
-                    <motion.p
-                      variants={fadeUp}
-                      initial="hidden"
-                      whileInView="show"
-                      viewport={{ once: true }}
-                      custom={2.5}
-                      className="text-sm text-primary/30 mt-2 tracking-wider font-light"
-                    >
-                      Since 2018 • Serving Happiness
-                    </motion.p>
+                    
+                    
+<h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold text-gray-900 mb-4">
+              Welcome To{' '}
+              <span className="text-red-500 italic relative">
+                {restaurant.name}
+               
+              </span>
+            </h1>
+
+
+             
+                   
+                    
                   </div>
 
                   {/* Description with quote styling */}
@@ -301,10 +308,10 @@ export default function RestaurantAbout({ restaurant }: RestaurantAboutProps) {
                     whileInView="show"
                     viewport={{ once: true }}
                     custom={3}
-                    className="relative pl-6 border-l-2 border-accent/30"
+                    className="relative pl-7"
                   >
-                    <div className="absolute -top-2 -left-1 text-4xl text-accent font-serif leading-none">"</div>
-                    <p className="text-base sm:text-lg font-light leading-relaxed text-primary/70 max-w-lg">
+                    <Quote className="absolute -left-0 top-0 w-5 h-5 text-accent fill-accent/20" />
+                    <p className="text-base sm:text-lg font-light leading-relaxed text-primary/70 max-w-lg italic">
                       {restaurant.description ||
                         `Experience authentic flavors and warm hospitality in the heart of ${restaurant.city}. We're passionate about serving delicious food made with fresh, quality ingredients.`}
                     </p>
@@ -318,10 +325,10 @@ export default function RestaurantAbout({ restaurant }: RestaurantAboutProps) {
                       whileInView="show"
                       viewport={{ once: true }}
                       custom={4}
-                      className="inline-flex items-center gap-3 self-start px-4 py-2.5 rounded-full border border-accent/20 hover:border-accent/40 transition-all duration-300"
+                      className="inline-flex items-center gap-3 self-start px-4 py-2.5 rounded-full bg-white border border-primary/10 hover:border-accent/50 transition-all duration-300 shadow-sm"
                     >
-                      <MapPin className="w-4 h-4 text-accent shrink-0" />
-                      <span className="text-sm text-primary/60">{locationParts.join(', ')}</span>
+                      <MapPin className="w-4 h-4 text-secondary shrink-0" />
+                      <span className="text-sm text-primary/70">{locationParts.join(', ')}</span>
                     </motion.div>
                   )}
 
@@ -340,18 +347,16 @@ export default function RestaurantAbout({ restaurant }: RestaurantAboutProps) {
                         <div key={i} className="flex items-center group">
                           <div className={`${i > 0 ? 'pl-6 lg:pl-8' : ''} ${i < stats.length - 1 ? 'pr-6 lg:pr-8' : ''}`}>
                             <div className="flex items-center gap-2">
-                              <Icon className="w-4 h-4 text-accent group-hover:text-accent transition-colors" />
-                              <div className="text-2xl sm:text-3xl font-bold text-primary group-hover:text-secondary transition-colors">
+                              <Icon className="w-4 h-4 text-accent" />
+                              <div className="text-2xl sm:text-3xl font-bold text-primary font-serif">
                                 {stat.value}
                               </div>
                             </div>
-                            <div className="text-[10px] font-bold tracking-widest uppercase text-primary/30 group-hover:text-primary/50 transition-colors mt-0.5">
+                            <div className="text-[10px] font-bold tracking-widest uppercase text-primary/35 mt-0.5">
                               {stat.label}
                             </div>
                           </div>
-                          {i < stats.length - 1 && (
-                            <div className="h-10 w-px bg-primary/10 group-hover:bg-accent/20 transition-colors" />
-                          )}
+                          {i < stats.length - 1 && <div className="h-10 w-px bg-primary/10" />}
                         </div>
                       )
                     })}
@@ -368,14 +373,11 @@ export default function RestaurantAbout({ restaurant }: RestaurantAboutProps) {
                   >
                     <Link
                       href={`/restaurants/${slug}/menu`}
-                      className="group relative inline-flex items-center bg-secondary text-primary gap-2 px-8 py-3.5 rounded-full text-sm font-semibold transition-all duration-300 hover:scale-105 hover:shadow-lg hover:shadow-accent/20 overflow-hidden"
+                      className="group relative inline-flex items-center gap-2 px-8 py-3.5 rounded-full text-sm font-semibold text-primary bg-accent transition-all duration-300 hover:scale-[1.03] hover:shadow-lg hover:shadow-accent/30"
                     >
-                      <div className="absolute inset-0 bg-gradient-to-r from-accent to-amber-500 opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
-                      <span className="relative flex items-center gap-2">
-                        <Utensils className="w-4 h-4" />
-                        View Menu
-                        <ChevronRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-                      </span>
+                      <Utensils className="w-4 h-4" />
+                      View Menu
+                      <ChevronRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
                     </Link>
                   </motion.div>
                 </>
@@ -393,64 +395,54 @@ export default function RestaurantAbout({ restaurant }: RestaurantAboutProps) {
               {isLoading ? (
                 <SkeletonImage />
               ) : (
-                <>
-                  <div className="relative w-full aspect-[4/5] max-h-[580px] rounded-[2.5rem] overflow-hidden border border-accent/10 group">
-                    {imageUrl ? (
-                      <Image
-                        src={imageUrl}
-                        alt={restaurant.name}
-                        fill
-                        className="object-cover object-center transition-transform duration-700 group-hover:scale-105"
-                        priority
-                      />
-                    ) : (
-                      <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-accent/10 to-amber-900/20">
-                        <span className="text-8xl opacity-20">🍽️</span>
-                      </div>
-                    )}
+                <div className="relative w-full aspect-[4/5] max-h-[580px] rounded-[2rem] overflow-hidden border-4 border-white shadow-2xl shadow-primary/10 group">
+                  {imageUrl ? (
+                    <Image
+                      src={imageUrl}
+                      alt={restaurant.name}
+                      fill
+                      className="object-cover object-center transition-transform duration-700 group-hover:scale-105"
+                      priority
+                    />
+                  ) : (
+                    <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-primary to-primary/80">
+                      <span className="text-8xl opacity-30">🍽️</span>
+                    </div>
+                  )}
 
-                    {/* Gradient overlay */}
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
-                    
-                    {/* Corner decorations */}
-                    <div className="absolute top-4 left-4 w-8 h-8 border-t-2 border-l-2 border-accent/20" />
-                    <div className="absolute top-4 right-4 w-8 h-8 border-t-2 border-r-2 border-accent/20" />
-                    <div className="absolute bottom-4 left-4 w-8 h-8 border-b-2 border-l-2 border-accent/20" />
-                    <div className="absolute bottom-4 right-4 w-8 h-8 border-b-2 border-r-2 border-accent/20" />
-
-                   
-                  </div>
+                  {/* Gradient overlay */}
+                  <div className="absolute inset-0 bg-gradient-to-t from-primary/60 via-transparent to-transparent" />
 
                  
-                </>
+                </div>
               )}
             </motion.div>
           </div>
         </div>
       </section>
 
-      {/* ── SECTION 2: PILLARS ── */}
-      <section className="px-5 sm:px-10 lg:px-20 py-12 lg:py-16">
+      <section className="px-5 sm:px-10 lg:px-2 py-4 lg:py-10">
         <div className="max-w-7xl mx-auto">
-          
-          {/* Section Header */}
-          <motion.div
-            variants={fadeUp}
-            initial="hidden"
-            whileInView="show"
-            viewport={{ once: true }}
-            custom={0}
-            className="text-center mb-12"
+         
+
+<motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6 }}
+            className="text-center mb-16"
           >
-            <div className="flex items-center justify-center gap-3 mb-3">
-              <div className="w-8 h-px bg-accent" />
-              <span className="text-xs tracking-[0.3em] uppercase text-accent">What Makes Us Special</span>
-              <div className="w-8 h-px bg-accent/30" />
-            </div>
-            <h3 className="font-serif text-3xl sm:text-4xl font-light text-primary">
-              The <span className="text-secondary">Pillars</span> of Excellence
-            </h3>
+            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold text-gray-900 mb-4">
+              What Makes Us {' '}
+              <span className="text-red-500 italic relative">
+                Special
+               
+              </span>
+            </h1>
+           
           </motion.div>
+ 
+
+
 
           {isLoading ? (
             <SkeletonPillars />
@@ -460,7 +452,7 @@ export default function RestaurantAbout({ restaurant }: RestaurantAboutProps) {
               initial="hidden"
               whileInView="show"
               viewport={{ once: true }}
-              className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"
+              className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 pt-2"
             >
               {pillars.map((p, i) => {
                 const Icon = p.icon
@@ -474,21 +466,15 @@ export default function RestaurantAbout({ restaurant }: RestaurantAboutProps) {
                     custom={i + 1}
                     className="group relative"
                   >
-                    <div className="absolute inset-0 bg-gradient-to-br rounded-2xl opacity-0 group-hover:opacity-100 transition-opacity duration-500" 
-                         style={{ background: `linear-gradient(135deg, ${p.color})` }} />
-                    <div className="relative flex flex-col gap-3 rounded-2xl p-5 transition-all duration-300 group-hover:-translate-y-1 border border-primary/5 group-hover:border-accent/20">
-                      <div className="w-10 h-10 rounded-xl flex items-center justify-center bg-accent/10 group-hover:bg-accent/20 transition-all duration-300">
-                        <Icon className="w-5 h-5 text-accent group-hover:scale-110 transition-transform" />
-                      </div>
-                      <div>
-                        <div className="text-base font-semibold text-primary mb-1 group-hover:text-secondary transition-colors">
-                          {p.label}
-                        </div>
-                        <div className="text-sm font-light text-primary/40 group-hover:text-primary/60 transition-colors leading-relaxed">
-                          {p.desc}
+                    <div className="relative bg-white rounded-xl px-5 pt-6 pb-5 border border-primary/8 shadow-sm hover:shadow-lg hover:-translate-y-1 transition-all duration-300">
+                      <TicketNotches />
+                      <div className="flex items-center justify-between border-b border-dashed border-primary/15 pb-3 mb-4">
+                        <div className="w-9 h-9 rounded-full flex items-center justify-center bg-accent/15 group-hover:bg-accent/25 transition-colors">
+                          <Icon className="w-4 h-4 text-primary" />
                         </div>
                       </div>
-                      <div className="absolute bottom-0 left-0 w-0 h-px bg-accent/40 group-hover:w-full transition-all duration-500" />
+                      <div className="text-base font-semibold text-primary mb-1.5 font-serif">{p.label}</div>
+                      <div className="text-sm font-light text-primary/50 leading-relaxed">{p.desc}</div>
                     </div>
                   </motion.div>
                 )
@@ -499,7 +485,7 @@ export default function RestaurantAbout({ restaurant }: RestaurantAboutProps) {
       </section>
 
       {/* ── SECTION 3: VALUE PROPOSITIONS ── */}
-      <section className="px-5 sm:px-10 lg:px-20 py-8 lg:py-12">
+      <section className="px-5 sm:px-10 lg:px-20 py-8 lg:py-10">
         <div className="max-w-7xl mx-auto">
           <motion.div
             variants={fadeIn}
@@ -518,18 +504,14 @@ export default function RestaurantAbout({ restaurant }: RestaurantAboutProps) {
                   whileInView="show"
                   viewport={{ once: true }}
                   custom={i + 1}
-                  className="flex items-start gap-4 p-4 rounded-2xl border border-primary/5 hover:border-accent/20 transition-all duration-300 group"
+                  className="flex items-start gap-4 p-4 rounded-2xl border border-transparent hover:border-primary/8 hover:bg-white transition-all duration-300 group"
                 >
-                  <div className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 bg-accent/5 group-hover:bg-accent/10 transition-colors">
-                    <Icon className="w-4 h-4 text-accent group-hover:text-accent transition-colors" />
+                  <div className="w-10 h-10 rounded-full flex items-center justify-center shrink-0 bg-primary group-hover:bg-secondary transition-colors duration-300">
+                    <Icon className="w-4 h-4 text-accent group-hover:text-white transition-colors" />
                   </div>
                   <div>
-                    <h4 className="text-sm font-semibold text-primary mb-1 group-hover:text-secondary transition-colors">
-                      {prop.label}
-                    </h4>
-                    <p className="text-xs text-primary/30 group-hover:text-primary/50 transition-colors leading-relaxed">
-                      {prop.desc}
-                    </p>
+                    <h4 className="text-sm font-semibold text-primary mb-1">{prop.label}</h4>
+                    <p className="text-xs text-primary/45 leading-relaxed">{prop.desc}</p>
                   </div>
                 </motion.div>
               )
@@ -540,7 +522,7 @@ export default function RestaurantAbout({ restaurant }: RestaurantAboutProps) {
 
       {/* ── SECTION 4: GALLERY ── */}
       {galleryPhotos.length > 0 && (
-        <section className="px-5 sm:px-10 lg:px-20 py-8 lg:py-12">
+        <section className="px-5 sm:px-10 lg:px-20 py-10 lg:py-14">
           <div className="max-w-7xl mx-auto">
             <motion.div
               variants={fadeUp}
@@ -548,20 +530,24 @@ export default function RestaurantAbout({ restaurant }: RestaurantAboutProps) {
               whileInView="show"
               viewport={{ once: true }}
               custom={0}
-              className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8"
+              className="text-center mb-16"
             >
-              <div>
-                <div className="flex items-center gap-3 mb-2">
-                  <div className="w-8 h-px bg-accent/30" />
-                  <span className="text-xs tracking-[0.3em] uppercase text-accent">Visual Journey</span>
-                </div>
-                <h2 className="font-serif text-3xl sm:text-4xl font-light text-primary">
-                  Inside Our <span className="text-secondary">World</span>
-                </h2>
-              </div>
+              
+
+            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold text-gray-900 mb-4">
+           Inside Our{' '}
+              <span className="text-red-500 italic relative">
+             Visual Journey
+               
+              </span>
+            </h1>
+            
+     
+
+
               <Link
                 href={`/restaurants/${slug}/gallery`}
-                className="hidden sm:inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-sm font-light text-accent transition-all duration-300 hover:bg-accent/10 group border border-accent/20 hover:border-accent/40"
+                className="hidden sm:inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-sm font-medium text-primary transition-all duration-300 hover:bg-accent/15 group border border-primary/15 hover:border-accent/50"
               >
                 View All ({galleryPhotos.length})
                 <ChevronRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
@@ -577,7 +563,7 @@ export default function RestaurantAbout({ restaurant }: RestaurantAboutProps) {
                 whileInView="show"
                 viewport={{ once: true }}
                 custom={1}
-                className="rounded-3xl overflow-hidden border border-primary/5 hover:border-accent/10 transition-all duration-500"
+                className="rounded-3xl overflow-hidden border-4 border-white shadow-xl shadow-primary/10"
               >
                 <RestaurantPhotoSlider photos={galleryPhotos} restaurantName={restaurant.name} />
               </motion.div>
@@ -585,7 +571,7 @@ export default function RestaurantAbout({ restaurant }: RestaurantAboutProps) {
 
             <Link
               href={`/restaurants/${slug}/gallery`}
-              className="sm:hidden mt-4 flex items-center justify-center gap-2 w-full px-5 py-3 rounded-full text-sm font-light text-accent transition-all hover:bg-accent/10 border border-accent/20"
+              className="sm:hidden mt-4 flex items-center justify-center gap-2 w-full px-5 py-3 rounded-full text-sm font-medium text-primary transition-all hover:bg-accent/15 border border-primary/15"
             >
               View All Photos ({galleryPhotos.length})
               <ChevronRight className="w-4 h-4" />
@@ -594,54 +580,60 @@ export default function RestaurantAbout({ restaurant }: RestaurantAboutProps) {
         </section>
       )}
 
-      {/* ── SECTION 5: AMENITIES ── */}
-      <section className="px-5 sm:px-10 lg:px-20 py-8 lg:py-12">
-        <div className="max-w-7xl mx-auto">
-          <motion.div
-            variants={fadeUp}
-            initial="hidden"
-            whileInView="show"
-            viewport={{ once: true }}
-            custom={0}
-            className="text-center mb-10"
+      {/* ── SECTION 5: AMENITIES — printed menu list ── */}
+      <section className="px-5 sm:px-10 lg:px-20 py-10 lg:py-14">
+        <div className="max-w-4xl mx-auto">
+          
+
+
+
+<motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6 }}
+            className="text-center mb-16"
           >
-            <div className="flex items-center justify-center gap-3 mb-3">
-              <div className="w-8 h-px bg-accent/30" />
-              <span className="text-xs tracking-[0.3em] uppercase text-accent">Amenities</span>
-              <div className="w-8 h-px bg-accent/30" />
-            </div>
-            <h3 className="font-serif text-2xl sm:text-3xl font-light text-primary">
-              Everything You <span className="text-secondary">Need</span>
-            </h3>
+            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold text-gray-900 mb-4">
+             Everything You{' '}
+              <span className="text-red-500 italic relative">
+               Need
+               
+              </span>
+            </h1>
+            
           </motion.div>
+ 
 
           <motion.div
             variants={fadeIn}
             initial="hidden"
             whileInView="show"
             viewport={{ once: true }}
-            className="flex flex-wrap justify-center gap-3"
+            className="bg-white rounded-2xl border border-primary/8 shadow-sm px-6 sm:px-10 py-8 grid grid-cols-1 sm:grid-cols-2 gap-x-10 gap-y-4"
           >
             {amenities.map((amenity, i) => (
-              <motion.span
+              <motion.div
                 key={i}
                 variants={fadeUp}
                 initial="hidden"
                 whileInView="show"
                 viewport={{ once: true }}
                 custom={i + 1}
-                className="px-4 py-2 rounded-full text-xs font-light text-primary/40 border border-primary/5 hover:border-accent/20 hover:text-primary/70 transition-all duration-300"
+                className="flex items-center gap-3 py-1.5 border-b border-dotted border-primary/15 last:border-b-0"
               >
-                {amenity}
-              </motion.span>
+                <span className="w-5 h-5 rounded-full bg-accent/20 flex items-center justify-center shrink-0">
+                  <Check className="w-3 h-3 text-primary" />
+                </span>
+                <span className="text-sm text-primary/70 font-light">{amenity}</span>
+              </motion.div>
             ))}
           </motion.div>
         </div>
       </section>
 
-      {/* ── SECTION 6: CTA BANNER ── */}
-      <section className="px-5 sm:px-10 lg:px-20 pb-8 lg:pb-16">
-        <div className="max-w-7xl mx-auto">
+      {/* ── SECTION 6: CTA — reservation stub ── */}
+      <section className="px-5 sm:px-10 lg:px-20 pb-14 lg:pb-20 pt-4">
+        <div className="max-w-6xl mx-auto">
           {isLoading ? (
             <SkeletonCTA />
           ) : (
@@ -651,105 +643,58 @@ export default function RestaurantAbout({ restaurant }: RestaurantAboutProps) {
               whileInView="show"
               viewport={{ once: true }}
               custom={0}
-              className="relative rounded-3xl overflow-hidden group"
+              className="relative rounded-3xl overflow-hidden bg-primary grid grid-cols-1 lg:grid-cols-[1fr_auto_1fr]"
             >
-              {/* Background */}
-              <div className="absolute inset-0 bg-gradient-to-br from-[#1a0e05] via-[#2d1a08] to-[#1a0e05]" />
-              <div className="absolute inset-0 bg-gradient-to-tr from-accent/5 via-transparent to-amber-500/5" />
-              
-              {/* Animated glow */}
-              <div className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-1000">
-                <div className="absolute inset-0 bg-gradient-to-r from-transparent via-accent/10 to-transparent animate-pulse" />
-              </div>
+              {/* ambient glow */}
+              <div className="absolute -top-24 -right-24 w-72 h-72 bg-accent/10 rounded-full blur-3xl pointer-events-none" />
+              <div className="absolute -bottom-24 -left-24 w-72 h-72 bg-secondary/10 rounded-full blur-3xl pointer-events-none" />
 
-              {/* Decorative orbs */}
-              <div className="absolute top-0 left-0 w-32 h-32 bg-accent/5 rounded-full blur-3xl animate-pulse" />
-              <div className="absolute bottom-0 right-0 w-48 h-48 bg-amber-500/5 rounded-full blur-3xl animate-pulse delay-1000" />
-
-              {/* Content */}
-              <div className="relative px-8 sm:px-14 lg:px-20 py-14 lg:py-20">
-                <div className="max-w-4xl mx-auto text-center">
-                  <motion.div
-                    variants={fadeUp}
-                    initial="hidden"
-                    whileInView="show"
-                    viewport={{ once: true }}
-                    custom={1}
-                    className="inline-flex items-center gap-2 mb-6"
-                  >
-                    <div className="w-5 h-px bg-accent/60" />
-                    <span className="text-white text-[10px] tracking-[0.4em] uppercase">Reserve Your Experience</span>
-                    <div className="w-5 h-px bg-accent/60" />
-                  </motion.div>
-
-                  <motion.h3
-                    variants={fadeUp}
-                    initial="hidden"
-                    whileInView="show"
-                    viewport={{ once: true }}
-                    custom={2}
-                    className="font-serif text-4xl sm:text-5xl lg:text-6xl font-light text-white leading-tight mb-5"
-                  >
-                    Ready to Dine{' '}
-                    <span className="text-secondary">With Us?</span>
-                  </motion.h3>
-
-                  <motion.p
-                    variants={fadeUp}
-                    initial="hidden"
-                    whileInView="show"
-                    viewport={{ once: true }}
-                    custom={3}
-                    className="text-white text-base sm:text-lg font-light leading-relaxed mb-10"
-                  >
-                    Book your table and experience the finest dining in{' '}
-                    <span className="text-white font-medium">{restaurant.city}</span>.
-                    <br className="hidden sm:block" />
-                    <span className="text-white text-sm">Since 2018 • Serving Happiness</span>
-                  </motion.p>
-
-                  <motion.div
-                    variants={fadeUp}
-                    initial="hidden"
-                    whileInView="show"
-                    viewport={{ once: true }}
-                    custom={4}
-                    className="flex flex-col sm:flex-row gap-4 justify-center"
-                  >
-                    <Link
-                      href={`/restaurants/${slug}/reserve`}
-                      className="group relative inline-flex items-center justify-center gap-3 px-10 py-3.5 rounded-full text-sm font-semibold text-primary overflow-hidden transition-all duration-500 hover:scale-105"
-                    >
-                      <div className="absolute inset-0 bg-gradient-to-r from-accent to-amber-500" />
-                      <div className="absolute inset-0 bg-gradient-to-r from-accent to-amber-500 opacity-0 group-hover:opacity-100 blur-xl transition-opacity duration-500" />
-                      <span className="relative flex items-center gap-2">
-                        <Crown className="w-4 h-4" />
-                        Book a Table
-                      </span>
-                    </Link>
-                    
-                    
-                  </motion.div>
-
-           
-                 
+              {/* LEFT — info */}
+              <div className="relative px-8 sm:px-12 py-4 flex flex-col justify-center">
+                <div className="inline-flex items-center gap-2 mb-5">
+                  <Ticket className="w-4 h-4 text-accent" />
+                  <span className="text-white/60 text-[10px] tracking-[0.4em] uppercase">Table Reservation</span>
                 </div>
+                <h3 className="font-serif text-3xl sm:text-4xl lg:text-5xl font-light text-white leading-tight mb-4">
+                  Ready to Dine <span className="text-accent">With Us?</span>
+                </h3>
+                <p className="text-white/60 text-base font-light leading-relaxed max-w-md">
+                  Book your table and experience the finest dining in{' '}
+                  <span className="text-white font-medium">{restaurant.city}</span>.
+                </p>
+                <p className="text-white/35 text-xs tracking-wide mt-4">Since 2018 · Serving Happiness</p>
               </div>
 
-              {/* Corner accents */}
-              <div className="absolute top-0 left-0 w-16 h-px bg-gradient-to-r from-accent/30 to-transparent" />
-              <div className="absolute top-0 left-0 w-px h-16 bg-gradient-to-b from-accent/30 to-transparent" />
-              <div className="absolute top-0 right-0 w-16 h-px bg-gradient-to-l from-accent/30 to-transparent" />
-              <div className="absolute top-0 right-0 w-px h-16 bg-gradient-to-b from-accent/30 to-transparent" />
-              <div className="absolute bottom-0 left-0 w-16 h-px bg-gradient-to-r from-accent/30 to-transparent" />
-              <div className="absolute bottom-0 left-0 w-px h-16 bg-gradient-to-t from-accent/30 to-transparent" />
-              <div className="absolute bottom-0 right-0 w-16 h-px bg-gradient-to-l from-accent/30 to-transparent" />
-              <div className="absolute bottom-0 right-0 w-px h-16 bg-gradient-to-t from-accent/30 to-transparent" />
+              {/* perforation divider */}
+              <div className="relative hidden lg:flex flex-col items-center justify-between py-6">
+                <span className="w-4 h-4 rounded-full bg-[#FDF8F0] -mt-2" />
+                <div className="flex-1 border-l-2 border-dashed border-white/15" />
+                <span className="w-4 h-4 rounded-full bg-[#FDF8F0] -mb-2" />
+              </div>
+              <div className="relative lg:hidden flex items-center px-8">
+                <span className="w-3 h-3 rounded-full bg-[#FDF8F0] -ml-[38px]" />
+                <div className="flex-1 border-t-2 border-dashed border-white/15" />
+                <span className="w-3 h-3 rounded-full bg-[#FDF8F0] -mr-[38px]" />
+              </div>
+
+              {/* RIGHT — stub / action */}
+              <div className="relative px-8 sm:px-12 py-14 flex flex-col justify-center items-start lg:items-center text-left lg:text-center gap-5">
+                <CalendarCheck className="w-8 h-8 text-accent" />
+                <p className="text-white/50 text-sm max-w-[220px]">
+                  Tear off and reserve — seats fill quickly on weekends.
+                </p>
+                <Link
+                  href={`/restaurants/${slug}/reserve`}
+                  className="group relative inline-flex items-center justify-center gap-2 px-9 py-3.5 rounded-full text-sm font-semibold text-primary bg-accent transition-all duration-300 hover:scale-[1.04] hover:shadow-lg hover:shadow-accent/30"
+                >
+                  <Crown className="w-4 h-4" />
+                  Book a Table
+                </Link>
+              </div>
             </motion.div>
           )}
         </div>
       </section>
-
     </div>
   )
 }

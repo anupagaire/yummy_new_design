@@ -1,11 +1,10 @@
-import Image from 'next/image';
 import RestaurantTabs from '@/components/home/RestaurantTabs';
-import { Eye } from 'lucide-react';
 import type { Metadata } from 'next';
 import RestaurantAbout from '@/components/restaurant/RestaurantAbout';
+import RestaurantHero from '@/components/restaurant/RestaurantHero';
 import { notFound, redirect } from 'next/navigation';
 import ScrollToTop from '@/components/ScrollToTop';
-import RestaurantLocation from '@/components/restaurant/RestaurantLocation'
+import RestaurantLocation from '@/components/restaurant/RestaurantLocation';
 
 interface PageProps {
   params: Promise<{ slug: string }>;
@@ -15,7 +14,7 @@ interface ApiPhoto {
   id: number;
   object_id: number;
   photo_url: string;
-  purpose: string; // ✅ Added purpose field
+  purpose: string;
 }
 
 interface ApiMenu {
@@ -118,8 +117,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   if (!restaurant) return { title: 'Restaurant Not Found' };
 
   const seo = restaurant.seo;
-  
-  // ✅ Find cover photo from photos array
+
   const coverPhoto = restaurant.photos?.find(p => p.purpose === 'cover');
   const coverPhotoUrl = seo?.open_graph?.['og:image'] ?? resolveUrl(coverPhoto?.photo_url) ?? resolveUrl(restaurant.photos?.[0]?.photo_url);
   const pageUrl = seo?.canonical_url ?? '';
@@ -164,11 +162,8 @@ export default async function RestaurantPage({ params }: PageProps) {
   const restaurant = await getRestaurantDetail(result.id);
   if (!restaurant) return notFound();
 
-  // ✅ Find cover photo and logo from the photos array
   const coverPhoto = restaurant.photos?.find(p => p.purpose === 'cover');
-  const logoPhoto = restaurant.photos?.find(p => p.purpose === 'logo');
 
-  // ✅ Use cover photo for hero section, fallback to first photo or placeholder
   const restaurantImage =
     resolveUrl(coverPhoto?.photo_url) ??
     resolveUrl(restaurant.photos?.[0]?.photo_url) ??
@@ -202,63 +197,11 @@ export default async function RestaurantPage({ params }: PageProps) {
         />
       )}
 
-      {/* Hero Section */}
-      <div className="relative h-[60vh] min-h-150 w-full overflow-hidden">
-        <Image
-          src={restaurantImage}
-          alt={restaurant.name}
-          fill
-          priority
-          style={{ objectFit: 'cover' }}
-        />
-        <div
-          className="absolute inset-0"
-          style={{
-            background: 'linear-gradient(to top, rgba(13,27,42,0.92) 0%, rgba(13,27,42,0.35) 55%, transparent 100%)',
-          }}
-        />
-        
-      
-
-        <div className="absolute bottom-0 left-0 right-0 p-6 sm:p-8 md:p-12">
-          <h1
-            className="text-3xl sm:text-5xl md:text-7xl font-bold text-white"
-            style={{
-              lineHeight: 1.1,
-              marginBottom: 16,
-              textShadow: '0 2px 12px rgba(0,0,0,0.5)',
-            }}
-          >
-            {restaurant.name}
-          </h1>
-          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-            {restaurant.view_count > 0 && (
-              <span className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs sm:text-sm font-medium bg-secondary text-white shadow-md">
-                <Eye size={13} />
-                {restaurant.view_count >= 1000
-                  ? `${(restaurant.view_count / 1000).toFixed(1)}k views`
-                  : `${restaurant.view_count} views`}
-              </span>
-            )}
-            {restaurant.availability && (
-              <span className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs sm:text-sm font-medium bg-accent text-primary shadow-md">
-                🕒 {restaurant.availability}
-              </span>
-            )}
-            {restaurant.address && (
-              <span
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs sm:text-sm font-medium text-white"
-                style={{ background: 'rgba(255,255,255,0.15)', backdropFilter: 'blur(8px)' }}
-              >
-                📍 {restaurant.address}{restaurant.city ? `, ${restaurant.city}` : ''}
-              </span>
-            )}
-          </div>
-        </div>
-      </div>
+      {/* Hero Section — client component, handles motion/parallax itself */}
+      <RestaurantHero restaurant={restaurant} restaurantImage={restaurantImage} />
 
       <RestaurantAbout restaurant={restaurant} />
-<RestaurantLocation restaurant={restaurant} />
+      <RestaurantLocation restaurant={restaurant} />
 
       <div className="max-w-325 mx-auto px-4 sm:px-6 pt-6 pb-16 sm:pb-20">
         <RestaurantTabs

@@ -4,6 +4,52 @@ import { Plus, Trash2, Image as ImageIcon, Upload } from 'lucide-react';
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL;
 
+// Compresses an image file if it's larger than targetSizeKB.
+// Returns a new File (JPEG) if compression happened, otherwise the original file.
+async function compressImage(
+  file: File,
+  targetSizeKB = 300,
+  maxWidth = 1600,
+): Promise<File> {
+  if (file.size / 1024 <= targetSizeKB) {
+    return file;
+  }
+
+  const imageBitmap = await createImageBitmap(file);
+
+  let { width, height } = imageBitmap;
+  if (width > maxWidth) {
+    height = Math.round((height * maxWidth) / width);
+    width = maxWidth;
+  }
+
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return file;
+  ctx.drawImage(imageBitmap, 0, 0, width, height);
+
+  let quality = 0.9;
+  let blob: Blob | null = await new Promise((resolve) =>
+    canvas.toBlob(resolve, 'image/jpeg', quality),
+  );
+
+  while (blob && blob.size / 1024 > targetSizeKB && quality > 0.1) {
+    quality -= 0.1;
+    blob = await new Promise((resolve) =>
+      canvas.toBlob(resolve, 'image/jpeg', quality),
+    );
+  }
+
+  if (!blob) return file;
+
+  return new File([blob], file.name.replace(/\.[^/.]+$/, '.jpg'), {
+    type: 'image/jpeg',
+    lastModified: Date.now(),
+  });
+}
+
 interface Photo {
   id: number;
   object_id: number;
@@ -61,42 +107,43 @@ export default function GalleryAdminPage() {
   };
 
   const handleUpload = async () => {
-    if (!selectedFile || !restaurantId) return;
-    setUploading(true);
-    setMessage('');
+  if (!selectedFile || !restaurantId) return;
+  setUploading(true);
+  setMessage('');
 
-    try {
-      const formData = new FormData();
-      formData.append('type', 'restaurant');
-      formData.append('object_id', restaurantId);
-      formData.append('purpose', 'gallery');
-      formData.append('alt', altText || 'Gallery photo');
-      formData.append('photo', selectedFile);
+  try {
+    const compressedFile = await compressImage(selectedFile); // 👈 yaha compress garne
 
-      const res = await fetch(`${BASE_URL}/api/v1/photo/`, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${token}` },
-        body: formData,
-      });
+    const formData = new FormData();
+    formData.append('type', 'restaurant');
+    formData.append('object_id', restaurantId);
+    formData.append('purpose', 'gallery');
+    formData.append('alt', altText || 'Gallery photo');
+    formData.append('photo', compressedFile); // 👈 compressed file use garne
 
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        throw new Error(err.detail || `Error ${res.status}`);
-      }
+    const res = await fetch(`${BASE_URL}/api/v1/photo/`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      body: formData,
+    });
 
-      setMessage('✓ Photo uploaded!');
-      setSelectedFile(null);
-      setPreview(null);
-      setAltText('');
-      if (fileRef.current) fileRef.current.value = '';
-      await fetchPhotos();
-    } catch (err: any) {
-      setMessage(`✗ ${err.message}`);
-    } finally {
-      setUploading(false);
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || `Error ${res.status}`);
     }
-  };
 
+    setMessage('✓ Photo uploaded!');
+    setSelectedFile(null);
+    setPreview(null);
+    setAltText('');
+    if (fileRef.current) fileRef.current.value = '';
+    await fetchPhotos();
+  } catch (err: any) {
+    setMessage(`✗ ${err.message}`);
+  } finally {
+    setUploading(false);
+  }
+};
   const handleDelete = async (id: number) => {
     if (!confirm('Delete this photo?')) return;
     try {

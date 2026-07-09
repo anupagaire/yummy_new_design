@@ -392,15 +392,24 @@ export default function MoodCollections() {
               <Sparkles size={13} className="text-accent" />
             </span>
 
-            <h2 className="font-serif text-3xl sm:text-4xl lg:text-5xl leading-tight text-primary mb-4">
+            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold text-gray-900 mb-4">
               Find the Right Place,{' '}
-              <span className="block italic text-secondary">Right Now</span>
-            </h2>
+              <span className="text-red-500 italic relative">Right Now</span>
+            </h1>
 
             <p className="text-sm sm:text-base font-light text-primary/60 max-w-md">
               Discover curated collections of the best dining experiences
             </p>
           </div>
+
+
+
+
+
+ 
+
+
+
 
           {/* Illustration slot — desktop only */}
           <div className="hidden lg:flex items-center justify-center w-124 h-64 shrink-0">

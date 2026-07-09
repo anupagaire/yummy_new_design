@@ -98,9 +98,9 @@ export default function CTASection() {
       {/* Content */}
       <div className="relative z-10 max-w-3xl mx-auto px-6 sm:px-10 text-center">
         {/* Title */}
-        <h2 className="text-3xl sm:text-4xl md:text-6xl lg:text-7xl font-light leading-[1.1] tracking-tight mb-4 sm:mb-6">
+            <h2 className="text-4xl sm:text-5xl lg:text-6xl font-bold text-gray-900 mb-4">
           Ready to Enjoy{' '}
-          <span className="block sm:inline italic text-secondary">
+              <span className="text-red-500 italic relative">
             Great Food?
           </span>
         </h2>

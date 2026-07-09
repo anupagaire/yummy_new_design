@@ -113,13 +113,19 @@ export default function HowItWorks() {
           transition={{ duration: 0.8 }}
           className="mb-12 lg:mb-16 text-center max-w-2xl mx-auto"
         >
-          <h2 className="text-3xl sm:text-4xl md:text-5xl font-light text-primaryleading-tight tracking-tight mb-4">
+                        <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold text-gray-900 mb-4">
+
             {loading ? (
               <span className="inline-block h-10 w-56 bg-gray-200 rounded animate-pulse align-middle" />
             ) : (
-              title || 'How It Works'
+               'How It '
+             
             )}
-          </h2>
+             <span className="text-red-500 italic relative">
+              Works
+               
+              </span>
+          </h1>
 
           {loading ? (
             <div className="flex flex-col items-center gap-2 mt-3">

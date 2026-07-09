@@ -22,6 +22,237 @@ const INITIAL_FORM: ContactForm = {
   message: "",
 };
 
+// ── Skeleton Component ──────────────────────────────────────
+function ContactSkeleton() {
+  return (
+    <div className="contact-page">
+      <style>{`
+        :root {
+          --cream: #FAF6F1;
+          --cream-dark: #F2EAE0;
+          --text: #2C1810;
+          --text-muted: #8A6A58;
+          --white: #FFFFFF;
+          --border: #E8D5C4;
+        }
+
+        .contact-page {
+          min-height: 100vh;
+          background: var(--cream);
+          font-family: 'Inter', system-ui, sans-serif;
+        }
+
+        .skeleton-hero {
+          position: relative;
+          height: 52vh;
+          min-height: 340px;
+          background: linear-gradient(135deg, #d4c5b9 0%, #b8a89a 100%);
+        }
+
+        .skeleton-hero-content {
+          position: absolute;
+          bottom: 64px;
+          left: 50%;
+          transform: translateX(-50%);
+          text-align: center;
+        }
+
+        .skeleton-info-strip {
+          max-width: 1200px;
+          margin: -36px auto 0;
+          padding: 0 1.5rem;
+          position: relative;
+          z-index: 10;
+        }
+
+        .skeleton-info-grid {
+          display: grid;
+          grid-template-columns: repeat(4, 1fr);
+          gap: 12px;
+        }
+
+        @media (max-width: 900px) { 
+          .skeleton-info-grid { grid-template-columns: repeat(1, 1fr); } 
+        }
+        @media (max-width: 480px) { 
+          .skeleton-info-grid { grid-template-columns: 1fr 1fr; gap: 8px; } 
+        }
+
+        .skeleton-info-card {
+          background: var(--white);
+          border: 1px solid var(--border);
+          border-radius: 16px;
+          padding: 18px 16px;
+          box-shadow: 0 4px 24px rgba(92,45,10,0.08);
+        }
+
+        .skeleton-main {
+          max-width: 1200px;
+          margin: 0 auto;
+          padding: 56px 1.5rem 80px;
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          gap: 28px;
+          align-items: start;
+        }
+
+        @media (max-width: 900px) { 
+          .skeleton-main { grid-template-columns: 1fr; } 
+        }
+
+        .skeleton-form-card {
+          background: var(--white);
+          border: 1px solid var(--border);
+          border-radius: 24px;
+          padding: 40px 36px;
+          box-shadow: 0 8px 40px rgba(92,45,10,0.08);
+        }
+
+        @media (max-width: 600px) { 
+          .skeleton-form-card { padding: 28px 20px; } 
+        }
+
+        .skeleton-right-col {
+          display: flex;
+          flex-direction: column;
+          gap: 20px;
+        }
+
+        .skeleton-img-card {
+          border-radius: 24px;
+          height: 340px;
+          background: linear-gradient(135deg, #d4c5b9 0%, #b8a89a 100%);
+          box-shadow: 0 8px 40px rgba(92,45,10,0.12);
+        }
+
+        .skeleton-stat-strip {
+          display: grid;
+          grid-template-columns: repeat(3, 1fr);
+          gap: 12px;
+        }
+
+        .skeleton-stat-item {
+          background: var(--white);
+          border: 1px solid var(--border);
+          border-radius: 16px;
+          padding: 18px 14px;
+          text-align: center;
+        }
+
+        .skeleton-cta-card {
+          background: #E63946;
+          border-radius: 20px;
+          padding: 28px;
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 16px;
+          box-shadow: 0 8px 32px rgba(92,45,10,0.2);
+        }
+
+        .pulse {
+          animation: pulse 1.5s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+        }
+
+        @keyframes pulse {
+          0%, 100% { opacity: 1; }
+          50% { opacity: 0.5; }
+        }
+      `}</style>
+
+      {/* Hero Skeleton */}
+      <div className="skeleton-hero">
+        <div className="skeleton-hero-content">
+          <div className="h-4 w-48 bg-white/30 rounded pulse mx-auto mb-4" />
+          <div className="h-12 w-64 bg-white/30 rounded pulse mx-auto mb-3" />
+          <div className="h-4 w-80 bg-white/20 rounded pulse mx-auto" />
+        </div>
+      </div>
+
+      {/* Info Strip Skeleton */}
+      <div className="skeleton-info-strip">
+        <div className="skeleton-info-grid">
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className="skeleton-info-card">
+              <div className="w-9 h-9 bg-gray-200 rounded-lg pulse mb-3" />
+              <div className="h-3 w-16 bg-gray-200 rounded pulse mb-2" />
+              <div className="h-4 w-32 bg-gray-200 rounded pulse mb-1" />
+              <div className="h-3 w-24 bg-gray-200 rounded pulse" />
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Main Section Skeleton */}
+      <div className="skeleton-main">
+        {/* Form Card Skeleton */}
+        <div className="skeleton-form-card">
+          <div className="mb-8">
+            <div className="h-3 w-24 bg-gray-300 rounded pulse mb-2" />
+            <div className="h-7 w-48 bg-gray-200 rounded pulse mb-2" />
+            <div className="h-4 w-64 bg-gray-300 rounded pulse" />
+          </div>
+
+          <div className="space-y-4">
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <div className="h-3 w-20 bg-gray-300 rounded pulse mb-2" />
+                <div className="h-11 w-full bg-gray-200 rounded-xl pulse" />
+              </div>
+              <div>
+                <div className="h-3 w-16 bg-gray-300 rounded pulse mb-2" />
+                <div className="h-11 w-full bg-gray-200 rounded-xl pulse" />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <div className="h-3 w-16 bg-gray-300 rounded pulse mb-2" />
+                <div className="h-11 w-full bg-gray-200 rounded-xl pulse" />
+              </div>
+              <div>
+                <div className="h-3 w-20 bg-gray-300 rounded pulse mb-2" />
+                <div className="h-11 w-full bg-gray-200 rounded-xl pulse" />
+              </div>
+            </div>
+
+            {/* Message Field */}
+            <div>
+              <div className="h-3 w-20 bg-gray-300 rounded pulse mb-2" />
+              <div className="h-28 w-full bg-gray-200 rounded-xl pulse" />
+            </div>
+
+            {/* Submit Button */}
+            <div className="h-12 w-full bg-gray-200 rounded-xl pulse mt-6" />
+          </div>
+        </div>
+
+        <div className="skeleton-right-col">
+          <div className="skeleton-img-card" />
+
+          <div className="skeleton-stat-strip">
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="skeleton-stat-item">
+                <div className="h-6 w-16 bg-gray-200 rounded pulse mx-auto mb-2" />
+                <div className="h-3 w-20 bg-gray-300 rounded pulse mx-auto" />
+              </div>
+            ))}
+          </div>
+
+          {/* CTA Card */}
+          <div className="skeleton-cta-card">
+            <div className="flex-1">
+              <div className="h-4 w-40 bg-white/30 rounded pulse mb-2" />
+              <div className="h-3 w-56 bg-white/20 rounded pulse" />
+            </div>
+            <div className="h-10 w-28 bg-white/30 rounded-xl pulse" />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 const Contact = () => {
   const [form, setForm] = useState<ContactForm>(INITIAL_FORM);
   const [loading, setLoading] = useState(false);
@@ -29,6 +260,7 @@ const Contact = () => {
   const [error, setError] = useState<string | null>(null);
   const [focused, setFocused] = useState<string | null>(null);
   const [siteKey, setSiteKey] = useState<string | null>(null);
+  const [pageLoading, setPageLoading] = useState(true);
   const recaptchaLoaded = useRef(false);
 
   useEffect(() => {
@@ -41,6 +273,8 @@ const Contact = () => {
         }
       } catch (e) {
         console.error("Failed to fetch captcha site key:", e);
+      } finally {
+        setPageLoading(false);
       }
     };
     fetchSiteKey();
@@ -135,6 +369,10 @@ const Contact = () => {
     { icon: Mail, label: "Email", value: "support@yummynepal.com", sub: "Reply within 24h" },
     { icon: MapPin, label: "Location", value: "Kathmandu, Nepal", sub: "Nationwide service" },
   ];
+
+  if (pageLoading) {
+    return <ContactSkeleton />;
+  }
 
   return (
     <>

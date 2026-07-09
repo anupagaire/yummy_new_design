@@ -84,7 +84,7 @@ const responsiveVibes = {
 };
 
 function Skeleton({ className }: { className?: string }) {
-  return <div className={`animate-pulse bg-accent/20 rounded ${className}`} />;
+  return <div className={`animate-pulse bg-gray-200 rounded ${className}`} />;
 }
 
 export default function About() {

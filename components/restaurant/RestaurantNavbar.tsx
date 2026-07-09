@@ -57,7 +57,12 @@ export default function RestaurantNavbar({
           >
             Home
           </Link>
-
+ <Link
+            href={`${base}/about-us`}
+            className="text-base font-bold text-primary/70 hover:text-primary transition-colors"
+          >
+            About Us
+          </Link>
           <Link
             href={`${base}/menu`}
             className="text-base font-bold text-primary/70 hover:text-primary transition-colors"
@@ -72,12 +77,7 @@ export default function RestaurantNavbar({
             Reviews
           </Link>
 
-          <Link
-            href={`${base}/about-us`}
-            className="text-base font-bold text-primary/70 hover:text-primary transition-colors"
-          >
-            About Us
-          </Link>
+         
 
           <Link
             href={`${base}/services`}

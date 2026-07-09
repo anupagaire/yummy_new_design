@@ -125,28 +125,64 @@ export default function LoginPage() {
 
       let primaryRole: string;
 
+//       if (!hasRestaurant) {
+
+// const isSuperAdmin = roleNames.some(r => r.includes('super'));
+//         const isCustomer = roleNames.some(r =>
+//           r.includes('customer') || r.includes('public') || r.includes('customergroup')
+//         );
+
+        
+//         const isCustomer = roleNames.some(r =>
+//           r.includes('customer') || r.includes('public') || r.includes('customergroup')
+//         );
+//         const isSuperAdmin = roleNames.some(r => r.includes('super'));
+//         if (isCustomer) primaryRole = 'customer';
+//         else if (isSuperAdmin) primaryRole = 'super_admin';
+//         else primaryRole = 'super_admin';
+//       } else {
+//         const isCustomer = roleNames.some(r =>
+//           r.includes('customer') || r.includes('customergroup')
+//         );
+//         if (isCustomer) {
+//           primaryRole = 'customer';
+//         } else {
+//           const isAdmin = roleNames.some(r =>
+//             r.includes('admin') && !r.includes('super')
+//           );
+//           primaryRole = isAdmin ? 'admin' : 'staff';
+//         }
+//       }
       if (!hasRestaurant) {
+        // SuperAdmin lai pani pehle priority diyau (just in case)
+        const isSuperAdmin = roleNames.some(r => r.includes('super'));
         const isCustomer = roleNames.some(r =>
           r.includes('customer') || r.includes('public') || r.includes('customergroup')
         );
-        const isSuperAdmin = roleNames.some(r => r.includes('super'));
-        if (isCustomer) primaryRole = 'customer';
-        else if (isSuperAdmin) primaryRole = 'super_admin';
+        
+        if (isSuperAdmin) primaryRole = 'super_admin';
+        else if (isCustomer) primaryRole = 'customer';
         else primaryRole = 'super_admin';
       } else {
+        // ✅ FIX: Pehle Admin/Staff check garnus, tyaspachi matra Customer check garnus
+        const isAdmin = roleNames.some(r =>
+          r.includes('admin') && !r.includes('super')
+        );
+        const isStaff = roleNames.some(r => r.includes('staff'));
         const isCustomer = roleNames.some(r =>
           r.includes('customer') || r.includes('customergroup')
         );
-        if (isCustomer) {
-          primaryRole = 'customer';
+
+        if (isAdmin) {
+          primaryRole = 'admin'; // Admin role bhaye admin nai hunchha!
+        } else if (isStaff) {
+          primaryRole = 'staff';
+        } else if (isCustomer) {
+          primaryRole = 'customer'; // Admin/Staff chaina vane matra customer hunchha
         } else {
-          const isAdmin = roleNames.some(r =>
-            r.includes('admin') && !r.includes('super')
-          );
-          primaryRole = isAdmin ? 'admin' : 'staff';
+          primaryRole = 'staff'; // Default fallback
         }
       }
-
       document.cookie = `role=${primaryRole}; path=/; max-age=86400; SameSite=Lax`;
 
       if (primaryRole === 'customer') {
@@ -195,8 +231,8 @@ export default function LoginPage() {
   return (
     <div className="min-h-screen flex items-center justify-center bg-[#FAF9F6] relative overflow-hidden">
       {/* Background Blobs */}
-      <div className="absolute top-0 right-0 w-[500px] h-[500px] bg-accent/10 rounded-full blur-[120px] -translate-y-1/2 translate-x-1/4" />
-      <div className="absolute bottom-0 left-0 w-[500px] h-[500px] bg-secondary/10 rounded-full blur-[120px] translate-y-1/2 -translate-x-1/4" />
+      <div className="absolute top-0 right-0 w-125 h-125 bg-accent/10 rounded-full blur-[120px] -translate-y-1/2 translate-x-1/4" />
+      <div className="absolute bottom-0 left-0 w-125 h-125 bg-secondary/10 rounded-full blur-[120px] translate-y-1/2 -translate-x-1/4" />
 
       <form
         onSubmit={handleLogin}

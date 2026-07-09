@@ -199,7 +199,7 @@ export default function WhyMultiCuisineClient({ initialData }: Props) {
       {/* ============ OUR COMMITMENT TO YOU ============ */}
       <section className="relative bg-[#FDF8F0] overflow-hidden py-14 lg:py-20">
         {/* Ambient background effects */}
-        <div className="absolute top-0 left-0 w-96 h-96 bg-[#FFB703]/10 rounded-full blur-3xl -translate-x-1/2 -translate-y-1/2 pointer-events-none" />
+        <div className="absolute top-0 left-0 w-96 h-96 bg-accent/10 rounded-full blur-3xl -translate-x-1/2 -translate-y-1/2 pointer-events-none" />
         <div className="absolute bottom-0 right-0 w-96 h-96 bg-secondary/5 rounded-full blur-3xl translate-x-1/2 translate-y-1/2 pointer-events-none" />
 
         {/* LEFT-SIDE ILLUSTRATION (Desktop only) */}
@@ -244,12 +244,14 @@ export default function WhyMultiCuisineClient({ initialData }: Props) {
                 transition={{ duration: 0.8, ease: 'easeOut' }}
                 className="mb-6"
               >
-                <h2 className="text-4xl sm:text-5xl font-bold text-primary leading-tight break-words">
+            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold text-gray-900 mb-4 leading-tight break-words">
+
+
                   {c.title}
                   <br />
                   <span className="italic font-serif text-secondary">{c.highlight_text}</span>
-                </h2>
-                <span className="block h-1 w-14 bg-[#FFB703] rounded-full mt-4" />
+                </h1>
+                <span className="block h-1 w-14 bg-accent rounded-full mt-4" />
               </motion.div>
 
               <motion.div
@@ -264,8 +266,8 @@ export default function WhyMultiCuisineClient({ initialData }: Props) {
 
             {/* RIGHT: Circular Images Composition (Desktop) */}
             <div className="order-1 lg:order-2 relative hidden lg:flex justify-center items-center min-h-175">
-              <div className="absolute w-150 h-150 border border-[#FFB703]/20 rounded-full animate-[spin_60s_linear_infinite]" />
-              <div className="absolute w-120 h-120 border border-dashed border-[#FFB703]/30 rounded-full" />
+              <div className="absolute w-150 h-150 border border-accent/20 rounded-full animate-[spin_60s_linear_infinite]" />
+              <div className="absolute w-120 h-120 border border-dashed border-accent/30 rounded-full" />
 
               <motion.div
                 initial={{ opacity: 0, scale: 0.8 }}
@@ -309,8 +311,8 @@ export default function WhyMultiCuisineClient({ initialData }: Props) {
 
               <Leaf className="absolute -top-4 right-16 w-34 rotate-[15deg] z-20" />
 
-              <span className="absolute top-[18%] right-[6%] w-2 h-2 rounded-full bg-[#FFB703]" />
-              <span className="absolute bottom-[14%] left-[30%] w-2 h-2 rounded-full bg-[#FFB703]" />
+              <span className="absolute top-[18%] right-[6%] w-2 h-2 rounded-full bg-accent" />
+              <span className="absolute bottom-[14%] left-[30%] w-2 h-2 rounded-full bg-accent" />
             </div>
           </div>
 
@@ -359,7 +361,7 @@ export default function WhyMultiCuisineClient({ initialData }: Props) {
                       transition={{ duration: 0.5, delay: i * 0.1 }}
                       className="min-w-0 flex items-start gap-3 group"
                     >
-                      <div className="flex-shrink-0 w-10 h-10 rounded-full bg-[#FFF4DC] border border-[#FFB703]/30 flex items-center justify-center group-hover:bg-[#FFB703] group-hover:border-[#FFB703] transition-all duration-300">
+                      <div className="flex-shrink-0 w-10 h-10 rounded-full bg-[#FFF4DC] border border-accent/30 flex items-center justify-center group-hover:bg-accent group-hover:border-accent transition-all duration-300">
                         <Icon className="w-4 h-4 text-secondary group-hover:text-white transition-colors" />
                       </div>
                       <div className="min-w-0">
@@ -383,9 +385,9 @@ export default function WhyMultiCuisineClient({ initialData }: Props) {
               transition={{ duration: 0.8, delay: 0.45 }}
               className="min-w-0 bg-primary rounded-2xl p-6 lg:p-7 flex flex-col justify-center"
             >
-              <Quote className="w-6 h-6 text-[#FFB703] mb-3 shrink-0" />
+              <Quote className="w-6 h-6 text-accent mb-3 shrink-0" />
               <div
-                className="min-w-0 text-white/85 text-sm sm:text-base font-light leading-relaxed ql-content break-words [&_em]:text-[#FFB703] [&_em]:not-italic [&_em]:font-medium"
+                className="min-w-0 text-white/85 text-sm sm:text-base font-light leading-relaxed ql-content break-words [&_em]:text-accent [&_em]:not-italic [&_em]:font-medium"
                 dangerouslySetInnerHTML={{ __html: c.bottom_text }}
               />
             </motion.div>
@@ -433,7 +435,7 @@ export default function WhyMultiCuisineClient({ initialData }: Props) {
               >
                 {w.title}
               </motion.h2>
-              <span className="block h-1 w-14 bg-[#FFB703] rounded-full mb-5" />
+              <span className="block h-1 w-14 bg-accent rounded-full mb-5" />
 
               <motion.div
                 initial={{ opacity: 0, y: 20 }}
@@ -459,11 +461,11 @@ export default function WhyMultiCuisineClient({ initialData }: Props) {
                   whileInView={{ opacity: 1, y: 0 }}
                   viewport={{ once: true }}
                   transition={{ duration: 0.6, delay: index * 0.1 }}
-                  className="group relative p-5 lg:p-6 bg-white rounded-2xl border border-primary/5 hover:border-[#FFB703]/50 hover:shadow-2xl hover:shadow-[#FFB703]/10 transition-all duration-500 overflow-hidden"
+                  className="group relative p-5 lg:p-6 bg-white rounded-2xl border border-primary/5 hover:border-accent/50 hover:shadow-2xl hover:shadow-accent/10 transition-all duration-500 overflow-hidden"
                 >
                   <div className="relative z-10">
                     {/* Icon */}
-                    <div className="w-12 h-12 rounded-full bg-[#FFF4DC] border border-[#FFB703]/30 flex items-center justify-center mb-5 overflow-hidden group-hover:bg-secondary group-hover:border-secondary transition-all duration-300 group-hover:scale-110">
+                    <div className="w-12 h-12 rounded-full bg-[#FFF4DC] border border-accent/30 flex items-center justify-center mb-5 overflow-hidden group-hover:bg-secondary group-hover:border-secondary transition-all duration-300 group-hover:scale-110">
                       <Icon className="w-6 h-6 text-secondary group-hover:text-white transition-colors duration-300" />
                     </div>
 

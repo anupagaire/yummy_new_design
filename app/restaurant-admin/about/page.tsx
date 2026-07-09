@@ -11,6 +11,52 @@ import { useAuth } from '@/context/AuthContext';
 const ReactQuill = dynamic(() => import('react-quill-new'), { ssr: false });
 import 'react-quill-new/dist/quill.snow.css';
 
+// Compresses an image file if it's larger than targetSizeKB.
+// Returns a new File (JPEG) if compression happened, otherwise the original file.
+async function compressImage(
+  file: File,
+  targetSizeKB = 300,
+  maxWidth = 1600,
+): Promise<File> {
+  if (file.size / 1024 <= targetSizeKB) {
+    return file;
+  }
+
+  const imageBitmap = await createImageBitmap(file);
+
+  let { width, height } = imageBitmap;
+  if (width > maxWidth) {
+    height = Math.round((height * maxWidth) / width);
+    width = maxWidth;
+  }
+
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return file;
+  ctx.drawImage(imageBitmap, 0, 0, width, height);
+
+  let quality = 0.9;
+  let blob: Blob | null = await new Promise((resolve) =>
+    canvas.toBlob(resolve, 'image/jpeg', quality),
+  );
+
+  while (blob && blob.size / 1024 > targetSizeKB && quality > 0.1) {
+    quality -= 0.1;
+    blob = await new Promise((resolve) =>
+      canvas.toBlob(resolve, 'image/jpeg', quality),
+    );
+  }
+
+  if (!blob) return file;
+
+  return new File([blob], file.name.replace(/\.[^/.]+$/, '.jpg'), {
+    type: 'image/jpeg',
+    lastModified: Date.now(),
+  });
+}
+
 interface Photo {
   id?: number;
   photo_url: string;
@@ -101,37 +147,38 @@ export default function RestaurantAboutAdminPage() {
     }
   };
 
-  const handleImageUpload = async (index: number, e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file || !profile?.restaurant) return;
+ const handleImageUpload = async (index: number, e: React.ChangeEvent<HTMLInputElement>) => {
+  const rawFile = e.target.files?.[0];
+  if (!rawFile || !profile?.restaurant) return;
 
-    if (!data.id) {
-      alert('⚠️ Please save the about page FIRST before uploading photos!');
+  if (!data.id) {
+    alert('⚠️ Please save the about page FIRST before uploading photos!');
+    return;
+  }
+
+  setUploading(index);
+  try {
+    const file = await compressImage(rawFile); // 👈 yaha compress garne
+
+    const formData = new FormData();
+    formData.append('photo', file); // 👈 compressed file use garne
+    formData.append('type', 'restaurant_website_section');
+    formData.append('purpose', 'about');
+    formData.append('object_id', String(data.id));
+
+    const token = localStorage.getItem('access_token');
+    if (!token) {
+      alert('Authentication required.');
       return;
     }
 
-    setUploading(index);
-    const formData = new FormData();
-    formData.append('photo', file);
-formData.append('type', 'restaurant_website_section');
-formData.append('purpose', 'about');
-formData.append('object_id', String(data.id));
-    try {
-      const token = localStorage.getItem('access_token');
-      if (!token) {
-        alert('Authentication required.');
-        return;
-      }
+    const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1/photo/`, {
+      method: 'POST',
+      headers: { 'Authorization': `Bearer ${token}` },
+      body: formData,
+    });
 
-      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1/photo/`, {
-        method: 'POST',
-        headers: { 'Authorization': `Bearer ${token}` },
-        body: formData,
-      });
-
-
-
-if (res.ok) {
+    if (res.ok) {
       setMessage('✓ Image uploaded successfully!');
       await fetchAboutData();
     } else {

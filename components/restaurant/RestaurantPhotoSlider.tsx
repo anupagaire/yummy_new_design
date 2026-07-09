@@ -1,35 +1,52 @@
+// components/restaurant/RestaurantPhotoSlider.tsx
 'use client';
 
 import { useState } from 'react';
 import Image from 'next/image';
+import { ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
 
 interface Photo {
   id: number;
   photo_url: string;
+  caption?: string | null;
 }
 
 interface RestaurantPhotoSliderProps {
   photos: Photo[];
   restaurantName: string;
+  isLoading?: boolean;
 }
 
 const resolveUrl = (photoUrl: string): string => {
   if (!photoUrl) return '';
   if (photoUrl.startsWith('http')) return photoUrl;
-  
-  // तपाईंको base URL यहाँ राख्नुहोस्
   const baseUrl = process.env.NEXT_PUBLIC_IMAGE_BASE_URL || '';
   return `${baseUrl}${photoUrl.startsWith('/') ? '' : '/'}${photoUrl}`;
 };
 
+// ── Skeleton Loader ─────────────────────────────────────────
+function SliderSkeleton() {
+  return (
+    <div className="relative w-full aspect-[4/3] md:aspect-[16/9] rounded-3xl overflow-hidden bg-gray-100">
+      <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/40 to-transparent animate-[shimmer_1.5s_infinite]" />
+    </div>
+  );
+}
+
 export default function RestaurantPhotoSlider({ 
   photos, 
-  restaurantName 
+  restaurantName,
+  isLoading = false,
 }: RestaurantPhotoSliderProps) {
   const [currentIndex, setCurrentIndex] = useState(0);
-  const itemsPerSlide = 3;
+  const [isLightboxOpen, setIsLightboxOpen] = useState(false);
 
-  const totalSlides = Math.ceil(photos.length / itemsPerSlide);
+  if (isLoading || !photos || photos.length === 0) {
+    return <SliderSkeleton />;
+  }
+
+  const totalSlides = photos.length;
 
   const goToPrevious = () => {
     setCurrentIndex((prev) => (prev === 0 ? totalSlides - 1 : prev - 1));
@@ -39,83 +56,149 @@ export default function RestaurantPhotoSlider({
     setCurrentIndex((prev) => (prev === totalSlides - 1 ? 0 : prev + 1));
   };
 
-  if (!photos || photos.length === 0) return null;
+  const openLightbox = (index: number) => {
+    setCurrentIndex(index);
+    setIsLightboxOpen(true);
+  };
 
   return (
-    <div className="relative">
-      {/* Slider Container */}
-      <div className="overflow-hidden rounded-2xl">
-        <div
-          className="flex transition-transform duration-500 ease-out"
-          style={{
-            transform: `translateX(-${currentIndex * 100}%)`,
-          }}
-        >
-          {Array.from({ length: totalSlides }).map((_, slideIndex) => (
-            <div
-              key={slideIndex}
-              className="flex gap-3 w-full flex-shrink-0"
-            >
-              {photos
-                .slice(
-                  slideIndex * itemsPerSlide,
-                  slideIndex * itemsPerSlide + itemsPerSlide
-                )
-                .map((photo, idx) => {
-                  const url = resolveUrl(photo.photo_url);
-                  if (!url) return null;
+    <>
+      {/* Main Slider */}
+      <div className="relative group/slider">
+        <div className="overflow-hidden rounded-3xl bg-gray-50">
+          <div
+            className="flex transition-transform duration-500 ease-out"
+            style={{ transform: `translateX(-${currentIndex * 100}%)` }}
+          >
+            {photos.map((photo, idx) => {
+              const url = resolveUrl(photo.photo_url);
+              if (!url) return null;
 
-                  return (
-                    <div
-                      key={photo.id}
-                      className="relative flex-1 aspect-[4/3] rounded-xl overflow-hidden"
-                    >
-                      <Image
-                        src={url}
-                        alt={`${restaurantName} - Photo ${slideIndex * itemsPerSlide + idx + 1}`}
-                        fill
-                        className="object-cover hover:scale-105 transition-transform duration-300"
-                      />
-                    </div>
-                  );
-                })}
-            </div>
-          ))}
+              return (
+                <div
+                  key={photo.id}
+className="relative w-[300px] h-[300px] cursor-pointer"          
+        onClick={() => openLightbox(idx)}
+                >
+                  <Image
+                    src={url}
+                    alt={`${restaurantName} - Photo ${idx + 1}`}
+                    fill
+                    className="object-cover"
+                    priority={idx < 3}
+                  />
+                  {/* Gradient Overlay */}
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent opacity-0 group-hover/slider:opacity-100 transition-opacity duration-300" />
+                </div>
+              );
+            })}
+          </div>
         </div>
+
+        {/* Navigation Arrows */}
+        {totalSlides > 1 && (
+          <>
+            <button
+              onClick={goToPrevious}
+              className="absolute left-4 top-1/2 -translate-y-1/2 bg-white/90 backdrop-blur-sm text-gray-800 p-3 rounded-full shadow-lg hover:scale-110 hover:bg-white transition-all z-10 opacity-0 group-hover/slider:opacity-100"
+              aria-label="Previous"
+            >
+              <ChevronLeft size={20} strokeWidth={2.5} />
+            </button>
+            <button
+              onClick={goToNext}
+              className="absolute right-4 top-1/2 -translate-y-1/2 bg-white/90 backdrop-blur-sm text-gray-800 p-3 rounded-full shadow-lg hover:scale-110 hover:bg-white transition-all z-10 opacity-0 group-hover/slider:opacity-100"
+              aria-label="Next"
+            >
+              <ChevronRight size={20} strokeWidth={2.5} />
+            </button>
+          </>
+        )}
+
+        {/* Counter */}
+        <div className="absolute top-4 right-4 bg-black/60 backdrop-blur-sm text-white px-3 py-1.5 rounded-full text-sm font-medium">
+          {currentIndex + 1} / {totalSlides}
+        </div>
+
+        {/* Dots */}
+        {totalSlides > 1 && (
+          <div className="flex justify-center gap-2 mt-4">
+            {photos.map((_, index) => (
+              <button
+                key={index}
+                onClick={() => setCurrentIndex(index)}
+                className={`h-2 rounded-full transition-all duration-300 ${
+                  index === currentIndex 
+                    ? 'w-8 bg-secondary' 
+                    : 'w-2 bg-gray-300 hover:bg-gray-400'
+                }`}
+                aria-label={`Go to photo ${index + 1}`}
+              />
+            ))}
+          </div>
+        )}
       </div>
 
-      {/* Navigation Arrows */}
-      {photos.length > 3 && (
-        <>
-          <button
-            onClick={goToPrevious}
-            className="absolute -left-4 top-1/2 -translate-y-1/2 bg-secondary/70 hover:bg-secondary/90 text-white p-4 rounded-full transition-all z-10"
+      {/* Lightbox Modal */}
+      <AnimatePresence>
+        {isLightboxOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 bg-black/95 flex items-center justify-center p-4"
+            onClick={() => setIsLightboxOpen(false)}
           >
-            ←
-          </button>
-          <button
-            onClick={goToNext}
-            className="absolute -right-4 top-1/2 -translate-y-1/2 bg-secondary/70 hover:bg-secondary/90 text-white p-4 rounded-full transition-all z-10"
-          >
-            →
-          </button>
-        </>
-      )}
-
-      {/* Dots */}
-      {totalSlides > 1 && (
-        <div className="flex justify-center gap-2 mt-6">
-          {Array.from({ length: totalSlides }).map((_, index) => (
+            {/* Close Button */}
             <button
-              key={index}
-              onClick={() => setCurrentIndex(index)}
-              className={`w-3 h-3 rounded-full transition-all ${
-                index === currentIndex ? 'bg-secondary scale-110' : 'bg-gray-300'
-              }`}
-            />
-          ))}
-        </div>
-      )}
-    </div>
+              onClick={() => setIsLightboxOpen(false)}
+              className="absolute top-4 right-4 text-white/80 hover:text-white p-2 rounded-full hover:bg-white/10 transition-all z-50"
+            >
+              <X size={32} />
+            </button>
+
+            {/* Navigation */}
+            {totalSlides > 1 && (
+              <>
+                <button
+                  onClick={(e) => { e.stopPropagation(); goToPrevious(); }}
+                  className="absolute left-4 text-white/80 hover:text-white p-3 rounded-full hover:bg-white/10 transition-all"
+                >
+                  <ChevronLeft size={32} />
+                </button>
+                <button
+                  onClick={(e) => { e.stopPropagation(); goToNext(); }}
+                  className="absolute right-4 text-white/80 hover:text-white p-3 rounded-full hover:bg-white/10 transition-all"
+                >
+                  <ChevronRight size={32} />
+                </button>
+              </>
+            )}
+
+            {/* Image */}
+            <motion.div
+              initial={{ scale: 0.9, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.9, opacity: 0 }}
+              transition={{ duration: 0.3 }}
+              className="relative w-full max-w-6xl aspect-[4/3] md:aspect-[16/9]"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <Image
+                src={resolveUrl(photos[currentIndex].photo_url)}
+                alt={`${restaurantName} - Photo ${currentIndex + 1}`}
+                fill
+                className="object-contain"
+              />
+            </motion.div>
+
+            {/* Counter */}
+            <div className="absolute bottom-4 left-1/2 -translate-x-1/2 text-white/80 text-sm font-medium">
+              {currentIndex + 1} / {totalSlides}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </>
   );
 }

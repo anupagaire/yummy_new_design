@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { Check, Zap, Crown, Gift, Tag, ArrowRight, X,Dot, Loader2 } from 'lucide-react';
+import { Check, Zap, Crown, Gift, Tag, ArrowRight, X, Dot, Loader2 } from 'lucide-react';
 import Footer from '@/components/layout/Footer';
 import { plansApi, promosApi, Plan, PromoValidateResult } from '@/lib/subscription-api';
 
@@ -43,6 +43,57 @@ function durationLabel(days: number) {
   return `${days} Days`;
 }
 
+// ── Skeleton Plan Card ──────────────────────────────────────
+function SkeletonPlanCard() {
+  return (
+    <div
+      className="relative rounded-3xl flex flex-col overflow-hidden"
+      style={{
+        border: '2px solid #e5e7eb',
+        background: '#fff',
+        boxShadow: '0 4px 16px rgba(0,0,0,0.06)',
+      }}
+    >
+      <div className="p-6 pb-4 animate-pulse">
+        <div className="w-11 h-11 rounded-2xl bg-gray-200 mb-4" />
+        <div className="h-6 w-3/4 bg-gray-200 rounded mb-2" />
+        <div className="h-4 w-full bg-gray-100 rounded mb-4" />
+
+        <div className="h-10 w-2/3 bg-gray-200 rounded mb-1" />
+        <div className="h-3 w-1/2 bg-gray-100 rounded mb-5" />
+
+        <div className="h-12 w-full bg-gray-200 rounded-2xl" />
+      </div>
+
+      <div className="mx-6 border-t border-dashed border-gray-200" />
+      <div className="p-6 pt-4 flex-1 animate-pulse">
+        <div className="h-3 w-1/3 bg-gray-200 rounded mb-3" />
+        <ul className="space-y-2.5">
+          {[...Array(4)].map((_, i) => (
+            <li key={i} className="flex items-start gap-2">
+              <div className="w-3.5 h-3.5 rounded-full bg-gray-200 shrink-0 mt-0.5" />
+              <div className="h-3 bg-gray-100 rounded flex-1" />
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      <div className="mx-6 border-t border-dashed border-gray-200" />
+      <div className="px-6 pb-6 pt-4 animate-pulse">
+        <div className="h-3 w-1/3 bg-gray-200 rounded mb-3" />
+        <ul className="space-y-2">
+          {[...Array(2)].map((_, i) => (
+            <li key={i} className="flex items-start gap-2">
+              <div className="w-3 h-3 rounded-full bg-gray-200 shrink-0 mt-0.5" />
+              <div className="h-3 bg-gray-100 rounded flex-1" />
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  );
+}
+
 function PromoInput({
   plans,
   selectedPlanId,
@@ -81,8 +132,45 @@ function PromoInput({
 
   return (
     <div className="max-w-md mx-auto mb-10">
-      
-      
+      <div className="flex gap-2">
+        <div className="relative flex-1">
+          <Tag size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+          <input
+            type="text"
+            value={code}
+            onChange={(e) => {
+              setCode(e.target.value.toUpperCase());
+              setStatus('idle');
+              setMessage('');
+            }}
+            onKeyDown={(e) => e.key === 'Enter' && handleApply()}
+            placeholder="Enter promo code"
+            className="w-full pl-9 pr-4 py-3 rounded-xl text-sm border outline-none transition-all"
+            style={{
+              borderColor:
+                status === 'valid' ? '#16a34a' : status === 'invalid' ? '#dc2626' : '#e5e7eb',
+              background: '#fff',
+            }}
+          />
+        </div>
+        <button
+          onClick={handleApply}
+          disabled={status === 'loading'}
+          className="px-5 py-3 rounded-xl text-sm font-bold flex items-center gap-2 transition-all"
+          style={{ background: '#513012', color: '#fff' }}
+        >
+          {status === 'loading' ? <Loader2 size={14} className="animate-spin" /> : 'Apply'}
+        </button>
+      </div>
+      {message && (
+        <p
+          className="text-xs mt-2 text-center font-semibold"
+          style={{ color: status === 'valid' ? '#16a34a' : '#dc2626' }}
+        >
+          {status === 'valid' ? '🎉 ' : '❌ '}
+          {message}
+        </p>
+      )}
     </div>
   );
 }
@@ -313,7 +401,7 @@ export default function PricingPage() {
 
   return (
     <>
-      <div className="min-h-screen py-10" >
+      <div className="min-h-screen py-10 bg-[#FAF9F6]">
         <div className="text-center px-6 pt-16 pb-10">
           <div
             className="inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-bold mb-6"
@@ -327,6 +415,7 @@ export default function PricingPage() {
           </div>
           <h1
             className="text-4xl sm:text-5xl font-bold mb-4"
+            style={{ color: '#513012' }}
           >
             Simple, Honest Pricing
           </h1>
@@ -352,17 +441,19 @@ export default function PricingPage() {
 
         <div className="px-6 pb-20 max-w-7xl mx-auto">
           {loading ? (
-            <div className="flex justify-center py-20">
-              <Loader2 size={32} className="animate-spin" style={{ color: '#513012' }} />
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+              {[...Array(4)].map((_, i) => (
+                <SkeletonPlanCard key={i} />
+              ))}
             </div>
           ) : error ? (
             <div
-              className="p-4 rounded-xl text-center text-sm"
+              className="p-4 rounded-xl text-center text-sm bg-red-50 text-red-600 border border-red-200"
             >
               {error}
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
               {plans.map((plan) => (
                 <PlanCard
                   key={plan.id}
@@ -377,7 +468,7 @@ export default function PricingPage() {
           <div className="mt-12 text-center">
             <p className="text-sm text-secondary">
               All plans include QR menu, online orders, and customer dashboard.{' '}
-              <a href="tel:+977-98XXXXXXXX" className="underline" style={{ color: '#513012' }}>
+              <a href="tel:+977-98XXXXXXXX" className="underline font-medium" style={{ color: '#513012' }}>
                 Call us
               </a>{' '}
               with any questions.

@@ -23,7 +23,51 @@ interface RestaurantData {
   // photos: { id: number; photo_url: string }[];
   photos: { id: number; photo_url: string; purpose: string }[];
 }
+// Compresses an image file if it's larger than targetSizeKB.
+// Returns a new File (JPEG) if compression happened, otherwise the original file.
+async function compressImage(
+  file: File,
+  targetSizeKB = 300,
+  maxWidth = 1600,
+): Promise<File> {
+  if (file.size / 1024 <= targetSizeKB) {
+    return file;
+  }
 
+  const imageBitmap = await createImageBitmap(file);
+
+  let { width, height } = imageBitmap;
+  if (width > maxWidth) {
+    height = Math.round((height * maxWidth) / width);
+    width = maxWidth;
+  }
+
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return file;
+  ctx.drawImage(imageBitmap, 0, 0, width, height);
+
+  let quality = 0.9;
+  let blob: Blob | null = await new Promise((resolve) =>
+    canvas.toBlob(resolve, 'image/jpeg', quality),
+  );
+
+  while (blob && blob.size / 1024 > targetSizeKB && quality > 0.1) {
+    quality -= 0.1;
+    blob = await new Promise((resolve) =>
+      canvas.toBlob(resolve, 'image/jpeg', quality),
+    );
+  }
+
+  if (!blob) return file;
+
+  return new File([blob], file.name.replace(/\.[^/.]+$/, '.jpg'), {
+    type: 'image/jpeg',
+    lastModified: Date.now(),
+  });
+}
 function Alert({ type, msg }: { type: 'success' | 'error'; msg: string }) {
   return (
     <div className={`flex items-center gap-3 p-4 rounded-xl text-sm border ${
@@ -136,18 +180,20 @@ useEffect(() => {
   };
 
  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-  const file = e.target.files?.[0];
-  if (!file || !restaurantId) return;
+  const rawFile = e.target.files?.[0];
+  if (!rawFile || !restaurantId) return;
   setIsUploadingPhoto(true);
   setError('');
   try {
+    const file = await compressImage(rawFile); // 👈 yaha compress garne
+
     const formData = new FormData();
     formData.append('type', 'restaurant');
     formData.append('object_id', restaurantId);
-    formData.append('photo', file);
+    formData.append('photo', file); // 👈 compressed file use garne
     formData.append('purpose', 'logo');
 
-    const existingLogo = restaurant?.photos?.find(p => p.purpose === 'logo'); // 'cover' hoina, 'logo'
+    const existingLogo = restaurant?.photos?.find(p => p.purpose === 'logo');
 
     const res = existingLogo
       ? await apiFetch(`/api/v1/photo/${existingLogo.id}/`, { method: 'PATCH', body: formData })
@@ -164,11 +210,13 @@ useEffect(() => {
   }
 };
 const handleCoverUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-  const file = e.target.files?.[0];
-  if (!file || !restaurantId) return;
+  const rawFile = e.target.files?.[0];
+  if (!rawFile || !restaurantId) return;
   setIsUploadingCover(true);
   setError('');
   try {
+    const file = await compressImage(rawFile); // 👈 yaha pani
+
     const formData = new FormData();
     formData.append('type', 'restaurant');
     formData.append('object_id', restaurantId);

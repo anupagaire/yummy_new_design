@@ -111,7 +111,7 @@ function StarRating({ restaurantId }: { restaurantId: number }) {
           <span className="text-secondary text-[10px] font-bold">{avg.toFixed(1)}</span>
           <div className="flex gap-0.5">
             {[1,2,3,4,5].map((s) => (
-              <span key={s} className="text-[10px]" style={{ color: s <= Math.round(avg) ? 'accent' : '#0D1B2A20' }}>★</span>
+              <span key={s} className="text-[10px]" style={{ color: s <= Math.round(avg) ? 'accent' : 'primary20' }}>★</span>
             ))}
           </div>
           <span className="text-[9px] text-primary/40 font-medium">({count})</span>
@@ -137,7 +137,7 @@ function StarRating({ restaurantId }: { restaurantId: number }) {
             >
               <span
                 style={{
-                  color: star <= displayRating ? 'accent' : '#0D1B2A30',
+                  color: star <= displayRating ? 'accent' : 'primary30',
                   textShadow: star <= displayRating ? '0 0 4px rgba(255, 183, 3, 0.4)' : 'none'
                 }}
               >
