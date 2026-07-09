@@ -9,13 +9,13 @@ export default function sitemap(): MetadataRoute.Sitemap {
       priority: 1,
     },
     {
-      url: "https://restaurent-app-sepia.vercel.app/restaurants",
+      url: "https://yummynepal.com/restaurants",
       lastModified: new Date(),
       changeFrequency: "daily",
       priority: 0.9,
     },
     {
-      url: "https://restaurent-app-sepia.vercel.app/about",
+      url: "https://yummynepal.com/about",
       lastModified: new Date(),
       changeFrequency: "monthly",
       priority: 0.5,

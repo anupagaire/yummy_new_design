@@ -736,7 +736,7 @@ const Contact = () => {
         .img-card-overlay {
           position: absolute;
           inset: 0;
-          background: black;
+         
           );
         }
         .img-card-content {
@@ -948,7 +948,7 @@ const Contact = () => {
           {/* RIGHT COLUMN */}
           <div className="right-col">
             <div className="img-card">
-              <Image src="/food.jpg" fill className="object-cover" alt="Restaurant" />
+              <Image src="/abc_phone.jpg" fill className="object-cover" alt="Restaurant" />
               <div className="img-card-overlay" />
               <div className="img-card-content">
                 <p className="img-card-eyebrow">For restaurant owners</p>

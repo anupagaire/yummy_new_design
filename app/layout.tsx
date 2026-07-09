@@ -8,7 +8,7 @@ export const metadata: Metadata = {
   title: "Best Restaurants in Nepal | Compare Menu, Order Online & Book Table",
   description: "Discover, compare menus, rate restaurants & order food online in Nepal. Book tables, scan QR menus and read real reviews.",
   alternates: {
-    canonical: "https://restaurent-app-sepia.vercel.app/", 
+    canonical: "https://yummynepal.com/", 
   },
   keywords: [
     "restaurants in Nepal",
