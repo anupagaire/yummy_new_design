@@ -5,7 +5,7 @@ import {
   CheckCircle2, Clock, XCircle, Crown, Zap, Gift,
   Tag, ArrowRight, Upload, Loader2, X, Check, RefreshCw, AlertCircle,
 } from 'lucide-react';
-
+import Image from "next/image";
 const API = process.env.NEXT_PUBLIC_API_URL ?? '';
 
 function token() {
@@ -508,7 +508,11 @@ function PaymentModal({ plan, onClose, onSuccess }: {
                     background: proofFile ? '#f0faf4' : '#fdf6ec', minHeight: 96 }}>
                   <input type="file" accept="image/*" className="hidden" onChange={handleFile} />
                   {proofPreview
-                    ? <img src={proofPreview} alt="proof" className="rounded-lg object-cover" style={{ maxHeight: 140, maxWidth: '100%' }} />
+                    ? <Image src={proofPreview} alt="proof"
+                    
+                     width={200}
+            height={200}
+                    className="rounded-lg object-cover" style={{ maxHeight: 140, maxWidth: '100%' }} />
                     : <div className="flex flex-col items-center py-4 gap-2">
                         <Upload size={20} style={{ color: '#b8936a' }} />
                         <p className="text-xs text-secondary">Click to upload screenshot</p>

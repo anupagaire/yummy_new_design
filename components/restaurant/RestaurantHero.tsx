@@ -20,9 +20,9 @@ interface RestaurantHeroProps {
 
 function HeroSkeleton() {
   return (
-    <div className="relative h-[60vh] min-h-[500px] w-full overflow-hidden bg-[#0D1B2A]">
+    <div className="relative h-[60vh] min-h-100 w-full overflow-hidden bg-primary">
       {/* Shimmer background */}
-      <div className="absolute inset-0 bg-gradient-to-br from-[#0D1B2A] via-[#1B2838] to-[#0D1B2A]">
+      <div className="absolute inset-0 bg-gradient-to-br from-primary via-[#1B2838] to-primary">
         <div className="absolute inset-0 animate-pulse">
           <div
             className="absolute inset-0"
@@ -40,25 +40,25 @@ function HeroSkeleton() {
         {/* Title skeleton */}
         <div className="space-y-3">
           <div className="h-12 sm:h-16 md:h-20 w-3/4 bg-white/10 rounded-2xl animate-pulse" />
-          <div className="h-1.5 w-20 sm:w-28 rounded-full bg-gradient-to-r from-[#FFB703]/30 to-[#E63946]/30" />
+          <div className="h-1.5 w-20 sm:w-28 rounded-full bg-gradient-to-r from-accent/30 to-secondary/30" />
         </div>
 
         {/* Badges skeleton */}
         <div className="flex items-center gap-3">
-          <div className="h-9 w-24 bg-[#E63946]/20 rounded-full animate-pulse" />
-          <div className="h-9 w-32 bg-[#FFB703]/20 rounded-full animate-pulse" />
+          <div className="h-9 w-24 bg-secondary/20 rounded-full animate-pulse" />
+          <div className="h-9 w-32 bg-accent/20 rounded-full animate-pulse" />
           <div className="h-9 w-40 bg-white/10 rounded-full animate-pulse" />
         </div>
 
         {/* Buttons skeleton */}
         <div className="flex items-center gap-3 pt-4">
-          <div className="h-12 w-36 bg-gradient-to-r from-[#E63946]/30 to-[#E63946]/10 rounded-xl animate-pulse" />
+          <div className="h-12 w-36 bg-gradient-to-r from-secondary/30 to-secondary/10 rounded-xl animate-pulse" />
           <div className="h-12 w-40 bg-white/5 border border-white/10 rounded-xl animate-pulse" />
         </div>
       </div>
 
       {/* Medallion skeleton */}
-      <div className="absolute top-6 right-5 sm:top-10 sm:right-10 w-20 h-20 sm:w-24 sm:h-24 rounded-full bg-[#0D1B2A]/50 border-2 border-dashed border-[#FFB703]/20 animate-pulse" />
+      <div className="absolute top-6 right-5 sm:top-10 sm:right-10 w-20 h-20 sm:w-24 sm:h-24 rounded-full bg-primary/50 border-2 border-dashed border-accent/20 animate-pulse" />
     </div>
   )
 }
@@ -90,7 +90,7 @@ export default function RestaurantHero({
   if (isLoading) return <HeroSkeleton />
 
   return (
-    <div ref={containerRef} className="relative h-[60vh] min-h-[500px] w-full overflow-hidden bg-[#0D1B2A]">
+    <div ref={containerRef} className="relative h-[60vh] min-h-100 w-full overflow-hidden bg-primary">
       {/* Image with gentle parallax + slow Ken Burns */}
       <motion.div style={{ y: imageY }} className="absolute inset-0 scale-[1.08]">
         <motion.div
@@ -140,7 +140,7 @@ export default function RestaurantHero({
           }}
         >
           {restaurant.name}
-          <span className="block h-1.5 w-20 sm:w-28 rounded-full mt-4 bg-gradient-to-r from-[#FFB703] to-[#E63946]" />
+          <span className="block h-1.5 w-20 sm:w-28 rounded-full mt-4 bg-gradient-to-r from-accent to-secondary" />
         </motion.h1>
 
         {/* Badges */}
@@ -151,13 +151,13 @@ export default function RestaurantHero({
           className="flex items-center gap-2 sm:gap-3 overflow-x-auto sm:overflow-visible sm:flex-wrap pb-1 -mx-1 px-1 snap-x snap-mandatory sm:snap-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
           {formattedViews && (
-            <span className="snap-start shrink-0 flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs sm:text-sm font-medium bg-[#E63946] text-white shadow-md">
+            <span className="snap-start shrink-0 flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs sm:text-sm font-medium bg-secondary text-white shadow-md">
               <Eye size={13} />
               {formattedViews} views
             </span>
           )}
           {restaurant.availability && (
-            <span className="snap-start shrink-0 flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs sm:text-sm font-medium bg-[#FFB703] text-[#0D1B2A] shadow-md">
+            <span className="snap-start shrink-0 flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs sm:text-sm font-medium bg-accent text-primary shadow-md">
               <Clock size={13} />
               {restaurant.availability}
             </span>
@@ -186,7 +186,7 @@ export default function RestaurantHero({
             whileHover={{ scale: 1.03, y: -2 }}
             whileTap={{ scale: 0.97 }}
             onClick={onViewMenu}
-            className="group relative flex items-center gap-2.5 px-6 py-3 sm:px-7 sm:py-3.5 rounded-xl font-semibold text-sm sm:text-base text-white overflow-hidden shadow-lg shadow-[#E63946]/25 hover:shadow-[#E63946]/40 transition-shadow duration-300"
+            className="group relative flex items-center gap-2.5 px-6 py-3 sm:px-7 sm:py-3.5 rounded-xl font-semibold text-sm sm:text-base text-white overflow-hidden shadow-lg shadow-secondary/25 hover:shadow-secondary/40 transition-shadow duration-300"
             style={{
               background: 'linear-gradient(135deg, #E63946 0%, #c62828 100%)',
             }}
@@ -216,7 +216,7 @@ export default function RestaurantHero({
             whileHover={{ scale: 1.03, y: -2 }}
             whileTap={{ scale: 0.97 }}
             onClick={onViewGallery}
-            className="group relative flex items-center gap-2.5 px-6 py-3 sm:px-7 sm:py-3.5 rounded-xl font-semibold text-sm sm:text-base text-white border border-white/20 overflow-hidden backdrop-blur-md hover:border-[#FFB703]/50 transition-all duration-300"
+            className="group relative flex items-center gap-2.5 px-6 py-3 sm:px-7 sm:py-3.5 rounded-xl font-semibold text-sm sm:text-base text-white border border-white/20 overflow-hidden backdrop-blur-md hover:border-accent/50 transition-all duration-300"
             style={{
               background: 'rgba(255,255,255,0.08)',
             }}
@@ -232,11 +232,11 @@ export default function RestaurantHero({
               />
             </span>
 
-            <Images size={18} className="relative z-10 text-[#FFB703]" />
+            <Images size={18} className="relative z-10 text-accent" />
             <span className="relative z-10">View Gallery</span>
             <ArrowRight
               size={16}
-              className="relative z-10 text-white/50 transition-transform duration-300 group-hover:translate-x-1 group-hover:text-[#FFB703]"
+              className="relative z-10 text-white/50 transition-transform duration-300 group-hover:translate-x-1 group-hover:text-accent"
             />
           </motion.button>
         </motion.div>

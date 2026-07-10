@@ -77,7 +77,7 @@ export default function RestaurantPhotoSlider({
               return (
                 <div
                   key={photo.id}
-className="relative w-[300px] h-[300px] cursor-pointer"          
+className="relative w-75 h-75 cursor-pointer"          
         onClick={() => openLightbox(idx)}
                 >
                   <Image

@@ -190,7 +190,7 @@ export default function FooterContentPage() {
             <label className="block text-sm font-medium capitalize mb-1">Logo</label>
             <div className="flex items-start gap-4">
               {/* Image Preview */}
-              <div className="w-20 h-20 border-2 border-dashed border-gray-300 rounded-lg overflow-hidden bg-gray-50 flex items-center justify-center flex-shrink-0 relative">
+              <div className="w-20 h-20 border-2 border-dashed border-gray-300 rounded-lg overflow-hidden bg-gray-50 flex items-center justify-center shrink-0 relative">
                 {data.brand.logo ? (
                   <Image 
                     src={data.brand.logo} 

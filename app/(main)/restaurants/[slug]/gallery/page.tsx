@@ -22,8 +22,8 @@ function GallerySkeleton() {
       {/* Hero Skeleton */}
       <div className="relative w-full h-32 bg-gradient-to-br from-primary via-[#132842] to-primary py-24 md:py-29 overflow-hidden">
         {/* Background Blobs */}
-        <div className="absolute top-0 right-0 w-[400px] h-[400px] bg-accent/10 rounded-full blur-[100px] -translate-y-1/2 translate-x-1/4" />
-        <div className="absolute bottom-0 left-0 w-[300px] h-[300px] bg-secondary/10 rounded-full blur-[100px] translate-y-1/2 -translate-x-1/4" />
+        <div className="absolute top-0 right-0 w-100 h-100 bg-accent/10 rounded-full blur-[100px] -translate-y-1/2 translate-x-1/4" />
+        <div className="absolute bottom-0 left-0 w-75 h-75 bg-secondary/10 rounded-full blur-[100px] translate-y-1/2 -translate-x-1/4" />
 
         <div className="absolute bottom-0 left-0 right-0 px-6 pb-8">
           <div className="max-w-7xl mx-auto">
@@ -115,8 +115,8 @@ export default async function RestaurantGalleryPage({ params }: PageProps) {
       <Suspense fallback={<GallerySkeleton />}>
         <div className="relative w-full h-32 bg-gradient-to-br from-primary via-[#132842] to-primary py-24 md:py-29 overflow-hidden">
           {/* Background Blobs */}
-          <div className="absolute top-0 right-0 w-[400px] h-[400px] bg-accent/10 rounded-full blur-[100px] -translate-y-1/2 translate-x-1/4 pointer-events-none" />
-          <div className="absolute bottom-0 left-0 w-[300px] h-[300px] bg-secondary/10 rounded-full blur-[100px] translate-y-1/2 -translate-x-1/4 pointer-events-none" />
+          <div className="absolute top-0 right-0 w-100 h-100 bg-accent/10 rounded-full blur-[100px] -translate-y-1/2 translate-x-1/4 pointer-events-none" />
+          <div className="absolute bottom-0 left-0 w-75 h-75 bg-secondary/10 rounded-full blur-[100px] translate-y-1/2 -translate-x-1/4 pointer-events-none" />
 
           <div className="absolute bottom-0 left-0 right-0 px-6 pb-8">
             <div className="max-w-7xl mx-auto">

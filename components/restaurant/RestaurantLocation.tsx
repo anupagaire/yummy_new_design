@@ -42,7 +42,7 @@ function Skeleton({ className = '' }: { className?: string }) {
 
 export function RestaurantLocationSkeleton() {
   return (
-    <section className="px-5 sm:px-10 lg:px-16 py-16 bg-[#0D1B2A]">
+    <section className="px-5 sm:px-10 lg:px-16 py-16 bg-primary">
       <style>{`
         @keyframes shimmer { to { transform: translateX(200%); } }
       `}</style>
@@ -57,7 +57,7 @@ export function RestaurantLocationSkeleton() {
           <Skeleton className="lg:col-span-2 rounded-3xl aspect-[16/10]" />
           {/* card */}
           <div
-            className="rounded-3xl p-6 flex flex-col gap-5 border border-[#FFB703]/10 bg-[#111f2e]"
+            className="rounded-3xl p-6 flex flex-col gap-5 border border-accent/10 bg-[#111f2e]"
           >
             <div className="flex gap-3">
               <Skeleton className="w-10 h-10 rounded-xl shrink-0" />
@@ -168,7 +168,7 @@ export default function RestaurantLocation({ restaurant, isLoading }: Restaurant
             </p>
             <h2 className="text-3xl sm:text-4xl lg:text-5xl font-bold text-primary leading-tight">
               Where to find{' '}
-              <span className="text-[#E63946] italic">{restaurant.name}</span>
+              <span className="text-secondary italic">{restaurant.name}</span>
             </h2>
           </div>
 
@@ -261,7 +261,7 @@ export default function RestaurantLocation({ restaurant, isLoading }: Restaurant
                 className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
                 style={{ background: 'rgba(230,57,70,0.12)' }}
               >
-                <MapPin className="w-5 h-5 text-[#E63946]" />
+                <MapPin className="w-5 h-5 text-secondary" />
               </div>
               <div>
                 <p className="text-xs font-semibold text-primary/50 uppercase tracking-widest mb-1">
@@ -313,7 +313,7 @@ export default function RestaurantLocation({ restaurant, isLoading }: Restaurant
             <div
               className="mt-auto rounded-2xl px-4 py-3 flex items-center gap-2"
             >
-              <div className="w-1.5 h-1.5 rounded-full bg-[#FFB703] animate-pulse" />
+              <div className="w-1.5 h-1.5 rounded-full bg-accent animate-pulse" />
               <span className="text-[11px] text-primary/40">
                 Live location · updated regularly
               </span>

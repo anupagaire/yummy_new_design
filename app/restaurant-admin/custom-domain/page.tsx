@@ -153,7 +153,7 @@ export default function CustomDomainPage() {
 
   if (loading) {
     return (
-      <div className="p-8 flex items-center justify-center min-h-[300px]">
+      <div className="p-8 flex items-center justify-center min-h-75">
         <RefreshCw size={24} className="animate-spin text-accent-400" />
       </div>
     )

@@ -100,7 +100,7 @@ function SectionsSkeleton() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-5">
                 {[0, 1, 2, 3].map((i) => (
                   <div key={i} className="flex items-start gap-3">
-                    <div className="flex-shrink-0 w-10 h-10 rounded-full bg-gray-300" />
+                    <div className="shrink-0 w-10 h-10 rounded-full bg-gray-300" />
                     <div className="flex-1 space-y-2">
                       <div className="h-3 w-8 bg-gray-300 rounded" />
                       <div className="h-4 w-full bg-gray-200 rounded" />
@@ -129,7 +129,7 @@ function SectionsSkeleton() {
           
           {/* Header Skeleton */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-10 mb-14 lg:mb-16 items-center">
-            <div className="order-first lg:order-2 relative aspect-[16/10] lg:aspect-[4/3] w-full max-w-sm mx-auto lg:max-w-none rounded-3xl bg-gray-300" />
+            <div className="order-first lg:order-2 relative aspect-16/10 lg:aspect-4/3 w-full max-w-sm mx-auto lg:max-w-none rounded-3xl bg-gray-300" />
             
             <div className="min-w-0 lg:order-1 space-y-4">
               <div className="h-3 w-28 bg-gray-300 rounded-full" />
@@ -159,7 +159,7 @@ function SectionsSkeleton() {
 
           {/* Bottom Quote Strip Skeleton */}
           <div className="relative mt-10 lg:mt-14 flex items-center gap-5 bg-white rounded-2xl border border-gray-200 px-6 py-6 lg:px-10 lg:py-8">
-            <div className="flex-shrink-0 w-11 h-11 rounded-full bg-gray-300" />
+            <div className="shrink-0 w-11 h-11 rounded-full bg-gray-300" />
             <div className="flex-1 space-y-2">
               <div className="h-4 w-full bg-gray-200 rounded" />
               <div className="h-4 w-5/6 bg-gray-200 rounded" />
@@ -174,10 +174,12 @@ function SectionsSkeleton() {
 
 function Leaf({ className }: { className: string }) {
   return (
-    <img
+    <Image
       src={LEAF_IMAGE}
-      alt=""
+      alt="why_yummy_nepal"
       aria-hidden="true"
+      width={200}
+      height={200}
       className={`pointer-events-none select-none object-contain opacity-70 ${className}`}
     />
   );
@@ -244,13 +246,13 @@ export default function WhyMultiCuisineClient({ initialData }: Props) {
                 transition={{ duration: 0.8, ease: 'easeOut' }}
                 className="mb-6"
               >
-            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold text-gray-900 mb-4 leading-tight break-words">
+            <h2 className="text-4xl sm:text-5xl lg:text-6xl font-bold text-gray-900 mb-4 leading-tight wrap-break-word">
 
 
                   {c.title}
                   <br />
                   <span className="italic font-serif text-secondary">{c.highlight_text}</span>
-                </h1>
+                </h2>
                 <span className="block h-1 w-14 bg-accent rounded-full mt-4" />
               </motion.div>
 
@@ -259,7 +261,7 @@ export default function WhyMultiCuisineClient({ initialData }: Props) {
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
                 transition={{ duration: 0.8, delay: 0.2 }}
-                className="text-base lg:text-lg text-primary/70 font-light leading-relaxed mb-8 ql-content break-words"
+                className="text-base lg:text-lg text-primary/70 font-light leading-relaxed mb-8 ql-content wrap-break-word"
                 dangerouslySetInnerHTML={{ __html: c.description }}
               />
             </div>
@@ -309,7 +311,7 @@ export default function WhyMultiCuisineClient({ initialData }: Props) {
                 <Image src={images[3].image} fill className="object-cover" alt={images[3].alt ?? 'Gallery 3'} />
               </motion.div>
 
-              <Leaf className="absolute -top-4 right-16 w-34 rotate-[15deg] z-20" />
+              <Leaf className="absolute -top-4 right-16 w-34 rotate-15 z-20" />
 
               <span className="absolute top-[18%] right-[6%] w-2 h-2 rounded-full bg-accent" />
               <span className="absolute bottom-[14%] left-[30%] w-2 h-2 rounded-full bg-accent" />
@@ -319,7 +321,7 @@ export default function WhyMultiCuisineClient({ initialData }: Props) {
           {/* Mobile / tablet: horizontal image scroll */}
           <div className="lg:hidden mt-4 mb-10">
             <div className="relative flex justify-end pr-4 -mb-2">
-              <Leaf className="w-30 sm:w-24 lg:w-30 rotate-[10deg]" />
+              <Leaf className="w-30 sm:w-24 lg:w-30 rotate-10" />
             </div>
             <div className="flex gap-6 px-1 overflow-x-auto scrollbar-hide pb-4">
               {images.map((img, i) => (
@@ -361,14 +363,14 @@ export default function WhyMultiCuisineClient({ initialData }: Props) {
                       transition={{ duration: 0.5, delay: i * 0.1 }}
                       className="min-w-0 flex items-start gap-3 group"
                     >
-                      <div className="flex-shrink-0 w-10 h-10 rounded-full bg-[#FFF4DC] border border-accent/30 flex items-center justify-center group-hover:bg-accent group-hover:border-accent transition-all duration-300">
+                      <div className="shrink-0 w-10 h-10 rounded-full bg-[#FFF4DC] border border-accent/30 flex items-center justify-center group-hover:bg-accent group-hover:border-accent transition-all duration-300">
                         <Icon className="w-4 h-4 text-secondary group-hover:text-white transition-colors" />
                       </div>
                       <div className="min-w-0">
                         <span className="text-secondary text-xs font-bold block mb-0.5">
                           {String(i + 1).padStart(2, '0')}
                         </span>
-                        <p className="text-primary/75 text-sm leading-relaxed break-words">
+                        <p className="text-primary/75 text-sm leading-relaxed wrap-break-word">
                           {item}
                         </p>
                       </div>
@@ -387,7 +389,7 @@ export default function WhyMultiCuisineClient({ initialData }: Props) {
             >
               <Quote className="w-6 h-6 text-accent mb-3 shrink-0" />
               <div
-                className="min-w-0 text-white/85 text-sm sm:text-base font-light leading-relaxed ql-content break-words [&_em]:text-accent [&_em]:not-italic [&_em]:font-medium"
+                className="min-w-0 text-white/85 text-sm sm:text-base font-light leading-relaxed ql-content wrap-break-word [&_em]:text-accent [&_em]:not-italic [&_em]:font-medium"
                 dangerouslySetInnerHTML={{ __html: c.bottom_text }}
               />
             </motion.div>
@@ -406,11 +408,13 @@ export default function WhyMultiCuisineClient({ initialData }: Props) {
               whileInView={{ opacity: 1, scale: 1 }}
               viewport={{ once: true }}
               transition={{ duration: 0.8 }}
-              className="order-first lg:order-2 relative aspect-[16/10] lg:aspect-[4/3] w-full max-w-sm mx-auto lg:max-w-none rounded-3xl overflow-hidden"
+              className="order-first lg:order-2 relative aspect-16/10 lg:aspect-4/3 w-full max-w-sm mx-auto lg:max-w-none rounded-3xl overflow-hidden"
             >
-              <img
+              <Image
                 src={STORE_IMAGE}
                 alt="Illustration of a small restaurant storefront"
+                 width={200}
+            height={200}
                 className="object-contain lg:object-cover"
               />
             </motion.div>
@@ -431,7 +435,7 @@ export default function WhyMultiCuisineClient({ initialData }: Props) {
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
                 transition={{ duration: 0.8 }}
-                className="text-4xl sm:text-5xl font-bold text-primary tracking-tight leading-tight break-words mb-4"
+                className="text-4xl sm:text-5xl font-bold text-primary tracking-tight leading-tight wrap-break-word mb-4"
               >
                 {w.title}
               </motion.h2>
@@ -476,9 +480,11 @@ export default function WhyMultiCuisineClient({ initialData }: Props) {
 
                     {/* Static Image below text */}
                     <div className="mt-6 flex justify-center">
-                      <img
+                      <Image
                         src={BENEFIT_IMAGES[index] || '/placeholder.png'}
-                        alt=""
+                        alt="why_yummy_nepal"
+                         width={200}
+            height={200}
                         aria-hidden="true"
                         className="w-full max-w-[180px] h-auto object-contain opacity-80 group-hover:opacity-100 transition-opacity duration-300"
                       />
@@ -497,7 +503,7 @@ export default function WhyMultiCuisineClient({ initialData }: Props) {
             transition={{ duration: 0.8, delay: 0.4 }}
             className="relative mt-10 lg:mt-14 flex items-center gap-5 bg-white rounded-2xl border border-primary/10 px-6 py-6 lg:px-10 lg:py-8 overflow-hidden"
           >
-            <div className="flex-shrink-0 w-11 h-11 rounded-full bg-secondary flex items-center justify-center z-10">
+            <div className="shrink-0 w-11 h-11 rounded-full bg-secondary flex items-center justify-center z-10">
               <Heart className="w-5 h-5 text-white" fill="white" />
             </div>
             <div

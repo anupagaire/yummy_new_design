@@ -14,7 +14,7 @@ import {
   
 } from 'lucide-react';
 
-
+import Image from "next/image";
 const customerImages = [
   "/1.jpg",
   "/2.jpg",
@@ -239,7 +239,7 @@ export default function ListYourRestaurant() {
       key={i}
       className="-ml-2 first:ml-0 w-8 h-8 rounded-full overflow-hidden border-2 border-white shadow-sm"
     >
-      <img
+      <Image
         src={image}
         alt={`Customer ${i + 1}`}
         width={32}

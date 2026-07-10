@@ -77,8 +77,9 @@ function resolveUrl(url?: string | null): string | null {
 // Returns id + custom_domain from list API (list API has custom_domain field)
 async function getRestaurantIdBySlug(slug: string): Promise<SlugResult | null> {
   try {
-    const res = await fetch(`${BASE_URL}/api/v1/restaurant/?status=true&page_size=1000`, {
-      cache: 'no-store',
+    const res = await fetch(`${BASE_URL}/api/v1/restaurant/?status=true&page_size=1000`,
+       {
+       next: { revalidate: 3600 },
     });
     if (!res.ok) return null;
     const data = await res.json();

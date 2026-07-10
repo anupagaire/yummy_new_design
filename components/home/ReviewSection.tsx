@@ -190,7 +190,11 @@ function ComposeBox({
           <div className="flex gap-2 flex-wrap mt-2">
             {previews.map((src, i) => (
               <div key={i} className="relative">
-                <img src={src} alt="" className="w-16 h-16 object-cover rounded-lg border border-gray-100" />
+                <Image src={src}
+                 alt="yummy_nepal_review"
+                 width={200}
+                 height={200}
+                  className="w-16 h-16 object-cover rounded-lg border border-gray-100" />
                 <button
                   onClick={() => { setPhotos(p => p.filter((_, j) => j !== i)); setPreviews(p => p.filter((_, j) => j !== i)); }}
                   className="absolute -top-1.5 -right-1.5 w-4 h-4 bg-gray-600 text-white rounded-full text-[10px] flex items-center justify-center"
@@ -288,9 +292,11 @@ function ReviewCard({
         {review.photos?.length > 0 && (
           <div className="flex gap-2 flex-wrap mt-2">
             {review.photos.map(p => (
-              <img key={p.id}
+              <Image key={p.id}
                 src={p.photo_url.startsWith('http') ? p.photo_url : `${BASE_URL}${p.photo_url}`}
                 alt="review photo"
+                  width={200}
+                 height={200}
                 className="w-20 h-20 object-cover rounded-xl border border-gray-100"
               />
             ))}
@@ -316,7 +322,7 @@ function ReviewCard({
         {/* Reply compose */}
         {replyOpen && (
           <div className="mt-3 flex gap-2">
-            <div className="w-6 h-6 rounded-full bg-[#F3E9DE] flex items-center justify-center text-[10px] font-bold text-secondary flex-shrink-0">
+            <div className="w-6 h-6 rounded-full bg-[#F3E9DE] flex items-center justify-center text-[10px] font-bold text-secondary shrink-0">
               Y
             </div>
             <ComposeBox
@@ -473,7 +479,7 @@ export default function ReviewSection({ restaurantId }: Props) {
         <div className="space-y-4">
           {[1,2,3].map(i => (
             <div key={i} className="flex gap-3 animate-pulse">
-              <div className="w-9 h-9 rounded-full bg-gray-200 flex-shrink-0" />
+              <div className="w-9 h-9 rounded-full bg-gray-200 shrink-0" />
               <div className="flex-1 space-y-2">
                 <div className="h-3 bg-gray-200 rounded w-32" />
                 <div className="h-3 bg-gray-200 rounded w-full" />

@@ -6,7 +6,7 @@ import {
 DollarSign, Loader2, X, Eye,
   ThumbsUp, ThumbsDown, Plus, ChevronDown, ChevronUp, AlertCircle,
 } from 'lucide-react';
-
+import Image from "next/image";
 const API = process.env.NEXT_PUBLIC_API_URL ?? '';
 
 function token() {
@@ -204,7 +204,9 @@ const handleSubmit = async () => {
           {payment.proof_image_url ? (
             <div className="mb-4">
               <p className="text-xs font-semibold mb-2" style={{ color: '#9a7458' }}>Payment Proof Screenshot</p>
-              <img src={payment.proof_image_url} alt="Payment proof"
+              <Image src={payment.proof_image_url} alt="Payment proof
+               width={200}
+            height={200}"
                 className="w-full rounded-xl object-contain border border-gray-100 cursor-pointer"
                 style={{ maxHeight: 200 }}
                 onClick={() => window.open(payment.proof_image_url!, '_blank')} />

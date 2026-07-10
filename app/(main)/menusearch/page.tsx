@@ -72,8 +72,8 @@ function MenuSearchContent() {
       {/* Header */}
       <div className="relative bg-gradient-to-br from-primaryvia-[#132842] to-primarypy-14 px-4 overflow-hidden">
         {/* Background Blobs */}
-        <div className="absolute top-0 right-0 w-[400px] h-[400px] bg-accent/10 rounded-full blur-[100px] -translate-y-1/2 translate-x-1/4" />
-        <div className="absolute bottom-0 left-0 w-[300px] h-[300px] bg-secondary/10 rounded-full blur-[100px] translate-y-1/2 -translate-x-1/4" />
+        <div className="absolute top-0 right-0 w-100 h-100 bg-accent/10 rounded-full blur-[100px] -translate-y-1/2 translate-x-1/4" />
+        <div className="absolute bottom-0 left-0 w-75 h-75 bg-secondary/10 rounded-full blur-[100px] translate-y-1/2 -translate-x-1/4" />
         
         <div className="relative z-10 max-w-7xl mx-auto">
           <p className="text-accent text-xs font-semibold uppercase tracking-widest mb-3 text-center">

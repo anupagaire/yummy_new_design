@@ -13,13 +13,11 @@ import {
   apiRefreshToken,
   AuthData,
 } from '@/lib/auth';
-
+import Image from "next/image"
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL || '';
 const MAX_DEPTH = 3;
 
-// ─────────────────────────────────────────────────────────────────────────────
-// TYPES
-// ─────────────────────────────────────────────────────────────────────────────
+
 interface ReviewUser {
   id: number;
   email: string;
@@ -251,13 +249,15 @@ function StarPicker({ value, onChange }: { value: number; onChange: (v: number) 
   );
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// AVATAR
-// ─────────────────────────────────────────────────────────────────────────────
+
 function Avatar({ review, size = 38 }: { review: MenuReview; size?: number }) {
   if (review.user?.avatar) {
     return (
-      <img src={resolvePhotoUrl(review.user.avatar)} alt={getDisplayName(review)}
+      <Image
+      src={resolvePhotoUrl(review.user.avatar)}
+       alt={getDisplayName(review)}
+        width={200}
+                    height={200}
         style={{ width: size, height: size, borderRadius: '50%', objectFit: 'cover', flexShrink: 0 }}
       />
     );
@@ -383,7 +383,7 @@ function AuthGate({ restaurantId, onAuthenticated }: AuthGateProps) {
                   ? { borderColor: 'rgba(192,57,43,0.5)' } : {}),
               }} />
             {confirmPassword && password !== confirmPassword && (
-              <p style={{ fontSize: 11, color: '#c0392b', marginTop: 3 }}>Passwords don't match</p>
+              <p style={{ fontSize: 11, color: '#c0392b', marginTop: 3 }}>Passwords don&apos;t match</p>
             )}
           </div>
         )}
@@ -487,7 +487,10 @@ function MenuReviewCard({
         {review.photos?.length > 0 && (
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
             {review.photos.map((p) => (
-              <img key={p.id} src={resolvePhotoUrl(p.photo_url)} alt="review photo"
+              <Image key={p.id} src={resolvePhotoUrl(p.photo_url)}
+                width={200}
+                 height={200}
+                  alt="review photo"
                 style={{ width: 80, height: 80, objectFit: 'cover', borderRadius: 8, border: '1px solid #eee' }} />
             ))}
           </div>
@@ -528,7 +531,12 @@ function MenuReviewCard({
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 6 }}>
                 {replyPreviews.map((src, i) => (
                   <div key={i} style={{ position: 'relative' }}>
-                    <img src={src} alt="" style={{ width: 60, height: 60, objectFit: 'cover', borderRadius: 6, border: '1px solid #eee' }} />
+                    <Image src={src} 
+                    width={200}
+                    height={200}
+                    
+                    
+                    alt="menu_review" style={{ width: 60, height: 60, objectFit: 'cover', borderRadius: 6, border: '1px solid #eee' }} />
                     <button onClick={() => {
                       setReplyPhotos((p) => p.filter((_, j) => j !== i));
                       setReplyPreviews((p) => p.filter((_, j) => j !== i));
@@ -821,7 +829,10 @@ export default function MenuReviewSection({
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
                 {photoPreviews.map((src, i) => (
                   <div key={i} style={{ position: 'relative' }}>
-                    <img src={src} alt="" style={{ width: 72, height: 72, objectFit: 'cover', borderRadius: 8, border: '1px solid #eee' }} />
+                    <Image src={src} alt="menu_review" 
+                     width={200}
+                    height={200}
+                    style={{ width: 72, height: 72, objectFit: 'cover', borderRadius: 8, border: '1px solid #eee' }} />
                     <button onClick={() => {
                       setPhotos((p) => p.filter((_, j) => j !== i));
                       setPhotoPreviews((p) => p.filter((_, j) => j !== i));

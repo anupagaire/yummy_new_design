@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useRef } from "react";
 import type { CSSProperties } from "react";
-
+import Image from "next/image";
 const API = process.env.NEXT_PUBLIC_API_URL || "";
 
 const ADVERTISER_ENDPOINT = "/api/v1/advertiser/";
@@ -76,7 +76,6 @@ const headers: Record<string, string> = {
   return res.json();
 }
 
-// ─── Types ──────────────────────────────────────────────────────────────────
 interface Advertiser {
   id: number;
   title_en: string;
@@ -94,7 +93,6 @@ interface Illustration {
   updated_on?: string;
 }
 
-// ─── Toast Component ──────────────────────────────────────────────────────
 function Toast({ message, type, onClose }: { message: string; type: "success" | "error"; onClose: () => void }) {
   useEffect(() => {
     const t = setTimeout(onClose, 4000);
@@ -302,7 +300,9 @@ function IllustrationForm({
           }}
         >
           {preview ? (
-            <img src={preview} alt="preview" style={{ maxHeight: 140, maxWidth: "100%", borderRadius: 6, objectFit: "contain" }} />
+            <Image src={preview}
+             width={200}
+            height={200} alt="preview" style={{ maxHeight: 140, maxWidth: "100%", borderRadius: 6, objectFit: "contain" }} />
           ) : (
             <div style={{ color: "#94a3b8", fontSize: 13 }}>
               <div style={{ fontSize: 32, marginBottom: 8 }}>📷</div>
@@ -614,7 +614,7 @@ export default function AdminIllustrationsPage() {
               ) : (
                 illustrations.map((item) => (
                   <div key={item.id} style={styles.row as CSSProperties}>
-                    <img
+                    <Image
                       src={`${item.image}${item.image.includes("?") ? "&" : "?"}v=${encodeURIComponent(item.updated_on || String(item.id))}`}
                       alt={item.alt || "banner"}
                       style={styles.thumbnail as CSSProperties}

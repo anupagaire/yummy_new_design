@@ -211,7 +211,7 @@ export default async function RestaurantAboutPage({ params }: PageProps) {
             Back to Restaurant
           </Link>
 
-          <div className="relative rounded-2xl sm:rounded-[2.25rem] overflow-hidden h-[42vh] min-h-[240px] sm:h-[52vh] sm:min-h-[340px] md:h-[58vh] md:min-h-[380px] shadow-2xl shadow-black/10">
+          <div className="relative rounded-2xl sm:rounded-[2.25rem] overflow-hidden h-[42vh] min-h-[240px] sm:h-[52vh] sm:min-h-[340px] md:h-[58vh] md:min-h-95 shadow-2xl shadow-black/10">
             {heroPhoto ? (
               <>
                 <Image src={heroPhoto.photo_url} alt={heroPhoto.alt || about.title || 'Restaurant'} fill priority className="object-cover" unoptimized />
@@ -319,7 +319,7 @@ export default async function RestaurantAboutPage({ params }: PageProps) {
             </div>
 
             {/* Featured first image */}
-            <div className="relative w-full h-[220px] sm:h-[300px] md:h-[420px] rounded-2xl sm:rounded-3xl overflow-hidden group mb-5 sm:mb-6 bg-gray-100">
+            <div className="relative w-full h-[220px] sm:h-75 md:h-105 rounded-2xl sm:rounded-3xl overflow-hidden group mb-5 sm:mb-6 bg-gray-100">
               <Image
                 src={galleryPhotos[0].photo_url}
                 alt={galleryPhotos[0].alt || 'Photo'}

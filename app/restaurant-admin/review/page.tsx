@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Star, Eye, Loader2, ChevronLeft, ChevronRight } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
-
+import Image from "next/image";
 interface Review {
   id: number;
   user: any;
@@ -161,10 +161,12 @@ const getReviewText = (reviewText: string): string => {
                   {review.photos?.length > 0 && (
                     <div className="flex gap-2 flex-wrap">
                       {review.photos.slice(0, 3).map((photo: any) => (
-                        <img
+                        <Image
                           key={photo.id}
                           src={photo.photo_url}
                           alt="review"
+                           width={200}
+            height={200}
                           className="w-12 h-12 object-cover rounded-lg border"
                         />
                       ))}
@@ -265,7 +267,7 @@ const getReviewText = (reviewText: string): string => {
                   <h4 className="font-semibold mb-4">Photos</h4>
                   <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
                     {selectedReview.photos.map((photo: any) => (
-                      <img
+                      <Image
                         key={photo.id}
                         src={photo.photo_url}
                         alt="review"

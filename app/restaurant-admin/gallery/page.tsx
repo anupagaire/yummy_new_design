@@ -1,11 +1,10 @@
 'use client';
 import { useEffect, useState, useRef } from 'react';
 import { Plus, Trash2, Image as ImageIcon, Upload } from 'lucide-react';
-
+import Image from "next/image";
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL;
 
-// Compresses an image file if it's larger than targetSizeKB.
-// Returns a new File (JPEG) if compression happened, otherwise the original file.
+
 async function compressImage(
   file: File,
   targetSizeKB = 300,
@@ -176,7 +175,9 @@ export default function GalleryAdminPage() {
           className="border-2 border-dashed border-gray-200 rounded-xl p-8 flex flex-col items-center justify-center gap-3 cursor-pointer hover:border-primary/40 hover:bg-primary/5 transition"
         >
           {preview ? (
-            <img src={preview} alt="Preview" className="w-full max-h-48 object-cover rounded-lg" />
+            <Image src={preview}
+            width={200}
+            height={200} alt="Preview" className="w-full max-h-48 object-cover rounded-lg" />
           ) : (
             <>
               <Upload className="w-8 h-8 text-gray-300" />
@@ -236,7 +237,7 @@ export default function GalleryAdminPage() {
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
             {photos.map(photo => (
               <div key={photo.id} className="relative group rounded-xl overflow-hidden border border-gray-100 shadow-sm">
-                <img
+                <Image
                   src={photo.photo_url}
                   alt={photo.alt || 'Gallery'}
                   className="w-full h-36 object-cover"

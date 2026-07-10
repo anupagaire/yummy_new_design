@@ -11,7 +11,7 @@ import {
   Pencil, Trash2, X, ChevronLeft, ChevronRight, ExternalLink,
   MapPin, UtensilsCrossed,
 } from 'lucide-react';
-
+import Image from "next/image";
 interface ReviewUser   { id: number; email: string; first_name: string; last_name: string; }
 interface ReviewPhoto  { id: number; object_id: number; photo_url: string | null; }
 interface MenuReview   {
@@ -153,8 +153,11 @@ function ReviewCard({
       <div className="flex gap-0">
         <div className="w-24 h-24 sm:w-28 sm:h-28 shrink-0 bg-gray-100 relative overflow-hidden">
           {menuPhoto ? (
-            <img 
-            src={menuPhoto} alt={menu?.name ?? 'Menu item'} className="w-full h-full object-cover" />
+            <Image 
+            src={menuPhoto} alt={menu?.name ?? 'Menu item'}
+             width={200}
+            height={200}
+             className="w-full h-full object-cover" />
           ) : (
             <div className="w-full h-full flex items-center justify-center bg-accent">
               <UtensilsCrossed className="w-8 h-8 text-accent" />
@@ -198,7 +201,7 @@ function ReviewCard({
       {review.photos?.filter(p => p.photo_url).length > 0 && (
         <div className="px-4 pb-3 flex gap-2 flex-wrap">
           {review.photos.filter(p => p.photo_url).map(p => (
-            <img key={p.id} src={p.photo_url!} alt="Review photo" className="w-14 h-14 rounded-lg object-cover border border-gray-100" />
+            <Image key={p.id} src={p.photo_url!} alt="Review photo" className="w-14 h-14 rounded-lg object-cover border border-gray-100" />
           ))}
         </div>
       )}

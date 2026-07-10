@@ -22,9 +22,9 @@ export default function RestaurantCTA({ slug }: RestaurantCTAProps) {
       <div className="absolute inset-0 bg-[linear-gradient(135deg,#0B0B0B_0%,#1A120A_25%,#3A2411_55%,#7A552A_80%,#C8914A_100%)]" />
 
       {/* Glow Effects */}
-      <div className="absolute -top-40 -left-32 h-[420px] w-[420px] rounded-full bg-[#C8914A]/20 blur-[120px]" />
-      <div className="absolute -bottom-40 -right-32 h-[380px] w-[380px] rounded-full bg-yellow-400/10 blur-[120px]" />
-      <div className="absolute left-1/2 top-1/2 h-[650px] w-[650px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-white/5 blur-[150px]" />
+      <div className="absolute -top-40 -left-32 h-105 w-105 rounded-full bg-[#C8914A]/20 blur-[120px]" />
+      <div className="absolute -bottom-40 -right-32 h-95 w-95 rounded-full bg-yellow-400/10 blur-[120px]" />
+      <div className="absolute left-1/2 top-1/2 h-162.5 w-162.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white/5 blur-[150px]" />
 
       {/* Decorative Borders */}
       <div className="absolute top-8 left-8 h-24 w-24 rounded-full border border-white/10" />

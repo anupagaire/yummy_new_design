@@ -346,7 +346,7 @@ export default function AboutAdminPage() {
                     <Trash2 className="w-4 h-4" />
                   </button>
                 </div>
-                {url && <img src={url} alt={`Vibe ${i + 1}`} className="w-full h-24 object-cover rounded-lg" />}
+                {url && <Image src={url} alt={`Vibe ${i + 1}`} className="w-full h-24 object-cover rounded-lg" />}
               </div>
             ))}
           </div>

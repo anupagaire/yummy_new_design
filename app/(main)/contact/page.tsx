@@ -821,7 +821,12 @@ const Contact = () => {
       <div className="contact-page">
         {/* ── HERO ── */}
         <section className="hero">
-          <img src="/food11.jpg" className="hero-img" alt="Contact" />
+          <Image
+           src="/food11.jpg" className="hero-img"
+           
+            width={200}
+            height={200}
+           alt="Contact" />
           <div className="hero-content">
             <p className=" text-accent ">We&apos;d love to hear from you</p>
             <h1 className="hero-title">Get in <span>Touch</span></h1>

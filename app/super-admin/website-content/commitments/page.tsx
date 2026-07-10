@@ -167,7 +167,7 @@ export default function AboutSectionsAdminPage() {
                 
                 {/* Image Preview */}
                 {img.image && (
-                  <div className="relative w-20 h-20 rounded-lg overflow-hidden border border-gray-300 bg-gray-100 flex-shrink-0">
+                  <div className="relative w-20 h-20 rounded-lg overflow-hidden border border-gray-300 bg-gray-100 shrink-0">
                     <Image 
                       src={img.image} 
                       alt={img.alt || `Image ${idx + 1}`} 

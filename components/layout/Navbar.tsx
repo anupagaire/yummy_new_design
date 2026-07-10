@@ -246,7 +246,7 @@ const [isLogoLoaded, setIsLogoLoaded] = useState(false);
                   <motion.div
                     initial={{ opacity: 0, y: 8, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 8, scale: 0.97 }}
                     transition={{ duration: 0.18 }}
-                    className="absolute right-0 top-[calc(100%+10px)] w-[420px] bg-[#1A0D06]/95 border border-[#F2E8D5]/10 rounded-2xl p-4 shadow-2xl"
+                    className="absolute right-0 top-[calc(100%+10px)] w-105 bg-[#1A0D06]/95 border border-[#F2E8D5]/10 rounded-2xl p-4 shadow-2xl"
                   >
                     <p className="text-xs mb-2 font-medium tracking-wide text-accent uppercase">Search venues</p>
                     {renderSearchBox(true)}

@@ -148,7 +148,7 @@ export default async function EnterpriseServicesPage() {
             Back to Home
           </Link>
 
-          <div className="relative rounded-2xl sm:rounded-[2.25rem] overflow-hidden h-[42vh] min-h-[240px] sm:h-[52vh] sm:min-h-[340px] md:h-[58vh] md:min-h-[380px] shadow-2xl shadow-black/10">
+          <div className="relative rounded-2xl sm:rounded-[2.25rem] overflow-hidden h-[42vh] min-h-[240px] sm:h-[52vh] sm:min-h-[340px] md:h-[58vh] md:min-h-95 shadow-2xl shadow-black/10">
             {heroPhoto ? (
               <>
                 <Image src={heroPhoto.photo_url} alt={heroPhoto.alt || services.title || 'Services'} fill priority className="object-cover" unoptimized />
@@ -287,7 +287,7 @@ export default async function EnterpriseServicesPage() {
                   className="group bg-[#faf8f5] border border-amber-100/70 rounded-2xl p-5 sm:p-6 hover:bg-amber-50/70 hover:shadow-lg transition-all duration-500 hover:-translate-y-1"
                 >
                   <div className="flex items-start gap-4 sm:gap-5">
-                    <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-amber-100/70 flex items-center justify-center flex-shrink-0 group-hover:scale-110 transition-transform duration-300">
+                    <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-amber-100/70 flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform duration-300">
                       {item.icon}
                     </div>
                     <div>
@@ -325,7 +325,7 @@ export default async function EnterpriseServicesPage() {
               </div>
 
               {/* Featured first image */}
-              <div className="relative w-full h-[220px] sm:h-[300px] md:h-[420px] rounded-2xl sm:rounded-3xl overflow-hidden group mb-5 sm:mb-6 bg-gray-100">
+              <div className="relative w-full h-[220px] sm:h-75 md:h-105 rounded-2xl sm:rounded-3xl overflow-hidden group mb-5 sm:mb-6 bg-gray-100">
                 <Image
                   src={galleryPhotos[0].photo_url}
                   alt={galleryPhotos[0].alt || 'Service photo'}

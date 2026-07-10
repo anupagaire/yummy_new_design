@@ -306,7 +306,7 @@ export default function CustomerOrdersPage() {
   ).length;
 
   if (loading) return (
-    <div className="flex flex-col items-center justify-center min-h-[300px] gap-3">
+    <div className="flex flex-col items-center justify-center min-h-75 gap-3">
       <div className="w-8 h-8 border-4 border-t-transparent rounded-full animate-spin"
         style={{ borderColor: '#513012', borderTopColor: 'transparent' }} />
       <p className="text-sm text-secondary">Loading your orders…</p>
@@ -362,7 +362,7 @@ export default function CustomerOrdersPage() {
           <button
             key={f.value}
             onClick={() => setStatusFilter(f.value)}
-            className="flex-shrink-0 px-3 py-2 rounded-xl text-xs font-semibold transition-all"
+            className="shrink-0 px-3 py-2 rounded-xl text-xs font-semibold transition-all"
             style={
               statusFilter === f.value
                 ? { background: '#513012', color: '#fff' }

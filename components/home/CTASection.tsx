@@ -1,5 +1,5 @@
 import Link from 'next/link';
-
+import Image from "next/image"
 export default function CTASection() {
   return (
     <section className="relative bg-[#FDF8F0] overflow-hidden py-16 sm:py-20 md:py-4">
@@ -8,19 +8,19 @@ export default function CTASection() {
       {/* Decorative circles */}
       <div
         aria-hidden="true"
-        className="absolute -left-24 sm:-left-32 top-1/2 -translate-y-1/2 w-[220px] sm:w-[320px] md:w-[420px] h-[220px] sm:h-[320px] md:h-[420px] rounded-full border border-accent/8 pointer-events-none"
+        className="absolute -left-24 sm:-left-32 top-1/2 -translate-y-1/2 w-55 sm:w-[320px] md:w-105 h-[220px] sm:h-[320px] md:h-105 rounded-full border border-accent/8 pointer-events-none"
       />
       <div
         aria-hidden="true"
-        className="absolute -left-16 sm:-left-20 top-1/2 -translate-y-1/2 w-[150px] sm:w-[210px] md:w-[280px] h-[150px] sm:h-[210px] md:h-[280px] rounded-full border border-accent/6 pointer-events-none"
+        className="absolute -left-16 sm:-left-20 top-1/2 -translate-y-1/2 w-37.5 sm:w-52.5 md:w-70 h-37.5 sm:h-52.5 md:h-70 rounded-full border border-accent/6 pointer-events-none"
       />
       <div
         aria-hidden="true"
-        className="absolute -right-24 sm:-right-32 top-1/2 -translate-y-1/2 w-[220px] sm:w-[320px] md:w-[420px] h-[220px] sm:h-[320px] md:h-[420px] rounded-full border border-accent/8 pointer-events-none"
+        className="absolute -right-24 sm:-right-32 top-1/2 -translate-y-1/2 w-55 sm:w-[320px] md:w-105 h-55 sm:h-80 md:h-105 rounded-full border border-accent/8 pointer-events-none"
       />
       <div
         aria-hidden="true"
-        className="absolute -right-16 sm:-right-20 top-1/2 -translate-y-1/2 w-[150px] sm:w-[210px] md:w-[280px] h-[150px] sm:h-[210px] md:h-[280px] rounded-full border border-accent/6 pointer-events-none"
+        className="absolute -right-16 sm:-right-20 top-1/2 -translate-y-1/2 w-37.5 sm:w-52.5 md:w-70 h-[150px] sm:h-52.5 md:h-70 rounded-full border border-accent/6 pointer-events-none"
       />
 
       {/* Scattered dots (desktop / tablet only) */}
@@ -34,28 +34,33 @@ export default function CTASection() {
         }}
       />
 
-      {/* ---- Food images: desktop ---- */}
-      {/* Top-left: pasta plate */}
+     
       <div className="hidden lg:block absolute -top-6 left-6 w-44 h-44 rounded-full overflow-hidden shadow-xl rotate-[-6deg] ring-4 ring-white/70">
-        <img
+        <Image
           src="https://images.unsplash.com/photo-1551183053-bf91a1d81141?auto=format&fit=crop&w=400&q=80"
           alt="Pasta plate"
           className="w-full h-full object-cover"
+           width={200}
+                      height={200}
         />
       </div>
       {/* Bottom-right: salad bowl */}
       <div className="hidden lg:block absolute -bottom-8 right-10 w-56 h-56 rounded-full overflow-hidden shadow-xl rotate-[4deg] ring-4 ring-white/70">
-        <img
+        <Image
           src="https://images.unsplash.com/photo-1540189549336-e6e99c3679fe?auto=format&fit=crop&w=500&q=80"
           alt="Fresh salad bowl"
+           width={200}
+                      height={200}
           className="w-full h-full object-cover"
         />
       </div>
       {/* Small drink glass, sits between the salad and edge */}
       <div className="hidden lg:block absolute bottom-14 right-[19%] w-20 h-20 rounded-full overflow-hidden shadow-lg ring-4 ring-white/70">
-        <img
+        <Image
           src="https://images.unsplash.com/photo-1544145945-f90425340c7e?auto=format&fit=crop&w=200&q=80"
           alt="Drink glass"
+           width={200}
+                      height={200}
           className="w-full h-full object-cover"
         />
       </div>
@@ -64,33 +69,41 @@ export default function CTASection() {
       <div className="hidden lg:block absolute bottom-28 left-16 text-xl -rotate-12 opacity-60" aria-hidden="true">🌿</div>
 
       {/* ---- Food images: tablet ---- */}
-      <div className="hidden sm:block lg:hidden absolute -top-4 -left-2 w-28 h-28 rounded-full overflow-hidden shadow-lg rotate-[-6deg] ring-4 ring-white/70">
-        <img
+      <div className="hidden sm:block lg:hidden absolute -top-4 -left-2 w-28 h-28 rounded-full overflow-hidden shadow-lg -rotate-6 ring-4 ring-white/70">
+        <Image
           src="https://images.unsplash.com/photo-1551183053-bf91a1d81141?auto=format&fit=crop&w=300&q=80"
           alt="Pasta plate"
+           width={200}
+                      height={200}
           className="w-full h-full object-cover"
         />
       </div>
       <div className="hidden sm:block lg:hidden absolute -bottom-6 right-2 w-36 h-36 rounded-full overflow-hidden shadow-lg rotate-[4deg] ring-4 ring-white/70">
-        <img
+        <Image
           src="https://images.unsplash.com/photo-1540189549336-e6e99c3679fe?auto=format&fit=crop&w=350&q=80"
           alt="Fresh salad bowl"
+           width={200}
+                      height={200}
           className="w-full h-full object-cover"
         />
       </div>
 
       {/* ---- Food images: mobile ---- */}
       <div className="sm:hidden absolute -top-3 -left-3 w-16 h-16 rounded-full overflow-hidden shadow-md rotate-[-6deg] ring-2 ring-white/70">
-        <img
+        <Image
           src="https://images.unsplash.com/photo-1551183053-bf91a1d81141?auto=format&fit=crop&w=160&q=80"
           alt="Pasta plate"
+           width={200}
+                      height={200}
           className="w-full h-full object-cover"
         />
       </div>
       <div className="sm:hidden absolute -bottom-4 -right-3 w-20 h-20 rounded-full overflow-hidden shadow-md rotate-[4deg] ring-2 ring-white/70">
-        <img
+        <Image
           src="https://images.unsplash.com/photo-1540189549336-e6e99c3679fe?auto=format&fit=crop&w=200&q=80"
           alt="Fresh salad bowl"
+           width={200}
+                      height={200}
           className="w-full h-full object-cover"
         />
       </div>

@@ -6,10 +6,9 @@ import "react-multi-carousel/lib/styles.css";
 import Image from "next/image";
 import Head from "next/head";
 import { motion, Variants } from "framer-motion";
-import SectionHeader from "@/components/layout/SectionHeader";
 import AdBanner from "@/components/home/AdBanner";
 import { Sparkles, Search, QrCode, ShoppingBag, Heart, Store, ClipboardList, BarChart3, Settings, Star, Headphones } from "lucide-react";
-
+import Link from "next/link";
 const fadeUp: Variants = {
   hidden: {
     opacity: 0,
@@ -94,7 +93,7 @@ function HeroSkeleton() {
     <section className="relative py-16 md:py-24 bg-[#fdf9f4] overflow-hidden">
       <div className="max-w-7xl mx-auto px-6 sm:px-12 lg:px-20">
         <div className="grid lg:grid-cols-2 gap-10 lg:gap-16 items-center">
-          <Skeleton className="h-[400px] md:h-[500px] w-full rounded-[2rem]" />
+          <Skeleton className="h-125 md:h-100 w-full rounded-[2rem]" />
           <div className="space-y-6">
             <Skeleton className="h-6 w-48 rounded-full" />
             <Skeleton className="h-14 w-full" />
@@ -122,7 +121,7 @@ function IntroSectionSkeleton() {
       <div className="relative z-10 max-w-8xl mx-auto px-6">
         <div className="grid lg:grid-cols-12 gap-10 lg:gap-16 items-center">
           <div className="lg:col-span-5 order-2 lg:order-1">
-            <Skeleton className="h-105 md:h-[560px] w-full rounded-[3rem]" />
+            <Skeleton className="h-105 md:h-140 w-full rounded-[3rem]" />
           </div>
           <div className="lg:col-span-1 hidden lg:block" />
           <div className="lg:col-span-6 order-1 lg:order-2 space-y-8">
@@ -178,7 +177,7 @@ function VibesSectionSkeleton() {
       <div className="px-6 md:px-12">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
           {[1, 2, 3, 4].map((i) => (
-            <Skeleton key={i} className="h-[380px] md:h-110 rounded-[1.5rem]" />
+            <Skeleton key={i} className="h-95 md:h-110 rounded-[1.5rem]" />
           ))}
         </div>
       </div>
@@ -196,8 +195,8 @@ function PlatformSectionSkeleton() {
           <Skeleton className="h-5 w-2/3 mx-auto" />
         </div>
         <div className="grid lg:grid-cols-2 gap-8">
-          <Skeleton className="h-[500px] w-full rounded-2xl" />
-          <Skeleton className="h-[500px] w-full rounded-2xl" />
+          <Skeleton className="h-100 w-full rounded-2xl" />
+          <Skeleton className="h-100 w-full rounded-2xl" />
         </div>
         <div className="mt-12 grid grid-cols-2 md:grid-cols-4 gap-6">
           {[1, 2, 3, 4].map((i) => (
@@ -355,7 +354,7 @@ export default function About() {
                 transition={{ duration: 0.85, ease: "easeOut" }}
                 className="order-2 lg:order-1"
               >
-                <div className="relative h-[400px] md:h-[500px] rounded-[2rem] overflow-hidden shadow-[0_30px_80px_rgba(59,28,50,0.12)]">
+                <div className="relative h-100 md:h-100 rounded-[2rem] overflow-hidden shadow-[0_30px_80px_rgba(59,28,50,0.12)]">
                   <Image
                     src={introSection.image || "/abc.png"}
                     fill
@@ -438,17 +437,17 @@ export default function About() {
                   
                 </div>
                 <div>
-                  <h3 className="text-xl font-bold text-gray-900">Hungry? Let's get you started!</h3>
+                  <h3 className="text-xl font-bold text-gray-900">Hungry? Let&apos;s get you started!</h3>
                   <p className="text-sm text-gray-600 font-light">Find your favorite food and enjoy a seamless dining experience.</p>
                 </div>
               </div>
               <div className="flex gap-4">
-                <button className="bg-red-500 hover:bg-red-600 text-white px-8 py-3 rounded-full font-medium transition-colors flex items-center gap-2">
-                  Explore Restaurants →
-                </button>
-                <button className="bg-white hover:bg-gray-50 text-red-500 border border-red-200 px-8 py-3 rounded-full font-medium transition-colors flex items-center gap-2">
-                  How It Works ▶
-                </button>
+                <Link href="/restaurants" className="bg-red-500 hover:bg-red-600 text-white px-8 py-3 rounded-full font-medium transition-colors flex items-center gap-2 cursor-pointer">
+  Explore Restaurants →
+</Link>
+                <Link href="/register-restaurant" className="bg-white hover:bg-gray-50 text-red-500 border border-red-200 px-8 py-3 rounded-full font-medium transition-colors flex items-center gap-2 cursor-pointer">
+ Register Your Venue
+</Link>
               </div>
             </motion.div>
           </div>
@@ -497,7 +496,7 @@ export default function About() {
                 <div className="space-y-6">
                   {customerFeatures.map((feature, i) => (
                     <div key={i} className="flex items-start gap-4">
-                      <div className="w-12 h-12 rounded-full bg-amber-50 flex items-center justify-center flex-shrink-0">
+                      <div className="w-12 h-12 rounded-full bg-amber-50 flex items-center justify-center shrink-0">
                         <feature.icon size={22} className="text-amber-700" />
                       </div>
                       <div>
@@ -507,7 +506,9 @@ export default function About() {
                     </div>
                   ))}
                 </div>
-
+<Link href="/restaurants" className="text-red-500 font-medium text-sm mt-6 inline-block hover:underline">
+  View all partner restaurants →
+</Link>
                 {/* Phone Mockup */}
                 <div className="mt-8 flex justify-center">
                   <div className="relative w-64 h-96 bg-gray-900 rounded-[2rem] p-3 shadow-2xl">
@@ -547,7 +548,7 @@ export default function About() {
                 <div className="space-y-6">
                   {restaurantFeatures.map((feature, i) => (
                     <div key={i} className="flex items-start gap-4">
-                      <div className="w-12 h-12 rounded-full bg-amber-50 flex items-center justify-center flex-shrink-0">
+                      <div className="w-12 h-12 rounded-full bg-amber-50 flex items-center justify-center shrink-0">
                         <feature.icon size={22} className="text-amber-700" />
                       </div>
                       <div>
@@ -602,7 +603,7 @@ export default function About() {
               <div className="grid grid-cols-2 md:grid-cols-4 gap-8">
                 {stats.map((stat, i) => (
                   <div key={i} className="flex items-center gap-4">
-                    <div className="w-14 h-14 rounded-full bg-amber-50 flex items-center justify-center flex-shrink-0">
+                    <div className="w-14 h-14 rounded-full bg-amber-50 flex items-center justify-center shrink-0">
                       <stat.icon size={24} className="text-amber-700" />
                     </div>
                     <div>
@@ -636,8 +637,12 @@ export default function About() {
                   </h2>
 
                   <p className="text-sm sm:text-base font-light text-gray-500 max-w-md">
-                    Discover curated collections of the best dining experiences
-                  </p>
+  Discover curated collections of the best dining experiences across Nepal, 
+  supporting the digital vision of the{" "}
+  <a href="https://www.tourism.gov.np/" target="_blank" rel="noopener noreferrer" className="text-amber-700 hover:underline font-medium">
+    Nepal Ministry of Tourism
+  </a>.
+</p>
                 </div>
               </div>
             </div>
@@ -658,12 +663,14 @@ export default function About() {
                 {vibes.images.map((src, index) => (
                   <div
                     key={index}
-                    className="relative overflow-hidden rounded-[1.5rem] group cursor-pointer h-[380px] md:h-[440px]"
+                    className="relative overflow-hidden rounded-[1.5rem] group cursor-pointer h-95 md:h-110"
                   >
-                    <img
+                    <Image
                       src={src}
                       className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
                       alt={`${vibes.title} ${index + 1}`}
+                      width={200}
+                      height={200}
                       loading="lazy"
                     />
                     <div className="absolute bottom-0 left-0 right-0 h-1 bg-amber-500 scale-x-0 group-hover:scale-x-100 origin-left transition-transform duration-500" />

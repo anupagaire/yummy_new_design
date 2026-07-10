@@ -152,7 +152,7 @@ const SkeletonPillars = () => (
 
 const SkeletonGallery = () => (
   <div className="rounded-3xl overflow-hidden border border-primary/8 animate-pulse">
-    <div className="h-[400px] bg-primary/5" />
+    <div className="h-100 bg-primary/5" />
   </div>
 )
 
@@ -260,7 +260,7 @@ export default function RestaurantAbout({ restaurant }: RestaurantAboutProps) {
         {/* Background decorations */}
         <div className="absolute inset-0 pointer-events-none">
           <div className="absolute top-0 right-0 w-1/2 h-full bg-gradient-to-l from-accent/[0.06] to-transparent" />
-          <div className="absolute -bottom-24 -left-24 w-[420px] h-[420px] rounded-full blur-[110px] bg-secondary/[0.06]" />
+          <div className="absolute -bottom-24 -left-24 w-105 h-105 rounded-full blur-[110px] bg-secondary/[0.06]" />
           <div className="absolute top-24 right-24 w-40 h-40 border border-primary/[0.06] rounded-full hidden lg:block" />
           <svg className="absolute top-10 left-1/2 -translate-x-1/2 opacity-[0.04]" width="900" height="2" viewBox="0 0 900 2">
             <line x1="0" y1="1" x2="900" y2="1" stroke="primary" strokeWidth="2" strokeDasharray="2 10" />
@@ -287,13 +287,13 @@ export default function RestaurantAbout({ restaurant }: RestaurantAboutProps) {
                   <div>
                     
                     
-<h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold text-gray-900 mb-4">
+<h2 className="text-4xl sm:text-5xl lg:text-6xl font-bold text-gray-900 mb-4">
               Welcome To{' '}
               <span className="text-red-500 italic relative">
                 {restaurant.name}
                
               </span>
-            </h1>
+            </h2>
 
 
              
@@ -431,13 +431,13 @@ export default function RestaurantAbout({ restaurant }: RestaurantAboutProps) {
             transition={{ duration: 0.6 }}
             className="text-center mb-16"
           >
-            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold text-gray-900 mb-4">
+            <h2 className="text-4xl sm:text-5xl lg:text-6xl font-bold text-gray-900 mb-4">
               What Makes Us {' '}
               <span className="text-red-500 italic relative">
                 Special
                
               </span>
-            </h1>
+            </h2>
            
           </motion.div>
  
@@ -534,13 +534,13 @@ export default function RestaurantAbout({ restaurant }: RestaurantAboutProps) {
             >
               
 
-            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold text-gray-900 mb-4">
+            <h2 className="text-4xl sm:text-5xl lg:text-6xl font-bold text-gray-900 mb-4">
            Inside Our{' '}
               <span className="text-red-500 italic relative">
              Visual Journey
                
               </span>
-            </h1>
+            </h2>
             
      
 
@@ -593,13 +593,13 @@ export default function RestaurantAbout({ restaurant }: RestaurantAboutProps) {
             transition={{ duration: 0.6 }}
             className="text-center mb-16"
           >
-            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold text-gray-900 mb-4">
+            <h2 className="text-4xl sm:text-5xl lg:text-6xl font-bold text-gray-900 mb-4">
              Everything You{' '}
               <span className="text-red-500 italic relative">
                Need
                
               </span>
-            </h1>
+            </h2>
             
           </motion.div>
  

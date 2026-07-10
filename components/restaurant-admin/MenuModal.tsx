@@ -14,7 +14,7 @@ import {
 import { Switch } from '@/components/ui/switch';
 import { Upload, X, Plus, Loader2 } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
-
+import Image from "next/image";
 interface Category {
   id: number;
   name: string;
@@ -41,7 +41,6 @@ interface MenuModalProps {
   onCategoryCreated: () => Promise<void>;
 }
 
-// ── Skeleton Component ──────────────────────────────────────
 function ModalSkeleton() {
   return (
     <div className="space-y-6 animate-pulse">
@@ -65,7 +64,6 @@ function ModalSkeleton() {
           <div className="h-24 w-full bg-primary/5 rounded-lg" />
         </div>
 
-        {/* Price & Category Grid */}
         <div className="grid grid-cols-2 gap-4">
           <div className="space-y-2">
             <div className="h-4 w-20 bg-primary/10 rounded-full" />
@@ -80,7 +78,6 @@ function ModalSkeleton() {
           </div>
         </div>
 
-        {/* Image Upload Skeleton */}
         <div className="space-y-4">
           <div className="h-4 w-32 bg-primary/10 rounded-full" />
           <div className="h-32 w-full bg-primary/5 rounded-xl border-2 border-dashed border-primary/10" />
@@ -107,12 +104,13 @@ function ModalSkeleton() {
   );
 }
 
-// ── Image Compression Function ──────────────────────────────
 async function compressImage(file: File, targetSizeKB: number): Promise<File> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = (e) => {
-      const img = new Image();
+    
+      const img = new window.Image(); 
+      
       img.onload = () => {
         const canvas = document.createElement('canvas');
         let width = img.width;
@@ -536,7 +534,10 @@ useEffect(() => {
 
                 {previewUrl && (
                   <div className="relative w-40 h-40 mx-auto border-2 border-accent/30 rounded-xl overflow-hidden shadow-lg">
-                    <img src={previewUrl} alt="preview" className="w-full h-full object-cover" />
+                    <Image src={previewUrl} alt="preview"
+                     width={200}
+            height={200}
+             className="w-full h-full object-cover" />
                     <button
                       type="button"
                       onClick={() => {
@@ -585,7 +586,7 @@ useEffect(() => {
             formData.image === item.photo_url ? 'border-accent' : 'border-primary/10'
           }`}
         >
-          <img src={item.photo_url} alt={item.menu_name} className="w-full h-full object-cover" />
+          <Image src={item.photo_url} alt={item.menu_name} className="w-full h-full object-cover" />
         </button>
       ))}
     </div>

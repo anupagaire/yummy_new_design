@@ -152,7 +152,7 @@ function MenuCard({
         {rank === 0 ? '🥇' : rank === 1 ? '🥈' : rank === 2 ? '🥉' : `#${rank + 1}`}
       </div>
 
-      <Link href={`/restaurants/${r.restaurantSlug}`} className="relative w-16 h-16 rounded-xl overflow-hidden bg-gray-100 flex-shrink-0">
+      <Link href={`/restaurants/${r.restaurantSlug}`} className="relative w-16 h-16 rounded-xl overflow-hidden bg-gray-100 shrink-0">
         {r.restaurantPhoto ? (
           <Image src={r.restaurantPhoto} alt={r.restaurantName} fill className="object-cover" sizes="64px" />
         ) : (

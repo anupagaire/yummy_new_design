@@ -42,7 +42,7 @@ function daysAgo(dateStr: string): string {
 // ── Skeleton ──────────────────────────────────────────────────────────────────
 function Skeleton() {
   return (
-    <div className="flex-shrink-0 w-52 rounded-2xl overflow-hidden bg-gray-200 border border-gray-200 animate-pulse">
+    <div className="shrink-0 w-52 rounded-2xl overflow-hidden bg-gray-200 border border-gray-200 animate-pulse">
       <div className="h-36 bg-gray-200" />
       <div className="p-4 space-y-2">
         <div className="h-3.5 bg-gray-200 rounded-full w-3/4" />

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-
+import Image from "next/image";
 const POPULAR_SEARCHES = ["Momo", "Chowmein", "Pasta", "Coffee", "Newari Khaja", "Pizza"];
 
 const STATS = [
@@ -71,9 +71,11 @@ export default function HeroSection() {
           className="absolute inset-0 z-0 md:-inset-y-20 md:inset-x-0 will-change-transform"
           style={{ transform: `translateY(${scrollY * 0.35}px)` }}
         >
-          <img
+          <Image
             src="/bg.png"
             alt="Best Restaurants in Nepal"
+             width={200}
+            height={200}
             style={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: "center 60%" }}
           />
         </div>
@@ -113,7 +115,7 @@ export default function HeroSection() {
         >
           {/* Inner frame */}
           <div
-            className="absolute inset-[6px]"
+            className="absolute inset-1.5"
             style={{ border: "1px solid rgba(201,151,58,0.1)" }}
           />
           {/* Top-left corner */}
@@ -141,7 +143,7 @@ export default function HeroSection() {
         {/* Main content */}
         <div className="relative z-50 flex flex-col items-center text-center px-5 w-full max-w-215">
 
-          <p className={`${animClass("delay-75")} flex items-center gap-3 font-outfit text-[11px] font-normal tracking-[0.32em] uppercase mb-[18px]`}
+          <p className={`${animClass("delay-75")} flex items-center gap-3 font-outfit text-[11px] font-normal tracking-[0.32em] uppercase mb-4.5`}
             style={{ color: "#C9973A" }}>
             <span className="inline-block w-7 h-px opacity-60" style={{ background: "#C9973A" }} />
             Kathmandu · Pokhara · Beyond
@@ -162,13 +164,13 @@ export default function HeroSection() {
           </h1>
 
           {/* Gold rule */}
-          <div className={`${animClass("delay-200")} flex items-center gap-3.5 my-[22px]`}>
+          <div className={`${animClass("delay-200")} flex items-center gap-3.5 my-5.5`}>
             <span
               className="flex-1 h-px"
               style={{ maxWidth: 120, background: "linear-gradient(90deg, transparent, rgba(201,151,58,0.5))" }}
             />
             <span
-              className="w-[6px] h-[6px] rotate-45"
+              className="w-[6px] h-1.5 rotate-45"
               style={{ background: "#C9973A" }}
             />
             <span
@@ -187,7 +189,7 @@ export default function HeroSection() {
           </p>
 
           {/* Search */}
-          <div className={`${animClass("delay-[400ms]")} w-full max-w-[560px] mb-7`}>
+          <div className={`${animClass("delay-[400ms]")} w-full max-w-140 mb-7`}>
             <form onSubmit={handleSearch}>
               <div
                 className="flex items-center rounded-sm overflow-hidden backdrop-blur-xl transition-colors"
@@ -196,7 +198,7 @@ export default function HeroSection() {
                   border: "1px solid rgba(201,151,58,0.35)",
                 }}
               >
-                <div className="px-4 flex-shrink-0" style={{ color: "rgba(201,151,58,0.7)" }}>
+                <div className="px-4 shrink-0" style={{ color: "rgba(201,151,58,0.7)" }}>
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" width="18" height="18">
                     <circle cx="11" cy="11" r="7" />
                     <path d="M16.5 16.5L21 21" strokeLinecap="round" />
@@ -212,7 +214,7 @@ export default function HeroSection() {
                 />
                 <button
                   type="submit"
-                  className="flex-shrink-0 border-none px-7 h-[54px] cursor-pointer font-outfit text-[11px] font-medium tracking-[0.2em] uppercase transition-colors hover:opacity-90"
+                  className="shrink-0 border-none px-7 h-13.5 cursor-pointer font-outfit text-[11px] font-medium tracking-[0.2em] uppercase transition-colors hover:opacity-90"
                   style={{ background: "#C9973A", color: "#1A0D06" }}
                 >
                   Search

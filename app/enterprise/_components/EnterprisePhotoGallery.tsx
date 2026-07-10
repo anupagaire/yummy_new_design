@@ -201,7 +201,7 @@ export default function EnterprisePhotoGallery({
                 >
                   <Image
                     src={resolveUrl(p.photo_url)}
-                    alt=""
+                    alt="photo gallery"
                     fill
                     className="object-cover"
                     sizes="56px"

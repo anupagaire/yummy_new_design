@@ -84,7 +84,7 @@ function RestaurantCard({ restaurant, rating }: { restaurant: Restaurant; rating
       href={`/restaurants/${toSlug(restaurant.name)}`}
       className="group bg-white rounded-2xl overflow-hidden hover:shadow-xl hover:shadow-accent/10 transition-all duration-300 hover:-translate-y-1 border border-primary/5 flex flex-col"
     >
-      <div className="relative h-44 bg-primary/5 flex-shrink-0 overflow-hidden">
+      <div className="relative h-44 bg-primary/5 shrink-0 overflow-hidden">
         {photo ? (
           <Image src={photo} alt={restaurant.name} fill
             sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
@@ -354,8 +354,8 @@ function SearchPageContent() {
       {/* ── HERO ─ */}
       <div className="relative bg-gradient-to-br from-primaryvia-[#132842] to-primarypy-14 px-4 overflow-hidden">
         {/* Background Blobs */}
-        <div className="absolute top-0 right-0 w-[400px] h-[400px] bg-accent/10 rounded-full blur-[100px] -translate-y-1/2 translate-x-1/4" />
-        <div className="absolute bottom-0 left-0 w-[300px] h-[300px] bg-secondary/10 rounded-full blur-[100px] translate-y-1/2 -translate-x-1/4" />
+        <div className="absolute top-0 right-0 w-100 h-100 bg-accent/10 rounded-full blur-[100px] -translate-y-1/2 translate-x-1/4" />
+        <div className="absolute bottom-0 left-0 w-75 h-75 bg-secondary/10 rounded-full blur-[100px] translate-y-1/2 -translate-x-1/4" />
         
         <div className="relative z-10 max-w-2xl mx-auto">
           <p className="text-accent text-xs font-semibold uppercase tracking-widest mb-3 text-center">
@@ -407,7 +407,7 @@ function SearchPageContent() {
                 {/* All */}
                 <button
                   onClick={clearCity}
-                  className={`flex-shrink-0 px-4 py-1.5 rounded-full text-xs font-semibold transition-all ${
+                  className={`shrink-0 px-4 py-1.5 rounded-full text-xs font-semibold transition-all ${
                     !selectedCity && !nearMeActive ? 'bg-accent text-primary' : 'bg-white/10 text-white'
                   }`}
                 >
@@ -433,7 +433,7 @@ function SearchPageContent() {
                   <button
                     key={city}
                     onClick={() => selectCity(city)}
-                    className={`flex-shrink-0 px-4 py-1.5 rounded-full text-xs font-semibold transition-all ${
+                    className={`shrink-0 px-4 py-1.5 rounded-full text-xs font-semibold transition-all ${
                       selectedCity === city
                         ? 'bg-accent text-primary'
                         : 'bg-white/10 text-white/70 hover:bg-white/20'

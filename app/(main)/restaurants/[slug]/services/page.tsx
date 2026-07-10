@@ -202,7 +202,7 @@ export default async function RestaurantServicesPage({ params }: PageProps) {
             Back to Restaurant
           </Link>
 
-          <div className="relative rounded-[2.25rem] overflow-hidden h-[58vh] min-h-[380px] shadow-2xl shadow-black/10">
+          <div className="relative rounded-[2.25rem] overflow-hidden h-[58vh] min-h-95 shadow-2xl shadow-black/10">
             {heroPhoto ? (
               <>
                 <Image src={heroPhoto.photo_url} alt={heroPhoto.alt || services.title || 'Services'} fill priority className="object-cover" unoptimized />
@@ -341,7 +341,7 @@ export default async function RestaurantServicesPage({ params }: PageProps) {
                   className="group bg-[#faf8f5] border border-amber-100/70 rounded-2xl p-6 hover:bg-amber-50/70 hover:shadow-lg transition-all duration-500 hover:-translate-y-1"
                 >
                   <div className="flex items-start gap-5">
-                    <div className="w-12 h-12 rounded-xl bg-amber-100/70 flex items-center justify-center flex-shrink-0 group-hover:scale-110 transition-transform duration-300">
+                    <div className="w-12 h-12 rounded-xl bg-amber-100/70 flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform duration-300">
                       {item.icon}
                     </div>
                     <div>
@@ -379,7 +379,7 @@ export default async function RestaurantServicesPage({ params }: PageProps) {
               </div>
 
               {/* Featured first image */}
-              <div className="relative w-full h-[280px] md:h-[420px] rounded-3xl overflow-hidden group mb-6 bg-gray-100">
+              <div className="relative w-full h-[280px] md:h-105 rounded-3xl overflow-hidden group mb-6 bg-gray-100">
                 <Image
                   src={galleryPhotos[0].photo_url}
                   alt={galleryPhotos[0].alt || 'Service photo 2'}

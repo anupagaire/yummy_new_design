@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { QrCode, Menu, UtensilsCrossed, LucideIcon, ShieldCheck, Leaf, Heart, Sparkles } from 'lucide-react';
 import { motion } from 'framer-motion';
+import Image from "next/image"
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL;
 
@@ -98,9 +99,11 @@ export default function HowItWorks() {
         className="hidden lg:block absolute top-0 right-0 h-full w-[30%] pointer-events-none"
       >
         <div className="absolute inset-0 bg-gradient-to-r from-[#FDF8F0] via-[#FDF8F0]/70 to-transparent z-10" />
-        <img
+        <Image
           src="/how it work.avif"
-          alt=""
+          alt="how_yummy_nepal_works"
+           width={200}
+            height={200}
           className="w-full h-full object-cover opacity-80"
         />
       </div>
@@ -113,7 +116,7 @@ export default function HowItWorks() {
           transition={{ duration: 0.8 }}
           className="mb-12 lg:mb-16 text-center max-w-2xl mx-auto"
         >
-                        <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold text-gray-900 mb-4">
+                        <h2 className="text-4xl sm:text-5xl lg:text-6xl font-bold text-gray-900 mb-4">
 
             {loading ? (
               <span className="inline-block h-10 w-56 bg-gray-200 rounded animate-pulse align-middle" />
@@ -125,7 +128,7 @@ export default function HowItWorks() {
               Works
                
               </span>
-          </h1>
+          </h2>
 
           {loading ? (
             <div className="flex flex-col items-center gap-2 mt-3">

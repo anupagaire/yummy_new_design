@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
+
 import { motion } from 'framer-motion';
 import {
   ArrowRight,
@@ -264,7 +266,10 @@ function MoodCard({ mood, index }: { mood: MoodCardData; index: number }) {
       <div className="absolute inset-0 overflow-hidden bg-primary">
         {photo && (
           <div className="absolute inset-0 w-full h-full transition-transform duration-700 group-hover:scale-105">
-            <img src={photo} alt={mood.query} className="w-full h-full object-cover" />
+            <Image src={photo} alt={mood.query}
+            width={200}
+            height={200}
+             className="w-full h-full object-cover" />
           </div>
         )}
         <div className="absolute inset-0 bg-gradient-to-t from-primary via-primary/70 to-transparent" />
@@ -392,10 +397,10 @@ export default function MoodCollections() {
               <Sparkles size={13} className="text-accent" />
             </span>
 
-            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold text-gray-900 mb-4">
+            <h2 className="text-4xl sm:text-5xl lg:text-6xl font-bold text-gray-900 mb-4">
               Find the Right Place,{' '}
               <span className="text-red-500 italic relative">Right Now</span>
-            </h1>
+            </h2>
 
             <p className="text-sm sm:text-base font-light text-primary/60 max-w-md">
               Discover curated collections of the best dining experiences
@@ -413,8 +418,10 @@ export default function MoodCollections() {
 
           {/* Illustration slot — desktop only */}
           <div className="hidden lg:flex items-center justify-center w-124 h-64 shrink-0">
-            <img
+            <Image
               src="/illa.png"
+               width={200}
+            height={200}
               alt="Café illustration"
               className="w-full h-full object-contain"
             />
