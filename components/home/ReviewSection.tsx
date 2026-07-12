@@ -284,7 +284,9 @@ function ReviewCard({
       review: `${namePrefix}${text.trim()}`, is_published: true,
     });
     
-    const res = await apiPostWithCaptcha(`${BASE_URL}/api/v1/restaurant-reviews/`, payload, 'review_reply');
+    const res = await apiPostWithCaptcha
+    (`${BASE_URL}/api/v1/restaurant-reviews/`,
+       payload, 'review_reply');
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
       throw new Error(err?.detail ?? 'Failed to post reply.');

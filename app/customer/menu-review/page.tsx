@@ -239,7 +239,6 @@ export default function CustomerReviewsPage() {
       setLoading(true);
       setPageError('');
       try {
-        // Step 1: fetch all reviews
         const stored = localStorage.getItem('user');
         const me     = stored ? JSON.parse(stored) : null;
 

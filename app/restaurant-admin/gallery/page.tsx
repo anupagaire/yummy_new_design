@@ -118,7 +118,7 @@ export default function GalleryAdminPage() {
     formData.append('object_id', restaurantId);
     formData.append('purpose', 'gallery');
     formData.append('alt', altText || 'Gallery photo');
-    formData.append('photo', compressedFile); // 👈 compressed file use garne
+    formData.append('photo', compressedFile); 
 
     const res = await fetch(`${BASE_URL}/api/v1/photo/`, {
       method: 'POST',

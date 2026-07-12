@@ -6,6 +6,8 @@ import Image from 'next/image';
 import { motion } from 'framer-motion';
 import { MapPin, Eye } from 'lucide-react';
 import SectionHeader from '@/components/layout/SectionHeader';
+// 👇 1. Import shared captcha service
+import { getCaptchaToken, clearCaptchaSession } from "@/lib/captcha"; 
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL;
 
@@ -81,25 +83,53 @@ function StarRating({ restaurantId }: { restaurantId: number }) {
 
   useEffect(() => { loadAvg(); }, [restaurantId]);
 
+  // 👇 2. UPDATED: Added Captcha logic with 403 retry
   const handleRate = async (val: number) => {
     if (submitting) return;
     setMyRating(val);
     setSubmitting(true);
-    try {
-      const res = await fetch(`${BASE_URL}/api/v1/restaurant-reviews/`, {
+
+    const payload = JSON.stringify({
+      restaurant: restaurantId,
+      rating: val,
+      review: '[Quick rating]',
+      is_published: true,
+    });
+
+    const executeRequest = async (token: string) => {
+      return fetch(`${BASE_URL}/api/v1/restaurant-reviews/`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          restaurant: restaurantId,
-          rating: val,
-          review: '[Quick rating]',
-          is_published: true,
-        }),
+        headers: { 
+          'Content-Type': 'application/json',
+          'X-Captcha-Token': token // Sent via Header
+        },
+        body: payload,
       });
-      if (res.ok) { setSubmitted(true); setTimeout(() => loadAvg(), 500); }
-      else setMyRating(0);
-    } catch { setMyRating(0); }
-    finally { setSubmitting(false); }
+    };
+
+    try {
+      // Get captcha token
+      let token = await getCaptchaToken('quick_rating');
+      let res = await executeRequest(token);
+
+      // If 403 (Token expired), clear cache and retry once with a fresh token
+      if (res.status === 403) {
+        clearCaptchaSession();
+        token = await getCaptchaToken('quick_rating');
+        res = await executeRequest(token);
+      }
+
+      if (res.ok) { 
+        setSubmitted(true); 
+        setTimeout(() => loadAvg(), 500); 
+      } else {
+        setMyRating(0); 
+      }
+    } catch { 
+      setMyRating(0); 
+    } finally { 
+      setSubmitting(false); 
+    }
   };
 
   const displayRating = hover || myRating;
@@ -242,12 +272,9 @@ export default function FeaturedRestaurants() {
       <div className="relative z-10 max-w-7xl mx-auto px-6 sm:px-12 lg:px-16">
         <SectionHeader
                badge="DISCOVER THE BEST • ›"
- 
           title="Featured"
           highlight="Restaurants"
           subtitle="Handpicked places bringing you authentic flavors, warm hospitality, and unforgettable dining experiences across Nepal."
-          // linkText="View all"
-          // linkHref="/restaurants"
         />
 
         {loading ? (
@@ -390,14 +417,13 @@ export default function FeaturedRestaurants() {
               })}
             </motion.div>
         <div className="flex justify-center mt-8">
-  <Link
-    href="/restaurants"
-
-    className="inline-flex items-center gap-2 text-sm font-semibold border rounded-xl px-4 py-2 transition-all  hover:bg-secondary text-red-600  border-secondary  duration-300 shadow-lg hover:shadow-xl"
-  >
-    View All Restaurants
-  </Link>
-</div>
+          <Link
+            href="/restaurants"
+            className="inline-flex items-center gap-2 text-sm font-semibold border rounded-xl px-4 py-2 transition-all hover:bg-secondary text-red-600 border-secondary duration-300 shadow-lg hover:shadow-xl"
+          >
+            View All Restaurants
+          </Link>
+        </div>
           </>
         )}
       </div>

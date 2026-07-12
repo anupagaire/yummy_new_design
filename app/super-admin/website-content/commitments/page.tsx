@@ -7,6 +7,49 @@ import Image from 'next/image';
 
 const ReactQuill = dynamic(() => import('react-quill-new'), { ssr: false });
 import 'react-quill-new/dist/quill.snow.css';
+async function compressImage(
+  file: File,
+  targetSizeKB = 300,
+  maxWidth = 1600,
+): Promise<File> {
+  if (file.size / 1024 <= targetSizeKB) {
+    return file;
+  }
+
+  const imageBitmap = await createImageBitmap(file);
+
+  let { width, height } = imageBitmap;
+  if (width > maxWidth) {
+    height = Math.round((height * maxWidth) / width);
+    width = maxWidth;
+  }
+
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return file;
+  ctx.drawImage(imageBitmap, 0, 0, width, height);
+
+  let quality = 0.9;
+  let blob: Blob | null = await new Promise((resolve) =>
+    canvas.toBlob(resolve, 'image/jpeg', quality),
+  );
+
+  while (blob && blob.size / 1024 > targetSizeKB && quality > 0.1) {
+    quality -= 0.1;
+    blob = await new Promise((resolve) =>
+      canvas.toBlob(resolve, 'image/jpeg', quality),
+    );
+  }
+
+  if (!blob) return file;
+
+  return new File([blob], file.name.replace(/\.[^/.]+$/, '.jpg'), {
+    type: 'image/jpeg',
+    lastModified: Date.now(),
+  });
+}
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL;
 
@@ -34,21 +77,22 @@ export default function AboutSectionsAdminPage() {
     fetchData();
   }, [token]);
 
-  // ✅ IMAGE UPLOAD HANDLER
+    // ✅ IMAGE UPLOAD HANDLER
   const handleImageUpload = async (idx: number, e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file || !token) return;
+    const rawFile = e.target.files?.[0]; // 1. Renamed to rawFile
+    if (!rawFile || !token) return;
 
     setUploading(idx);
-    
-    const formData = new FormData();
-    formData.append('photo', file);
-    formData.append('purpose', 'images');
-    formData.append('type', 'commitment_section');
-    formData.append('alt', '');
-    // formData.append('object_id', '0'); // Removed to avoid 400 error
-
     try {
+      const file = await compressImage(rawFile); // 2. Compress the rawFile into 'file'
+      
+      const formData = new FormData();
+      formData.append('photo', file);
+      formData.append('purpose', 'images');
+      formData.append('type', 'commitment_section');
+      formData.append('alt', '');
+
+      // 3. Removed the nested try-catch, just use one clean try-catch block
       const res = await fetch(`${BASE_URL}/api/v1/photo/`, {
         method: 'POST',
         headers: { 'Authorization': `Bearer ${token}` },
@@ -72,8 +116,8 @@ export default function AboutSectionsAdminPage() {
     } finally {
       setUploading(null);
     }
-  };
-
+  }; 
+  
   const handleSave = async () => {
     setSaving(true);
     setMessage('');

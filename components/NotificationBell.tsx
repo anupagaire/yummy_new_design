@@ -1,4 +1,3 @@
-// components/NotificationBell.tsx
 'use client';
 
 import { useState, useEffect, useRef, useCallback } from 'react';
@@ -84,9 +83,15 @@ export default function NotificationBell() {
     const token = localStorage.getItem('access_token');
     if (!token) return;
 
-   const es = new EventSource(
-  `${BASE_URL}/api/v1/notifications/stream/?token=${token}`
+//    const es = new EventSource(
+//   `${BASE_URL}/api/v1/notifications/stream/?token=${token}`
+// );
+
+
+const es = new EventSource(
+  `${BASE_URL}/api/v1/notifications/notifications/stream/?token=${token}`
 );
+
     eventSourceRef.current = es;
 
 

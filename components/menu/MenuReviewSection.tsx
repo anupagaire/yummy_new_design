@@ -246,8 +246,7 @@ async function apiPostMenuReview(
   return JSON.parse(text) as MenuReview;
 }
 
-// ── Photo upload — menu_review type only, token required (authenticated,
-// so no captcha needed here either — same reasoning as apiPostMenuReview) ──
+
 async function apiUploadPhoto(
   reviewId: number,
   file: File,

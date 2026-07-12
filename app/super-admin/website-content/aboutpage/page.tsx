@@ -9,6 +9,49 @@ const ReactQuill = dynamic(() => import('react-quill-new'), { ssr: false });
 import 'react-quill-new/dist/quill.snow.css';
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL;
+async function compressImage(
+  file: File,
+  targetSizeKB = 300,
+  maxWidth = 1600,
+): Promise<File> {
+  if (file.size / 1024 <= targetSizeKB) {
+    return file;
+  }
+
+  const imageBitmap = await createImageBitmap(file);
+
+  let { width, height } = imageBitmap;
+  if (width > maxWidth) {
+    height = Math.round((height * maxWidth) / width);
+    width = maxWidth;
+  }
+
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return file;
+  ctx.drawImage(imageBitmap, 0, 0, width, height);
+
+  let quality = 0.9;
+  let blob: Blob | null = await new Promise((resolve) =>
+    canvas.toBlob(resolve, 'image/jpeg', quality),
+  );
+
+  while (blob && blob.size / 1024 > targetSizeKB && quality > 0.1) {
+    quality -= 0.1;
+    blob = await new Promise((resolve) =>
+      canvas.toBlob(resolve, 'image/jpeg', quality),
+    );
+  }
+
+  if (!blob) return file;
+
+  return new File([blob], file.name.replace(/\.[^/.]+$/, '.jpg'), {
+    type: 'image/jpeg',
+    lastModified: Date.now(),
+  });
+}
 
 export default function AboutAdminPage() {
   const [data, setData] = useState<any>(null);
@@ -34,18 +77,20 @@ export default function AboutAdminPage() {
   }, [token]);
 
   const handleImageUpload = async (section: string, index: number | null, e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file || !token) return;
+    const rawFile = e.target.files?.[0];
+    if (!rawFile || !token) return;
 
     setUploading(index !== null ? `${section}-${index}` : section);
     
-    const formData = new FormData();
-    formData.append('photo', file);
-    formData.append('purpose', section);
-    formData.append('type', 'about_page_content');
-    formData.append('alt', '');
-
     try {
+      const file = await compressImage(rawFile);
+      
+      const formData = new FormData();
+      formData.append('photo', file);
+      formData.append('purpose', section);
+      formData.append('type', 'about_page_content');
+      formData.append('alt', '');
+
       const res = await fetch(`${BASE_URL}/api/v1/photo/`, {
         method: 'POST',
         headers: { 'Authorization': `Bearer ${token}` },
@@ -113,63 +158,6 @@ export default function AboutAdminPage() {
       </button>
       <h1 className="text-2xl font-bold text-secondary">About Page Content</h1>
 
-      <section className="border border-gray-200 rounded-xl p-5 space-y-3">
-        <h2 className="font-semibold text-lg">Hero Section</h2>
-        <div>
-          <label className="block text-sm font-medium mb-1">Title</label>
-          <input
-            className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-secondary/30"
-            value={data.hero?.title ?? ''}
-            onChange={e => updatePath(['hero', 'title'], e.target.value)}
-          />
-        </div>
-        
-        <div>
-          <label className="block text-sm font-medium mb-1">Subtitle</label>
-          <ReactQuill
-            value={data.hero?.subtitle ?? ''}
-            onChange={(val) => updatePath(['hero', 'subtitle'], val)}
-            theme="snow"
-            className="rounded-lg bg-white"
-            placeholder="Enter hero subtitle..."
-          />
-        </div>
-        
-        {/* ✅ IMAGE UPLOAD */}
-        <div>
-          <label className="block text-sm font-medium mb-1">Hero Image</label>
-          <div className="flex items-center gap-4">
-            {data.hero?.image && (
-              <div className="relative w-20 h-20 rounded-lg overflow-hidden border border-gray-300">
-                <Image src={data.hero.image} alt="Hero" fill className="object-cover" />
-              </div>
-            )}
-            <label className="cursor-pointer flex items-center gap-2 text-sm bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-2 rounded-lg transition">
-              {uploading === 'hero' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
-              {uploading === 'hero' ? 'Uploading...' : 'Choose File'}
-              <input
-                type="file"
-                accept="image/*"
-                className="hidden"
-                onChange={(e) => handleImageUpload('hero', null, e)}
-                disabled={uploading !== null}
-              />
-            </label>
-          </div>
-          {data.hero?.image && <p className="text-xs text-secondary mt-1 truncate">{data.hero.image}</p>}
-        </div>
-
-        <div className="flex items-center gap-3">
-          <input
-            type="checkbox"
-            id="overlay"
-            checked={data.hero?.overlay ?? true}
-            onChange={e => updatePath(['hero', 'overlay'], e.target.checked)}
-          />
-          <label htmlFor="overlay" className="text-sm font-medium">Dark overlay on hero image</label>
-        </div>
-      </section>
-
       {/* ── INTRO ─ */}
       <section className="border border-gray-200 rounded-xl p-5 space-y-3">
         <h2 className="font-semibold text-lg">Intro Section</h2>
@@ -182,12 +170,16 @@ export default function AboutAdminPage() {
           />
         </div>
         
-        {/* ✅ Sub Heading with React Quill */}
+        {/* ✅ Sub Heading with React Quill (FIXED) */}
         <div>
           <label className="block text-sm font-medium mb-1">Sub Heading</label>
           <ReactQuill
             value={data.introSection?.subHeading ?? ''}
-            onChange={(val) => updatePath(['introSection', 'subHeading'], val)}
+            onChange={(val, delta, source) => {
+              if (source === 'user') {
+                updatePath(['introSection', 'subHeading'], val);
+              }
+            }}
             theme="snow"
             className="rounded-lg bg-white"
             placeholder="Enter sub heading..."
@@ -200,7 +192,10 @@ export default function AboutAdminPage() {
           <div className="flex items-center gap-4">
             {data.introSection?.image && (
               <div className="relative w-20 h-20 rounded-lg overflow-hidden border border-gray-300">
-                <Image src={data.introSection.image} alt="Intro" fill className="object-cover" />
+                <Image src={data.introSection.image} alt="Intro"
+                 width={300}
+                 height={96}
+                 className="object-cover" />
               </div>
             )}
             <label className="cursor-pointer flex items-center gap-2 text-sm bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-2 rounded-lg transition">
@@ -218,7 +213,7 @@ export default function AboutAdminPage() {
           {data.introSection?.image && <p className="text-xs text-secondary mt-1 truncate">{data.introSection.image}</p>}
         </div>
 
-        {/* ✅ Paragraphs with React Quill */}
+        {/* ✅ Paragraphs with React Quill (FIXED) */}
         <div>
           <label className="block text-sm font-medium mb-2">Paragraphs</label>
           <div className="space-y-4">
@@ -235,10 +230,12 @@ export default function AboutAdminPage() {
                 </div>
                 <ReactQuill
                   value={p}
-                  onChange={(val) => {
-                    const arr = [...data.introSection.paragraphs];
-                    arr[i] = val;
-                    updatePath(['introSection', 'paragraphs'], arr);
+                  onChange={(val, delta, source) => {
+                    if (source === 'user') {
+                      const arr = [...data.introSection.paragraphs];
+                      arr[i] = val;
+                      updatePath(['introSection', 'paragraphs'], arr);
+                    }
                   }}
                   theme="snow"
                   className="rounded-lg bg-white"
@@ -271,7 +268,7 @@ export default function AboutAdminPage() {
               />
             </div>
             
-            {/* ✅ Content Lines with React Quill */}
+            {/* ✅ Content Lines with React Quill (FIXED) */}
             <div>
               <label className="block text-sm font-medium mb-2">Content Lines</label>
               <div className="space-y-4">
@@ -288,10 +285,12 @@ export default function AboutAdminPage() {
                     </div>
                     <ReactQuill
                       value={line}
-                      onChange={(val) => {
-                        const arr = [...data.visionSection[side].content];
-                        arr[i] = val;
-                        updatePath(['visionSection', side, 'content'], arr);
+                      onChange={(val, delta, source) => {
+                        if (source === 'user') {
+                          const arr = [...data.visionSection[side].content];
+                          arr[i] = val;
+                          updatePath(['visionSection', side, 'content'], arr);
+                        }
                       }}
                       theme="snow"
                       className="rounded-lg bg-white"
@@ -346,7 +345,10 @@ export default function AboutAdminPage() {
                     <Trash2 className="w-4 h-4" />
                   </button>
                 </div>
-                {url && <Image src={url} alt={`Vibe ${i + 1}`} className="w-full h-24 object-cover rounded-lg" />}
+                {url && <Image src={url} alt={`Vibe ${i + 1}`} 
+                 width={300}
+                 height={96}
+                 className="w-full h-24 object-cover rounded-lg" />}
               </div>
             ))}
           </div>
@@ -386,15 +388,17 @@ export default function AboutAdminPage() {
               />
             </div>
             
-            {/* ✅ Description with React Quill */}
+            {/* ✅ Description with React Quill (FIXED) */}
             <div>
               <label className="block text-sm font-medium mb-1">Description</label>
               <ReactQuill
                 value={feature.description ?? ''}
-                onChange={(val) => {
-                  const arr = [...data.features];
-                  arr[idx] = { ...arr[idx], description: val };
-                  updatePath(['features'], arr);
+                onChange={(val, delta, source) => {
+                  if (source === 'user') {
+                    const arr = [...data.features];
+                    arr[idx] = { ...arr[idx], description: val };
+                    updatePath(['features'], arr);
+                  }
                 }}
                 theme="snow"
                 className="rounded-lg bg-white"
@@ -408,7 +412,11 @@ export default function AboutAdminPage() {
               <div className="flex items-center gap-4">
                 {feature.image && (
                   <div className="relative w-16 h-16 rounded-lg overflow-hidden border border-gray-300">
-                    <Image src={feature.image} alt={feature.title} fill className="object-contain" />
+                    <Image 
+                    src={feature.image} alt={feature.title}
+                     width={300}
+                     height={96}
+                     className="object-contain" />
                   </div>
                 )}
                 <label className="cursor-pointer flex items-center gap-2 text-sm bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-2 rounded-lg transition">

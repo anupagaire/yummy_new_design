@@ -8,12 +8,11 @@ import { useRouter } from "next/navigation";
 
 const Base_URL = process.env.NEXT_PUBLIC_API_URL;
 
-// ── Skeleton Component ──────────────────────────────────────
 function LoginSkeleton() {
   return (
     <div className="min-h-screen flex items-center justify-center bg-[#FAF9F6]">
       <div className="bg-white p-8 rounded-2xl shadow-md w-full max-w-md space-y-6 animate-pulse">
-        {/* Header Skeleton */}
+       
         <div className="text-center space-y-3">
           <div className="h-8 w-48 bg-primary/10 rounded-full mx-auto" />
           <div className="h-4 w-32 bg-primary/5 rounded-full mx-auto" />

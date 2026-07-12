@@ -192,42 +192,32 @@ export default function WhyMultiCuisineClient({ initialData }: Props) {
 
   if (!c || !w) return <SectionsSkeleton />;
 
-  const images = c.images.length > 0
-    ? c.images
-    : FALLBACK_IMAGES.map((img, i) => ({ image: img, alt: `Gallery ${i}`, id: i }));
+const images = Array.from({ length: 4 }, (_, i) =>
+  c.images[i] ?? {
+    image: FALLBACK_IMAGES[i % FALLBACK_IMAGES.length],
+    alt: `Gallery ${i}`,
+    id: i,
+  }
+);
 
   return (
     <>
-      {/* ============ OUR COMMITMENT TO YOU ============ */}
       <section className="relative bg-[#FDF8F0] overflow-hidden py-14 lg:py-20">
-        {/* Ambient background effects */}
         <div className="absolute top-0 left-0 w-96 h-96 bg-accent/10 rounded-full blur-3xl -translate-x-1/2 -translate-y-1/2 pointer-events-none" />
         <div className="absolute bottom-0 right-0 w-96 h-96 bg-secondary/5 rounded-full blur-3xl translate-x-1/2 translate-y-1/2 pointer-events-none" />
 
-        {/* LEFT-SIDE ILLUSTRATION (Desktop only) */}
         <div
           aria-hidden="true"
           className="hidden lg:block absolute top-0 left-0 h-full w-[35%] pointer-events-none"
         >
           <div className="absolute inset-0 bg-gradient-to-r from-[#FDF8F0] via-[#FDF8F0]/60 to-transparent z-10" />
-          
-          {/* <motion.img
-            initial={{ opacity: 0, x: -30 }}
-            whileInView={{ opacity: 1, x: 0 }}
-            viewport={{ once: true }}
-            transition={{ duration: 0.8 }}
-            src={COMMITMENT_ILLUSTRATION}
-            alt=""
-            className="w-full h-full object-contain opacity-50"
-          />
-           */}
           <Leaf className="absolute top-1/4 left-8 w-16 rotate-[-15deg] opacity-40 z-20" />
         </div>
 
         <div className="relative z-10 max-w-7xl mx-auto px-6 lg:px-12">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-20 items-center">
 
-            {/* Text Content */}
+            
             <div className="min-w-0 order-2 lg:order-1 lg:pl-8">
               <motion.p
                 initial={{ opacity: 0, y: 10 }}

@@ -158,10 +158,10 @@ export default function RestaurantAboutAdminPage() {
 
   setUploading(index);
   try {
-    const file = await compressImage(rawFile); // 👈 yaha compress garne
+    const file = await compressImage(rawFile); 
 
     const formData = new FormData();
-    formData.append('photo', file); // 👈 compressed file use garne
+    formData.append('photo', file); 
     formData.append('type', 'restaurant_website_section');
     formData.append('purpose', 'about');
     formData.append('object_id', String(data.id));

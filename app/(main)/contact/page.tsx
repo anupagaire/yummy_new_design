@@ -453,37 +453,10 @@ const Contact = () => {
           position: relative;
           border-radius: 24px;
           overflow: hidden;
-          height: 340px;
+          height: 440px;
           box-shadow: 0 8px 40px rgba(92,45,10,0.12);
         }
-        .img-card-overlay {
-          position: absolute;
-          inset: 0;
-          background: linear-gradient(to top, rgba(44, 24, 16, 0.85), transparent 60%);
-        }
-        .img-card-content {
-          position: absolute;
-          bottom: 0;
-          left: 0;
-          right: 0;
-          padding: 28px;
-          color: #fff;
-        }
-        .img-card-eyebrow {
-          font-size: 9px;
-          font-weight: 700;
-          letter-spacing: 0.25em;
-          text-transform: uppercase;
-          color: var(--accent);
-          margin-bottom: 8px;
-        }
-        
-        .img-card-sub {
-          font-size: 13px;
-          color: rgba(255,255,255,0.72);
-          line-height: 1.5;
-          max-width: 280px;
-        }
+       
 
         .cta-card {
           background: var(--secondary);
@@ -674,15 +647,8 @@ const Contact = () => {
           {/* RIGHT COLUMN */}
           <div className="right-col">
             <div className="img-card">
-              <Image src="/abc_phone.jpg" fill className="object-cover" alt="Restaurant" />
-              <div className="img-card-overlay" />
-              <div className="img-card-content">
-                <p className="img-card-eyebrow">For restaurant owners</p>
-                <h3 className="text-2xl font-bold">Ready to go digital?</h3>
-                <p className="img-card-sub">
-                  Join restaurants already using our QR menu and ordering platform across Nepal.
-                </p>
-              </div>
+              <Image src="/abc_phone.png" fill className="object-cover" alt="Restaurant" />
+              
             </div>
 
             <div className="stat-strip">

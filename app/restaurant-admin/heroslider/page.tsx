@@ -151,7 +151,7 @@ useEffect(() => {
     for (const file of Array.from(files)) {
     let uploadFile = file
     try {
-      uploadFile = await compressImage(file, 300, 1600) // 👈 compress before upload
+      uploadFile = await compressImage(file, 300, 1600) 
     } catch (err) {
       console.error('Compression failed, uploading original file', err)
     }

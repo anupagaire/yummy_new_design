@@ -1,403 +1,468 @@
-import { notFound } from 'next/navigation';
+'use client';
+import { useEffect, useState } from 'react';
+import { Plus, Trash2, Upload, Loader2 } from 'lucide-react';
+import { useRouter } from 'next/navigation';
 import Image from 'next/image';
-import type { Metadata } from 'next';
-import Link from 'next/link';
-import { getRestaurantIdBySlug } from '@/lib/restaurant';
-import RestaurantCTA from '@/components/home/CTAA';
-const BASE_URL = process.env.NEXT_PUBLIC_API_URL || '';
+import dynamic from 'next/dynamic';
 
-interface PageProps {
-  params: Promise<{ slug: string }>;
-}
+const ReactQuill = dynamic(() => import('react-quill-new'), { ssr: false });
+import 'react-quill-new/dist/quill.snow.css';
 
-interface Photo {
-  id: number;
-  photo_url: string;
-  alt: string;
-  purpose: string;
-}
+const BASE_URL = process.env.NEXT_PUBLIC_API_URL;
 
-interface AboutSeo {
-  title?: string;
-  meta_title?: string;
-  meta_description?: string;
-  description?: string;
-  canonical_url?: string;
-  robots?: string;
-  keywords?: string[];
-  open_graph?: Record<string, string>;
-  twitter?: Record<string, string>;
-  json_ld?: any;
-}
+async function compressImage(
+  file: File,
+  targetSizeKB = 300,
+  maxWidth = 1600,
+): Promise<File> {
+  if (file.size / 1024 <= targetSizeKB) {
+    return file;
+  }
 
-interface AboutData {
-  id: number;
-  restaurant: number;
-  section_type: string;
-  title: string;
-  subtitle: string;
-  content: string;
-  meta_title: string;
-  meta_description: string;
-  is_published: boolean;
-  photos: Photo[];
-  seo?: AboutSeo;   // ← added
-}
+  const imageBitmap = await createImageBitmap(file);
 
-function resolvePhotoUrl(url?: string | null): string | null {
-  if (!url) return null;
-  if (url.startsWith('http://') || url.startsWith('https://')) return url;
-  return `${BASE_URL}${url.startsWith('/') ? '' : '/'}${url}`;
-}
+  let { width, height } = imageBitmap;
+  if (width > maxWidth) {
+    height = Math.round((height * maxWidth) / width);
+    width = maxWidth;
+  }
 
-async function getAboutPage(restaurantId: number): Promise<AboutData | null> {
-  try {
-    const res = await fetch(
-      `${BASE_URL}/api/v1/restaurant-site/restaurant/${restaurantId}/about/`,
-      { cache: 'no-store' }
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return file;
+  ctx.drawImage(imageBitmap, 0, 0, width, height);
+
+  let quality = 0.9;
+  let blob: Blob | null = await new Promise((resolve) =>
+    canvas.toBlob(resolve, 'image/jpeg', quality),
+  );
+
+  while (blob && blob.size / 1024 > targetSizeKB && quality > 0.1) {
+    quality -= 0.1;
+    blob = await new Promise((resolve) =>
+      canvas.toBlob(resolve, 'image/jpeg', quality),
     );
+  }
 
-    if (!res.ok) return null;
+  if (!blob) return file;
 
-    const data = await res.json();
-    let photos: Photo[] = [];
+  return new File([blob], file.name.replace(/\.[^/.]+$/, '.jpg'), {
+    type: 'image/jpeg',
+    lastModified: Date.now(),
+  });
+}
 
-    if (data.id) {
-      try {
-        const photosRes = await fetch(
-          `${BASE_URL}/api/v1/photo/?type=restaurant_website_section&purpose=about&object_id=${data.id}`,
-          { cache: 'no-store' }
-        );
+export default function AboutAdminPage() {
+  const [data, setData] = useState<any>(null);
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState('');
+  const [token, setToken] = useState<string | null>(null);
+  const [uploading, setUploading] = useState<string | null>(null);
+  const router = useRouter();
 
-        if (photosRes.ok) {
-          const photosData = await photosRes.json();
-          const photosList = photosData.results || photosData || [];
+  useEffect(() => { setToken(localStorage.getItem('access_token')); }, []);
 
-          photos = photosList.map((p: any) => ({
-            id: p.id,
-            photo_url: resolvePhotoUrl(p.photo_url) || '',
-            alt: p.alt || '',
-            purpose: p.purpose || 'about',
-          }));
-        }
-      } catch (error) {
-        console.error('Photo fetch error:', error);
-      }
-    }
-
-    return {
-      id: data.id,
-      restaurant: data.restaurant,
-      section_type: data.section_type,
-      title: data.title,
-      subtitle: data.subtitle,
-      content: data.content,
-      meta_title: data.meta_title,
-      meta_description: data.meta_description,
-      is_published: data.is_published,
-      photos: photos,
-      seo: data.seo,   // ← added
+  useEffect(() => {
+    if (!token) return;
+    const fetchData = async () => {
+      const res = await fetch(`${BASE_URL}/api/v1/website-content/about-page/`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (res.status === 401) { window.location.href = '/login'; return; }
+      const json = await res.json();
+      setData(json.aboutPageContent ?? json);
     };
-  } catch (error) {
-    console.error('About page fetch error:', error);
-    return null;
-  }
-}
+    fetchData();
+  }, [token]);
 
-export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
-  const { slug } = await params;
-  const restaurantId = await getRestaurantIdBySlug(slug);
-  if (!restaurantId) return { title: 'About - Restaurant Not Found' };
+  const handleImageUpload = async (section: string, index: number | null, e: React.ChangeEvent<HTMLInputElement>) => {
+    const rawFile = e.target.files?.[0];
+    if (!rawFile || !token) return;
 
-  const about = await getAboutPage(restaurantId);
-  if (!about || !about.is_published) return { title: 'About - Not Available' };
+    setUploading(index !== null ? `${section}-${index}` : section);
+    
+    try {
+      const file = await compressImage(rawFile);
+      
+      const formData = new FormData();
+      formData.append('photo', file);
+      formData.append('purpose', section);
+      formData.append('type', 'about_page_content');
+      formData.append('alt', '');
 
-  const seo = about.seo;
-  const pageUrl = seo?.canonical_url ?? '';
+      const res = await fetch(`${BASE_URL}/api/v1/photo/`, {
+        method: 'POST',
+        headers: { 'Authorization': `Bearer ${token}` },
+        body: formData,
+      });
 
-  return {
-    title: seo?.meta_title ?? seo?.title ?? about.meta_title ?? `${about.title} - About`,
-    description: seo?.meta_description ?? seo?.description ?? about.meta_description ?? about.subtitle,
-    keywords: seo?.keywords ?? [],
-    openGraph: {
-      title: seo?.open_graph?.['og:title'],
-      description: seo?.open_graph?.['og:description'],
-      type: 'website',
-      url: seo?.open_graph?.['og:url'] ?? pageUrl,
-      siteName: seo?.open_graph?.['og:site_name'],
-      ...(seo?.open_graph?.['og:image'] && {
-        images: [{ url: seo.open_graph['og:image'], width: 1200, height: 630, alt: about.title }],
-      }),
-    },
-    twitter: {
-      card: (seo?.twitter?.['twitter:card'] as any) ?? 'summary_large_image',
-      title: seo?.twitter?.['twitter:title'],
-      description: seo?.twitter?.['twitter:description'],
-      ...(seo?.twitter?.['twitter:image'] && { images: [seo.twitter['twitter:image']] }),
-    },
-    alternates: pageUrl ? { canonical: pageUrl } : undefined,
-    robots: seo?.robots ?? 'index,follow',
+      const responseData = await res.json();
+      
+      if (res.ok) {
+        let imageUrl = responseData.photo_url;
+        
+        // 🚀 CACHE BUSTER: Appends a timestamp to force the browser 
+        // to download the new image instead of using the cached version.
+        const separator = imageUrl.includes('?') ? '&' : '?';
+        imageUrl = `${imageUrl}${separator}t=${Date.now()}`;
+        
+        if (section === 'hero') {
+          updatePath(['hero', 'image'], imageUrl);
+        } else if (section === 'introSection') {
+          updatePath(['introSection', 'image'], imageUrl);
+        } else if (section === 'vibes.images' && index !== null) {
+          const arr = [...(data.vibes?.images ?? [])];
+          arr[index] = imageUrl;
+          updatePath(['vibes', 'images'], arr);
+        } else if (section === 'features' && index !== null) {
+          const arr = [...(data.features ?? [])];
+          arr[index] = { ...arr[index], image: imageUrl };
+          updatePath(['features'], arr);
+        }
+      } else {
+        console.error('Upload failed:', responseData);
+        alert(`Upload failed: ${JSON.stringify(responseData.errors || responseData.message)}`);
+      }
+    } catch (error) {
+      console.error('Upload error:', error);
+      alert('Something went wrong during upload.');
+    } finally {
+      setUploading(null);
+    }
   };
-}
 
-export default async function RestaurantAboutPage({ params }: PageProps) {
-  const { slug } = await params;
-  const restaurantId = await getRestaurantIdBySlug(slug);
-  if (!restaurantId) return notFound();
+  const handleSave = async () => {
+    setSaving(true);
+    setMessage('');
+    const res = await fetch(`${BASE_URL}/api/v1/website-content/update-about-page/`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ aboutPageContent: data }),
+    });
+    setSaving(false);
+    setMessage(res.ok ? '✓ Saved successfully!' : '✗ Error saving.');
+  };
 
-  const about = await getAboutPage(restaurantId);
+  const updatePath = (path: string[], value: any) => {
+    setData((prev: any) => {
+      const next = structuredClone(prev);
+      let obj = next;
+      for (let i = 0; i < path.length - 1; i++) obj = obj[path[i]];
+      obj[path[path.length - 1]] = value;
+      return next;
+    });
+  };
 
-  if (!about) {
-    return (
-      <div className="min-h-screen bg-[#faf8f5] flex items-center justify-center p-6">
-        <div className="text-center max-w-md">
-          <div className="w-20 h-20 mx-auto mb-6 rounded-full bg-amber-50 border border-amber-100 flex items-center justify-center text-4xl">
-            🍽️
-          </div>
-          <h1 className="text-2xl font-bold text-primary mb-2">About Page Not Available</h1>
-          <p className="text-gray-500 mb-8 font-light">This restaurant hasn&apos;t created their about page yet.</p>
-          <Link href={`/restaurants/${slug}`} className="inline-flex items-center gap-2 text-amber-600 hover:text-amber-700 font-semibold text-sm uppercase tracking-widest transition-colors">
-            ← Back to Restaurant
-          </Link>
-        </div>
-      </div>
-    );
-  }
-
-  if (!about.is_published) {
-    return (
-      <div className="min-h-screen bg-[#faf8f5] flex items-center justify-center p-6">
-        <div className="text-center max-w-md">
-          <div className="w-20 h-20 mx-auto mb-6 rounded-full bg-amber-50 border border-amber-100 flex items-center justify-center text-4xl">
-            🔒
-          </div>
-          <h1 className="text-2xl font-bold text-primary mb-2">Page Not Published</h1>
-          <p className="text-gray-500 mb-8 font-light">This about page is currently unpublished.</p>
-          <Link href={`/restaurants/${slug}`} className="inline-flex items-center gap-2 text-amber-600 hover:text-amber-700 font-semibold text-sm uppercase tracking-widest transition-colors">
-            ← Back to Restaurant
-          </Link>
-        </div>
-      </div>
-    );
-  }
-
-  const validPhotos = (about.photos || []).filter(p => p.photo_url);
-  const heroPhoto = validPhotos[0];
-  const galleryPhotos = validPhotos.slice(1);
+  if (!data) return <div className="p-6 text-secondary">Loading...</div>;
 
   return (
-    <div className="min-h-screen bg-[#faf8f5] overflow-x-hidden">
-      {about.seo?.json_ld && (
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(about.seo.json_ld) }}
-        />
-      )}
+    <div className="max-w-2xl mx-auto p-6 space-y-8">
+      <button onClick={() => router.back()} className="flex items-center gap-1 text-sm text-secondary hover:text-secondary mb-2">
+        ← Back
+      </button>
+      <h1 className="text-2xl font-bold text-secondary">About Page Content</h1>
 
-      {/* FRAMED HERO — boutique card style */}
-      <section className="relative pt-6 pb-20 sm:pt-10 sm:pb-28 md:pt-14 md:pb-36 overflow-hidden">
-        <div
-          className="absolute inset-0 opacity-[0.4] pointer-events-none"
-          style={{ backgroundImage: 'radial-gradient(circle at 15% 20%, rgba(217,163,74,0.08) 0%, transparent 45%), radial-gradient(circle at 85% 80%, rgba(217,163,74,0.06) 0%, transparent 40%)' }}
-        />
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 md:px-12 relative">
-          <Link
-            href={`/restaurants/${slug}`}
-            className="inline-flex items-center gap-2 text-primary/40 hover:text-primary mb-6 sm:mb-8 text-sm transition-colors group"
-          >
-            <svg className="w-4 h-4 group-hover:-translate-x-1 transition-transform shrink-0" viewBox="0 0 16 16" fill="none">
-              <path d="M10 3L5 8L10 13" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-            Back to Restaurant
-          </Link>
+      {/* ── INTRO ─ */}
+      <section className="border border-gray-200 rounded-xl p-5 space-y-3">
+        <h2 className="font-semibold text-lg">Intro Section</h2>
+        <div>
+          <label className="block text-sm font-medium mb-1">Heading</label>
+          <input
+            className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-secondary/30"
+            value={data.introSection?.heading ?? ''}
+            onChange={e => updatePath(['introSection', 'heading'], e.target.value)}
+          />
+        </div>
+        
+        {/* ✅ Sub Heading with React Quill */}
+        <div>
+          <label className="block text-sm font-medium mb-1">Sub Heading</label>
+          <ReactQuill
+            value={data.introSection?.subHeading ?? ''}
+            onChange={(val, delta, source) => {
+              if (source === 'user') {
+                updatePath(['introSection', 'subHeading'], val);
+              }
+            }}
+            theme="snow"
+            className="rounded-lg bg-white"
+            placeholder="Enter sub heading..."
+          />
+        </div>
 
-          <div className="relative rounded-2xl sm:rounded-[2.25rem] overflow-hidden h-[42vh] min-h-[240px] sm:h-[52vh] sm:min-h-[340px] md:h-[58vh] md:min-h-95 shadow-2xl shadow-black/10">
-            {heroPhoto ? (
-              <>
-                <Image src={heroPhoto.photo_url} alt={heroPhoto.alt || about.title || 'Restaurant'} fill priority className="object-cover" unoptimized />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-transparent" />
-              </>
-            ) : (
-              <div className="w-full h-full bg-gradient-to-br from-primary to-secondary flex items-center justify-center">
-                <span className="text-6xl sm:text-8xl opacity-20">🍃</span>
+        {/* ✅ IMAGE UPLOAD */}
+        <div>
+          <label className="block text-sm font-medium mb-1">Intro Image</label>
+          <div className="flex items-center gap-4">
+            {data.introSection?.image && (
+              <div className="relative w-20 h-20 rounded-lg overflow-hidden border border-gray-300">
+                <Image src={data.introSection.image} alt="Intro"
+                 width={300}
+                 height={96}
+                 className="object-cover" />
               </div>
             )}
-            <div className="absolute inset-4 border border-white/20 rounded-[1.85rem] pointer-events-none hidden sm:block" />
-          </div>
-
-          {/* Overlapping title card */}
-          <div className="relative -mt-10 sm:-mt-16 md:-mt-20 mx-0 sm:mx-4 md:mx-10">
-            <div className="bg-white rounded-2xl sm:rounded-[1.75rem] shadow-xl border border-amber-100/70 p-6 sm:p-8 md:p-12 max-w-2xl">
-              <div className="flex items-center gap-3 mb-4 sm:mb-5">
-                <span className="w-2 h-2 rounded-full bg-amber-400 shrink-0" />
-                <span className="text-[0.6rem] sm:text-[0.65rem] font-bold uppercase tracking-[0.3em] text-amber-600">Our Story</span>
-              </div>
-              <h1 className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-bold text-primary mb-4 sm:mb-5 leading-[1.08] tracking-tight break-words">
-                {about.title || 'About Us'}
-              </h1>
-              {about.subtitle && (
-                <p className="text-gray-500 text-base sm:text-lg leading-relaxed font-light">{about.subtitle}</p>
-              )}
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* CONTENT SECTION */}
-      <section className="pt-6 pb-16 sm:pb-20 md:pb-28">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 md:px-12">
-          <div className="flex items-center gap-3 sm:gap-4 mb-8 sm:mb-12">
-            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-amber-50 border border-amber-100 flex items-center justify-center text-amber-600 text-xs font-bold shrink-0">
-              Aa
-            </div>
-            <span className="text-[0.55rem] sm:text-[0.6rem] font-bold uppercase tracking-[0.25em] sm:tracking-[0.3em] text-amber-600">About Us</span>
-            <div className="flex-1 h-px bg-gray-200" />
-          </div>
-
-          <div className="bg-white rounded-2xl sm:rounded-3xl border border-amber-100/70 shadow-sm p-6 sm:p-10 md:p-12 overflow-hidden">
-            <div
-              className="prose prose-sm sm:prose-base md:prose-lg prose-neutral max-w-none break-words
-                          prose-headings:font-bold prose-headings:text-primary prose-headings:tracking-tight
-                          prose-h2:text-2xl sm:prose-h2:text-3xl prose-h2:mt-0 prose-h2:mb-4 prose-h2:pb-3 prose-h2:border-b prose-h2:border-amber-100
-                          prose-h3:text-xl prose-h3:mt-8 prose-h3:mb-3 prose-h3:text-amber-700
-                          prose-p:text-gray-600 prose-p:leading-[1.9] prose-p:font-light
-                          prose-strong:text-primary prose-strong:font-semibold
-                          prose-a:text-amber-600 prose-a:no-underline hover:prose-a:underline
-                          prose-ul:my-4 prose-ul:space-y-2 prose-li:text-gray-600 prose-li:font-light prose-li:leading-relaxed prose-li:marker:text-amber-500
-                          prose-ol:my-4 prose-ol:space-y-2
-                          prose-blockquote:not-italic prose-blockquote:border-l-4 prose-blockquote:border-l-amber-400 prose-blockquote:bg-amber-50/60 prose-blockquote:text-primary/80 prose-blockquote:font-normal prose-blockquote:p-5 prose-blockquote:rounded-r-xl"
-            >
-              {about.content ? (
-                <div dangerouslySetInnerHTML={{ __html: about.content }} />
-              ) : (
-                <div className="flex flex-col items-center justify-center py-16 text-center">
-                  <span className="text-6xl mb-4">📝</span>
-                  <p className="text-gray-400 font-light text-lg">No content available yet.</p>
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Signature */}
-          <div className="mt-12 sm:mt-16 pt-6 sm:pt-8 border-t border-gray-200">
-            <div className="flex items-center justify-between flex-wrap gap-4">
-              <div className="flex items-center gap-3 sm:gap-4">
-                <div className="w-8 h-px bg-amber-400/40" />
-                <span className="text-xs text-gray-400 font-light tracking-widest uppercase">
-                  {about.title}
-                </span>
-              </div>
-              <span className="text-xs text-gray-300 font-light tracking-widest">
-                ✦ Since 2024
-              </span>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* GALLERY — featured + grid */}
-      {galleryPhotos.length > 0 && (
-        <section className="bg-white py-16 sm:py-20 md:py-28">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 md:px-12">
-            <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 sm:gap-6 mb-10 sm:mb-14">
-              <div>
-                <div className="flex items-center gap-3 mb-3 sm:mb-4">
-                  <div className="w-8 h-px bg-amber-400/40" />
-                  <span className="text-[0.55rem] sm:text-[0.6rem] font-bold uppercase tracking-[0.25em] sm:tracking-[0.3em] text-amber-600">
-                    Gallery
-                  </span>
-                </div>
-                <h2 className="text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-bold text-primary tracking-tight">
-                  Visual Journey
-                </h2>
-                <p className="text-gray-400 font-light mt-2 text-sm sm:text-base">Capturing the essence of our story</p>
-              </div>
-              <div className="flex items-center gap-3 text-gray-300 text-sm">
-                <span className="w-8 h-px bg-gray-200" />
-                {galleryPhotos.length} {galleryPhotos.length === 1 ? 'photo' : 'photos'}
-              </div>
-            </div>
-
-            {/* Featured first image */}
-            <div className="relative w-full h-[220px] sm:h-75 md:h-105 rounded-2xl sm:rounded-3xl overflow-hidden group mb-5 sm:mb-6 bg-gray-100">
-              <Image
-                src={galleryPhotos[0].photo_url}
-                alt={galleryPhotos[0].alt || 'Photo'}
-                fill
-                className="object-cover transition-transform duration-700 group-hover:scale-105"
-                unoptimized
+            <label className="cursor-pointer flex items-center gap-2 text-sm bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-2 rounded-lg transition">
+              {uploading === 'introSection' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
+              {uploading === 'introSection' ? 'Uploading...' : 'Choose File'}
+              <input
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={(e) => handleImageUpload('introSection', null, e)}
+                disabled={uploading !== null}
               />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500 flex items-end p-5 sm:p-8">
-                <p className="text-white text-sm sm:text-base font-light">{galleryPhotos[0].alt || 'Memory'}</p>
-              </div>
-              <div className="absolute top-4 right-4 sm:top-5 sm:right-5 w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-black/30 backdrop-blur-sm flex items-center justify-center text-white/60 text-xs">02</div>
-            </div>
+            </label>
+          </div>
+          {data.introSection?.image && <p className="text-xs text-secondary mt-1 truncate">{data.introSection.image}</p>}
+        </div>
 
-            {/* Remaining grid */}
-            {galleryPhotos.length > 1 && (
-              <div className="grid grid-cols-2 md:grid-cols-3 gap-3 sm:gap-4 md:gap-6">
-                {galleryPhotos.slice(1).map((photo, index) => (
-                  <div
-                    key={photo.id}
-                    className="group relative overflow-hidden rounded-xl sm:rounded-2xl bg-gray-100 aspect-square transition-all duration-500 hover:shadow-2xl hover:shadow-primary/5"
+        {/* ✅ Paragraphs with React Quill */}
+        <div>
+          <label className="block text-sm font-medium mb-2">Paragraphs</label>
+          <div className="space-y-4">
+            {(data.introSection?.paragraphs ?? []).map((p: string, i: number) => (
+              <div key={i} className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold text-secondary">Paragraph #{i + 1}</span>
+                  <button
+                    onClick={() => updatePath(['introSection', 'paragraphs'], data.introSection.paragraphs.filter((_: any, j: number) => j !== i))}
+                    className="p-2 text-red-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition"
                   >
-                    <Image
-                      src={photo.photo_url}
-                      alt={photo.alt || `Photo ${index + 3}`}
-                      fill
-                      className="object-cover transition-transform duration-700 group-hover:scale-110"
-                      unoptimized
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+                <ReactQuill
+                  value={p}
+                  onChange={(val, delta, source) => {
+                    if (source === 'user') {
+                      const arr = [...data.introSection.paragraphs];
+                      arr[i] = val;
+                      updatePath(['introSection', 'paragraphs'], arr);
+                    }
+                  }}
+                  theme="snow"
+                  className="rounded-lg bg-white"
+                  placeholder="Enter paragraph content..."
+                />
+              </div>
+            ))}
+          </div>
+          <button
+            onClick={() => updatePath(['introSection', 'paragraphs'], [...(data.introSection?.paragraphs ?? []), ''])}
+            className="flex items-center gap-2 text-sm text-secondary hover:bg-secondary/5 px-3 py-2 rounded-lg transition mt-2"
+          >
+            <Plus className="w-4 h-4" /> Add Paragraph
+          </button>
+        </div>
+      </section>
+
+      {/* ── VISION ── */}
+      <section className="border border-gray-200 rounded-xl p-5 space-y-5">
+        <h2 className="font-semibold text-lg">Vision Section</h2>
+        {(['left', 'right'] as const).map(side => (
+          <div key={side} className="space-y-3">
+            <p className="text-sm font-semibold text-gray-600 capitalize">{side} Column</p>
+            <div>
+              <label className="block text-sm font-medium mb-1">Title</label>
+              <input
+                className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-secondary/30"
+                value={data.visionSection?.[side]?.title ?? ''}
+                onChange={e => updatePath(['visionSection', side, 'title'], e.target.value)}
+              />
+            </div>
+            
+            {/* ✅ Content Lines with React Quill */}
+            <div>
+              <label className="block text-sm font-medium mb-2">Content Lines</label>
+              <div className="space-y-4">
+                {(data.visionSection?.[side]?.content ?? []).map((line: string, i: number) => (
+                  <div key={i} className="space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-semibold text-secondary">Line #{i + 1}</span>
+                      <button
+                        onClick={() => updatePath(['visionSection', side, 'content'], data.visionSection[side].content.filter((_: any, j: number) => j !== i))}
+                        className="p-2 text-red-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                    <ReactQuill
+                      value={line}
+                      onChange={(val, delta, source) => {
+                        if (source === 'user') {
+                          const arr = [...data.visionSection[side].content];
+                          arr[i] = val;
+                          updatePath(['visionSection', side, 'content'], arr);
+                        }
+                      }}
+                      theme="snow"
+                      className="rounded-lg bg-white"
+                      placeholder="Enter content line..."
                     />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent opacity-0 group-hover:opacity-100 transition-all duration-500">
-                      <div className="absolute bottom-0 left-0 right-0 p-4 sm:p-5 transform translate-y-4 group-hover:translate-y-0 transition-transform duration-500">
-                        <p className="text-white text-xs sm:text-sm font-light line-clamp-2">
-                          {photo.alt || `Memory ${index + 3}`}
-                        </p>
-                      </div>
-                    </div>
-                    <div className="absolute top-3 right-3 sm:top-4 sm:right-4 w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-black/30 backdrop-blur-sm flex items-center justify-center text-white/50 text-xs font-light">
-                      {String(index + 3).padStart(2, '0')}
-                    </div>
-                    <div className="absolute top-3 left-3 sm:top-4 sm:left-4 opacity-0 group-hover:opacity-100 transition-opacity duration-300 hidden sm:block">
-                      <div className="w-8 h-8 rounded-full bg-white/10 backdrop-blur-sm flex items-center justify-center">
-                        <svg className="w-4 h-4 text-white/60" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-                        </svg>
-                      </div>
-                    </div>
                   </div>
                 ))}
               </div>
-            )}
-          </div>
-        </section>
-      )}
-
-      <RestaurantCTA slug={slug} />
-
-      {/* FOOTER NAVIGATION */}
-      <div className="bg-primary/5 backdrop-blur-sm border-t border-primary/10">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 md:px-12 py-5 sm:py-6">
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
-            <Link
-              href={`/restaurants/${slug}`}
-              className="inline-flex items-center gap-3 text-primary/40 hover:text-primary text-sm transition-colors group"
-            >
-              <span className="w-8 h-8 rounded-full border border-primary/10 flex items-center justify-center group-hover:border-primary/30 transition-all group-hover:scale-110">
-                <svg className="w-4 h-4 group-hover:-translate-x-1 transition-transform" viewBox="0 0 16 16" fill="none">
-                  <path d="M10 3L5 8L10 13" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
-              </span>
-              <span>Back to Restaurant</span>
-            </Link>
-
-            <div className="flex items-center gap-4 sm:gap-6 text-primary/20 text-xs uppercase tracking-widest font-light">
-              <span>{about.title}</span>
-              <span className="w-4 h-px bg-primary/20" />
-              <span>{new Date().getFullYear()}</span>
+              <button
+                onClick={() => updatePath(['visionSection', side, 'content'], [...(data.visionSection?.[side]?.content ?? []), ''])}
+                className="flex items-center gap-2 text-sm text-secondary hover:bg-secondary/5 px-3 py-2 rounded-lg transition mt-2"
+              >
+                <Plus className="w-4 h-4" /> Add Line
+              </button>
             </div>
           </div>
+        ))}
+      </section>
+
+      {/* ── VIBES ── */}
+      <section className="border border-gray-200 rounded-xl p-5 space-y-3">
+        <h2 className="font-semibold text-lg">Vibes Section</h2>
+        <div>
+          <label className="block text-sm font-medium mb-1">Section Title</label>
+          <input
+            className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-secondary/30"
+            value={data.vibes?.title ?? ''}
+            onChange={e => updatePath(['vibes', 'title'], e.target.value)}
+          />
         </div>
+        <div>
+          <label className="block text-sm font-medium mb-2">Images</label>
+          <div className="space-y-3">
+            {(data.vibes?.images ?? []).map((url: string, i: number) => (
+              <div key={i} className="space-y-1">
+                <div className="flex gap-2 items-center">
+                  <label className="cursor-pointer flex items-center gap-2 text-sm bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-2 rounded-lg transition">
+                    {uploading === `vibes.images-${i}` ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
+                    {uploading === `vibes.images-${i}` ? 'Uploading...' : 'Upload'}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => handleImageUpload('vibes.images', i, e)}
+                      disabled={uploading !== null}
+                    />
+                  </label>
+                  <button
+                    onClick={() => updatePath(['vibes', 'images'], data.vibes.images.filter((_: any, j: number) => j !== i))}
+                    className="p-2 text-red-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+                {url && <Image src={url} alt={`Vibe ${i + 1}`} 
+                 width={300}
+                 height={96}
+                 className="w-full h-24 object-cover rounded-lg" />}
+              </div>
+            ))}
+          </div>
+          <button
+            onClick={() => updatePath(['vibes', 'images'], [...(data.vibes?.images ?? []), ''])}
+            className="flex items-center gap-2 text-sm text-secondary hover:bg-secondary/5 px-3 py-2 rounded-lg transition mt-2"
+          >
+            <Plus className="w-4 h-4" /> Add Image Slot
+          </button>
+        </div>
+      </section>
+
+      {/* ── FEATURES ── */}
+      <section className="space-y-4">
+        <h2 className="font-semibold text-lg">Features</h2>
+        {(data.features ?? []).map((feature: any, idx: number) => (
+          <div key={idx} className="border border-gray-200 rounded-xl p-5 space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="text-sm font-semibold text-gray-600">Feature #{idx + 1}</span>
+              <button
+                onClick={() => updatePath(['features'], data.features.filter((_: any, i: number) => i !== idx))}
+                className="p-1.5 text-red-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition"
+              >
+                <Trash2 className="w-4 h-4" />
+              </button>
+            </div>
+            <div>
+              <label className="block text-sm font-medium mb-1">Title</label>
+              <input
+                className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-secondary/30"
+                value={feature.title ?? ''}
+                onChange={e => {
+                  const arr = [...data.features];
+                  arr[idx] = { ...arr[idx], title: e.target.value };
+                  updatePath(['features'], arr);
+                }}
+              />
+            </div>
+            
+            {/* ✅ Description with React Quill */}
+            <div>
+              <label className="block text-sm font-medium mb-1">Description</label>
+              <ReactQuill
+                value={feature.description ?? ''}
+                onChange={(val, delta, source) => {
+                  if (source === 'user') {
+                    const arr = [...data.features];
+                    arr[idx] = { ...arr[idx], description: val };
+                    updatePath(['features'], arr);
+                  }
+                }}
+                theme="snow"
+                className="rounded-lg bg-white"
+                placeholder="Enter feature description..."
+              />
+            </div>
+            
+            {/* ✅ IMAGE UPLOAD FOR FEATURE */}
+            <div>
+              <label className="block text-sm font-medium mb-1">Feature Image (optional)</label>
+              <div className="flex items-center gap-4">
+                {feature.image && (
+                  <div className="relative w-16 h-16 rounded-lg overflow-hidden border border-gray-300">
+                    <Image 
+                    src={feature.image} alt={feature.title}
+                     width={300}
+                     height={96}
+                     className="object-contain" />
+                  </div>
+                )}
+                <label className="cursor-pointer flex items-center gap-2 text-sm bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-2 rounded-lg transition">
+                  {uploading === `features-${idx}` ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
+                  {uploading === `features-${idx}` ? 'Uploading...' : 'Choose File'}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => handleImageUpload('features', idx, e)}
+                    disabled={uploading !== null}
+                  />
+                </label>
+              </div>
+              {feature.image && <p className="text-xs text-secondary mt-1 truncate">{feature.image}</p>}
+            </div>
+          </div>
+        ))}
+        <button
+          onClick={() => updatePath(['features'], [...(data.features ?? []), { title: '', description: '', image: '' }])}
+          className="flex items-center gap-2 text-sm text-secondary hover:bg-secondary/5 px-3 py-2 rounded-lg transition"
+        >
+          <Plus className="w-4 h-4" /> Add Feature
+        </button>
+      </section>
+
+      {/* ── SAVE ── */}
+      <div className="flex items-center gap-4 pb-8">
+        <button
+          onClick={handleSave}
+          disabled={saving}
+          className="bg-secondary text-white px-8 py-2.5 rounded-lg hover:opacity-90 disabled:opacity-50 transition font-medium"
+        >
+          {saving ? 'Saving...' : 'Save Changes'}
+        </button>
+        {message && (
+          <span className={`text-sm font-medium ${message.startsWith('✓') ? 'text-green-600' : 'text-red-500'}`}>
+            {message}
+          </span>
+        )}
       </div>
     </div>
   );

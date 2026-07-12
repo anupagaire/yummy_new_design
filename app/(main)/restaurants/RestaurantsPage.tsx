@@ -4,8 +4,9 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import SearchAndFilterBar from '@/components/SearchCityModal';
-
 import { useSearchParams } from 'next/navigation';
+// 👇 1. Import shared captcha service
+import { getCaptchaToken, clearCaptchaSession } from "@/lib/captcha"; 
 
 const ITEMS_PER_PAGE = 20;
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL;
@@ -19,7 +20,7 @@ interface Restaurant {
   view_count: number;
   coverPhotoUrl?: string | null;
   distance_km?: number;
-  photos?: { id: number; photo_url: string; purpose: string }[]; // ✅ Added photos array
+  photos?: { id: number; photo_url: string; purpose: string }[];
 }
 
 function toSlug(name: string) {
@@ -32,7 +33,6 @@ function resolvePhoto(url: string | null | undefined): string | null {
   return `${BASE_URL}${url.startsWith('/') ? '' : '/'}${url}`;
 }
 
-// ✅ FIXED: More robust cover photo fetcher
 async function fetchCoverPhoto(restaurantId: number): Promise<string | null> {
   try {
     const res = await fetch(
@@ -41,21 +41,14 @@ async function fetchCoverPhoto(restaurantId: number): Promise<string | null> {
     );
     if (!res.ok) return null;
     const data = await res.json();
-    
-    // Handle multiple response formats:
-    // Format 1: { results: [{ photo_url: ... }] }
-    // Format 2: [{ photo_url: ... }] (direct array)
-    // Format 3: { data: [{ photo_url: ... }] }
     const photos = data.results ?? data.data ?? data ?? [];
     const coverPhoto = Array.isArray(photos) ? photos[0] : null;
-    
     return coverPhoto?.photo_url ?? null;
   } catch {
     return null;
   }
 }
 
-// ✅ NEW: Fetch all photos for a restaurant (fallback)
 async function fetchAllPhotos(restaurantId: number): Promise<{ id: number; photo_url: string; purpose: string }[]> {
   try {
     const res = await fetch(
@@ -89,24 +82,53 @@ async function fetchAvgRating(restaurantId: number): Promise<{ avg: number; coun
   }
 }
 
+// 👇 2. UPDATED: Added Captcha logic with 403 retry
 async function postRating(restaurantId: number, rating: number): Promise<boolean> {
   const alreadyRated = localStorage.getItem(`rated_${restaurantId}`);
   if (alreadyRated) return false;
-  try {
-    const res = await fetch(`${BASE_URL}/api/v1/restaurant-reviews/`, {
+
+  const payload = JSON.stringify({
+    restaurant: restaurantId,
+    rating,
+    review: '[Quick rating]',
+    is_published: true,
+  });
+
+  const executeRequest = async (token: string) => {
+    return fetch(`${BASE_URL}/api/v1/restaurant-reviews/`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        restaurant: restaurantId,
-        rating,
-        review: '[Quick rating]',
-        is_published: true,
-      }),
+      headers: { 
+        'Content-Type': 'application/json',
+        'X-Captcha-Token': token // Sent via Header
+      },
+      body: payload,
     });
-    if (res.ok) { localStorage.setItem(`rated_${restaurantId}`, String(rating)); return true; }
-    if (res.status === 429) { localStorage.setItem(`rated_${restaurantId}`, String(rating)); return false; }
+  };
+
+  try {
+    // 1. Get captcha token
+    let token = await getCaptchaToken('quick_rating');
+    let res = await executeRequest(token);
+
+    // 2. If 403 (Token expired), clear cache and retry once with a fresh token
+    if (res.status === 403) {
+      clearCaptchaSession();
+      token = await getCaptchaToken('quick_rating');
+      res = await executeRequest(token);
+    }
+
+    if (res.ok) { 
+      localStorage.setItem(`rated_${restaurantId}`, String(rating)); 
+      return true; 
+    }
+    if (res.status === 429) { 
+      localStorage.setItem(`rated_${restaurantId}`, String(rating)); 
+      return false; 
+    }
     return false;
-  } catch { return false; }
+  } catch { 
+    return false; 
+  }
 }
 
 function InlineStarRating({ restaurantId }: { restaurantId: number }) {
@@ -256,6 +278,14 @@ function FloatingRateWidget({ restaurants }: { restaurants: Restaurant[] }) {
                       className="w-full bg-secondary text-white py-2.5 rounded-xl text-sm font-semibold disabled:opacity-40 hover:bg-[#c62d39] transition-colors">
                       {submitting ? 'Saving...' : 'Submit Rating'}
                     </button>
+                    
+                    {/* 👇 3. Google reCAPTCHA Required Legal Text */}
+                    <p className="text-[10px] text-gray-400 text-center mt-3 leading-relaxed">
+                      Protected by reCAPTCHA —{" "}
+                      <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer" className="underline hover:text-gray-600">Privacy</a>{" "}
+                      &amp;{" "}
+                      <a href="https://policies.google.com/terms" target="_blank" rel="noopener noreferrer" className="underline hover:text-gray-600">Terms</a> apply.
+                    </p>
                   </>
                 )}
               </>
@@ -303,14 +333,12 @@ export default function RestaurantsPage() {
     window.scrollTo({ top: 0, behavior: 'instant' });
   }, []);
 
-  // Build unique city list from all restaurants
   useEffect(() => {
     if (allRestaurants.length === 0) return;
     const cities = [...new Set(allRestaurants.map((r) => r.city).filter(Boolean))].sort();
     setAvailableCities(cities);
   }, [allRestaurants]);
 
-  // ✅ FIXED: Better photo fetching with fallback
   const fetchRestaurants = useCallback(async () => {
     try {
       setLoading(true);
@@ -332,26 +360,19 @@ export default function RestaurantsPage() {
 
       const results: Restaurant[] = data.results ?? [];
 
-      // ✅ Fetch photos for each restaurant
       const resultsWithPhotos = await Promise.all(
         results.map(async (r) => {
-          // First try to get cover photo
           let coverPhotoUrl = await fetchCoverPhoto(r.id);
-          
-          // If no cover photo, try to get any photo
           if (!coverPhotoUrl) {
             const allPhotos = await fetchAllPhotos(r.id);
             if (allPhotos.length > 0) {
-              // Prefer cover, then logo, then first photo
               const cover = allPhotos.find(p => p.purpose === 'cover');
               const logo = allPhotos.find(p => p.purpose === 'logo');
               const firstPhoto = allPhotos[0];
-              
               const selectedPhoto = cover || logo || firstPhoto;
               coverPhotoUrl = selectedPhoto?.photo_url ?? null;
             }
           }
-          
           return { ...r, coverPhotoUrl };
         })
       );
