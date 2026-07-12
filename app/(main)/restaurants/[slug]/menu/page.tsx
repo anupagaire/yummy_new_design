@@ -124,9 +124,7 @@ export default async function MenuPage({ params }: PageProps) {
           <div className="pt-8 pb-2">
             <div className="flex items-center justify-between mb-5 flex-wrap gap-2">
               <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-full bg-accent flex items-center justify-center text-base shrink-0">
-                  ⭐
-                </div>
+                
                 <div>
                   <h2 className="text-lg font-bold text-primary leading-none">
                     Top Rated
@@ -165,13 +163,13 @@ export default async function MenuPage({ params }: PageProps) {
                           🍽️
                         </div>
                       )}
-                      {/* Medal badge */}
+                   
                       <span className="absolute top-2 left-2 text-lg leading-none drop-shadow">
                         {medals[index]}
                       </span>
                     </div>
 
-                    {/* Right: info */}
+            
                     <div className="flex-1 p-3 flex flex-col justify-between min-w-0">
                       <div>
                         <p className="font-semibold text-sm text-primary line-clamp-1">

@@ -97,8 +97,9 @@ const menuItems: {
     <div className="min-h-screen bg-white">
 
       {/* ── HERO HEADER ── */}
-      <div className="relative w-full h-36 sm:h-32 bg-secondary overflow-hidden">
-        <div className="absolute inset-0 bg-gradient-to-t from-[secondary]/80 via-transparent to-transparent" />
+      <div className="relative w-full h-36 sm:h-32 bg-gradient-to-br from-primary via-[#132842] to-primary overflow-hidden">
+
+        <div className="absolute inset-0 bg-gradient-to-br from-primary via-[#132842] to-primary" />
 
         <div className="absolute bottom-0 left-0 right-0 px-6 pb-6">
           <div className="max-w-7xl mx-auto">
@@ -132,9 +133,7 @@ const menuItems: {
           <div className="pt-8 pb-2">
             <div className="flex items-center justify-between mb-5">
               <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-full bg-secondary flex items-center justify-center text-base">
-                  ⭐
-                </div>
+               
                 <div>
                   <h2 className="text-lg font-bold text-secondary leading-none">
                     Top Rated
@@ -144,7 +143,7 @@ const menuItems: {
                   </p>
                 </div>
               </div>
-              <span className="text-xs bg-accent border border-accent text-accent px-3 py-1 rounded-full font-medium">
+              <span className="text-xs bg-secondary/10 border border-secondary/30 text-secondary px-3 py-1 rounded-full font-semibold">
                 Customer picks
               </span>
             </div>
@@ -173,13 +172,13 @@ const menuItems: {
                           🍽️
                         </div>
                       )}
-                      {/* Medal badge */}
+                     
                       <span className="absolute top-2 left-2 text-lg leading-none drop-shadow">
                         {medals[index]}
                       </span>
                     </div>
 
-                    {/* Right: info */}
+                 
                     <div className="flex-1 p-3 flex flex-col justify-between min-w-0">
                       <div>
                         <p className="font-semibold text-sm text-gray-900 line-clamp-1">
@@ -211,7 +210,6 @@ const menuItems: {
               })}
             </div>
 
-            {/* Divider into menu */}
             <div className="flex items-center gap-3 mt-8 mb-2">
               <div className="flex-1 h-px bg-gray-100" />
               <span className="text-xs text-secondary font-medium px-2">Full Menu</span>

@@ -118,9 +118,8 @@ const Testimonials = ({ data }: Props) => {
         &quot;
       </div>
 
-      <div className="relative z-10 max-w-screen-xl mx-auto px-6 sm:px-12 lg:px-16">
+      <div className="relative z-10 max-w-7xl mx-auto px-6 sm:px-12 lg:px-16">
         <div className="grid grid-cols-1 lg:grid-cols-[340px_1fr] gap-10 lg:gap-16 items-start">
-          {/* ── LEFT: STICKY HEADER ── */}
           <motion.div
             initial={{ opacity: 0, y: 30 }}
             whileInView={{ opacity: 1, y: 0 }}

@@ -9,6 +9,8 @@ import { Download, QrCode, RefreshCw, AlertTriangle, X } from 'lucide-react';
 import QRCode from 'react-qr-code';
 import SubscriptionGuard from '@/components/restaurant-admin/SubscriptionGuard';
 import { useAuth } from '@/context/AuthContext';
+const BASE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://yummynepal.com';
+
 interface MenuToken {
   id: number;
   restaurant: number;
@@ -207,12 +209,10 @@ useEffect(() => {
     return `${window.location.origin}/menu/${restaurantId}?token=${tokenItem.id}`;
   };
 
-  // Called when user clicks "Generate QR Code" button
   const handleGenerateClick = () => {
     setShowConfirm(true);
   };
 
-  // Called when user confirms in dialog
   const handleConfirmedGenerate = async () => {
     setShowConfirm(false);
     if (!restaurantId) return;
@@ -226,10 +226,7 @@ useEffect(() => {
 
       const newToken: MenuToken = await res.json();
       console.log('✅ Generated token:', newToken);
-
-      const frontendMenuUrl = `${window.location.origin}/menu/${restaurantId}?token=${newToken.raw_token}`;
-      console.log('✅ Frontend QR URL:', frontendMenuUrl);
-
+      const frontendMenuUrl = `${BASE_URL}/menu/${restaurantId}?token=${newToken.raw_token}`;
       localStorage.setItem(`qr_token_url_${newToken.id}`, frontendMenuUrl);
 
       const tokenWithFrontendUrl = { ...newToken, menu_url: frontendMenuUrl };

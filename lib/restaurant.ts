@@ -39,7 +39,7 @@ export async function getMenuItemRatings(menuItemIds: number[]) {
     menuItemIds.map(async (id) => {
       try {
         const res = await fetch(
-          `${BASE_URL}/api/v1/menu-reviews/?menu=${id}&page_size=200`, // ← menu-reviews, not restaurant-reviews
+          `${BASE_URL}/api/v1/menu-reviews/?menu=${id}&page_size=200`, 
           { cache: 'no-store' }
         );
         if (!res.ok) return { id, avg: 0, count: 0 };
@@ -58,10 +58,6 @@ export async function getMenuItemRatings(menuItemIds: number[]) {
 
   return results;
 }
-
-
-
-// ADD these two functions to your existing lib/restaurants.ts
 
 export async function lookupByDomain(host: string) {
   const res = await fetch(

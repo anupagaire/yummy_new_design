@@ -91,7 +91,6 @@ const getReviewName = (reviewText: string): string => {
 };
 
 const getReviewText = (reviewText: string): string => {
-  // Remove [Name] prefix if exists
   return reviewText.replace(/^\[.+?\]\s*/, '');
 };
   return (

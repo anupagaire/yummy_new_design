@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Eye, EyeOff } from "lucide-react";
+import { getCaptchaToken, clearCaptchaSession } from "@/lib/captcha"; 
 
 const Base_URL = process.env.NEXT_PUBLIC_API_URL;
 
@@ -38,10 +39,14 @@ export default function RegisterPage() {
     }
 
     setLoading(true);
-    try {
+
+    const submitRegistration = async (captchaToken: string) => {
       const res = await fetch(`${Base_URL}/api/v1/user/register/`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { 
+          "Content-Type": "application/json",
+          "X-Captcha-Token": captchaToken // Sent via Header
+        },
         body: JSON.stringify({
           first_name: form.first_name.trim() || "Guest",
           email: form.email.trim(),
@@ -51,6 +56,11 @@ export default function RegisterPage() {
           role: "customer",
         }),
       });
+
+      if (res.status === 403) {
+        clearCaptchaSession();
+        throw new Error("Captcha expired");
+      }
 
       const text = await res.text();
       if (!res.ok) {
@@ -62,13 +72,26 @@ export default function RegisterPage() {
           else if (err.detail) msg = err.detail;
           else msg = JSON.stringify(err).slice(0, 200);
         } catch {}
-        setError(msg);
-        return;
+        throw new Error(msg);
       }
+    };
 
+    try {
+      let captchaToken = await getCaptchaToken("register");
+      await submitRegistration(captchaToken);
       router.push("/login?registered=1");
-    } catch {
-      setError("Network error. Please try again.");
+    } catch (err: unknown) {
+      if (err instanceof Error && err.message === "Captcha expired") {
+        try {
+          const freshToken = await getCaptchaToken("register");
+          await submitRegistration(freshToken);
+          router.push("/login?registered=1");
+        } catch (retryErr: unknown) {
+          setError(retryErr instanceof Error ? retryErr.message : "Network error. Please try again.");
+        }
+      } else {
+        setError(err instanceof Error ? err.message : "Network error. Please try again.");
+      }
     } finally {
       setLoading(false);
     }
@@ -178,6 +201,13 @@ export default function RegisterPage() {
           </div>
         )}
 
+
+<p className="text-[11px] text-gray-500 mt-3 mb-2 text-center leading-relaxed">
+  Protected by reCAPTCHA —{" "}
+  <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer" className="underline hover:text-gray-700">Privacy</a>{" "}
+  &amp;{" "}
+  <a href="https://policies.google.com/terms" target="_blank" rel="noopener noreferrer" className="underline hover:text-gray-700">Terms</a> apply.
+</p>
         <button
           type="submit"
           disabled={loading}

@@ -5,6 +5,7 @@ import RestaurantHero from '@/components/restaurant/RestaurantHero';
 import { notFound, redirect } from 'next/navigation';
 import ScrollToTop from '@/components/ScrollToTop';
 import RestaurantLocation from '@/components/restaurant/RestaurantLocation';
+import TopRatedSection from '@/components/menu/TopRatedSection';
 
 interface PageProps {
   params: Promise<{ slug: string }>;
@@ -202,14 +203,15 @@ export default async function RestaurantPage({ params }: PageProps) {
       <RestaurantHero restaurant={restaurant} restaurantImage={restaurantImage} />
 
       <RestaurantAbout restaurant={restaurant} />
-      <RestaurantLocation restaurant={restaurant} />
-
-      <div className="max-w-325 mx-auto px-4 sm:px-6 pt-6 pb-16 sm:pb-20">
+       <div className="max-w-325 mx-auto px-4 sm:px-6 pt-6 pb-16 sm:pb-20">
         <RestaurantTabs
           menuItems={menuItems}
           restaurantId={result.id}
         />
       </div>
+      <RestaurantLocation restaurant={restaurant} />
+
+     
     </div>
   );
 }

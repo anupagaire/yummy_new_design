@@ -7,6 +7,8 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL ?? '';
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
+
+
   if (
     pathname.startsWith('/enterprise') ||
     pathname.startsWith('/not-found') ||
@@ -97,10 +99,10 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: [
-    "/super-admin/:path*",
-    "/restaurant-admin/:path*",
-    "/customer/:path*",
-    "/((?!_next|enterprise|favicon\\.ico|api|not-found).*)",
-  ],
+matcher: [
+  "/super-admin/:path*",
+  "/restaurant-admin/:path*",
+  "/customer/:path*",
+  "/((?!api|_next/static|_next/image|favicon.ico|.*\\..*).*)",
+],
 };

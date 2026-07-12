@@ -3,7 +3,6 @@ import { Suspense, useState, useEffect } from 'react';
 import { useSearchParams } from 'next/navigation';
 import MenuComparison from '@/components/home/MenuComparision';
 
-// ── Skeleton Loader ─────────────────────────────────────────
 function MenuSearchSkeleton() {
   return (
     <div className="min-h-screen bg-[#FAF9F6]">
@@ -68,9 +67,9 @@ function MenuSearchContent() {
   }, [cityFromUrl]);
 
   return (
-    <div className="min-h-screen bg-[#FAF9F6]">
+    <div className="min-h-screen bg-[#FAF9F6] py-10">
       {/* Header */}
-      <div className="relative bg-gradient-to-br from-primaryvia-[#132842] to-primarypy-14 px-4 overflow-hidden">
+      <div className="relative bg-gradient-to-br from-primary via-[#132842] to-primary py-14 px-4 overflow-hidden">
         {/* Background Blobs */}
         <div className="absolute top-0 right-0 w-100 h-100 bg-accent/10 rounded-full blur-[100px] -translate-y-1/2 translate-x-1/4" />
         <div className="absolute bottom-0 left-0 w-75 h-75 bg-secondary/10 rounded-full blur-[100px] translate-y-1/2 -translate-x-1/4" />

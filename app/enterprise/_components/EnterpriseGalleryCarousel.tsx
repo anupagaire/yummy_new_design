@@ -3,18 +3,19 @@
 import { useState, useEffect, useRef } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
-import { ChevronRight } from 'lucide-react'
+import { ChevronRight, Camera } from 'lucide-react'
 
 interface Photo {
   id: number | string
   photo_url: string
-  purpose?: string   // 👈 thapyeko
+  purpose?: string
 }
 
 interface Props {
   photos: Photo[]
   restaurantName: string
   totalCount?: number
+  isLoading?: boolean
 }
 
 function resolveUrl(url: string): string {
@@ -24,7 +25,34 @@ function resolveUrl(url: string): string {
   return `${base}${url.startsWith('/') ? '' : '/'}${url}`
 }
 
-export default function EnterpriseGalleryCarousel({ photos, restaurantName, totalCount }: Props) {
+function SkeletonGallery() {
+  return (
+    <section className="py-2 overflow-hidden animate-pulse">
+      <div className="max-w-6xl mx-auto px-6">
+        <div className="flex items-end justify-between mb-12">
+          <div className="space-y-3">
+            <div className="h-3 w-28 bg-white/10 rounded-full" />
+            <div className="h-9 w-56 bg-white/10 rounded-lg" />
+            <div className="h-3 w-40 bg-white/10 rounded-full" />
+          </div>
+          <div className="hidden md:block h-4 w-20 bg-white/10 rounded-full" />
+        </div>
+      </div>
+      <div className="flex items-center justify-center gap-4 h-80 md:h-105">
+        <div className="w-40 h-56 md:w-64 md:h-80 rounded-3xl bg-white/5 hidden md:block" />
+        <div className="w-55 h-70 md:w-95 md:h-95 rounded-3xl bg-white/10" />
+        <div className="w-40 h-56 md:w-64 md:h-80 rounded-3xl bg-white/5 hidden md:block" />
+      </div>
+      <div className="flex justify-center gap-2 mt-8">
+        {[...Array(5)].map((_, i) => (
+          <div key={i} className="w-2.5 h-2.5 rounded-full bg-white/10" />
+        ))}
+      </div>
+    </section>
+  )
+}
+
+export default function EnterpriseGalleryCarousel({ photos, restaurantName, totalCount, isLoading }: Props) {
   const galleryPhotos = photos.filter(p => p.purpose === 'gallery')
 
   const [current, setCurrent] = useState(0)
@@ -75,18 +103,46 @@ export default function EnterpriseGalleryCarousel({ photos, restaurantName, tota
     }
   }
 
+  if (isLoading) return <SkeletonGallery />
   if (galleryPhotos.length === 0) return null
 
   return (
-    <section className=" py-2 overflow-hidden">
+    <section className="relative py-2 overflow-hidden">
+      {/* Floating leaf decorations */}
+      <Image
+        src="/leaf.png"
+        alt=""
+        width={140}
+        height={140}
+        aria-hidden
+        className="absolute -top-6 -left-10 w-24 md:w-36 opacity-10 -rotate-12 pointer-events-none select-none animate-[float_7s_ease-in-out_infinite]"
+      />
+      <Image
+        src="/leaf.png"
+        alt=""
+        width={160}
+        height={160}
+        aria-hidden
+        className="absolute top-1/3 -right-12 w-28 md:w-40 opacity-10 rotate-100 pointer-events-none select-none animate-[float_9s_ease-in-out_infinite_1s]"
+      />
+      <Image
+        src="/leaf.png"
+        alt=""
+        width={120}
+        height={120}
+        aria-hidden
+        className="absolute -bottom-8 left-1/4 w-20 md:w-32 opacity-10 rotate-45 pointer-events-none select-none animate-[float_8s_ease-in-out_infinite_0.5s]"
+      />
+
       <div className="max-w-6xl mx-auto px-6">
         {/* Header */}
-        <div className="flex items-end justify-between mb-12">
+        <div className="flex items-end justify-between mb-12 relative">
           <div>
-            <span className="text-accent-500 text-xs font-semibold uppercase tracking-widest">
-              📸 Our Gallery
+            <span className="inline-flex items-center gap-2 bg-[#FDF8F0] text-primary text-xs font-semibold uppercase tracking-widest px-3 py-1.5 rounded-full">
+              <Camera size={13} className="text-accent-500" />
+              Our Gallery
             </span>
-            <h2 className="text-4xl font-bold  mt-2">
+            <h2 className="text-4xl font-bold mt-3">
               A Glimpse Inside
             </h2>
             <p className="text-secondary mt-2 text-sm">
@@ -119,7 +175,7 @@ export default function EnterpriseGalleryCarousel({ photos, restaurantName, tota
             return (
               <div
                 key={photo.id}
-                className="absolute top-1/2 left-0 w-55 md:w-95 h-70 md:h-95 rounded-3xl overflow-hidden cursor-pointer"
+                className="absolute top-1/2 left-0 w-55 md:w-95 h-70 md:h-95 rounded-3xl overflow-hidden cursor-pointer shadow-2xl shadow-black/40"
                 style={getCardStyle(i)}
                 onClick={() => setCurrent(i)}
               >
@@ -130,17 +186,16 @@ export default function EnterpriseGalleryCarousel({ photos, restaurantName, tota
                   className="object-cover"
                   sizes="380px"
                 />
-                {/* <div className="absolute inset-0 bg-secondary/30" /> */}
 
                 {i === current && (
                   <div className="absolute inset-0 rounded-3xl ring-2 ring-accent-500 ring-offset-0" />
                 )}
 
                 <div className="absolute bottom-0 left-0 right-0 p-4 bg-gradient-to-t from-secondary/70 to-transparent">
-                  <p className=" text-sm font-medium">
+                  <p className="text-sm font-medium">
                     {restaurantName}
                   </p>
-                  <p className=" text-xs mt-0.5">
+                  <p className="text-xs mt-0.5">
                     {i + 1} / {total}
                   </p>
                 </div>
@@ -151,14 +206,14 @@ export default function EnterpriseGalleryCarousel({ photos, restaurantName, tota
 
         <button
           onClick={() => move(-1)}
-          className="absolute left-4 md:left-12 top-1/2 -translate-y-1/2 z-20  hover:bg-accent-500 text- w-11 h-11 rounded-full flex items-center justify-center text-xl transition-all backdrop-blur-sm"
+          className="absolute left-4 md:left-12 top-1/2 -translate-y-1/2 z-20 bg-[#FDF8F0] text-primary hover:bg-accent-500 hover:text-white w-11 h-11 rounded-full flex items-center justify-center text-xl transition-all shadow-lg"
           aria-label="Previous"
         >
           ←
         </button>
         <button
           onClick={() => move(1)}
-          className="absolute right-4 md:right-12 top-1/2 -translate-y-1/2 z-20 bg-white/10 hover:bg-accent-500  w-11 h-11 rounded-full flex items-center justify-center text-xl transition-all backdrop-blur-sm"
+          className="absolute right-4 md:right-12 top-1/2 -translate-y-1/2 z-20 bg-[#FDF8F0] text-primary hover:bg-accent-500 hover:text-white w-11 h-11 rounded-full flex items-center justify-center text-xl transition-all shadow-lg"
           aria-label="Next"
         >
           →
@@ -166,7 +221,7 @@ export default function EnterpriseGalleryCarousel({ photos, restaurantName, tota
       </div>
 
       {/* Dots */}
-      <div className="flex justify-center gap-2 mt-8">
+      <div className="flex justify-center gap-2 mt-8 relative">
         {galleryPhotos.map((_, i) => (
           <button
             key={i}
@@ -182,10 +237,10 @@ export default function EnterpriseGalleryCarousel({ photos, restaurantName, tota
       </div>
 
       {/* Mobile view all */}
-      <div className="text-center mt-8 md:hidden">
+      <div className="text-center mt-8 md:hidden relative">
         <Link
           href="/gallery"
-          className="inline-flex items-center gap-2 bg-accent-500 text- font-semibold px-6 py-3 rounded-full text-sm"
+          className="inline-flex items-center gap-2 bg-accent-500 text-white font-semibold px-6 py-3 rounded-full text-sm"
         >
           View All Photos <ChevronRight size={16} />
         </Link>

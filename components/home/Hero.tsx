@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-
+import { Search ,MapPin} from "lucide-react";
 const POPULAR_SEARCHES = ["Momo", "Chowmein", "Pasta", "Coffee", "Newari Khaja", "Pizza"];
 
 const STATS = [
@@ -46,14 +46,13 @@ export default function HeroSection() {
     const q = query.trim();
     const city = location.trim();
 
-    if (!q && !city) return; // दुबै खाली भए केही नगर्ने
+    if (!q && !city) return; 
 
     if (q) {
       const params = new URLSearchParams({ q });
       if (city) params.set("city", formatCity(city));
       window.location.href = `/menusearch?${params.toString()}`;
     } else {
-      // dish छैन, location मात्र — restaurant listing मा city filter सहित जाने
       window.location.href = `/restaurants?city=${encodeURIComponent(formatCity(city))}`;
     }
   };
@@ -125,18 +124,21 @@ export default function HeroSection() {
               className="w-full bg-[#F2E8D5] rounded-2xl shadow-xl p-2 flex flex-col sm:flex-row gap-2"
             >
               <div className="flex items-center gap-3 flex-1 px-4 py-3 border-b sm:border-b-0 sm:border-r border-[#1A0D06]/10">
-                <span className="text-[#1A0D06]/50" aria-hidden>🔍</span>
-                <input
+<span aria-hidden>
+  <Search className="w-5 h-5 text-primary" />
+</span>                <input
                   type="text"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Cuisine or Restaurant"
+                  placeholder="Search Food"
                   className="w-full bg-transparent outline-none text-sm text-[#1A0D06] placeholder:text-[#1A0D06]/40"
                 />
               </div>
 
               <div className="flex items-center gap-2 flex-1 px-1 py-3">
-                <span className="text-primary" aria-hidden>📍</span>
+                <span aria-hidden>
+  <MapPin className="w-5 h-5 text-primary" />
+</span>
                 <input
                   type="text"
                   value={location}

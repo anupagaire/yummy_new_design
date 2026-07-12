@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
@@ -52,6 +51,84 @@ export interface MenuReviewSectionProps {
   onClose?: () => void;
 }
 
+
+interface CaptchaSession {
+  token: string;
+  expiresAt: number; // ms epoch
+}
+
+let captchaSession: CaptchaSession | null = null;
+let siteKeyPromise: Promise<string> | null = null;
+let recaptchaScriptLoaded = false;
+
+async function fetchSiteKey(): Promise<string> {
+  const res = await fetch(`${BASE_URL}/api/v1/captcha/site-key/`);
+  if (!res.ok) throw new Error('Could not load captcha configuration.');
+  const data = await res.json();
+  const key = data.site_key || data.key;
+  if (!key) throw new Error('Captcha site key missing from response.');
+  return key;
+}
+
+function getSiteKey(): Promise<string> {
+  if (!siteKeyPromise) siteKeyPromise = fetchSiteKey();
+  return siteKeyPromise;
+}
+
+function loadRecaptchaScript(siteKey: string): Promise<void> {
+  return new Promise((resolve) => {
+    if (recaptchaScriptLoaded || typeof (window as any).grecaptcha !== 'undefined') {
+      recaptchaScriptLoaded = true;
+      resolve();
+      return;
+    }
+    const script = document.createElement('script');
+    script.src = `https://www.google.com/recaptcha/api.js?render=${siteKey}`;
+    script.async = true;
+    script.defer = true;
+    script.onload = () => { recaptchaScriptLoaded = true; resolve(); };
+    document.head.appendChild(script);
+  });
+}
+
+/**
+ * Returns a valid captcha_token (the backend-signed one from
+ * /captcha/verify/, NOT the raw Google token). Reuses the cached token
+ * while it's still within its 4-minute safety window; pass forceRefresh
+ * to skip the cache (used after a 403 to get a brand new one).
+ */
+async function getCaptchaToken(forceRefresh = false): Promise<string> {
+  if (!forceRefresh && captchaSession && Date.now() < captchaSession.expiresAt) {
+    return captchaSession.token;
+  }
+
+  const siteKey = await getSiteKey();
+  await loadRecaptchaScript(siteKey);
+
+  await new Promise<void>((resolve) => {
+    (window as any).grecaptcha.ready(() => resolve());
+  });
+
+  const recaptchaToken: string = await (window as any).grecaptcha.execute(siteKey, {
+    action: 'register',
+  });
+
+  const res = await fetch(`${BASE_URL}/api/v1/captcha/verify/`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ recaptcha_token: recaptchaToken }),
+  });
+
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({} as any));
+    throw new Error(err.error || 'reCAPTCHA verification failed. Please try again.');
+  }
+
+  const data = await res.json();
+  captchaSession = { token: data.captcha_token, expiresAt: Date.now() + 4 * 60 * 1000 };
+  return captchaSession.token;
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // API
 // ─────────────────────────────────────────────────────────────────────────────
@@ -59,19 +136,35 @@ async function apiRegister(params: {
   email: string; password: string; name: string;
   phone: string | null; restaurantId: number;
 }) {
-  const res = await fetch(`${BASE_URL}/api/v1/user/register/`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      email: params.email.trim(),
-      password1: params.password,
-      password2: params.password,
-      first_name: params.name.trim() || 'Guest',
-      contact_no: params.phone || null,
-      role: 'customer',
-      restaurant: params.restaurantId,
-    }),
+  const body = JSON.stringify({
+    email: params.email.trim(),
+    password1: params.password,
+    password2: params.password,
+    first_name: params.name.trim() || 'Guest',
+    contact_no: params.phone || null,
+    role: 'customer',
+    restaurant: params.restaurantId,
   });
+
+  const doRequest = (captchaToken: string) =>
+    fetch(`${BASE_URL}/api/v1/user/register/`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Captcha-Token': captchaToken,
+      },
+      body,
+    });
+
+  const captchaToken = await getCaptchaToken();
+  let res = await doRequest(captchaToken);
+
+ 
+  if (res.status === 403) {
+    const freshToken = await getCaptchaToken(true);
+    res = await doRequest(freshToken);
+  }
+
   const text = await res.text();
   if (!res.ok) {
     let msg = `Registration failed (${res.status})`;
@@ -118,6 +211,9 @@ async function apiFetchMenuReviews(menuId: number): Promise<MenuReview[]> {
   } catch { return []; }
 }
 
+// Posting a review always happens with a JWT (the UI gates this behind
+// AuthGate), so per CAPTCHA_INTEGRATION.md's "Authenticated Users" section
+// the backend skips captcha here — no X-Captcha-Token needed.
 async function apiPostMenuReview(
   payload: {
     menu: number;
@@ -150,7 +246,8 @@ async function apiPostMenuReview(
   return JSON.parse(text) as MenuReview;
 }
 
-// ── Photo upload — menu_review type only, token required ──────────────────
+// ── Photo upload — menu_review type only, token required (authenticated,
+// so no captcha needed here either — same reasoning as apiPostMenuReview) ──
 async function apiUploadPhoto(
   reviewId: number,
   file: File,
@@ -290,7 +387,7 @@ function AuthGate({ restaurantId, onAuthenticated }: AuthGateProps) {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [step, setStep] = useState<'idle' | 'registering' | 'logging_in'>('idle');
+  const [step, setStep] = useState<'idle' | 'verifying' | 'registering' | 'logging_in'>('idle');
 
   const canSubmitRegister = email.trim().length > 0 && password.length >= 8 && password === confirmPassword;
   const canSubmitLogin    = email.trim().length > 0 && password.length >= 6;
@@ -299,7 +396,8 @@ function AuthGate({ restaurantId, onAuthenticated }: AuthGateProps) {
     if (!canSubmitRegister) return;
     setError(''); setLoading(true);
     try {
-      setStep('registering');
+      
+      setStep('verifying');
       await apiRegister({ email, password, name: name.trim() || 'Guest', phone: null, restaurantId });
       setStep('logging_in');
       const auth = await apiLogin(email, password);
@@ -330,7 +428,8 @@ function AuthGate({ restaurantId, onAuthenticated }: AuthGateProps) {
   };
 
   const stepLabel =
-    step === 'registering' ? 'Creating account…'
+    step === 'verifying' ? 'Verifying you\u2019re human\u2026'
+    : step === 'registering' ? 'Creating account…'
     : step === 'logging_in' ? 'Logging in…'
     : mode === 'register' ? 'Create account & review'
     : 'Log in & review';
@@ -388,6 +487,20 @@ function AuthGate({ restaurantId, onAuthenticated }: AuthGateProps) {
           </div>
         )}
       </div>
+
+      {mode === 'register' && (
+        <p style={{ fontSize: 10.5, color: '#b09080', marginTop: 10, lineHeight: 1.5 }}>
+          This site is protected by reCAPTCHA and the Google{' '}
+          <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer" style={{ color: '#9a7458', textDecoration: 'underline' }}>
+            Privacy Policy
+          </a>{' '}
+          and{' '}
+          <a href="https://policies.google.com/terms" target="_blank" rel="noopener noreferrer" style={{ color: '#9a7458', textDecoration: 'underline' }}>
+            Terms of Service
+          </a>{' '}
+          apply.
+        </p>
+      )}
 
       {error && <p style={{ color: '#c0392b', fontSize: 13, marginTop: 8 }}>{error}</p>}
 
@@ -760,8 +873,11 @@ export default function MenuReviewSection({
       {/*
         AUTH SECTION logic:
         authLoading = true               → spinner (localStorage not yet read)
-        authLoading = false, auth = null → AuthGate (not logged in)
-        authLoading = false, auth = set  → write-review form
+        authLoading = false, auth = null → AuthGate (not logged in) — this is
+                                            the only path in this file where a
+                                            captcha is required (registration)
+        authLoading = false, auth = set  → write-review form (authenticated,
+                                            captcha skipped per backend rule)
       */}
       {authLoading ? (
         <div style={{ display: 'flex', justifyContent: 'center', padding: '24px 0' }}>
@@ -849,7 +965,12 @@ export default function MenuReviewSection({
           </div>
 
           {error && <p style={{ color: '#c0392b', fontSize: 13, marginTop: 10 }}>{error}</p>}
-
+<p className="text-[11px] text-gray-500 mt-3 mb-2 text-center leading-relaxed">
+  Protected by reCAPTCHA —{" "}
+  <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer" className="underline hover:text-gray-700">Privacy</a>{" "}
+  &amp;{" "}
+  <a href="https://policies.google.com/terms" target="_blank" rel="noopener noreferrer" className="underline hover:text-gray-700">Terms</a> apply.
+</p>
           <button onClick={handleSubmit} disabled={submitting || rating === 0} style={{
             marginTop: 16, padding: '10px 28px',
             background: submitting || rating === 0 ? '#b8936a' : '#513012',

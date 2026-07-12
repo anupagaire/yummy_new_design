@@ -19,12 +19,17 @@ interface Props {
   reviewCount?: number;
 }
 
+const INITIAL_VISIBLE = 10;
+
 export default function RestaurantTabs({ menuItems, restaurantId, reviewCount = 0 }: Props) {
   const [activeTab, setActiveTab] = useState<'menu' | 'reviews'>('menu');
+  const [visibleCount, setVisibleCount] = useState(INITIAL_VISIBLE);
+
+  const visibleItems = menuItems.slice(0, visibleCount);
+  const hasMore = visibleCount < menuItems.length;
 
   return (
     <div>
-      
       <div style={{
         display: 'flex',
         gap: 0,
@@ -56,18 +61,38 @@ export default function RestaurantTabs({ menuItems, restaurantId, reviewCount = 
         ))}
       </div>
 
-    
       {activeTab === 'menu' ? (
         menuItems.length === 0 ? (
           <p style={{ textAlign: 'center', color: '#888', marginTop: 60, fontSize: 16 }}>
             No menu items available yet.
           </p>
         ) : (
-          <MenuSection 
-          menuItems={menuItems}
-           restaurantId={restaurantId}
-           
-          acceptsOnlineOrders={true} />
+          <>
+            <MenuSection
+              menuItems={visibleItems}
+              restaurantId={restaurantId}
+              acceptsOnlineOrders={true}
+            />
+            {hasMore && (
+              <div style={{ textAlign: 'center', marginTop: 20 }}>
+                <button
+                  onClick={() => setVisibleCount(c => c + INITIAL_VISIBLE)}
+                  style={{
+                    padding: '10px 24px',
+                    borderRadius: 10,
+                    border: '1px solid #513012',
+                    background: 'transparent',
+                    color: '#513012',
+                    fontWeight: 600,
+                    fontSize: 14,
+                    cursor: 'pointer',
+                  }}
+                >
+                  Show More ({menuItems.length - visibleCount} left)
+                </button>
+              </div>
+            )}
+          </>
         )
       ) : (
         <ReviewSection restaurantId={restaurantId} />

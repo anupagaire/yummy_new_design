@@ -185,7 +185,6 @@ function StatusChanger({
   );
 }
 
-// ─── Order Type Badge ─────────────────────────────────────────────────────────
 function OrderTypeBadge({ order }: { order: Order }) {
   if (isOnlineOrder(order)) {
     return (
@@ -207,7 +206,6 @@ function OrderTypeBadge({ order }: { order: Order }) {
   );
 }
 
-// ─── Stat Card ────────────────────────────────────────────────────────────────
 function StatCard({ label, value, sub, accent }: {
   label: string; value: string | number; sub?: string; accent: string;
 }) {
@@ -223,7 +221,6 @@ function StatCard({ label, value, sub, accent }: {
   );
 }
 
-// ─── Expandable Order Row ─────────────────────────────────────────────────────
 function OrderRow({
   order,
   onStatusChanged,
@@ -423,7 +420,6 @@ function OrderRow({
   );
 }
 
-// ─── Main Page ────────────────────────────────────────────────────────────────
 export default function OrdersPage() {
   const [orders,        setOrders]        = useState<Order[]>([]);
   const [token,         setToken]         = useState<string>("");

@@ -136,17 +136,12 @@ export default function EnterpriseAbout({ restaurant, coverPhotoUrl }: Props) {
             variants={fadeUp} initial="hidden" whileInView="show" viewport={{ once: true }} custom={6}
             className="flex gap-3 flex-wrap"
           >
+           
             <Link
               href="/menu"
-              className="inline-flex items-center gap-2 bg-secondary hover:bg-accent-600 text-white font-semibold px-6 py-2.5 rounded-full text-sm transition-all hover:scale-105"
+              className="inline-flex items-center gap-2 border border-accent-500 text-white bg-secondary hover:bg-accent-600 font-semibold px-6 py-2.5 rounded-full text-sm transition-all"
             >
-              Reserve a Table →
-            </Link>
-            <Link
-              href="/menu"
-              className="inline-flex items-center gap-2 border border-accent-500 text-white bg-primary hover:bg-secondary font-semibold px-6 py-2.5 rounded-full text-sm transition-all"
-            >
-              View Menu
+              Find Your Favorite Menu
             </Link>
           </motion.div>
         </div>

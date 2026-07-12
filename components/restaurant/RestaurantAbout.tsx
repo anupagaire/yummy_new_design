@@ -24,11 +24,7 @@ import { motion, Variants } from 'framer-motion'
 import Image from 'next/image'
 import { useState, useEffect } from 'react'
 
-// ── PALETTE (do not remove — governs the whole page) ──
-// Cream base   #FDF8F0
-// Ink / navy   primary
-// Gold accent  #FFB703
-// Red accent   #E63946
+
 
 // ── ANIMATION VARIANTS ──
 const fadeUp: Variants = {
@@ -294,14 +290,10 @@ export default function RestaurantAbout({ restaurant }: RestaurantAboutProps) {
                
               </span>
             </h2>
-
-
-             
-                   
-                    
+         
+                                     
                   </div>
 
-                  {/* Description with quote styling */}
                   <motion.div
                     variants={fadeUp}
                     initial="hidden"
@@ -376,7 +368,7 @@ export default function RestaurantAbout({ restaurant }: RestaurantAboutProps) {
                       className="group relative inline-flex items-center gap-2 px-8 py-3.5 rounded-full text-sm font-semibold text-primary bg-accent transition-all duration-300 hover:scale-[1.03] hover:shadow-lg hover:shadow-accent/30"
                     >
                       <Utensils className="w-4 h-4" />
-                      View Menu
+                      Explore Our Menu
                       <ChevronRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
                     </Link>
                   </motion.div>
@@ -520,6 +512,9 @@ export default function RestaurantAbout({ restaurant }: RestaurantAboutProps) {
         </div>
       </section>
 
+
+
+
       {/* ── SECTION 4: GALLERY ── */}
       {galleryPhotos.length > 0 && (
         <section className="px-5 sm:px-10 lg:px-20 py-10 lg:py-14">
@@ -658,11 +653,10 @@ export default function RestaurantAbout({ restaurant }: RestaurantAboutProps) {
                 <h3 className="font-serif text-3xl sm:text-4xl lg:text-5xl font-light text-white leading-tight mb-4">
                   Ready to Dine <span className="text-accent">With Us?</span>
                 </h3>
-                <p className="text-white/60 text-base font-light leading-relaxed max-w-md">
-                  Book your table and experience the finest dining in{' '}
-                  <span className="text-white font-medium">{restaurant.city}</span>.
+                <p className="text-white text-base font-light leading-relaxed max-w-md">
+                 Explore our carefully curated menu, made with fresh ingredients and bold flavors {' '}
+                  <span className="text-white ">{restaurant.city}</span>.
                 </p>
-                <p className="text-white/35 text-xs tracking-wide mt-4">Since 2018 · Serving Happiness</p>
               </div>
 
               {/* perforation divider */}
@@ -684,11 +678,11 @@ export default function RestaurantAbout({ restaurant }: RestaurantAboutProps) {
                   Tear off and reserve — seats fill quickly on weekends.
                 </p>
                 <Link
-                  href={`/restaurants/${slug}/reserve`}
+                  href={`/restaurants/${slug}/menu`}
                   className="group relative inline-flex items-center justify-center gap-2 px-9 py-3.5 rounded-full text-sm font-semibold text-primary bg-accent transition-all duration-300 hover:scale-[1.04] hover:shadow-lg hover:shadow-accent/30"
                 >
                   <Crown className="w-4 h-4" />
-                  Book a Table
+                  Find Your Next Bite
                 </Link>
               </div>
             </motion.div>

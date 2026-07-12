@@ -43,7 +43,6 @@ function durationLabel(days: number) {
   return `${days} Days`;
 }
 
-// ── Skeleton Plan Card ──────────────────────────────────────
 function SkeletonPlanCard() {
   return (
     <div

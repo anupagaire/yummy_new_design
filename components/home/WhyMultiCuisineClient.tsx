@@ -404,21 +404,16 @@ export default function WhyMultiCuisineClient({ initialData }: Props) {
           {/* Header */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-10 mb-14 lg:mb-16 items-center">
             <motion.div
-              initial={{ opacity: 0, scale: 0.92 }}
-              whileInView={{ opacity: 1, scale: 1 }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.8 }}
-              className="order-first lg:order-2 relative aspect-16/10 lg:aspect-4/3 w-full max-w-sm mx-auto lg:max-w-none rounded-3xl overflow-hidden"
-            >
-              <Image
-                src={STORE_IMAGE}
-                alt="Illustration of a small restaurant storefront"
-                 width={200}
-            height={200}
-                className="object-contain lg:object-cover"
-              />
-            </motion.div>
-
+  className="relative order-first lg:order-2 w-full max-w-sm mx-auto lg:max-w-none h-[300px] lg:h-[400px]"
+>
+  <Image
+    src={STORE_IMAGE}
+    alt="Restaurant illustration"
+    fill
+    className="object-contain"
+    priority
+  />
+</motion.div>
             <div className="min-w-0 lg:order-1">
               <motion.p
                 initial={{ opacity: 0, y: 10 }}

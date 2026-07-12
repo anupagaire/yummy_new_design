@@ -125,36 +125,8 @@ export default function LoginPage() {
 
       let primaryRole: string;
 
-//       if (!hasRestaurant) {
 
-// const isSuperAdmin = roleNames.some(r => r.includes('super'));
-//         const isCustomer = roleNames.some(r =>
-//           r.includes('customer') || r.includes('public') || r.includes('customergroup')
-//         );
-
-        
-//         const isCustomer = roleNames.some(r =>
-//           r.includes('customer') || r.includes('public') || r.includes('customergroup')
-//         );
-//         const isSuperAdmin = roleNames.some(r => r.includes('super'));
-//         if (isCustomer) primaryRole = 'customer';
-//         else if (isSuperAdmin) primaryRole = 'super_admin';
-//         else primaryRole = 'super_admin';
-//       } else {
-//         const isCustomer = roleNames.some(r =>
-//           r.includes('customer') || r.includes('customergroup')
-//         );
-//         if (isCustomer) {
-//           primaryRole = 'customer';
-//         } else {
-//           const isAdmin = roleNames.some(r =>
-//             r.includes('admin') && !r.includes('super')
-//           );
-//           primaryRole = isAdmin ? 'admin' : 'staff';
-//         }
-//       }
       if (!hasRestaurant) {
-        // SuperAdmin lai pani pehle priority diyau (just in case)
         const isSuperAdmin = roleNames.some(r => r.includes('super'));
         const isCustomer = roleNames.some(r =>
           r.includes('customer') || r.includes('public') || r.includes('customergroup')

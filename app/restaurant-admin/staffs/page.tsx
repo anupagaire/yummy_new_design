@@ -69,7 +69,6 @@ const { profile } = useAuth()
     }
   }, []);
 
-  // ── Fetch roles ────────────────────────────────────────────────────────────
   const fetchRoles = useCallback(async () => {
     try {
       const res  = await apiFetch('/api/v1/roles/?page_size=50');
@@ -93,7 +92,6 @@ setRoles(list.filter(r =>
     fetchRoles();
   }, [fetchStaff, fetchRoles]);
 
-  // ── Delete ─────────────────────────────────────────────────────────────────
   const handleDelete = async (id: number) => {
     if (!confirm('Are you sure you want to delete this staff member?')) return;
     try {
@@ -108,7 +106,6 @@ setRoles(list.filter(r =>
     }
   };
 
-  // ── Create / Update ────────────────────────────────────────────────────────
   const handleSubmitStaff = async (formData: any) => {
     setSubmitting(true);
     try {
@@ -116,7 +113,6 @@ setRoles(list.filter(r =>
    const restaurantId = profile?.restaurant;
 
       if (editingStaff) {
-        // ── PATCH user ───────────────────────────────────────────────────────
         const payload: any = {
           first_name: formData.first_name,
           last_name:  formData.last_name || '',
@@ -131,7 +127,6 @@ setRoles(list.filter(r =>
         const data = await res.json();
         if (!res.ok) throw new Error(JSON.stringify(data.errors ?? data));
 
-        // ── Update role if changed ───────────────────────────────────────────
         if (formData.role_id) {
           const currentRoles = editingStaff.roles ?? [];
           for (const r of currentRoles) {
@@ -147,7 +142,6 @@ setRoles(list.filter(r =>
         }
 
       } else {
-        // ── CREATE user ──────────────────────────────────────────────────────
         const res  = await apiFetch('/api/v1/user/', {
           method: 'POST',
           body:   JSON.stringify({
@@ -164,13 +158,11 @@ setRoles(list.filter(r =>
 
         const newUserId = data.data?.id ?? data.id;
 
-        // ── Remove default Customer role ─────────────────────────────────────
         await apiFetch(`/api/v1/user/${newUserId}/remove-role/`, {
           method: 'POST',
           body:   JSON.stringify({ role_id: CUSTOMER_ROLE_ID }),
         }).catch(() => {}); // silent — may not have Customer role
 
-        // ── Assign selected role ─────────────────────────────────────────────
         if (formData.role_id && newUserId) {
           await apiFetch(`/api/v1/user/${newUserId}/assign-role/`, {
             method: 'POST',

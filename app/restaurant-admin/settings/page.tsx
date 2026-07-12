@@ -185,12 +185,12 @@ useEffect(() => {
   setIsUploadingPhoto(true);
   setError('');
   try {
-    const file = await compressImage(rawFile); // 👈 yaha compress garne
+    const file = await compressImage(rawFile); 
 
     const formData = new FormData();
     formData.append('type', 'restaurant');
     formData.append('object_id', restaurantId);
-    formData.append('photo', file); // 👈 compressed file use garne
+    formData.append('photo', file); 
     formData.append('purpose', 'logo');
 
     const existingLogo = restaurant?.photos?.find(p => p.purpose === 'logo');

@@ -1,8 +1,13 @@
 'use client'
 import Image from 'next/image'
 import { useRef } from 'react'
+import { useRouter } from 'next/navigation'          // ← add this
 import { motion, useScroll, useTransform } from 'framer-motion'
 import { Eye, Clock, MapPin, Star, UtensilsCrossed, Images, ArrowRight } from 'lucide-react'
+
+function toSlug(name: string) {                        // ← add this
+  return name.toLowerCase().trim().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '')
+}
 
 interface RestaurantHeroProps {
   restaurant: {
@@ -79,7 +84,11 @@ export default function RestaurantHero({
   const imageY = useTransform(scrollYProgress, [0, 1], ['0%', '18%'])
   const contentY = useTransform(scrollYProgress, [0, 1], ['0%', '30%'])
   const contentOpacity = useTransform(scrollYProgress, [0, 0.8], [1, 0])
+const router = useRouter()
+  const slug = toSlug(restaurant.name)
 
+  const handleViewMenu = onViewMenu ?? (() => router.push(`/restaurants/${slug}/menu`))
+  const handleViewGallery = onViewGallery ?? (() => router.push(`/restaurants/${slug}/gallery`))
   const formattedViews =
     restaurant.view_count && restaurant.view_count > 0
       ? restaurant.view_count >= 1000
@@ -181,11 +190,10 @@ export default function RestaurantHero({
           transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1], delay: 0.3 }}
           className="flex flex-wrap items-center gap-3 mt-6"
         >
-          {/* View Menu Button */}
           <motion.button
             whileHover={{ scale: 1.03, y: -2 }}
             whileTap={{ scale: 0.97 }}
-            onClick={onViewMenu}
+            onClick={handleViewMenu}
             className="group relative flex items-center gap-2.5 px-6 py-3 sm:px-7 sm:py-3.5 rounded-xl font-semibold text-sm sm:text-base text-white overflow-hidden shadow-lg shadow-secondary/25 hover:shadow-secondary/40 transition-shadow duration-300"
             style={{
               background: 'linear-gradient(135deg, #E63946 0%, #c62828 100%)',
@@ -203,7 +211,7 @@ export default function RestaurantHero({
             </span>
 
             <UtensilsCrossed size={18} className="relative z-10" />
-            <span className="relative z-10">View Menu</span>
+            <span className="relative z-10">See What's Cooking</span>
             
             <ArrowRight
               size={16}
@@ -215,13 +223,13 @@ export default function RestaurantHero({
           <motion.button
             whileHover={{ scale: 1.03, y: -2 }}
             whileTap={{ scale: 0.97 }}
-            onClick={onViewGallery}
+            onClick={handleViewGallery} 
             className="group relative flex items-center gap-2.5 px-6 py-3 sm:px-7 sm:py-3.5 rounded-xl font-semibold text-sm sm:text-base text-white border border-white/20 overflow-hidden backdrop-blur-md hover:border-accent/50 transition-all duration-300"
             style={{
               background: 'rgba(255,255,255,0.08)',
             }}
           >
-            {/* Hover glow */}
+          
             <span className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-500">
               <span
                 className="absolute inset-0"

@@ -416,16 +416,14 @@ export default function MoodCollections() {
 
 
 
-          {/* Illustration slot — desktop only */}
-          <div className="hidden lg:flex items-center justify-center w-124 h-64 shrink-0">
-            <Image
-              src="/illa.png"
-               width={200}
-            height={200}
-              alt="Café illustration"
-              className="w-full h-full object-contain"
-            />
-          </div>
+        <div className="hidden lg:flex relative items-center justify-center w-[500px] h-64 shrink-0">
+ <Image
+  src="/illa.png"
+  alt="Café illustration"
+  fill
+  className="object-contain scale-125"
+/>
+</div>
         </div>
 
         {/* Cards Grid */}

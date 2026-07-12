@@ -2,7 +2,8 @@
 
 import { Mail, PhoneCall, MapPin, Clock, Send, CheckCircle2, ArrowRight } from "lucide-react";
 import Image from "next/image";
-import { useState, useRef, useEffect } from "react";
+import { useState } from "react";
+import { getCaptchaToken, clearCaptchaSession } from "@/lib/captcha"; // Adjust path if needed
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL;
 
@@ -22,300 +23,11 @@ const INITIAL_FORM: ContactForm = {
   message: "",
 };
 
-// ── Skeleton Component ──────────────────────────────────────
-function ContactSkeleton() {
-  return (
-    <div className="contact-page">
-      <style>{`
-        :root {
-          --cream: #FAF6F1;
-          --cream-dark: #F2EAE0;
-          --text: #2C1810;
-          --text-muted: #8A6A58;
-          --white: #FFFFFF;
-          --border: #E8D5C4;
-        }
-
-        .contact-page {
-          min-height: 100vh;
-          background: var(--cream);
-          font-family: 'Inter', system-ui, sans-serif;
-        }
-
-        .skeleton-hero {
-          position: relative;
-          height: 52vh;
-          min-height: 340px;
-          background: linear-gradient(135deg, #d4c5b9 0%, #b8a89a 100%);
-        }
-
-        .skeleton-hero-content {
-          position: absolute;
-          bottom: 64px;
-          left: 50%;
-          transform: translateX(-50%);
-          text-align: center;
-        }
-
-        .skeleton-info-strip {
-          max-width: 1200px;
-          margin: -36px auto 0;
-          padding: 0 1.5rem;
-          position: relative;
-          z-index: 10;
-        }
-
-        .skeleton-info-grid {
-          display: grid;
-          grid-template-columns: repeat(4, 1fr);
-          gap: 12px;
-        }
-
-        @media (max-width: 900px) { 
-          .skeleton-info-grid { grid-template-columns: repeat(1, 1fr); } 
-        }
-        @media (max-width: 480px) { 
-          .skeleton-info-grid { grid-template-columns: 1fr 1fr; gap: 8px; } 
-        }
-
-        .skeleton-info-card {
-          background: var(--white);
-          border: 1px solid var(--border);
-          border-radius: 16px;
-          padding: 18px 16px;
-          box-shadow: 0 4px 24px rgba(92,45,10,0.08);
-        }
-
-        .skeleton-main {
-          max-width: 1200px;
-          margin: 0 auto;
-          padding: 56px 1.5rem 80px;
-          display: grid;
-          grid-template-columns: 1fr 1fr;
-          gap: 28px;
-          align-items: start;
-        }
-
-        @media (max-width: 900px) { 
-          .skeleton-main { grid-template-columns: 1fr; } 
-        }
-
-        .skeleton-form-card {
-          background: var(--white);
-          border: 1px solid var(--border);
-          border-radius: 24px;
-          padding: 40px 36px;
-          box-shadow: 0 8px 40px rgba(92,45,10,0.08);
-        }
-
-        @media (max-width: 600px) { 
-          .skeleton-form-card { padding: 28px 20px; } 
-        }
-
-        .skeleton-right-col {
-          display: flex;
-          flex-direction: column;
-          gap: 20px;
-        }
-
-        .skeleton-img-card {
-          border-radius: 24px;
-          height: 340px;
-          background: linear-gradient(135deg, #d4c5b9 0%, #b8a89a 100%);
-          box-shadow: 0 8px 40px rgba(92,45,10,0.12);
-        }
-
-        .skeleton-stat-strip {
-          display: grid;
-          grid-template-columns: repeat(3, 1fr);
-          gap: 12px;
-        }
-
-        .skeleton-stat-item {
-          background: var(--white);
-          border: 1px solid var(--border);
-          border-radius: 16px;
-          padding: 18px 14px;
-          text-align: center;
-        }
-
-        .skeleton-cta-card {
-          background: #E63946;
-          border-radius: 20px;
-          padding: 28px;
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          gap: 16px;
-          box-shadow: 0 8px 32px rgba(92,45,10,0.2);
-        }
-
-        .pulse {
-          animation: pulse 1.5s cubic-bezier(0.4, 0, 0.6, 1) infinite;
-        }
-
-        @keyframes pulse {
-          0%, 100% { opacity: 1; }
-          50% { opacity: 0.5; }
-        }
-      `}</style>
-
-      {/* Hero Skeleton */}
-      <div className="skeleton-hero">
-        <div className="skeleton-hero-content">
-          <div className="h-4 w-48 bg-white/30 rounded pulse mx-auto mb-4" />
-          <div className="h-12 w-64 bg-white/30 rounded pulse mx-auto mb-3" />
-          <div className="h-4 w-80 bg-white/20 rounded pulse mx-auto" />
-        </div>
-      </div>
-
-      {/* Info Strip Skeleton */}
-      <div className="skeleton-info-strip">
-        <div className="skeleton-info-grid">
-          {[0, 1, 2, 3].map((i) => (
-            <div key={i} className="skeleton-info-card">
-              <div className="w-9 h-9 bg-gray-200 rounded-lg pulse mb-3" />
-              <div className="h-3 w-16 bg-gray-200 rounded pulse mb-2" />
-              <div className="h-4 w-32 bg-gray-200 rounded pulse mb-1" />
-              <div className="h-3 w-24 bg-gray-200 rounded pulse" />
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* Main Section Skeleton */}
-      <div className="skeleton-main">
-        {/* Form Card Skeleton */}
-        <div className="skeleton-form-card">
-          <div className="mb-8">
-            <div className="h-3 w-24 bg-gray-300 rounded pulse mb-2" />
-            <div className="h-7 w-48 bg-gray-200 rounded pulse mb-2" />
-            <div className="h-4 w-64 bg-gray-300 rounded pulse" />
-          </div>
-
-          <div className="space-y-4">
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <div className="h-3 w-20 bg-gray-300 rounded pulse mb-2" />
-                <div className="h-11 w-full bg-gray-200 rounded-xl pulse" />
-              </div>
-              <div>
-                <div className="h-3 w-16 bg-gray-300 rounded pulse mb-2" />
-                <div className="h-11 w-full bg-gray-200 rounded-xl pulse" />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <div className="h-3 w-16 bg-gray-300 rounded pulse mb-2" />
-                <div className="h-11 w-full bg-gray-200 rounded-xl pulse" />
-              </div>
-              <div>
-                <div className="h-3 w-20 bg-gray-300 rounded pulse mb-2" />
-                <div className="h-11 w-full bg-gray-200 rounded-xl pulse" />
-              </div>
-            </div>
-
-            {/* Message Field */}
-            <div>
-              <div className="h-3 w-20 bg-gray-300 rounded pulse mb-2" />
-              <div className="h-28 w-full bg-gray-200 rounded-xl pulse" />
-            </div>
-
-            {/* Submit Button */}
-            <div className="h-12 w-full bg-gray-200 rounded-xl pulse mt-6" />
-          </div>
-        </div>
-
-        <div className="skeleton-right-col">
-          <div className="skeleton-img-card" />
-
-          <div className="skeleton-stat-strip">
-            {[0, 1, 2].map((i) => (
-              <div key={i} className="skeleton-stat-item">
-                <div className="h-6 w-16 bg-gray-200 rounded pulse mx-auto mb-2" />
-                <div className="h-3 w-20 bg-gray-300 rounded pulse mx-auto" />
-              </div>
-            ))}
-          </div>
-
-          {/* CTA Card */}
-          <div className="skeleton-cta-card">
-            <div className="flex-1">
-              <div className="h-4 w-40 bg-white/30 rounded pulse mb-2" />
-              <div className="h-3 w-56 bg-white/20 rounded pulse" />
-            </div>
-            <div className="h-10 w-28 bg-white/30 rounded-xl pulse" />
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 const Contact = () => {
   const [form, setForm] = useState<ContactForm>(INITIAL_FORM);
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [focused, setFocused] = useState<string | null>(null);
-  const [siteKey, setSiteKey] = useState<string | null>(null);
-  const [pageLoading, setPageLoading] = useState(true);
-  const recaptchaLoaded = useRef(false);
-
-  useEffect(() => {
-    const fetchSiteKey = async () => {
-      try {
-        const res = await fetch(`${BASE_URL}/api/v1/captcha/site-key/`);
-        if (res.ok) {
-          const data = await res.json();
-          setSiteKey(data.site_key || data.key);
-        }
-      } catch (e) {
-        console.error("Failed to fetch captcha site key:", e);
-      } finally {
-        setPageLoading(false);
-      }
-    };
-    fetchSiteKey();
-  }, []);
-
-  useEffect(() => {
-    if (!siteKey || recaptchaLoaded.current) return;
-    const script = document.createElement("script");
-    script.src = `https://www.google.com/recaptcha/api.js?render=${siteKey}`;
-    script.async = true;
-    script.defer = true;
-    script.onload = () => { recaptchaLoaded.current = true; };
-    document.body.appendChild(script);
-    return () => {
-      const s = document.querySelector(`script[src*="recaptcha/api.js"]`);
-      if (s) document.body.removeChild(s);
-    };
-  }, [siteKey]);
-
-  const executeRecaptcha = (): Promise<string> =>
-    new Promise((resolve, reject) => {
-      if (!siteKey) return reject(new Error("reCAPTCHA not initialized"));
-      const attempt = () => {
-        if (typeof window.grecaptcha === "undefined") return setTimeout(attempt, 200);
-        window.grecaptcha.ready(() => {
-          window.grecaptcha.execute(siteKey, { action: "contact" }).then(resolve).catch(reject);
-        });
-      };
-      attempt();
-    });
-
-  const verifyCaptcha = async (recaptchaToken: string): Promise<string> => {
-    const res = await fetch(`${BASE_URL}/api/v1/captcha/verify/`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ recaptcha_token: recaptchaToken }),
-    });
-    if (!res.ok) throw new Error("Captcha verification failed. Please try again.");
-    const data = await res.json();
-    return data.captcha_token;
-  };
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
     setForm((prev) => ({ ...prev, [e.target.name]: e.target.value }));
@@ -325,39 +37,55 @@ const Contact = () => {
     e.preventDefault();
     setLoading(true);
     setError(null);
-    try {
-      let captchaToken: string | null = null;
-      if (siteKey) {
-        try {
-          const recaptchaToken = await executeRecaptcha();
-          captchaToken = await verifyCaptcha(recaptchaToken);
-        } catch {
-          // If captcha fails, continue without it — backend decides
-        }
-      }
 
+    const submitForm = async (captchaToken: string) => {
       const res = await fetch(`${BASE_URL}/api/v1/contact/`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { 
+          "Content-Type": "application/json",
+          "X-Captcha-Token": captchaToken 
+        },
         body: JSON.stringify({
           name: form.name,
           email: form.email,
           phone: form.phone.trim() || undefined,
           subject: form.subject,
           message: form.message,
-          ...(captchaToken ? { captcha_token: captchaToken } : {}),
         }),
       });
+
+      if (res.status === 403) {
+        clearCaptchaSession(); // Token expired, clear cache
+        throw new Error("Captcha expired");
+      }
 
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
         throw new Error(data?.message || data?.detail || data?.error || "Something went wrong. Please try again.");
       }
+    };
 
+    try {
+      // 1. Get token (uses cache if available)
+      let captchaToken = await getCaptchaToken("contact");
+      await submitForm(captchaToken);
+      
       setSuccess(true);
       setForm(INITIAL_FORM);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "An unexpected error occurred.");
+      // 2. If 403 (Captcha expired), retry once with a fresh token
+      if (err instanceof Error && err.message === "Captcha expired") {
+        try {
+          const freshToken = await getCaptchaToken("contact");
+          await submitForm(freshToken);
+          setSuccess(true);
+          setForm(INITIAL_FORM);
+        } catch (retryErr: unknown) {
+          setError(retryErr instanceof Error ? retryErr.message : "An unexpected error occurred.");
+        }
+      } else {
+        setError(err instanceof Error ? err.message : "An unexpected error occurred.");
+      }
     } finally {
       setLoading(false);
     }
@@ -370,15 +98,10 @@ const Contact = () => {
     { icon: MapPin, label: "Location", value: "Kathmandu, Nepal", sub: "Nationwide service" },
   ];
 
-  if (pageLoading) {
-    return <ContactSkeleton />;
-  }
-
   return (
     <>
       <style>{`
         :root {
-        
           --cream: #FAF6F1;
           --cream-dark: #F2EAE0;
           --text: #2C1810;
@@ -736,8 +459,7 @@ const Contact = () => {
         .img-card-overlay {
           position: absolute;
           inset: 0;
-         
-          );
+          background: linear-gradient(to top, rgba(44, 24, 16, 0.85), transparent 60%);
         }
         .img-card-content {
           position: absolute;
@@ -823,7 +545,6 @@ const Contact = () => {
         <section className="hero">
           <Image
            src="/food11.jpg" className="hero-img"
-           
             width={200}
             height={200}
            alt="Contact" />
@@ -899,18 +620,18 @@ const Contact = () => {
                       <label>Phone</label>
                       <input name="phone" value={form.phone} 
                      onChange={(e) => {
-    const val = e.target.value;
-    if (!val.startsWith("+977 ")) {
-      setForm((prev) => ({ ...prev, phone: "+977 " }));
-    } else {
-      setForm((prev) => ({ ...prev, phone: val }));
-    }
-  }}
-  onFocus={() => {
-    if (!form.phone) setForm((prev) => ({ ...prev, phone: "+977 " }));
-  }}
-  placeholder="+977 98XXXXXXXX"
-/>
+                        const val = e.target.value;
+                        if (!val.startsWith("+977 ")) {
+                          setForm((prev) => ({ ...prev, phone: "+977 " }));
+                        } else {
+                          setForm((prev) => ({ ...prev, phone: val }));
+                        }
+                      }}
+                      onFocus={() => {
+                        if (!form.phone) setForm((prev) => ({ ...prev, phone: "+977 " }));
+                      }}
+                      placeholder="+977 98XXXXXXXX"
+                    />
                     </div>
                     <div className="field">
                       <label>Subject <span>*</span></label>

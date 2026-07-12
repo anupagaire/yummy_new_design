@@ -1,7 +1,7 @@
 'use client';
 
 import { useParams, useSearchParams } from 'next/navigation';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import Image from 'next/image';
 
 interface MenuItem {
@@ -28,7 +28,7 @@ interface Restaurant {
   name: string;
   address: string;
   city: string;
-  table_count: number;     
+  table_count: number;
   photos?: { id: number; photo_url: string }[];
   categories?: Category[];
   menus?: MenuItem[];
@@ -40,7 +40,7 @@ interface CartItem {
   categoryName: string;
 }
 
-const BASE_URL = process.env.NEXT_PUBLIC_API_URL ;
+const BASE_URL = process.env.NEXT_PUBLIC_API_URL;
 
 function resolveImage(url?: string | null): string | null {
   if (!url) return null;
@@ -55,6 +55,7 @@ function getCategoryEmoji(category?: string): string {
     starter: '🥗', starters: '🥗', food: '🍛', noodle: '🍜',
     noodles: '🍜', rice: '🍚', chicken: '🍗', fish: '🐟',
     sushi: '🍣', sandwich: '🥪', pasta: '🍝', bread: '🥖',
+    momo: '🥟', dumpling: '🥟', dumplings: '🥟',
   };
   const key = (category ?? '').toLowerCase();
   for (const [k, v] of Object.entries(map)) {
@@ -129,10 +130,28 @@ function TablePicker({ tableCount, selected, onSelect }: {
   );
 }
 
-function OrderDrawer({ cart, restaurant, token, onClose, onUpdateQty, onSuccess }: {
+// ── reCAPTCHA-aware order drawer ──────────────────────────────
+// siteKey / executeRecaptcha / verifyCaptcha are passed down from the page
+// component, which owns loading the recaptcha script (same pattern as
+// Contact.tsx). If siteKey is null (still loading, or endpoint failed),
+// the order is submitted without a captcha token — backend decides.
+function OrderDrawer({
+  cart,
+  restaurant,
+  token,
+  siteKey,
+  executeRecaptcha,
+  verifyCaptcha,
+  onClose,
+  onUpdateQty,
+  onSuccess,
+}: {
   cart: CartItem[];
   restaurant: Restaurant;
   token: string;
+  siteKey: string | null;
+  executeRecaptcha: () => Promise<string>;
+  verifyCaptcha: (recaptchaToken: string) => Promise<string>;
   onClose: () => void;
   onUpdateQty: (itemId: number, delta: number) => void;
   onSuccess: (tableNumber: number) => void;
@@ -163,6 +182,20 @@ function OrderDrawer({ cart, restaurant, token, onClose, onUpdateQty, onSuccess 
       if (!token) throw new Error('Invalid QR token. Please scan again.');
       if (!restaurant?.id) throw new Error('Restaurant not found.');
 
+      // ── Captcha, same flow as Contact.tsx: get a recaptcha action token,
+      // verify it against the backend, and get back a short-lived
+      // captcha_token to attach to the order. If anything here fails we
+      // silently continue without it — backend decides what to do. ──
+      let captchaToken: string | null = null;
+      if (siteKey) {
+        try {
+          const recaptchaToken = await executeRecaptcha();
+          captchaToken = await verifyCaptcha(recaptchaToken);
+        } catch {
+          // If captcha fails, continue without it — backend decides
+        }
+      }
+
       const payload = {
         restaurant: restaurant.id,
         table_number: tableNumber,
@@ -171,6 +204,7 @@ function OrderDrawer({ cart, restaurant, token, onClose, onUpdateQty, onSuccess 
         customer_email: email.trim() || null,
         notes: notes.trim() || null,
         items: cart.map((c) => ({ menu_id: c.menuItem.id, quantity: c.quantity })),
+        ...(captchaToken ? { captcha_token: captchaToken } : {}),
       };
 
       const res = await fetch(`${API}/api/v1/orders/?token=${encodeURIComponent(token)}`, {
@@ -341,6 +375,22 @@ function OrderDrawer({ cart, restaurant, token, onClose, onUpdateQty, onSuccess 
             </div>
           </div>
 
+          {/* reCAPTCHA notice — only shown once the site key has loaded,
+              same wording as the Contact form */}
+          {siteKey && (
+            <p className="mt-4 text-[11px] leading-relaxed" style={{ color: '#b09080' }}>
+              Protected by reCAPTCHA —{' '}
+              <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer" style={{ color: '#9a7458', textDecoration: 'underline' }}>
+                Privacy Policy
+              </a>{' '}
+              &amp;{' '}
+              <a href="https://policies.google.com/terms" target="_blank" rel="noopener noreferrer" style={{ color: '#9a7458', textDecoration: 'underline' }}>
+                Terms
+              </a>{' '}
+              apply.
+            </p>
+          )}
+
           {/* Error */}
           {error && (
             <p className="mt-3 text-sm text-center" style={{ color: '#c0392b' }}>{error}</p>
@@ -406,6 +456,9 @@ function OrderSuccess({
   );
 }
 
+// ── Compact, list-style card: small thumbnail + details, instead of a
+// full-width hero image. Fits far more items per screen and reads like an
+// actual printed menu rather than a product-grid. ──
 function MenuItemCard({ item, categoryName, qty, onAdd, onUpdate }: {
   item: MenuItem;
   categoryName: string;
@@ -419,56 +472,52 @@ function MenuItemCard({ item, categoryName, qty, onAdd, onUpdate }: {
   const showImage = imageUrl && !imgError;
 
   return (
-    <div className="menu-card rounded-2xl overflow-hidden flex flex-col" style={{ background: '#fffdf8' }}>
-      {/* Image */}
-      <div
-        className="relative w-full flex items-center justify-center"
-        style={{ height: 130, background: 'linear-gradient(135deg, #fdf6ec 0%, #f0e6d3 100%)', flexShrink: 0 }}
-      >
+    <div className="menu-row">
+      <div className="menu-row-thumb">
         {showImage ? (
           <Image
             src={imageUrl}
             alt={item.name}
             fill
-            sizes="(max-width: 560px) 50vw, 300px"
+            sizes="72px"
             className="object-cover"
             onError={() => setImgError(true)}
           />
         ) : (
-          <span style={{ fontSize: 44, lineHeight: 1 }}>{getCategoryEmoji(categoryName)}</span>
+          <span style={{ fontSize: 26, lineHeight: 1 }}>{getCategoryEmoji(categoryName)}</span>
         )}
       </div>
 
-      {/* Content */}
-      <div className="flex flex-col flex-1 p-3">
-        <h4 className="menu-serif font-semibold leading-tight" style={{ fontSize: 14, color: 'secondary', marginBottom: 4 }}>
+      <div className="menu-row-body">
+        <h4 className="menu-serif font-semibold leading-snug" style={{ fontSize: 14.5, color: 'secondary' }}>
           {item.name}
         </h4>
         {item.description && (
           <p
-            className="menu-serif italic leading-relaxed flex-1"
+            className="leading-snug"
             style={{
-              fontSize: 11, color: '#9a7458', marginBottom: 8,
-              display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden',
+              fontSize: 11.5, color: '#9a7458', marginTop: 2,
+              display: '-webkit-box', WebkitLineClamp: 1, WebkitBoxOrient: 'vertical', overflow: 'hidden',
             }}
           >
             {item.description}
           </p>
         )}
-        <div className="flex items-center justify-between mt-auto gap-1">
-          <span className="font-bold menu-serif" style={{ fontSize: 15, color: '#513012' }}>
-            Rs. {item.price}
-          </span>
-          {qty === 0 ? (
-            <button onClick={onAdd} className="qty-btn add-btn">+</button>
-          ) : (
-            <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-              <button onClick={() => onUpdate(-1)} className="qty-btn sub-btn">−</button>
-              <span style={{ width: 20, textAlign: 'center', fontWeight: 700, fontSize: 13, color: 'secondary' }}>{qty}</span>
-              <button onClick={() => onUpdate(1)} className="qty-btn add-btn">+</button>
-            </div>
-          )}
-        </div>
+        <span className="font-bold menu-serif" style={{ fontSize: 14, color: '#513012', marginTop: 4, display: 'block' }}>
+          Rs. {item.price}
+        </span>
+      </div>
+
+      <div className="menu-row-action">
+        {qty === 0 ? (
+          <button onClick={onAdd} className="qty-btn add-btn">+</button>
+        ) : (
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
+            <button onClick={() => onUpdate(1)} className="qty-btn add-btn">+</button>
+            <span style={{ fontWeight: 700, fontSize: 13, color: 'secondary' }}>{qty}</span>
+            <button onClick={() => onUpdate(-1)} className="qty-btn sub-btn">−</button>
+          </div>
+        )}
       </div>
     </div>
   );
@@ -478,13 +527,11 @@ export default function PublicMenuPage() {
   const { slug } = useParams<{ slug: string }>();
   const searchParams = useSearchParams();
   const token = searchParams.get('token') || '';
-  if (!slug || slug === '_enterprise' || slug.startsWith('_')) {
-    return null
-  }
 
- 
-
-
+  // ── FIXED: all hooks now run unconditionally, on every render, in the
+  // same order — this was the rules-of-hooks violation. The bad-slug check
+  // that used to sit here (before these hooks) has been moved below, after
+  // every hook call. ──
   const [restaurant, setRestaurant] = useState<Restaurant | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -493,8 +540,18 @@ export default function PublicMenuPage() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [orderSuccess, setOrderSuccess] = useState(false);
   const [orderedTable, setOrderedTable] = useState<number>(1);
+  const [visibleCount, setVisibleCount] = useState(50); // pagination — how many items to show at once
+  const [searchQuery, setSearchQuery] = useState(''); // NEW: live menu search
+
+  // ── reCAPTCHA — same pattern as Contact.tsx: fetch the site key once,
+  // load the recaptcha script when we have it, and expose execute/verify
+  // helpers down to OrderDrawer. ──
+  const [siteKey, setSiteKey] = useState<string | null>(null);
+  const recaptchaLoaded = useRef(false);
 
   const API = process.env.NEXT_PUBLIC_API_URL;
+
+  const isBadSlug = !slug || slug === '_enterprise' || slug.startsWith('_');
 
   useEffect(() => {
     console.log('Slug from URL:', slug);
@@ -502,8 +559,73 @@ export default function PublicMenuPage() {
   }, [slug, token]);
 
   useEffect(() => {
+    if (isBadSlug) return;
+    const fetchSiteKey = async () => {
+      try {
+        const res = await fetch(`${API}/api/v1/captcha/site-key/`);
+        if (res.ok) {
+          const data = await res.json();
+          setSiteKey(data.site_key || data.key);
+        }
+      } catch (e) {
+        console.error('Failed to fetch captcha site key:', e);
+      }
+    };
+    fetchSiteKey();
+  }, [isBadSlug, API]);
+
+  useEffect(() => {
+    if (!siteKey || recaptchaLoaded.current) return;
+    const script = document.createElement('script');
+    script.src = `https://www.google.com/recaptcha/api.js?render=${siteKey}`;
+    script.async = true;
+    script.defer = true;
+    script.onload = () => { recaptchaLoaded.current = true; };
+    document.body.appendChild(script);
+    return () => {
+      const s = document.querySelector(`script[src*="recaptcha/api.js"]`);
+      if (s) document.body.removeChild(s);
+    };
+  }, [siteKey]);
+
+  const executeRecaptcha = (): Promise<string> =>
+    new Promise((resolve, reject) => {
+      if (!siteKey) return reject(new Error('reCAPTCHA not initialized'));
+      const grecaptcha = (window as any).grecaptcha;
+      const attempt = () => {
+        if (typeof (window as any).grecaptcha === 'undefined') return setTimeout(attempt, 200);
+        (window as any).grecaptcha.ready(() => {
+          (window as any).grecaptcha
+            .execute(siteKey, { action: 'order' })
+            .then(resolve)
+            .catch(reject);
+        });
+      };
+      attempt();
+    });
+
+  const verifyCaptcha = async (recaptchaToken: string): Promise<string> => {
+    const res = await fetch(`${API}/api/v1/captcha/verify/`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ recaptcha_token: recaptchaToken }),
+    });
+    if (!res.ok) throw new Error('Captcha verification failed. Please try again.');
+    const data = await res.json();
+    return data.captcha_token;
+  };
+
+  useEffect(() => {
     const fetchMenu = async () => {
       console.log('QR Scan Debug:', { slug, token, tokenLength: token.length });
+
+      // ── FIXED: guard moved inside the effect instead of an early return
+      // above the hooks. Same behavior (skips the fetch for a bad slug),
+      // but no longer breaks hook ordering. ──
+      if (isBadSlug) {
+        setLoading(false);
+        return;
+      }
 
       if (!token) {
         setError('Token not found in URL.');
@@ -524,7 +646,7 @@ export default function PublicMenuPage() {
           console.error('Error from backend:', errData);
           throw new Error(errData.detail || `Invalid QR Code (${res.status})`);
         }
- 
+
         const data = await res.json();
         console.log('✅ Menu Loaded Successfully');
 
@@ -565,6 +687,12 @@ export default function PublicMenuPage() {
     return [];
   };
 
+  // ── FIXED: this used to be an early `return null` above all the useState
+  // calls, which violated rules-of-hooks. Same behavior, safe position. ──
+  if (isBadSlug) {
+    return null;
+  }
+
   if (loading) return (
     <>
       <style>{`@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700&family=Lato:wght@300;400;700&display=swap');`}</style>
@@ -601,6 +729,44 @@ export default function PublicMenuPage() {
   const categories = restaurant.categories?.filter((c) => c.status !== false) || [];
   const coverPhoto = restaurant.photos?.[0]?.photo_url;
 
+ 
+  const searchLower = searchQuery.trim().toLowerCase();
+  const isSearching = searchLower.length > 0;
+
+  const searchedCategories = isSearching
+    ? categories
+        .map((cat) => ({
+          category: cat,
+          items: getItemsForCategory(cat).filter(
+            (item) =>
+              item.name.toLowerCase().includes(searchLower) ||
+              (item.description || '').toLowerCase().includes(searchLower),
+          ),
+        }))
+        .filter((c) => c.items.length > 0)
+    : null;
+
+  const totalSearchResults = searchedCategories?.reduce((s, c) => s + c.items.length, 0) ?? 0;
+
+  
+  const totalMenuItems = categories.reduce(
+    (total, cat) => total + getItemsForCategory(cat).length,
+    0,
+  );
+
+  let remaining = visibleCount;
+  const paginatedCategories = categories
+    .map((cat) => {
+      const items = getItemsForCategory(cat);
+      const visibleItems = remaining > 0 ? items.slice(0, remaining) : [];
+      remaining -= visibleItems.length;
+      return { category: cat, items: visibleItems };
+    })
+    .filter((c) => c.items.length > 0);
+
+  const visibleCategories = isSearching ? searchedCategories! : paginatedCategories;
+  const hasMoreItems = !isSearching && visibleCount < totalMenuItems;
+
   return (
     <>
       <style>{`
@@ -614,74 +780,112 @@ export default function PublicMenuPage() {
             radial-gradient(ellipse at 80% 100%, rgba(81,48,18,0.07) 0%, transparent 55%);
           min-height: 100vh;
         }
-        .menu-card {
-          border: 1px solid rgba(184,147,106,0.2);
-          box-shadow: 0 2px 12px rgba(81,48,18,0.07);
-          transition: box-shadow 0.2s, transform 0.2s;
-        }
-        .menu-card:hover { box-shadow: 0 6px 24px rgba(81,48,18,0.14); transform: translateY(-2px); }
         .cat-pill {
           font-size: 10px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase;
           border-radius: 999px; padding: 6px 16px; border: 1px solid #d4b896; color: #8a6040;
           background: transparent; transition: all 0.2s; white-space: nowrap; cursor: pointer;
         }
         .cat-pill.active { background: #513012; color: #fdf6ec; border-color: #513012; }
+
+        /* Search bar */
+        .search-wrap { position: relative; }
+        .search-input {
+          width: 100%; padding: 11px 40px 11px 40px; border-radius: 999px;
+          border: 1.5px solid rgba(184,147,106,0.4); background: #fffdf8;
+          color: #513012; font-size: 14px; font-family: 'Lato', sans-serif; outline: none;
+          transition: border-color 0.15s;
+        }
+        .search-input:focus { border-color: #513012; }
+        .search-input::placeholder { color: #b8a082; }
+        .search-icon { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); pointer-events: none; }
+        .search-clear {
+          position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
+          width: 24px; height: 24px; border-radius: 50%; border: none; cursor: pointer;
+          background: #f0e6d3; color: #7a4820; font-size: 13px; display: flex;
+          align-items: center; justify-content: center;
+        }
+
+        /* Compact list-style menu row (replaces the old big image cards) */
+        .menu-row {
+          display: flex; align-items: center; gap: 12px; padding: 10px 4px;
+          border-bottom: 1px dashed rgba(184,147,106,0.25);
+        }
+        .menu-row:last-child { border-bottom: none; }
+        .menu-row-thumb {
+          position: relative; width: 72px; height: 72px; border-radius: 14px;
+          overflow: hidden; flex-shrink: 0; display: flex; align-items: center; justify-content: center;
+          background: linear-gradient(135deg, #fdf6ec 0%, #f0e6d3 100%);
+          border: 1px solid rgba(184,147,106,0.2);
+        }
+        .menu-row-body { flex: 1; min-width: 0; }
+        .menu-row-action { flex-shrink: 0; }
+
         .qty-btn {
-          width: 28px; height: 28px; border-radius: 50%;
+          width: 26px; height: 26px; border-radius: 50%;
           display: flex; align-items: center; justify-content: center;
-          font-weight: 700; font-size: 16px; transition: all 0.15s;
+          font-weight: 700; font-size: 15px; transition: all 0.15s;
           cursor: pointer; border: none; flex-shrink: 0;
         }
         .add-btn { background: #513012; color: #fdf6ec; }
         .add-btn:hover { background: #7a4820; }
         .sub-btn { background: #f0e6d3; color: #513012; }
         .sub-btn:hover { background: #e8d5be; }
-        .menu-grid {
-          display: grid;
-          grid-template-columns: 1fr;
-          gap: 12px;
-        }
-        @media (min-width: 480px) {
-          .menu-grid { grid-template-columns: repeat(2, 1fr); gap: 14px; }
-        }
       `}</style>
 
       <div className="paper-bg menu-sans" style={{ paddingBottom: 100 }}>
 
-        {/* HERO */}
+        {/* HERO — trimmed down so the useful content (search + menu) starts sooner */}
         <div className="relative">
           {coverPhoto && (
-            <div className="relative w-full overflow-hidden" style={{ height: 210 }}>
-              <Image src={coverPhoto} alt={restaurant.name} fill priority sizes="100vw" className="object-cover" />
+            <div className="relative w-full overflow-hidden" style={{ height: 150 }}>
+              <Image src={coverPhoto} alt={restaurant.name} fill priority sizes="120vw" className="object-cover" />
               <div className="absolute inset-0" style={{ background: 'linear-gradient(to bottom, rgba(0,0,0,0.25), rgba(0,0,0,0.05) 50%, #fdf6ec 100%)' }} />
             </div>
           )}
-          <div className={`text-center px-5 ${coverPhoto ? '-mt-14 relative z-10' : 'pt-12'} pb-6`}>
+          <div className={`text-center px-5 ${coverPhoto ? '-mt-10 relative z-10' : 'pt-8'} pb-4`}>
             <div
-              className="mx-auto mb-4 w-20 h-20 rounded-full flex items-center justify-center ring-4 ring-white shadow-lg"
+              className="mx-auto mb-3 w-14 h-14 rounded-full flex items-center justify-center ring-4 ring-white shadow-lg"
               style={{ background: 'linear-gradient(135deg, #2d1600, #7a3f1a)' }}
             >
-              <span className="text-4xl font-bold text-white menu-serif">{restaurant.name?.[0] || '?'}</span>
+              <span className="text-2xl font-bold text-white menu-serif">{restaurant.name?.[0] || '?'}</span>
             </div>
-            <h1 className="menu-serif font-bold leading-tight" style={{ fontSize: 'clamp(26px, 7vw, 38px)', color: 'secondary' }}>
+            <h1 className="menu-serif font-bold leading-tight" style={{ fontSize: 'clamp(22px, 6vw, 32px)', color: 'secondary' }}>
               {restaurant.name}
             </h1>
-            <div className="mt-3 mb-2 max-w-xs mx-auto"><OrnamentDivider /></div>
             {(restaurant.address || restaurant.city) && (
-              <p className="text-sm" style={{ color: '#9a7458' }}>
+              <p className="text-xs mt-1" style={{ color: '#9a7458' }}>
                 📍 {[restaurant.address, restaurant.city].filter(Boolean).join(', ')}
               </p>
             )}
           </div>
         </div>
 
-        {/* CATEGORY NAV */}
-        {categories.length > 0 && (
-          <div
-            className="sticky top-0 z-20 border-b"
-            style={{ background: 'rgba(253,246,236,0.95)', backdropFilter: 'blur(8px)', borderColor: 'rgba(184,147,106,0.25)' }}
-          >
-            <div className="flex gap-2 px-4 py-3 overflow-x-auto max-w-2xl mx-auto" style={{ scrollbarWidth: 'none' }}>
+        {/* SEARCH + CATEGORY NAV — sticky together so search is always reachable */}
+        <div
+          className="sticky top-0 z-20 border-b"
+          style={{ background: 'rgba(253,246,236,0.97)', backdropFilter: 'blur(8px)', borderColor: 'rgba(184,147,106,0.25)' }}
+        >
+          <div className="px-4 pt-3 pb-2 max-w-2xl mx-auto">
+            <div className="search-wrap">
+              <svg className="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none">
+                <circle cx="11" cy="11" r="7" stroke="#b8936a" strokeWidth="2" />
+                <path d="M20 20L16.65 16.65" stroke="#b8936a" strokeWidth="2" strokeLinecap="round" />
+              </svg>
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search for a dish, e.g. momo..."
+                className="search-input"
+              />
+              {isSearching && (
+                <button className="search-clear" onClick={() => setSearchQuery('')} aria-label="Clear search">✕</button>
+              )}
+            </div>
+          </div>
+
+          {!isSearching && categories.length > 0 && (
+            <div className="flex gap-2 px-4 pb-3 overflow-x-auto max-w-2xl mx-auto" style={{ scrollbarWidth: 'none' }}>
               {categories.map((cat) => (
                 <button
                   key={cat.id}
@@ -695,10 +899,18 @@ export default function PublicMenuPage() {
                 </button>
               ))}
             </div>
-          </div>
-        )}
+          )}
 
-        <div className="px-4 sm:px-5 py-6 max-w-2xl mx-auto" style={{ display: 'flex', flexDirection: 'column', gap: 36 }}>
+          {isSearching && (
+            <p className="px-4 pb-3 text-xs max-w-2xl mx-auto" style={{ color: '#9a7458' }}>
+              {totalSearchResults > 0
+                ? `${totalSearchResults} dish${totalSearchResults > 1 ? 'es' : ''} found for "${searchQuery}"`
+                : `No dishes found for "${searchQuery}"`}
+            </p>
+          )}
+        </div>
+
+        <div className="px-4 sm:px-5 py-5 max-w-2xl mx-auto" style={{ display: 'flex', flexDirection: 'column', gap: 28 }}>
           {categories.length === 0 && (
             <div className="text-center py-20">
               <div className="text-5xl mb-4">🥗</div>
@@ -706,33 +918,57 @@ export default function PublicMenuPage() {
             </div>
           )}
 
-          {categories.map((category) => {
-            const items = getItemsForCategory(category);
-            if (items.length === 0) return null;
-            return (
-              <div key={category.id} id={`cat-${category.id}`} style={{ scrollMarginTop: 60 }}>
-                <div className="text-center mb-4">
-                  <OrnamentDivider />
-                  <h2 className="menu-serif font-bold mt-3 mb-1" style={{ fontSize: 22, color: 'secondary' }}>
-                    {category.name}
-                  </h2>
-                  <OrnamentDivider />
-                </div>
-                <div className="menu-grid">
-                  {items.map((item) => (
-                    <MenuItemCard
-                      key={item.id}
-                      item={item}
-                      categoryName={category.name}
-                      qty={getQty(item.id)}
-                      onAdd={() => addToCart(item, category.name)}
-                      onUpdate={(delta) => updateQty(item.id, delta)}
-                    />
-                  ))}
-                </div>
+          {isSearching && totalSearchResults === 0 && (
+            <div className="text-center py-16">
+              <div className="text-5xl mb-4">🔍</div>
+              <p className="menu-serif italic text-lg" style={{ color: '#b8936a' }}>
+                Couldn't find "{searchQuery}" on the menu.
+              </p>
+              <p className="text-sm mt-2" style={{ color: '#9a7458' }}>Try a different word, or browse by category.</p>
+            </div>
+          )}
+
+          {visibleCategories.map(({ category, items }) => (
+            <div key={category.id} id={`cat-${category.id}`} style={{ scrollMarginTop: 100 }}>
+              <div className="text-center mb-2">
+                <OrnamentDivider />
+                <h2 className="menu-serif font-bold mt-2 mb-1" style={{ fontSize: 19, color: 'secondary' }}>
+                  {category.name}
+                </h2>
+                <OrnamentDivider />
               </div>
-            );
-          })}
+              <div>
+                {items.map((item) => (
+                  <MenuItemCard
+                    key={item.id}
+                    item={item}
+                    categoryName={category.name}
+                    qty={getQty(item.id)}
+                    onAdd={() => addToCart(item, category.name)}
+                    onUpdate={(delta) => updateQty(item.id, delta)}
+                  />
+                ))}
+              </div>
+            </div>
+          ))}
+
+          {/* "See More" pagination — loads 50 more items at a time (hidden while searching) */}
+          {hasMoreItems && (
+            <div className="text-center py-2">
+              <button
+                onClick={() => setVisibleCount((c) => c + 50)}
+                className="px-6 py-3 rounded-full font-bold text-sm"
+                style={{
+                  background: '#513012',
+                  color: '#fdf6ec',
+                  border: 'none',
+                  cursor: 'pointer',
+                }}
+              >
+                See More ({totalMenuItems - visibleCount} left)
+              </button>
+            </div>
+          )}
 
           {categories.length > 0 && (
             <div className="text-center pt-2 pb-6">
@@ -753,6 +989,9 @@ export default function PublicMenuPage() {
           cart={cart}
           restaurant={restaurant}
           token={token}
+          siteKey={siteKey}
+          executeRecaptcha={executeRecaptcha}
+          verifyCaptcha={verifyCaptcha}
           onClose={() => setDrawerOpen(false)}
           onUpdateQty={updateQty}
           onSuccess={(tableNum) => {

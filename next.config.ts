@@ -34,7 +34,6 @@ const nextConfig = {
             value: 'www.yummynepal.com', 
           },
         ],
-        // This is the version you want to redirect TO (non-www)
         destination: 'https://yummynepal.com/:path*', 
         permanent: true, // This makes it a 301 Permanent Redirect
       },
