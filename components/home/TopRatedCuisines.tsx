@@ -118,23 +118,23 @@ function Stars({ rating }: { rating: number }) {
 // ── Skeleton Card ─────────────────────────────────────────────
 function SkeletonCuisineCard() {
   return (
-    <div className="group relative flex flex-col overflow-hidden rounded-2xl border border-[#0D1B2A]/5 bg-white shadow-sm animate-pulse">
-      <div className="relative h-36 w-full bg-[#0D1B2A]/5" />
+    <div className="group relative flex flex-col overflow-hidden rounded-2xl border border-primary/5 bg-white shadow-sm animate-pulse">
+      <div className="relative h-36 w-full bg-primary/5" />
       <div className="flex flex-1 flex-col gap-2 p-4">
-        <div className="h-3 w-2/3 bg-[#FFB703]/20 rounded-full" />
-        <div className="h-4 w-full bg-[#0D1B2A]/10 rounded-full" />
-        <div className="h-3 w-4/5 bg-[#0D1B2A]/10 rounded-full" />
+        <div className="h-3 w-2/3 bg-accent/20 rounded-full" />
+        <div className="h-4 w-full bg-primary/10 rounded-full" />
+        <div className="h-3 w-4/5 bg-primary/10 rounded-full" />
         <div className="mt-auto flex items-center justify-between pt-3">
           <div className="flex gap-1">
-            <div className="w-3 h-3 rounded-full bg-[#FFB703]/30" />
-            <div className="w-10 h-3 bg-[#0D1B2A]/10 rounded-full" />
+            <div className="w-3 h-3 rounded-full bg-accent/30" />
+            <div className="w-10 h-3 bg-primary/10 rounded-full" />
           </div>
-          <div className="w-12 h-3 bg-[#E63946]/20 rounded-full" />
+          <div className="w-12 h-3 bg-secondary/20 rounded-full" />
         </div>
       </div>
-      <div className="border-t border-[#0D1B2A]/5 px-4 py-2.5 flex items-center justify-between bg-[#0D1B2A]/[0.02]">
-        <div className="w-16 h-3 bg-[#E63946]/20 rounded-full" />
-        <div className="w-4 h-3 bg-[#E63946]/20 rounded-full" />
+      <div className="border-t border-primary/5 px-4 py-2.5 flex items-center justify-between bg-primary/[0.02]">
+        <div className="w-16 h-3 bg-secondary/20 rounded-full" />
+        <div className="w-4 h-3 bg-secondary/20 rounded-full" />
       </div>
     </div>
   );
@@ -161,12 +161,12 @@ function CuisineCard({
   return (
     <Link
       href={`/menusearch?q=${encodeURIComponent(cuisine.query)}`}
-      className="group relative flex flex-col overflow-hidden rounded-2xl border border-[#0D1B2A]/10 bg-white shadow-sm hover:shadow-xl hover:border-[#FFB703]/40 transition-all duration-300 hover:-translate-y-1"
+      className="group relative flex flex-col overflow-hidden rounded-2xl border border-primary/10 bg-white shadow-sm hover:shadow-xl hover:border-accent/40 transition-all duration-300 hover:-translate-y-1"
     >
       {/* Top photo area */}
-      <div className="relative h-36 w-full overflow-hidden bg-[#0D1B2A]/5">
+      <div className="relative h-36 w-full overflow-hidden bg-primary/5">
         {loading ? (
-          <div className="h-full w-full bg-[#0D1B2A]/5 animate-pulse" />
+          <div className="h-full w-full bg-primary/5 animate-pulse" />
         ) : (
           <Image
             src={displayImage}
@@ -178,32 +178,32 @@ function CuisineCard({
         )}
 
         {/* Overlay gradient */}
-        <div className="absolute inset-0 bg-gradient-to-t from-[#0D1B2A]/20 via-transparent to-transparent" />
+        <div className="absolute inset-0 bg-gradient-to-t from-primary/20 via-transparent to-transparent" />
       </div>
 
       {/* Content */}
       <div className="flex flex-1 flex-col gap-1.5 p-4">
         {loading ? (
           <div className="space-y-2">
-            <div className="h-3 w-3/4 animate-pulse rounded-full bg-[#FFB703]/20" />
-            <div className="h-3 w-1/2 animate-pulse rounded-full bg-[#0D1B2A]/10" />
+            <div className="h-3 w-3/4 animate-pulse rounded-full bg-accent/20" />
+            <div className="h-3 w-1/2 animate-pulse rounded-full bg-primary/10" />
           </div>
         ) : item ? (
           <>
-            <p className="text-[10px] font-bold uppercase tracking-widest text-[#FFB703]">
+            <p className="text-[10px] font-bold uppercase tracking-widest text-accent">
               {cuisine.tagline}
             </p>
-            <p className="font-semibold text-[#0D1B2A] text-sm leading-tight line-clamp-1 group-hover:text-[#E63946] transition-colors">
+            <p className="font-semibold text-primary text-sm leading-tight line-clamp-1 group-hover:text-secondary transition-colors">
               {item.name}
             </p>
-            <p className="text-xs text-[#0D1B2A]/60 line-clamp-1 flex items-center gap-1">
-              <span className="text-[#E63946]">📍</span> {item.restaurantName}
+            <p className="text-xs text-primary/60 line-clamp-1 flex items-center gap-1">
+              <span className="text-secondary">📍</span> {item.restaurantName}
               {item.restaurantCity ? ` • ${item.restaurantCity}` : ""}
             </p>
             <div className="mt-auto flex items-center justify-between pt-3">
               <div className="flex items-center gap-1.5">
                 <Stars rating={item.rating} />
-                <span className="text-[10px] text-[#0D1B2A]/70 font-medium">
+                <span className="text-[10px] text-primary/70 font-medium">
                   {item.rating.toFixed(1)}
                 </span>
               </div>
@@ -211,18 +211,18 @@ function CuisineCard({
           </>
         ) : (
           <>
-            <p className="text-[10px] font-bold uppercase tracking-widest text-[#FFB703]">
+            <p className="text-[10px] font-bold uppercase tracking-widest text-accent">
               {cuisine.tagline}
             </p>
-            <p className="text-xs text-[#0D1B2A]/60">Tap to explore {cuisine.label} options</p>
+            <p className="text-xs text-primary/60">Tap to explore {cuisine.label} options</p>
           </>
         )}
       </div>
 
       {/* Bottom CTA */}
-      <div className="border-t border-[#0D1B2A]/5 px-4 py-2.5 flex items-center justify-between bg-[#0D1B2A]/[0.02] group-hover:bg-[#FFB703]/5 transition-colors">
-        <span className="text-[11px] font-semibold text-[#E63946]">See all {cuisine.label}</span>
-        <span className="text-sm font-bold text-[#E63946] group-hover:translate-x-1 transition-transform inline-block">
+      <div className="border-t border-primary/5 px-4 py-2.5 flex items-center justify-between bg-primary/[0.02] group-hover:bg-accent/5 transition-colors">
+        <span className="text-[11px] font-semibold text-secondary">See all {cuisine.label}</span>
+        <span className="text-sm font-bold text-secondary group-hover:translate-x-1 transition-transform inline-block">
           →
         </span>
       </div>
@@ -234,11 +234,11 @@ export default function TopRatedCuisines() {
   return (
     <section className="px-6 py-16 bg-[#FAF9F6] relative overflow-hidden">
       {/* Background Blobs */}
-      <div className="absolute top-0 left-1/4 w-[400px] h-[400px] bg-[#FFB703]/10 rounded-full blur-[100px]" />
-      <div className="absolute bottom-0 right-1/4 w-[400px] h-[400px] bg-[#E63946]/10 rounded-full blur-[100px]" />
+      <div className="absolute top-0 left-1/4 w-[400px] h-[400px] bg-accent/10 rounded-full blur-[100px]" />
+      <div className="absolute bottom-0 right-1/4 w-[400px] h-[400px] bg-secondary/10 rounded-full blur-[100px]" />
       
       {/* Top gold rule */}
-      <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-[#FFB703]/40 to-transparent" />
+      <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-accent/40 to-transparent" />
 
       <div className="max-w-6xl mx-auto relative z-10">
         <SectionHeader

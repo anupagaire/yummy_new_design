@@ -16,22 +16,26 @@ export default function ClientLayout({
 }) {
   const pathname = usePathname();
 
-  const shouldHideLayout = 
+  const shouldHideNavbar = 
     pathname.startsWith('/restaurant-admin') ||
     pathname.startsWith('/super-admin') ||
     pathname.startsWith('/customer') ||
     // Hide only on individual restaurant pages (slug), but show on /restaurants list
-    /^\/restaurants\/[^/]+$/.test(pathname)||
-  /^\/restaurants\/[^/]+\/.*$/.test(pathname); 
-const isHomePage = pathname === '/';
+    /^\/restaurants\/[^/]+$/.test(pathname) ||
+    /^\/restaurants\/[^/]+\/.*$/.test(pathname);
+
+  const shouldHideFooter = 
+    pathname.startsWith('/restaurant-admin') ||
+    pathname.startsWith('/super-admin') ||
+    pathname.startsWith('/customer');
+
+  const isHomePage = pathname === '/';
 
   return (
     <AuthProvider>
-        {!shouldHideLayout && <Navbar {...navbarProps} darkBg={isHomePage} />}
-      {/* {!shouldHideLayout && <Navbar {...navbarProps} />} */}
+      {!shouldHideNavbar && <Navbar {...navbarProps} darkBg={isHomePage} />}
       {children}
-      {  <Footer  data={footerData} />}
-   
+      {!shouldHideFooter && <Footer data={footerData} />}
     </AuthProvider>
   );
 }

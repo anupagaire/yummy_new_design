@@ -13,7 +13,6 @@ export default function CustomerLayout({ children }: { children: React.ReactNode
 
 // Separate inner component so CustomerSidebar can use useUser() inside the provider
 function LayoutInner({ children }: { children: React.ReactNode }) {
-  // CustomerSidebar calls useUser() itself now — no prop drilling needed
   return (
     <div className="min-h-screen flex flex-col md:flex-row" style={{ background: '#faf8f5' }}>
       <CustomerSidebar />

@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, Suspense } from "react";
+import { useSearchParams } from "next/navigation";
 import { apiFetch } from "@/lib/api";
 
 type Status = "pending" | "resolved" | "rejected";
@@ -185,7 +186,10 @@ const DetailModal = ({
 };
 
 // ─── Main Page ────────────────────────────────────────────────────────────────
-export default function ContactMessagesPage() {
+function ContactMessagesContent() {
+  const searchParams = useSearchParams();
+  const highlightId = searchParams.get("highlight");
+
   const [messages, setMessages] = useState<ContactMessage[]>([]);
   const [count, setCount] = useState(0);
   const [page, setPage] = useState(1);
@@ -197,6 +201,7 @@ export default function ContactMessagesPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<ContactMessage | null>(null);
+  const [highlightLoading, setHighlightLoading] = useState(false);
 
   const totalPages = Math.ceil(count / pageSize);
 
@@ -227,6 +232,28 @@ export default function ContactMessagesPage() {
     fetchMessages();
   }, [fetchMessages]);
 
+  // ── Deep-link from notification: fetch the specific message & open modal ──
+  useEffect(() => {
+    if (!highlightId) return;
+
+    const fetchHighlightedMessage = async () => {
+      setHighlightLoading(true);
+      try {
+        const res = await apiFetch(`/api/v1/admin/contact/${highlightId}/`);
+        if (res.ok) {
+          const data: ContactMessage = await res.json();
+          setSelected(data);
+        }
+      } catch {
+        // silent — message might not exist / already deleted
+      } finally {
+        setHighlightLoading(false);
+      }
+    };
+
+    fetchHighlightedMessage();
+  }, [highlightId]);
+
   const handleUpdate = (updated: ContactMessage) => {
     setMessages((prev) => prev.map((m) => (m.id === updated.id ? updated : m)));
     setSelected(updated);
@@ -246,14 +273,13 @@ export default function ContactMessagesPage() {
     setPage(1);
   };
 
-  // Stats
+
   const pendingCount = messages.filter((m) => m.status === "pending").length;
 
   return (
     <div className="min-h-screen bg-[#faf8f5]">
       <div className="max-w-7xl mx-auto px-4 py-10">
 
-        {/* Heading */}
         <div className="flex items-start justify-between mb-6 flex-wrap gap-3">
           <div>
             <h1 className="text-3xl font-bold text-primary">Contact Messages</h1>
@@ -262,6 +288,12 @@ export default function ContactMessagesPage() {
             </p>
           </div>
         </div>
+
+        {highlightLoading && (
+          <div className="flex items-center gap-2 text-sm text-primary mb-4">
+            Opening message from notification…
+          </div>
+        )}
 
         {/* Filters */}
         <div className="bg-white border border-accent rounded-xl p-4 mb-6">
@@ -343,54 +375,62 @@ export default function ContactMessagesPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-accent">
-                  {messages.map((msg) => (
-                    <tr
-                      key={msg.id}
-                      className={`hover:bg-[#fdf5ec] transition cursor-pointer ${!msg.is_checked ? "bg-[#fffbf5]" : ""}`}
-                      onClick={() => setSelected(msg)}
-                    >
-                      <td className="px-4 py-3 text-primary font-mono text-xs">{msg.id}</td>
-                      <td className="px-4 py-3">
-                        <div className="flex items-center gap-2">
-                          {!msg.is_checked && (
-                            <span className="w-1.5 h-1.5 rounded-full bg-accent0 shrink-0" />
-                          )}
-                          <div>
-                            <p className="font-medium text-primary">{msg.name}</p>
-                            <p className="text-xs text-primary">{msg.email}</p>
+                  {messages.map((msg) => {
+                    const isHighlighted = highlightId === String(msg.id);
+                    return (
+                      <tr
+                        key={msg.id}
+                        className={`hover:bg-[#fdf5ec] transition cursor-pointer ${!msg.is_checked ? "bg-[#fffbf5]" : ""}`}
+                        onClick={() => setSelected(msg)}
+                        style={
+                          isHighlighted
+                            ? { boxShadow: "inset 0 0 0 2px #513012" }
+                            : undefined
+                        }
+                      >
+                        <td className="px-4 py-3 text-primary font-mono text-xs">{msg.id}</td>
+                        <td className="px-4 py-3">
+                          <div className="flex items-center gap-2">
+                            {!msg.is_checked && (
+                              <span className="w-1.5 h-1.5 rounded-full bg-accent0 shrink-0" />
+                            )}
+                            <div>
+                              <p className="font-medium text-primary">{msg.name}</p>
+                              <p className="text-xs text-primary">{msg.email}</p>
+                            </div>
                           </div>
-                        </div>
-                      </td>
-                      <td className="px-4 py-3 text-primary hidden md:table-cell max-w-50">
-                        <p className="truncate">{msg.subject}</p>
-                        <p className="text-xs text-primary truncate">{msg.message}</p>
-                      </td>
-                      <td className="px-4 py-3">
-                        <span className={`inline-block px-2.5 py-0.5 rounded-full text-xs font-medium ${STATUS_STYLES[msg.status] ?? ""}`}>
-                          {msg.status.charAt(0).toUpperCase() + msg.status.slice(1)}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3 text-xs text-primary hidden lg:table-cell">
-                        {new Date(msg.created_on).toLocaleDateString()}
-                      </td>
-                      <td className="px-4 py-3 text-right" onClick={(e) => e.stopPropagation()}>
-                        <div className="flex items-center justify-end gap-2">
-                          <button
-                            onClick={() => setSelected(msg)}
-                            className="px-3 py-1.5 text-xs text-primary border border-accent rounded-lg hover:bg-[#fdf5ec] transition"
-                          >
-                            View
-                          </button>
-                          <button
-                            onClick={() => handleDelete(msg.id)}
-                            className="px-3 py-1.5 text-xs text-red-600 border border-red-200 rounded-lg hover:bg-red-50 transition"
-                          >
-                            Delete
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
+                        </td>
+                        <td className="px-4 py-3 text-primary hidden md:table-cell max-w-50">
+                          <p className="truncate">{msg.subject}</p>
+                          <p className="text-xs text-primary truncate">{msg.message}</p>
+                        </td>
+                        <td className="px-4 py-3">
+                          <span className={`inline-block px-2.5 py-0.5 rounded-full text-xs font-medium ${STATUS_STYLES[msg.status] ?? ""}`}>
+                            {msg.status.charAt(0).toUpperCase() + msg.status.slice(1)}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3 text-xs text-primary hidden lg:table-cell">
+                          {new Date(msg.created_on).toLocaleDateString()}
+                        </td>
+                        <td className="px-4 py-3 text-right" onClick={(e) => e.stopPropagation()}>
+                          <div className="flex items-center justify-end gap-2">
+                            <button
+                              onClick={() => setSelected(msg)}
+                              className="px-3 py-1.5 text-xs text-primary border border-accent rounded-lg hover:bg-[#fdf5ec] transition"
+                            >
+                              View
+                            </button>
+                            <button
+                              onClick={() => handleDelete(msg.id)}
+                              className="px-3 py-1.5 text-xs text-red-600 border border-red-200 rounded-lg hover:bg-red-50 transition"
+                            >
+                              Delete
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -431,5 +471,17 @@ export default function ContactMessagesPage() {
         />
       )}
     </div>
+  );
+}
+
+export default function ContactMessagesPage() {
+  return (
+    <Suspense fallback={
+      <div className="flex items-center justify-center py-20 text-primary text-sm">
+        Loading…
+      </div>
+    }>
+      <ContactMessagesContent />
+    </Suspense>
   );
 }

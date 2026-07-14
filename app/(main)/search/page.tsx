@@ -35,24 +35,23 @@ function resolvePhoto(url: string | null | undefined): string | null {
   return `${BASE_URL}${url.startsWith('/') ? '' : '/'}${url}`;
 }
 
-// ── Skeleton Card ────────────────────────────────────────────
 function SkeletonCard() {
   return (
     <div className="bg-white rounded-2xl overflow-hidden border border-primary/5 shadow-sm animate-pulse">
       <div className="relative h-44 bg-primary/5">
-        <div className="absolute top-2 right-2 h-5 w-12 rounded-full bg-secondary/20" />
-        <div className="absolute top-2 left-2 h-5 w-16 rounded-full bg-accent/30" />
+        <div className="absolute top-2 right-2 h-5 w-12 rounded-full bg-gray-200" />
+        <div className="absolute top-2 left-2 h-5 w-16 rounded-full bg-gray-200" />
       </div>
       <div className="p-3.5 space-y-2.5">
-        <div className="h-4 bg-primary/10 rounded-full w-3/4" />
-        <div className="h-3 bg-primary/5 rounded-full w-1/2" />
+        <div className="h-4 bg-gray-200 rounded-full w-3/4" />
+        <div className="h-3 bg-gray-200 rounded-full w-1/2" />
         <div className="flex items-center gap-1.5 pt-1">
-          <div className="w-3 h-3 rounded-full bg-accent/30" />
+          <div className="w-3 h-3 rounded-full bg-gray-200" />
           <div className="h-3 bg-primary/5 rounded-full w-1/3" />
         </div>
         <div className="flex gap-1 pt-1">
           {[...Array(5)].map((_, i) => (
-            <div key={i} className="w-3 h-3 rounded-full bg-accent/20" />
+            <div key={i} className="w-3 h-3 rounded-full bg-gray-200" />
           ))}
         </div>
       </div>
@@ -122,7 +121,6 @@ function RestaurantCard({ restaurant, rating }: { restaurant: Restaurant; rating
   );
 }
 
-// ── Search Page Skeleton ────────────────────────────────────
 function SearchPageSkeleton() {
   return (
     <div className="min-h-screen bg-[#FAF9F6]">
@@ -189,7 +187,6 @@ function SearchPageContent() {
   const [sortBy, setSortBy] = useState<'default' | 'views' | 'name'>('default');
   const [nearMeLoading, setNearMeLoading] = useState(false);
 
-  // ── Proximity ("Near Me") state ──
   const [userLat, setUserLat] = useState<number | null>(null);
   const [userLng, setUserLng] = useState<number | null>(null);
   const [radius, setRadius] = useState(10);
@@ -198,7 +195,6 @@ function SearchPageContent() {
   const totalPages = Math.ceil(totalCount / ITEMS_PER_PAGE);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  // Fetch cities
   useEffect(() => {
     const cached = sessionStorage.getItem('allCities');
     if (cached) { setAllCities(JSON.parse(cached)); return; }

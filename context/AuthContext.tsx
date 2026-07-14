@@ -1,6 +1,7 @@
 'use client';
 
 import { createContext, useContext, useState, ReactNode, useEffect } from 'react';
+import { initPushNotifications, unsubscribePush } from '@/lib/pushNotifications';
 
 interface UserPermissions {
   viewOrders: boolean;
@@ -206,6 +207,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setCurrentUser(user);
         setIsAuthenticated(true);
         fetchProfile(); 
+        initPushNotifications().catch(console.warn);
+
+
       } catch (e) {
         console.error('Auth parse error:', e);
         clearAuthStorage();
@@ -223,7 +227,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       const payload = JSON.parse(atob(t.split('.')[1]));
       const minutesLeft = (payload.exp * 1000 - Date.now()) / 60000;
-      console.log(`⏱️ Token expires in ${Math.round(minutesLeft)} min`);
+      // console.log(`⏱️ Token expires in ${Math.round(minutesLeft)} min`);
 
       if (minutesLeft < 2) {
         console.log('🔄 Proactive token refresh...');
@@ -259,9 +263,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setIsAuthenticated(true);
     localStorage.setItem('currentUser', JSON.stringify(user));
     fetchProfile();
+    initPushNotifications().catch(console.warn);
   };
 
   const logout = async () => {
+    try {
+      await unsubscribePush();
+    } catch (error) {
+      console.warn('Push unsubscribe error:', error);
+    }
     try {
       const refresh = localStorage.getItem('refresh_token');
       if (refresh) {
@@ -275,6 +285,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       console.error('Logout error:', error);
     } finally {
       clearAuthStorage();
+
       document.cookie = 'access_token=; path=/; max-age=0';
       document.cookie = 'role=; path=/; max-age=0';
       setCurrentUser(null);

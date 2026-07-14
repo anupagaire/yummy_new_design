@@ -647,8 +647,13 @@ const Contact = () => {
           {/* RIGHT COLUMN */}
           <div className="right-col">
             <div className="img-card">
-              <Image src="/abc_phone.png" fill className="object-cover" alt="Restaurant" />
-              
+<Image
+  src="/abc_phone.png"
+  fill
+  alt="Restaurant"
+  className="object-cover"
+  priority
+/>              
             </div>
 
             <div className="stat-strip">

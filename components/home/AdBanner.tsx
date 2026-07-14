@@ -48,8 +48,19 @@ export default function AdBanner() {
     return () => clearInterval(timer);
   }, [ads.length, next]);
 
+  // ── Skeleton Loader ──────────────────────────────────────
   if (loading) {
-    return <div className="w-full h-50 bg-gray-100 animate-pulse rounded-lg" />;
+    return (
+      <div className="relative w-full max-w-7xl mx-auto bg-[#FDF8F0] rounded-lg overflow-hidden">
+        <div className="w-full h-32 md:h-44 lg:h-160 bg-primary/5 animate-pulse" />
+        {/* Fake dot indicators for skeleton */}
+        <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex gap-2">
+          <div className="w-2 h-2 rounded-full bg-primary/10 animate-pulse" />
+          <div className="w-2 h-2 rounded-full bg-primary/10 animate-pulse" />
+          <div className="w-2 h-2 rounded-full bg-primary/10 animate-pulse" />
+        </div>
+      </div>
+    );
   }
 
   // Active ad chaina bhaye kei nadekhauune
@@ -64,16 +75,14 @@ export default function AdBanner() {
         href={ad.external_link || "#"}
         target={ad.external_link ? "_blank" : undefined}
         rel={ad.external_link ? "noopener noreferrer" : undefined}
-        className="block w-full relative overflow-hidden rounded-lg"
+        className="block max-w-7xl bg-[#FDF8F0] mx-auto relative overflow-hidden rounded-lg"
       >
         <Image
           src={`${ad.image}${ad.image.includes("?") ? "&" : "?"}v=${encodeURIComponent(ad.updated_on || ad.id)}`}
           alt={ad.alt || "Advertisement"}
           width={800}
           height={100}
-        
-            className="w-full h-32 md:h-44 lg:h-160 object-cover"
-
+          className="w-full h-32 md:h-44 lg:h-100 object-cover"
           priority
         />
       </Wrapper>
@@ -82,8 +91,8 @@ export default function AdBanner() {
 
   // Multiple active ads bhaye slider dekhauune
   return (
-    <div className="relative w-full overflow-hidden rounded-lg group">
-      <div className="relative w-full">
+    <div className="relative bg-[#FDF8F0] max-w-7xl mx-auto overflow-hidden rounded-lg group">
+      <div className="relative max-w-7xl mx-auto">
         {ads.map((a, i) => {
           const Wrapper = a.external_link ? Link : "div";
           return (
@@ -104,8 +113,7 @@ export default function AdBanner() {
                   alt={a.alt || "Advertisement"}
                   width={800}
                   height={100}
-                    className="w-full h-32 md:h-44 lg:h-160 object-cover"
-
+                  className="w-full h-32 md:h-44 lg:h-160 object-cover"
                   priority={i === 0}
                 />
               </Wrapper>

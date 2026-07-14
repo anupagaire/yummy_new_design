@@ -203,14 +203,17 @@ const [isLogoLoaded, setIsLogoLoaded] = useState(false);
   
   {resolvedLogo.image && (
     <Image
-      src={resolvedLogo.image}
-      alt={resolvedLogo.alt}
-      fill
-      sizes="160px"
-      // Fade in the image once loaded
-      className={`object-contain object-left transition-opacity duration-500 ${isLogoLoaded ? 'opacity-100' : 'opacity-0'}`}
-      onLoad={() => setIsLogoLoaded(true)}
-    />
+  src={resolvedLogo.image}
+  alt={resolvedLogo.alt}
+  fill
+  sizes="160px"
+  loading="eager"
+  priority
+  className={`object-contain object-left transition-opacity duration-500 ${
+    isLogoLoaded ? "opacity-100" : "opacity-0"
+  }`}
+  onLoad={() => setIsLogoLoaded(true)}
+/>
   )}
 </div>
           </Link>

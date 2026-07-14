@@ -20,11 +20,10 @@ interface RestaurantData {
   zip: string;
   availability: string | null;
   status: boolean;
-  // photos: { id: number; photo_url: string }[];
   photos: { id: number; photo_url: string; purpose: string }[];
 }
-// Compresses an image file if it's larger than targetSizeKB.
-// Returns a new File (JPEG) if compression happened, otherwise the original file.
+
+
 async function compressImage(
   file: File,
   targetSizeKB = 300,

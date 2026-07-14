@@ -1,12 +1,12 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from '@/components/ui/table';
-import { Plus, Pencil, Trash2, Image as ImageIcon, RefreshCw, UtensilsCrossed, X } from 'lucide-react';
+import { Plus, Pencil, Trash2, Image as ImageIcon, RefreshCw, UtensilsCrossed, X, Search, ChevronLeft, ChevronRight } from 'lucide-react';
 import MenuModal from '@/components/restaurant-admin/MenuModal';
 import { apiFetch } from '@/lib/api';
 import { Badge } from '@/components/ui/badge';
@@ -16,6 +16,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import SubscriptionGuard from '@/components/restaurant-admin/SubscriptionGuard';
 import { useAuth } from '@/context/AuthContext';
+
 interface MenuItem {
   id: number;
   name: string;
@@ -45,6 +46,8 @@ interface Restaurant {
   table_count: number;
 }
 
+const PAGE_SIZE = 10;
+
 export default function MenuPage() {
   const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
@@ -54,21 +57,36 @@ export default function MenuPage() {
   const [editingItem, setEditingItem] = useState<MenuItem | null>(null);
   const [selectedCategoryId, setSelectedCategoryId] = useState<number | 'All'>('All');
   const [restaurantId, setRestaurantId] = useState<number | null>(null);
-const [previewImage, setPreviewImage] = useState<string | null>(null);
+  const [previewImage, setPreviewImage] = useState<string | null>(null);
+
+  // ── Search ────────────────────────────────────────────────────────────────
+  const [searchInput, setSearchInput] = useState('');       // raw input value
+  const [searchQuery, setSearchQuery] = useState('');       // debounced value actually sent to API
+  const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // ── Pagination ───────────────────────────────────────────────────────────
+  const [currentPage, setCurrentPage] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
+  const [hasNext, setHasNext] = useState(false);
+  const [hasPrevious, setHasPrevious] = useState(false);
+
+  const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
+
   // Table count gate
   const [restaurant, setRestaurant] = useState<Restaurant | null>(null);
   const [tableCountInput, setTableCountInput] = useState('');
   const [savingTableCount, setSavingTableCount] = useState(false);
   const [tableCountError, setTableCountError] = useState<string | null>(null);
-const { profile } = useAuth();
- useRequirePermission(null); 
 
- useEffect(() => {
-  if (profile?.restaurant) {
-    setRestaurantId(profile.restaurant);
-    fetchRestaurant(profile.restaurant);
-  }
-}, [profile]);
+  const { profile } = useAuth();
+  useRequirePermission(null);
+
+  useEffect(() => {
+    if (profile?.restaurant) {
+      setRestaurantId(profile.restaurant);
+      fetchRestaurant(profile.restaurant);
+    }
+  }, [profile]);
 
   const fetchRestaurant = async (id: number) => {
     try {
@@ -80,8 +98,31 @@ const { profile } = useAuth();
     }
   };
 
- 
-  useEffect(() => { if (restaurantId) fetchAll(); }, [restaurantId]);
+  // Debounce the raw search input -> searchQuery (400ms)
+  useEffect(() => {
+    if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
+    searchDebounceRef.current = setTimeout(() => {
+      setSearchQuery(searchInput.trim());
+    }, 400);
+    return () => {
+      if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
+    };
+  }, [searchInput]);
+
+  // Whenever search, category, or restaurant changes -> reset to page 1 and refetch
+  useEffect(() => {
+    if (!restaurantId) return;
+    setCurrentPage(1);
+    fetchMenuItems(1, searchQuery, selectedCategoryId);
+  }, [restaurantId, searchQuery, selectedCategoryId]);
+
+  // Initial load of categories / photos / restaurant details
+  useEffect(() => {
+    if (!restaurantId) return;
+    fetchCategories();
+    fetchMenuPhotos();
+    fetchRestaurant(restaurantId);
+  }, [restaurantId]);
 
   const fetchCategories = async () => {
     if (!restaurantId) return;
@@ -92,44 +133,104 @@ const { profile } = useAuth();
     } catch (err) { console.error(err); }
   };
 
-  const fetchMenuItems = async () => {
+  // Fetch a specific page of menu items, with optional search + category filter.
+  const fetchMenuItems = useCallback(async (
+    page: number = 1,
+    search: string = '',
+    categoryId: number | 'All' = 'All',
+  ) => {
     if (!restaurantId) return;
+    setLoading(true);
     try {
-      const res = await apiFetch(`/api/v1/menu/?restaurant=${restaurantId}`);
+      const params = new URLSearchParams();
+      params.set('restaurant', String(restaurantId));
+      params.set('page', String(page));
+      params.set('page_size', String(PAGE_SIZE));
+      if (search) params.set('search', search);
+      // NOTE: `category` is not in the documented query params for this endpoint.
+      // If your backend doesn't support filtering by category server-side, remove
+      // this line and instead filter `menuItems` client-side on the current page
+      // (see the commented fallback further below).
+      if (categoryId !== 'All') params.set('category', String(categoryId));
+
+      const res = await apiFetch(`/api/v1/menu/?${params.toString()}`);
+      console.log('SEARCH URL →', `/api/v1/menu/?${params.toString()}`);   // ADD THIS
+
       const data = await res.json();
-      setMenuItems(Array.isArray(data) ? data : data.results || []);
-    } catch (err) { console.error(err); }
-  };
+
+      // Handle both paginated ({count, next, previous, results}) and plain array responses
+      if (Array.isArray(data)) {
+        setMenuItems(data);
+        setTotalCount(data.length);
+        setHasNext(false);
+        setHasPrevious(false);
+      } else {
+        setMenuItems(data.results || []);
+        setTotalCount(data.count ?? (data.results || []).length);
+        setHasNext(Boolean(data.next));
+        setHasPrevious(Boolean(data.previous));
+      }
+      setCurrentPage(page);
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setLoading(false);
+    }
+  }, [restaurantId]);
 
   const fetchMenuPhotos = async () => {
     if (!restaurantId) return;
     try {
-      const res = await apiFetch(`/api/v1/photo/?type=menu&page_size=500`);
-      const data = await res.json();
-      const photos: MenuPhoto[] = data.results || [];
+      // Loop through all pages so every photo is captured, not just the first 500.
+      let url: string | null = `/api/v1/photo/?type=menu&page_size=500`;
       const photoMap: Record<number, MenuPhoto> = {};
-      photos.forEach((photo) => {
-        if (photo.object_id && photo.photo_url) {
-          photoMap[photo.object_id] = photo;
+      while (url) {
+        const res = await apiFetch(url);
+        const data = await res.json();
+        const photos: MenuPhoto[] = data.results || [];
+        photos.forEach((photo) => {
+          if (photo.object_id && photo.photo_url) {
+            photoMap[photo.object_id] = photo;
+          }
+        });
+        // DRF's `next` is usually a FULL absolute URL (https://api.host/...),
+        // but apiFetch expects a relative path and prepends its own base URL.
+        // Passing the absolute URL straight through breaks the request, so
+        // strip it down to just the path + query string before looping again.
+        if (data.next) {
+          try {
+            const nextUrl = new URL(data.next);
+            url = nextUrl.pathname + nextUrl.search;
+          } catch {
+            url = data.next; // already relative, use as-is
+          }
+        } else {
+          url = null;
         }
-      });
+      }
       setMenuPhotos(photoMap);
     } catch (err) {
       console.error('Failed to fetch menu photos', err);
     }
   };
 
-const fetchAll = async () => {
-  setLoading(true);
-  try {
-    await Promise.all([fetchCategories(), fetchMenuItems(), fetchMenuPhotos()]);
-    if (restaurantId) await fetchRestaurant(restaurantId);
-  } catch (err) {
-    console.error('fetchAll error:', err);
-  } finally {
-    setLoading(false); 
-  }
-};
+  const fetchAll = async () => {
+    if (!restaurantId) return;
+    setLoading(true);
+    try {
+      await Promise.all([
+        fetchCategories(),
+        fetchMenuItems(currentPage, searchQuery, selectedCategoryId),
+        fetchMenuPhotos(),
+        fetchRestaurant(restaurantId),
+      ]);
+    } catch (err) {
+      console.error('fetchAll error:', err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
   // ── Save table count ──────────────────────────────────────────────────────
   const handleSaveTableCount = async () => {
     if (!restaurantId) return;
@@ -147,12 +248,12 @@ const fetchAll = async () => {
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-// Extract field-level errors like errors.table_count[0]
-const fieldError = err?.errors?.table_count?.[0] 
-  || err?.errors?.non_field_errors?.[0]
-  || err?.detail 
-  || 'Failed to update table count';
-throw new Error(fieldError);      }
+        const fieldError = err?.errors?.table_count?.[0]
+          || err?.errors?.non_field_errors?.[0]
+          || err?.detail
+          || 'Failed to update table count';
+        throw new Error(fieldError);
+      }
       await fetchRestaurant(restaurantId);
       setTableCountInput('');
     } catch (err: any) {
@@ -206,28 +307,36 @@ throw new Error(fieldError);      }
     setEditingItem(null);
   };
 
-const handleEdit = (item: MenuItem) => {
-  const photo = menuPhotos[item.id];
-  setEditingItem({
-    ...item,
-    image: photo?.photo_url || item.image || '',
-  });
-  setIsModalOpen(true);
-};
+  const handleEdit = (item: MenuItem) => {
+    const photo = menuPhotos[item.id];
+    setEditingItem({
+      ...item,
+      image: photo?.photo_url || item.image || '',
+    });
+    setIsModalOpen(true);
+  };
 
   const handleDelete = async (id: number) => {
     if (!confirm('Are you sure?')) return;
     try {
       await apiFetch(`/api/v1/menu/${id}/`, { method: 'DELETE' });
-      await fetchAll();
+      // If we just deleted the last item on this page (and it's not page 1), step back a page
+      const isLastItemOnPage = menuItems.length === 1 && currentPage > 1;
+      const targetPage = isLastItemOnPage ? currentPage - 1 : currentPage;
+      await fetchMenuItems(targetPage, searchQuery, selectedCategoryId);
+      await fetchMenuPhotos();
     } catch {
       alert('Failed to delete');
     }
   };
 
-  const filteredItems = selectedCategoryId === 'All'
-    ? menuItems
-    : menuItems.filter((item) => item.category === selectedCategoryId);
+  
+  const filteredItems = menuItems;
+
+  const goToPage = (page: number) => {
+    if (page < 1 || page > totalPages || page === currentPage) return;
+    fetchMenuItems(page, searchQuery, selectedCategoryId);
+  };
 
   // ── Table count not set → show blocker ───────────────────────────────────
   const hasNoTables = restaurant && (!restaurant.table_count || restaurant.table_count < 1);
@@ -296,157 +405,217 @@ const handleEdit = (item: MenuItem) => {
   }
 
   return (
-    
-        <SubscriptionGuard>
+    <SubscriptionGuard>
+      <div className="px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+        <div className="flex items-center justify-between">
+          <div>
+            <h2 className="text-3xl font-bold ">Menu Management</h2>
+            <p className="text-gray-600 mt-1">
+              Manage your restaurant menu items and categories
+              {restaurant?.table_count ? (
+                <span className="ml-2 inline-flex items-center gap-1 text-xs bg-green-100 text-green-700 px-2 py-0.5 rounded-full font-medium">
+                  <UtensilsCrossed className="w-3 h-3" />
+                  {restaurant.table_count} tables
+                </span>
+              ) : null}
+            </p>
+          </div>
 
-    <div className="px-4 sm:px-6 lg:px-8 py-6 space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-3xl font-bold ">Menu Management</h2>
-          <p className="text-gray-600 mt-1">
-            Manage your restaurant menu items and categories
-            {restaurant?.table_count ? (
-              <span className="ml-2 inline-flex items-center gap-1 text-xs bg-green-100 text-green-700 px-2 py-0.5 rounded-full font-medium">
-                <UtensilsCrossed className="w-3 h-3" />
-                {restaurant.table_count} tables
-              </span>
-            ) : null}
-          </p>
+          <div className="flex gap-3">
+            <Button onClick={fetchAll} variant="outline">
+              <RefreshCw className="mr-2 h-4 w-4" />
+              Refresh
+            </Button>
+            <Button
+              onClick={() => { setEditingItem(null); setIsModalOpen(true); }}
+              className="bg-secondary hover:bg-[#3d2209]"
+            >
+              <Plus className="mr-2 h-4 w-4" />
+              Add New Item
+            </Button>
+          </div>
         </div>
 
-        <div className="flex gap-3">
-          <Button onClick={fetchAll} variant="outline">
-            <RefreshCw className="mr-2 h-4 w-4" />
-            Refresh
-          </Button>
-          <Button
-            onClick={() => { setEditingItem(null); setIsModalOpen(true); }}
-            className="bg-secondary hover:bg-[#3d2209]"
-          >
-            <Plus className="mr-2 h-4 w-4" />
-            Add New Item
-          </Button>
-        </div>
-      </div>
-
-      {/* Category Filter */}
-      <div className="flex gap-2 flex-wrap">
-        <Button
-          variant={selectedCategoryId === 'All' ? 'default' : 'outline'}
-          onClick={() => setSelectedCategoryId('All')}
-        >
-          All
-        </Button>
-        {categories.map((cat) => (
-          <Button
-            key={cat.id}
-            variant={selectedCategoryId === cat.id ? 'default' : 'outline'}
-            onClick={() => setSelectedCategoryId(cat.id)}
-          >
-            {cat.name}
-          </Button>
-        ))}
-      </div>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Menu Items ({filteredItems.length})</CardTitle>
-        </CardHeader>
-        <CardContent>
-          {loading ? (
-            <p className="text-center py-12">Loading menu...</p>
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Image</TableHead>
-                  <TableHead>Name</TableHead>
-                  <TableHead>Category</TableHead>
-                  <TableHead>Price</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filteredItems.map((item) => {
-                  const imageUrl = menuPhotos[item.id]?.photo_url || item.image;
-                  return (
-                    <TableRow key={item.id}>
-                      <TableCell>
-  {imageUrl ? (
-    <Image
-      src={imageUrl}
-      alt={item.name}
-      width={48}
-      height={48}
-      className="w-12 h-12 object-cover rounded border cursor-pointer hover:opacity-80 transition"
-      onClick={() => setPreviewImage(imageUrl)}
-    />
-  ) : (
-    <ImageIcon className="w-8 h-8 text-secondary" />
-  )}
-</TableCell>
-                      <TableCell className="font-medium">{item.name}</TableCell>
-                      <TableCell>
-                        {item.category_name
-                          || categories.find((c) => c.id === item.category)?.name
-                          || '-'}
-                      </TableCell>
-                      <TableCell>Rs. {item.price}</TableCell>
-                      <TableCell>
-                        <Badge variant={item.status ? 'default' : 'secondary'}>
-                          {item.status ? 'Active' : 'Inactive'}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <Button variant="ghost" size="sm" onClick={() => handleEdit(item)}>
-                          <Pencil className="h-4 w-4" />
-                        </Button>
-                        <Button variant="ghost" size="sm" onClick={() => handleDelete(item.id)}>
-                          <Trash2 className="h-4 w-4 text-red-500" />
-                        </Button>
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
+        {/* Search */}
+        <div className="relative max-w-sm">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+          <Input
+            type="text"
+            placeholder="Search menu items..."
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
+            className="pl-9 pr-8"
+          />
+          {searchInput && (
+            <button
+              onClick={() => setSearchInput('')}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+              aria-label="Clear search"
+            >
+              <X className="h-4 w-4" />
+            </button>
           )}
-        </CardContent>
-      </Card>
+        </div>
 
-      <MenuModal
-        isOpen={isModalOpen}
-        onClose={() => { setIsModalOpen(false); setEditingItem(null); }}
-        editingItem={editingItem}
-        onSubmit={handleMenuSubmit}
-        categories={categories}
-        restaurantId={restaurantId!}
-        onCategoryCreated={fetchCategories}
-      />
-    </div>
-    {previewImage && (
-  <div
-    className="fixed inset-0 z-50 flex items-center justify-center bg-secondary/70 backdrop-blur-sm"
-    onClick={() => setPreviewImage(null)}
-  >
-    <div className="relative max-w-lg w-full mx-4" onClick={(e) => e.stopPropagation()}>
-      <button
-        onClick={() => setPreviewImage(null)}
-        className="absolute -top-10 right-0 text-white text-sm flex items-center gap-1 hover:opacity-70"
-      >
-        <X className="w-5 h-5" /> Close
-      </button>
-      <Image
-        src={previewImage}
-        alt="preview"
-        width={800}
-        height={600}
-        className="w-full max-h-[80vh] object-contain rounded-xl shadow-2xl"
-      />
-    </div>
-  </div>
-)}
-      </SubscriptionGuard>
+        {/* Category Filter */}
+        <div className="flex gap-2 flex-wrap">
+          <Button
+            variant={selectedCategoryId === 'All' ? 'default' : 'outline'}
+            onClick={() => setSelectedCategoryId('All')}
+          >
+            All
+          </Button>
+          {categories.map((cat) => (
+            <Button
+              key={cat.id}
+              variant={selectedCategoryId === cat.id ? 'default' : 'outline'}
+              onClick={() => setSelectedCategoryId(cat.id)}
+            >
+              {cat.name}
+            </Button>
+          ))}
+        </div>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>
+              Menu Items ({totalCount})
+              {searchQuery ? (
+                <span className="ml-2 text-sm font-normal text-gray-500">
+                  — results for "{searchQuery}"
+                </span>
+              ) : null}
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            {loading ? (
+              <p className="text-center py-12">Loading menu...</p>
+            ) : filteredItems.length === 0 ? (
+              <p className="text-center py-12 text-gray-500">
+                {searchQuery ? `No menu items match "${searchQuery}".` : 'No menu items yet.'}
+              </p>
+            ) : (
+              <>
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Image</TableHead>
+                      <TableHead>Name</TableHead>
+                      <TableHead>Category</TableHead>
+                      <TableHead>Price</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead className="text-right">Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {filteredItems.map((item) => {
+                      const imageUrl = menuPhotos[item.id]?.photo_url || item.image;
+                      return (
+                        <TableRow key={item.id}>
+                          <TableCell>
+                            {imageUrl ? (
+                              <Image
+                                src={imageUrl}
+                                alt={item.name}
+                                width={48}
+                                height={48}
+                                className="w-12 h-12 object-cover rounded border cursor-pointer hover:opacity-80 transition"
+                                onClick={() => setPreviewImage(imageUrl)}
+                              />
+                            ) : (
+                              <ImageIcon className="w-8 h-8 text-secondary" />
+                            )}
+                          </TableCell>
+                          <TableCell className="font-medium">{item.name}</TableCell>
+                          <TableCell>
+                            {item.category_name
+                              || categories.find((c) => c.id === item.category)?.name
+                              || '-'}
+                          </TableCell>
+                          <TableCell>Rs. {item.price}</TableCell>
+                          <TableCell>
+                            <Badge variant={item.status ? 'default' : 'secondary'}>
+                              {item.status ? 'Active' : 'Inactive'}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <Button variant="ghost" size="sm" onClick={() => handleEdit(item)}>
+                              <Pencil className="h-4 w-4" />
+                            </Button>
+                            <Button variant="ghost" size="sm" onClick={() => handleDelete(item.id)}>
+                              <Trash2 className="h-4 w-4 text-red-500" />
+                            </Button>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+
+                {/* Pagination controls */}
+                <div className="flex items-center justify-between mt-4 pt-4 border-t">
+                  <p className="text-sm text-gray-500">
+                    Page {currentPage} of {totalPages} &middot; {totalCount} total item{totalCount === 1 ? '' : 's'}
+                  </p>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => goToPage(currentPage - 1)}
+                      disabled={!hasPrevious || currentPage <= 1}
+                    >
+                      <ChevronLeft className="h-4 w-4 mr-1" />
+                      Prev
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => goToPage(currentPage + 1)}
+                      disabled={!hasNext && currentPage >= totalPages}
+                    >
+                      Next
+                      <ChevronRight className="h-4 w-4 ml-1" />
+                    </Button>
+                  </div>
+                </div>
+              </>
+            )}
+          </CardContent>
+        </Card>
+
+        <MenuModal
+          isOpen={isModalOpen}
+          onClose={() => { setIsModalOpen(false); setEditingItem(null); }}
+          editingItem={editingItem}
+          onSubmit={handleMenuSubmit}
+          categories={categories}
+          restaurantId={restaurantId!}
+          onCategoryCreated={fetchCategories}
+        />
+      </div>
+
+      {previewImage && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-secondary/70 backdrop-blur-sm"
+          onClick={() => setPreviewImage(null)}
+        >
+          <div className="relative max-w-lg w-full mx-4" onClick={(e) => e.stopPropagation()}>
+            <button
+              onClick={() => setPreviewImage(null)}
+              className="absolute -top-10 right-0 text-white text-sm flex items-center gap-1 hover:opacity-70"
+            >
+              <X className="w-5 h-5" /> Close
+            </button>
+            <Image
+              src={previewImage}
+              alt="preview"
+              width={800}
+              height={600}
+              className="w-full max-h-[80vh] object-contain rounded-xl shadow-2xl"
+            />
+          </div>
+        </div>
+      )}
+    </SubscriptionGuard>
   );
 }

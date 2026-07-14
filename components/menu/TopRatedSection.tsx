@@ -1,50 +1,64 @@
-// components/menu/TopRatedSection.tsx
+'use client';
+
+import { useState, useEffect } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { getRestaurantDetail, getMenuItemRatings } from '@/lib/restaurant';
 import { resolveUrl } from '@/lib/utils';
 
-interface TopRatedSectionProps {
+interface TopRatedSectionClientProps {
   restaurantId: number;
-  slug?: string;          // pass this to show a "View Full Menu" link (mainly for home page)
-  limit?: number;         // default 3
+  slug?: string;
+  limit?: number;
 }
 
-export default async function TopRatedSection({ restaurantId, slug, limit = 3 }: TopRatedSectionProps) {
-  const restaurant = await getRestaurantDetail(restaurantId);
-  if (!restaurant) return null;
+export default function TopRatedSectionClient({ restaurantId, slug, limit = 3 }: TopRatedSectionClientProps) {
+  const [topRated, setTopRated] = useState<any[]>([]);
+  const [ratingsById, setRatingsById] = useState<Record<number, { avg: number; count: number }>>({});
+  const [loading, setLoading] = useState(true);
 
-  const categoryMap = Object.fromEntries(
-    (restaurant.categories ?? []).map((cat: any) => [cat.id, cat.name])
-  );
+  useEffect(() => {
+    async function fetchData() {
+      try {
+        const restaurant = await getRestaurantDetail(restaurantId);
+        if (!restaurant) return;
 
-  const activeMenus = (restaurant.menus ?? []).filter((item: any) => item.status);
+        const categoryMap = Object.fromEntries(
+          (restaurant.categories ?? []).map((cat: any) => [cat.id, cat.name])
+        );
 
-  const menuItems: {
-    id: number;
-    name: string;
-    description: string;
-    price: number;
-    image: string;
-    category: string;
-  }[] = activeMenus.map((item: any) => ({
-    id: item.id,
-    name: item.name,
-    description: item.description || '',
-    price: parseFloat(item.price),
-    image: resolveUrl(item.photos?.[0]?.photo_url),
-    category: item.category_name || categoryMap[item.category] || 'Other',
-  }));
+        const activeMenus = (restaurant.menus ?? []).filter((item: any) => item.status);
+        const menuItems = activeMenus.map((item: any) => ({
+          id: item.id,
+          name: item.name,
+          description: item.description || '',
+          price: parseFloat(item.price),
+          image: resolveUrl(item.photos?.[0]?.photo_url),
+          category: item.category_name || categoryMap[item.category] || 'Other',
+        }));
 
-  const ratings = await getMenuItemRatings(menuItems.map((m) => m.id));
-  const ratingsById = Object.fromEntries(ratings.map((r) => [r.id, r]));
+        // 🚀 OPTIMIZATION: Only fetch ratings for the first 50 items to keep it blazing fast
+        const sampleForRatings = menuItems.slice(0, 50);
+        const ratings = await getMenuItemRatings(sampleForRatings.map((m: any) => m.id));
+        const ratingsMap = Object.fromEntries(ratings.map((r: any) => [r.id, r]));
 
-  const topRated = [...menuItems]
-    .filter((m) => (ratingsById[m.id]?.count ?? 0) > 0)
-    .sort((a, b) => (ratingsById[b.id]?.avg ?? 0) - (ratingsById[a.id]?.avg ?? 0))
-    .slice(0, limit);
+        const sorted = [...menuItems]
+          .filter((m: any) => (ratingsMap[m.id]?.count ?? 0) > 0)
+          .sort((a: any, b: any) => (ratingsMap[b.id]?.avg ?? 0) - (ratingsMap[a.id]?.avg ?? 0))
+          .slice(0, limit);
 
-  if (topRated.length === 0) return null;
+        setTopRated(sorted);
+        setRatingsById(ratingsMap);
+      } catch (err) {
+        console.error('Failed to fetch top rated:', err);
+      } finally {
+        setLoading(false);
+      }
+    }
+    fetchData();
+  }, [restaurantId, limit]);
+
+  if (loading || topRated.length === 0) return null;
 
   const medals = ['🥇', '🥈', '🥉'];
 
@@ -53,12 +67,8 @@ export default async function TopRatedSection({ restaurantId, slug, limit = 3 }:
       <div className="flex items-center justify-between mb-5 flex-wrap gap-2">
         <div className="flex items-center gap-2.5">
           <div>
-            <h2 className="text-lg font-bold text-primary leading-none">
-              Top Rated
-            </h2>
-            <p className="text-xs text-primary/50 mt-0.5">
-              Loved by customers
-            </p>
+            <h2 className="text-lg font-bold text-primary leading-none">Top Rated</h2>
+            <p className="text-xs text-primary/50 mt-0.5">Loved by customers</p>
           </div>
         </div>
         <span className="text-xs bg-secondary/10 border border-secondary/30 text-secondary px-3 py-1 rounded-full font-semibold">
@@ -66,10 +76,9 @@ export default async function TopRatedSection({ restaurantId, slug, limit = 3 }:
         </span>
       </div>
 
-      {/* Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        {topRated.map((item, index) => {
-          const rating = ratingsById[item.id];
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        {topRated.map((item: any, index: number) => {
+          const rating = ratingsById[item.id] || { avg: 0, count: 0 };
           return (
             <div
               key={item.id}
@@ -77,17 +86,9 @@ export default async function TopRatedSection({ restaurantId, slug, limit = 3 }:
             >
               <div className="relative w-28 shrink-0 bg-primary/5">
                 {item.image ? (
-                  <Image
-                    src={item.image}
-                    alt={item.name}
-                    fill
-                    className="object-cover"
-                    sizes="112px"
-                  />
+                  <Image src={item.image} alt={item.name} fill className="object-cover" sizes="112px" />
                 ) : (
-                  <div className="w-full h-full flex items-center justify-center text-3xl">
-                    🍽️
-                  </div>
+                  <div className="w-full h-full flex items-center justify-center text-3xl">🍽️</div>
                 )}
                 <span className="absolute top-2 left-2 text-lg leading-none drop-shadow">
                   {medals[index]}
@@ -96,27 +97,17 @@ export default async function TopRatedSection({ restaurantId, slug, limit = 3 }:
 
               <div className="flex-1 p-3 flex flex-col justify-between min-w-0">
                 <div>
-                  <p className="font-semibold text-sm text-primary line-clamp-1">
-                    {item.name}
-                  </p>
+                  <p className="font-semibold text-sm text-primary line-clamp-1">{item.name}</p>
                   {item.description && (
-                    <p className="text-xs text-primary/50 mt-0.5 line-clamp-2 leading-relaxed">
-                      {item.description}
-                    </p>
+                    <p className="text-xs text-primary/50 mt-0.5 line-clamp-2 leading-relaxed">{item.description}</p>
                   )}
                 </div>
                 <div className="mt-2 flex items-center justify-between">
-                  <span className="text-sm font-bold text-primary">
-                    Rs. {item.price.toLocaleString()}
-                  </span>
+                  <span className="text-sm font-bold text-primary">Rs. {item.price.toLocaleString()}</span>
                   <div className="flex items-center gap-1 bg-secondary px-2 py-0.5 rounded-full">
                     <span className="text-white text-xs">★</span>
-                    <span className="text-xs font-bold text-white">
-                      {rating.avg.toFixed(1)}
-                    </span>
-                    <span className="text-xs text-white/70">
-                      ({rating.count})
-                    </span>
+                    <span className="text-xs font-bold text-white">{rating.avg.toFixed(1)}</span>
+                    <span className="text-xs text-white/70">({rating.count})</span>
                   </div>
                 </div>
               </div>
@@ -125,14 +116,10 @@ export default async function TopRatedSection({ restaurantId, slug, limit = 3 }:
         })}
       </div>
 
-      {/* Divider — link to full menu if slug provided (useful on home page), else plain divider (menu page) */}
       <div className="flex items-center gap-3 mt-8 mb-2">
         <div className="flex-1 h-px bg-gray-100" />
         {slug ? (
-          <Link
-            href={`/restaurants/${slug}/menu`}
-            className="text-xs text-secondary font-semibold px-2 hover:underline whitespace-nowrap"
-          >
+          <Link href={`/restaurants/${slug}/menu`} className="text-xs text-secondary font-semibold px-2 hover:underline whitespace-nowrap">
             View Full Menu →
           </Link>
         ) : (

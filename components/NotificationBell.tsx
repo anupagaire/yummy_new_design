@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useRef, useCallback } from 'react';
+import { useRouter } from 'next/navigation';
 import { Bell } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL;
@@ -16,6 +17,7 @@ interface Notification {
 }
 
 export default function NotificationBell() {
+  const router = useRouter();
   const [unreadCount, setUnreadCount] = useState(0);
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [showDropdown, setShowDropdown] = useState(false);
@@ -30,7 +32,7 @@ export default function NotificationBell() {
         setUnreadCount(data.count ?? 0);
       }
     } catch {
-      // fail silently, badge just won't update
+      // fail silently
     }
   }, []);
 
@@ -73,49 +75,105 @@ export default function NotificationBell() {
     }
   };
 
+  // ── Notification type → route mapper ─────────────────────────────
+  const getNotificationPath = (n: Notification): string | null => {
+    const d = n.data || {};
+
+    switch (n.notification_type) {
+      case 'new_order':
+      case 'order_status_changed':
+        return `/restaurant-admin/orders?highlight=${d.order_id}`;
+
+      case 'subscription_activated':
+      case 'subscription_expired':
+        return `/dashboard/subscription`;
+
+      case 'payment_approved':
+      case 'payment_rejected':
+        return `/dashboard/subscription?highlight=${d.payment_request_id}`;
+
+      case 'new_registration':
+        return `/super-admin/restaurant-applications?highlight=${d.registration_id}`;
+
+      case 'new_contact_message':
+        return `/super-admin/contact?highlight=${d.message_id}`;
+
+      case 'new_review':
+        return `/restaurant-admin/review?highlight=${d.review_id}`;
+
+      default:
+        return null;
+    }
+  };
+
+  const handleNotificationClick = async (n: Notification) => {
+    if (!n.is_read) {
+      await markAsRead(n.id);
+    }
+    setShowDropdown(false);
+
+    const path = getNotificationPath(n);
+    if (path) {
+      router.push(path);
+    }
+  };
+
   // Initial load
   useEffect(() => {
     fetchUnreadCount();
   }, [fetchUnreadCount]);
 
-  // SSE connection
+  // ── SSE connection with auto-reconnect every 10 min ─────────────
   useEffect(() => {
-    const token = localStorage.getItem('access_token');
-    if (!token) return;
+    let sseInstance: EventSource | null = null;
+    let reconnectTimer: ReturnType<typeof setInterval> | null = null;
+    let retryTimeout: ReturnType<typeof setTimeout> | null = null;
 
-//    const es = new EventSource(
-//   `${BASE_URL}/api/v1/notifications/stream/?token=${token}`
-// );
+    const connectSSE = () => {
+      // close existing connection first
+      if (sseInstance) {
+        sseInstance.close();
+      }
 
+      const token = localStorage.getItem('access_token');
+      if (!token) return;
 
-const es = new EventSource(
-  `${BASE_URL}/api/v1/notifications/notifications/stream/?token=${token}`
-);
+      const es = new EventSource(
+        `${BASE_URL}/api/v1/notifications/notifications/stream/?token=${token}`
+      );
+      sseInstance = es;
+      eventSourceRef.current = es;
 
-    eventSourceRef.current = es;
+      es.addEventListener('notification', (event: MessageEvent) => {
+        const notif: Notification = JSON.parse(event.data);
+        setNotifications(prev => [notif, ...prev]);
+        setUnreadCount(prev => prev + 1);
+      });
 
+      es.addEventListener('heartbeat', (event: MessageEvent) => {
+        const { unread_count } = JSON.parse(event.data);
+        setUnreadCount(unread_count);
+      });
 
-
-
-
-
-    es.addEventListener('notification', (event: MessageEvent) => {
-      const notif: Notification = JSON.parse(event.data);
-      setNotifications(prev => [notif, ...prev]);
-      setUnreadCount(prev => prev + 1);
-    });
-
-    es.addEventListener('heartbeat', (event: MessageEvent) => {
-      const { unread_count } = JSON.parse(event.data);
-      setUnreadCount(unread_count);
-    });
-
-    es.onerror = () => {
-      console.warn('SSE connection lost. Browser will auto-reconnect.');
+      es.onerror = () => {
+        console.warn('SSE connection lost. Retrying in 3s...');
+        es.close();
+        retryTimeout = setTimeout(connectSSE, 3000);
+      };
     };
 
+    connectSSE();
+
+    // Reconnect every 10 minutes with a fresh token (before 15-min JWT expiry)
+    reconnectTimer = setInterval(() => {
+      const freshToken = localStorage.getItem('access_token');
+      if (freshToken) connectSSE();
+    }, 10 * 60 * 1000);
+
     return () => {
-      es.close();
+      if (sseInstance) sseInstance.close();
+      if (reconnectTimer) clearInterval(reconnectTimer);
+      if (retryTimeout) clearTimeout(retryTimeout);
     };
   }, []);
 
@@ -179,7 +237,7 @@ const es = new EventSource(
               notifications.map(n => (
                 <div
                   key={n.id}
-                  onClick={() => !n.is_read && markAsRead(n.id)}
+                  onClick={() => handleNotificationClick(n)}
                   className={`px-4 py-3 border-b border-gray-50 cursor-pointer hover:bg-primary/5 ${
                     !n.is_read ? 'bg-primary/[0.03]' : ''
                   }`}

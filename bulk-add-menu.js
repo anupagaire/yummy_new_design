@@ -1,36 +1,13 @@
-/**
- * Bulk menu importer — Bardali Kitchen
- * ------------------------------------
- * Reads the MENU_DATA below (transcribed from your menu photos) and creates
- * each category + menu item via your API, using the same payload shapes as
- * MenuModal.tsx's handleSubmit / handleCreateCategory.
- *
- * BEFORE RUNNING:
- * 1. Fill in CONFIG.BASE_URL, CONFIG.EMAIL, CONFIG.PASSWORD below.
- *    - BASE_URL is your NEXT_PUBLIC_API_URL value (check your .env file).
- *    - The script logs in itself via POST /api/v1/login/, same as your
- *      LoginPage, and pulls your restaurant_id from /api/v1/user/me/
- *      automatically — you don't need to find/paste a token or id by hand.
- *    - If you'd rather use a token you already have (e.g. copied from
- *      DevTools → Local Storage → access_token), set CONFIG.AUTH_TOKEN
- *      instead and leave EMAIL/PASSWORD blank; the script will skip login.
- * 2. Search this file for "VERIFY" — a few prices were obscured by glare
- *    in the photos. Fill in the real number or the item will be skipped
- *    and logged as a warning instead of being created with a wrong price.
- * 3. Run with Node 18+ (needs built-in fetch):  node bulk-add-menu.js
- *
- * The script is idempotent-ish for categories: it fetches existing
- * categories first and reuses them by name instead of creating duplicates.
- * It does NOT de-dupe menu items — don't run it twice without clearing
- * out prior items, or you'll get doubles.
- */
+const sharp = require('sharp');
+const readline = require('readline');
 
 const CONFIG = {
-  BASE_URL: 'https://restaurant.devrajsah.com.np', // TODO: set this (your NEXT_PUBLIC_API_URL)
-  EMAIL: 'newrestaurant@gmail.com',                               // TODO: your restaurant admin/staff login email
-  PASSWORD: 'newrestaurant',                            // TODO: your login password
-  AUTH_TOKEN: '',                          // OPTIONAL: skip EMAIL/PASSWORD and paste a token here instead
-  RESTAURANT_ID: 58,                        // Leave 0 to auto-detect from /api/v1/user/me/ after login
+  BASE_URL: 'https://restaurant.devrajsah.com.np', // TODO: set this
+  EMAIL: 'newrestaurant@gmail.com',                 // TODO: your login email
+  PASSWORD: 'newrestaurant',                        // TODO: your login password
+  AUTH_TOKEN: '',                                   // OPTIONAL: skip login and paste token here
+  RESTAURANT_ID: 58,                                // Leave 0 to auto-detect from /api/v1/user/me/
+  WIPE_EXISTING_MENU: true,                         // Deletes ALL existing menu items + their photos for this restaurant before re-uploading
 };
 
 let accessToken = CONFIG.AUTH_TOKEN;
@@ -52,8 +29,37 @@ async function apiRequest(path, options = {}) {
   return ct.includes('application/json') ? res.json() : null;
 }
 
-// Logs in the same way LoginPage.tsx does, and resolves the restaurant id
-// from /api/v1/user/me/ so you don't have to hunt for it.
+// Follows DRF pagination safely. `next` from the API is a FULL absolute URL —
+// strip the BASE_URL back off before feeding it to apiRequest (which re-adds it),
+// otherwise you get a double-domain / double-slash request that 404s.
+async function fetchAllPages(initialPath) {
+  let all = [];
+  let path = initialPath;
+  while (path) {
+    const data = await apiRequest(path);
+    const results = Array.isArray(data) ? data : (data.results || []);
+    all = all.concat(results);
+    if (Array.isArray(data) || !data.next) {
+      path = null;
+    } else {
+      path = data.next.startsWith(CONFIG.BASE_URL)
+        ? data.next.slice(CONFIG.BASE_URL.length)
+        : data.next;
+    }
+  }
+  return all;
+}
+
+function askConfirmation(question) {
+  const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+  return new Promise((resolve) => {
+    rl.question(question, (answer) => {
+      rl.close();
+      resolve(answer.trim());
+    });
+  });
+}
+
 async function authenticate() {
   if (accessToken) {
     console.log('Using AUTH_TOKEN from CONFIG — skipping login.');
@@ -85,6 +91,95 @@ async function authenticate() {
     CONFIG.RESTAURANT_ID = me.restaurant;
     console.log(`Auto-detected restaurant id: ${CONFIG.RESTAURANT_ID}`);
   }
+}
+
+// ---------------------------------------------------------------------------
+// WIPE EXISTING MENU + PHOTOS FOR THIS RESTAURANT
+// ---------------------------------------------------------------------------
+async function wipeExistingMenu(restaurantId) {
+  console.log(`\n🔎 Scanning existing menu items for restaurant ${restaurantId}...`);
+  const menuItems = await fetchAllPages(`/api/v1/menu/?restaurant=${restaurantId}&page_size=200`);
+  console.log(`   Found ${menuItems.length} existing menu items.`);
+
+  if (menuItems.length === 0) {
+    console.log('   Nothing to delete, moving on.\n');
+    return;
+  }
+
+  console.log('🔎 Scanning existing menu photos...');
+  const allPhotos = await fetchAllPages(`/api/v1/photo/?type=menu&page_size=500`);
+  const menuIdSet = new Set(menuItems.map((m) => m.id));
+  const photosToDelete = allPhotos.filter((p) => menuIdSet.has(p.object_id));
+  console.log(`   Found ${photosToDelete.length} photos attached to these menu items.`);
+
+  console.log('\n⚠️  This will PERMANENTLY DELETE the above menu items and their photos.');
+  console.log(`⚠️  Restaurant ID: ${restaurantId}  |  Menu items: ${menuItems.length}  |  Photos: ${photosToDelete.length}`);
+  const answer = await askConfirmation('Type DELETE (all caps) and press Enter to confirm, or anything else to abort: ');
+  if (answer !== 'DELETE') {
+    console.log('❌ Aborted. No data was deleted. Exiting.');
+    process.exit(0);
+  }
+
+  console.log('\n🗑️  Deleting photos...');
+  let deletedPhotos = 0;
+  for (const photo of photosToDelete) {
+    try {
+      await apiRequest(`/api/v1/photo/${photo.id}/`, { method: 'DELETE' });
+      deletedPhotos += 1;
+    } catch (err) {
+      console.warn(`   ⚠ Failed to delete photo ${photo.id} (menu ${photo.object_id}):`, err.message);
+    }
+  }
+  console.log(`   ✓ Deleted ${deletedPhotos}/${photosToDelete.length} photos.`);
+
+  console.log('\n🗑️  Deleting menu items...');
+  let deletedMenus = 0;
+  for (const item of menuItems) {
+    try {
+      await apiRequest(`/api/v1/menu/${item.id}/`, { method: 'DELETE' });
+      deletedMenus += 1;
+    } catch (err) {
+      console.warn(`   ⚠ Failed to delete menu item ${item.id} (${item.name}):`, err.message);
+    }
+  }
+  console.log(`   ✓ Deleted ${deletedMenus}/${menuItems.length} menu items.\n`);
+}
+
+function getImageKeyword(itemName) {
+  const name = itemName.toLowerCase();
+  if (name.includes('pizza')) return 'pizza,food';
+  if (name.includes('burger')) return 'burger,food';
+  if (name.includes('momo') || name.includes('dumpling')) return 'dumpling,momo,food';
+  if (name.includes('coffee') || name.includes('latte') || name.includes('cappuccino') || name.includes('espresso') || name.includes('mocha') || name.includes('frappe')) return 'coffee,cafe';
+  if (name.includes('tea') || name.includes('chiya')) return 'tea,drink';
+  if (name.includes('soup')) return 'soup,food';
+  if (name.includes('noodle') || name.includes('chowmein') || name.includes('thukpa')) return 'noodles,food';
+  if (name.includes('sandwich')) return 'sandwich,food';
+  if (name.includes('roll') || name.includes('katti')) return 'roll,food';
+  if (name.includes('sekuwa') || name.includes('grill') || name.includes('bbq') || name.includes('tandoori')) return 'bbq,grill,meat';
+  if (name.includes('cake') || name.includes('pastry') || name.includes('donut') || name.includes('muffin')) return 'cake,pastry,dessert';
+  if (name.includes('juice') || name.includes('lassi') || name.includes('milkshake') || name.includes('mojito') || name.includes('lemonade')) return 'juice,cocktail,drink';
+  if (name.includes('chicken')) return 'chicken,food';
+  if (name.includes('fish') || name.includes('seafood')) return 'seafood,food';
+  if (name.includes('veg') || name.includes('vegetable')) return 'vegetable,food';
+  return 'food,restaurant';
+}
+
+async function compressImage(buffer, targetSizeKB = 300, maxWidth = 1600) {
+  let quality = 80;
+  let compressedBuffer = await sharp(buffer)
+    .resize({ width: maxWidth, withoutEnlargement: true })
+    .jpeg({ quality })
+    .toBuffer();
+
+  while (compressedBuffer.length / 1024 > targetSizeKB && quality > 20) {
+    quality -= 10;
+    compressedBuffer = await sharp(buffer)
+      .resize({ width: maxWidth, withoutEnlargement: true })
+      .jpeg({ quality })
+      .toBuffer();
+  }
+  return compressedBuffer;
 }
 
 // ---------------------------------------------------------------------------
@@ -409,14 +504,18 @@ async function main() {
 
   await authenticate();
 
+  if (CONFIG.WIPE_EXISTING_MENU) {
+    await wipeExistingMenu(CONFIG.RESTAURANT_ID);
+  }
+
   console.log('Fetching existing categories...');
-  const existing = await apiRequest('/api/v1/category/?page_size=200');
-  const list = Array.isArray(existing) ? existing : existing?.results || [];
+  const list = await fetchAllPages('/api/v1/category/?page_size=200');
   const categoryIdByName = new Map(list.map((c) => [c.name.trim().toLowerCase(), c.id]));
 
   let created = 0;
   let skipped = 0;
   let failed = 0;
+  let photosUploaded = 0;
 
   for (const group of MENU_DATA) {
     const key = group.category.trim().toLowerCase();
@@ -430,26 +529,27 @@ async function main() {
         });
         categoryId = cat.id;
         categoryIdByName.set(key, categoryId);
-        console.log(`Created category: ${group.category} (id ${categoryId})`);
+        console.log(`\n▶ Created category: ${group.category} (id ${categoryId})`);
       } catch (err) {
-        console.error(`FAILED to create category "${group.category}":`, err.message);
+        console.error(`\n✖ FAILED to create category "${group.category}":`, err.message);
         failed += group.items.length;
         continue;
       }
     } else {
-      console.log(`Using existing category: ${group.category} (id ${categoryId})`);
+      console.log(`\n▶ Using existing category: ${group.category} (id ${categoryId})`);
     }
 
     for (const item of group.items) {
       const priceNum = Number(item.price);
       if (!item.price || Number.isNaN(priceNum)) {
-        console.warn(`SKIPPED "${item.name}" — price needs manual verification (currently "${item.price}")`);
+        console.warn(`  ⚠ SKIPPED "${item.name}" — price needs manual verification (currently "${item.price}")`);
         skipped += 1;
         continue;
       }
 
+      let menuId = null;
       try {
-        await apiRequest('/api/v1/menu/', {
+        const menuRes = await apiRequest('/api/v1/menu/', {
           method: 'POST',
           body: JSON.stringify({
             restaurant: CONFIG.RESTAURANT_ID,
@@ -461,18 +561,90 @@ async function main() {
             image: null,
           }),
         });
-        console.log(`  + ${item.name} — Rs. ${priceNum}`);
+        menuId = menuRes.id;
+        console.log(`  + ${item.name} — Rs. ${priceNum} (ID: ${menuId})`);
         created += 1;
       } catch (err) {
-        console.error(`  FAILED to add "${item.name}":`, err.message);
+        console.error(`  ✖ FAILED to add "${item.name}":`, err.message);
         failed += 1;
+        continue;
       }
+
+      // ── PHOTO FETCH & UPLOAD ──
+      if (menuId) {
+        // Retry the image fetch/upload a couple times before giving up, since
+        // loremflickr occasionally times out / rate-limits — this is why some
+        // items previously ended up with no photo at all.
+        const MAX_ATTEMPTS = 3;
+        let uploaded = false;
+
+        for (let attempt = 1; attempt <= MAX_ATTEMPTS && !uploaded; attempt += 1) {
+          try {
+            console.log(`    ↻ [Attempt ${attempt}/${MAX_ATTEMPTS}] Fetching image for "${item.name}"...`);
+            const keyword = getImageKeyword(item.name);
+            const imageUrl = `https://loremflickr.com/800/600/${encodeURIComponent(keyword)}?random=${Date.now()}_${attempt}`;
+
+            const imgRes = await fetch(imageUrl);
+            if (!imgRes.ok) throw new Error(`HTTP ${imgRes.status}`);
+            const arrayBuffer = await imgRes.arrayBuffer();
+            const imageBuffer = Buffer.from(arrayBuffer);
+
+            console.log(`    ↻ Compressing to ~300KB...`);
+            const compressedBuffer = await compressImage(imageBuffer, 300, 1600);
+
+            console.log(`    ↻ Uploading photo...`);
+
+            const form = new FormData();
+            form.append('type', 'menu');
+            form.append('object_id', menuId.toString());
+            form.append('purpose', 'menu');
+            form.append('alt', item.name);
+
+            const blob = new Blob([compressedBuffer], { type: 'image/jpeg' });
+            form.append('photo', blob, 'menu.jpg');
+
+            const photoRes = await fetch(`${CONFIG.BASE_URL}/api/v1/photo/`, {
+              method: 'POST',
+              headers: {
+                Authorization: `Bearer ${accessToken}`,
+                // DO NOT set 'Content-Type' manually — fetch sets the multipart boundary itself.
+              },
+              body: form,
+            });
+
+            if (!photoRes.ok) {
+              const errText = await photoRes.text().catch(() => '');
+              throw new Error(`${photoRes.status} ${errText}`);
+            }
+
+            console.log(`    ✓ Photo uploaded successfully for "${item.name}"`);
+            photosUploaded += 1;
+            uploaded = true;
+          } catch (err) {
+            console.warn(`    ⚠ Attempt ${attempt} failed for "${item.name}":`, err.message);
+            if (attempt < MAX_ATTEMPTS) {
+              await new Promise((resolve) => setTimeout(resolve, 800));
+            }
+          }
+        }
+
+        if (!uploaded) {
+          console.error(`    ✖ Giving up on photo for "${item.name}" after ${MAX_ATTEMPTS} attempts.`);
+        }
+      }
+
+      // Small delay to be polite to the server and avoid rate limits
+      await new Promise((resolve) => setTimeout(resolve, 300));
     }
   }
 
-  console.log('\n---------------------------------------');
-  console.log(`Done. Created: ${created}, Skipped (needs price): ${skipped}, Failed: ${failed}`);
-  console.log('---------------------------------------');
+  console.log('\n=======================================');
+  console.log(`✅ DONE!`);
+  console.log(`   Created: ${created}`);
+  console.log(`   Photos Uploaded: ${photosUploaded}`);
+  console.log(`   Skipped (needs price): ${skipped}`);
+  console.log(`   Failed: ${failed}`);
+  console.log('=======================================\n');
 }
 
 main().catch((err) => {

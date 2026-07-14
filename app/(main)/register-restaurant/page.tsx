@@ -104,14 +104,12 @@ const RegisterRestaurant = () => {
     setError(null);
 
     try {
-      // Try captcha but don't block submission if it fails
       let captchaToken: string | undefined;
       if (siteKey) {
         try {
           const recaptchaToken = await executeRecaptcha();
           captchaToken = await verifyCaptcha(recaptchaToken);
         } catch {
-          // Captcha failed silently — backend will decide
         }
       }
 

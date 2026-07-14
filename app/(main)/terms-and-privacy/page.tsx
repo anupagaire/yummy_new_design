@@ -1,6 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { ChevronDown, Shield, FileText, Mail } from "lucide-react";
+
 const sections = {
   terms: [
     {
@@ -108,26 +110,94 @@ const sections = {
   ],
 };
 
+function LegalPageSkeleton() {
+  return (
+    <div className="min-h-screen bg-[#FAF9F6]">
+      <div className="relative overflow-hidden border-b border-primary/5 bg-white">
+        <div className="relative max-w-4xl mx-auto px-6 py-16 text-center animate-pulse">
+          <div className="w-16 h-16 bg-accent/20 rounded-2xl mx-auto mb-6" />
+          <div className="h-8 w-64 bg-primary/10 rounded-full mx-auto mb-4" />
+          <div className="h-4 w-96 bg-primary/5 rounded-full mx-auto mb-2" />
+          <div className="h-4 w-48 bg-primary/5 rounded-full mx-auto" />
+        </div>
+      </div>
+
+      {/* Tabs Skeleton */}
+      <div className="max-w-4xl mx-auto px-6 pt-10 animate-pulse">
+        <div className="flex gap-2 p-1.5 bg-white rounded-xl w-fit border border-primary/5 shadow-sm">
+          <div className="w-44 h-10 bg-primary/10 rounded-lg" />
+          <div className="w-44 h-10 bg-primary/5 rounded-lg" />
+        </div>
+      </div>
+
+      {/* Content Skeleton */}
+      <div className="max-w-4xl mx-auto px-6 py-10 space-y-4 pb-20 animate-pulse">
+        {/* Intro Box */}
+        <div className="bg-accent/10 border border-accent/20 rounded-xl p-5 mb-8">
+          <div className="h-4 w-full bg-primary/5 rounded mb-2" />
+          <div className="h-4 w-3/4 bg-primary/5 rounded" />
+        </div>
+
+        {/* Accordion Items */}
+        {[1, 2, 3].map((i) => (
+          <div key={i} className="border border-primary/5 rounded-xl overflow-hidden bg-white">
+            <div className="flex items-center justify-between px-6 py-5">
+              <div className="flex items-center gap-4">
+                <div className="w-10 h-6 bg-accent/20 rounded-md" />
+                <div className="h-5 w-48 bg-primary/10 rounded" />
+              </div>
+              <div className="w-5 h-5 bg-primary/10 rounded-full" />
+            </div>
+          </div>
+        ))}
+
+        {/* Footer CTA Skeleton */}
+        <div className="mt-12 bg-primary rounded-2xl p-8 text-center">
+          <div className="h-6 w-48 bg-white/10 rounded mx-auto mb-3" />
+          <div className="h-4 w-64 bg-white/10 rounded mx-auto mb-6" />
+          <div className="h-12 w-56 bg-secondary/40 rounded-xl mx-auto" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function LegalPage() {
   const [activeTab, setActiveTab] = useState<"terms" | "privacy">("terms");
   const [openSection, setOpenSection] = useState<string | null>("1");
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    // Simulate a brief loading state to show the beautiful skeleton
+    const timer = setTimeout(() => setIsLoading(false), 600);
+    return () => clearTimeout(timer);
+  }, []);
 
   const data = sections[activeTab];
 
+  if (isLoading) {
+    return <LegalPageSkeleton />;
+  }
+
   return (
-    <>
-    <div className="min-h-screen   text-primary font-sans">
+    <div className="min-h-screen bg-[#FAF9F6] text-primary font-sans selection:bg-accent/30">
       {/* Header */}
-      <div className="relative overflow-hidden border-b border-white/10">
-        <div className="absolute inset-0 bg-gradient-to-br from-primary/40 via-primary/20 to-transparent" />
-        <div className="relative max-w-4xl mx-auto px-6 py-16 text-center">
+      <div className="relative overflow-hidden border-b border-primary/5 bg-white">
+        {/* Decorative background blobs */}
+        <div className="absolute top-0 right-0 w-[500px] h-[500px] bg-accent/10 rounded-full blur-[120px] -translate-y-1/2 translate-x-1/4 pointer-events-none" />
+        <div className="absolute bottom-0 left-0 w-[400px] h-[400px] bg-secondary/5 rounded-full blur-[120px] translate-y-1/2 -translate-x-1/4 pointer-events-none" />
         
-         
-          <h1 className="text-gray-900 text-base max-w-xl mx-auto py-10">
-            Please read these documents carefully before using our restaurant
-            management platform.
+        <div className="relative max-w-4xl mx-auto px-6 py-16 text-center">
+          <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-accent/10 text-accent mb-6">
+            {activeTab === "terms" ? <FileText size={32} /> : <Shield size={32} />}
+          </div>
+          <h1 className="text-3xl sm:text-4xl font-bold text-primary mb-4 tracking-tight">
+            {activeTab === "terms" ? "Terms & Conditions" : "Privacy Policy"}
           </h1>
-          <p className="text-primary text-sm mt-3">
+          <p className="text-primary/60 text-base max-w-xl mx-auto mb-4">
+            Please read these documents carefully before using our restaurant management platform.
+          </p>
+          <p className="text-primary/40 text-sm font-medium">
             Last updated: {new Date().toLocaleDateString("en-NP", { year: "numeric", month: "long", day: "numeric" })}
           </p>
         </div>
@@ -135,17 +205,18 @@ export default function LegalPage() {
 
       {/* Tab switcher */}
       <div className="max-w-4xl mx-auto px-6 pt-10">
-        <div className="flex gap-2 p-1 bg-white/5 rounded-xl w-fit border border-white/10">
+        <div className="flex gap-2 p-1.5 bg-white rounded-xl w-fit border border-primary/5 shadow-sm">
           {(["terms", "privacy"] as const).map((tab) => (
             <button
               key={tab}
               onClick={() => { setActiveTab(tab); setOpenSection("1"); }}
-              className={`px-6 py-2.5 rounded-lg text-sm font-semibold transition-all duration-200 ${
+              className={`px-6 py-2.5 rounded-lg text-sm font-semibold transition-all duration-300 flex items-center gap-2 ${
                 activeTab === tab
-                  ? "bg-gradient-to-r from-primary to-primary text-white shadow-lg"
-                  : "text-primary hover:text-primary"
+                  ? "bg-primary text-white shadow-md"
+                  : "text-primary/60 hover:text-primary hover:bg-primary/5"
               }`}
             >
+              {tab === "terms" ? <FileText size={16} /> : <Shield size={16} />}
               {tab === "terms" ? "Terms & Conditions" : "Privacy Policy"}
             </button>
           ))}
@@ -153,52 +224,58 @@ export default function LegalPage() {
       </div>
 
       {/* Content */}
-      <div className="max-w-4xl mx-auto px-6 py-10 space-y-3 pb-20">
+      <div className="max-w-4xl mx-auto px-6 py-10 space-y-4 pb-20">
         {/* Intro box */}
-        <div className="bg-[#8c52ff]/30 border border-primary/40 rounded-xl p-5 mb-6">
-          <p className="text-primary text-sm leading-relaxed">
+        <div className="bg-accent/10 border border-accent/20 rounded-xl p-5 mb-8">
+          <p className="text-primary/80 text-sm leading-relaxed font-medium">
             {activeTab === "terms"
               ? "These Terms & Conditions govern your use of Yummynepal as a registered restaurant partner, including access to your dashboard, QR menu generation, and all platform features."
               : "This Privacy Policy explains how Yummynepal collects, uses, and protects information from restaurant partners and their customers across our platform."}
           </p>
         </div>
 
+        {/* Accordion Items */}
         {data.map((section) => {
           const isOpen = openSection === section.id;
           return (
             <div
               key={section.id}
-              className={`border rounded-xl overflow-hidden transition-all duration-200 ${
+              className={`border rounded-xl overflow-hidden transition-all duration-300 bg-white ${
                 isOpen
-                  ? "border-primary/60 bg-white/5"
-                  : "border-white/10 bg-white/2 hover:border-white/20"
+                  ? "border-accent/40 shadow-lg shadow-accent/5"
+                  : "border-primary/5 hover:border-primary/10"
               }`}
             >
               <button
                 onClick={() => setOpenSection(isOpen ? null : section.id)}
-                className="w-full flex items-center justify-between px-6 py-4 text-left"
+                className="w-full flex items-center justify-between px-6 py-5 text-left group"
               >
                 <div className="flex items-center gap-4">
-                  <span className="text-xs font-bold text-[#c97b3a] bg-primary/30 px-2 py-1 rounded-md min-w-[2rem] text-center">
+                  <span className={`text-xs font-bold px-2.5 py-1 rounded-md min-w-[2.5rem] text-center transition-colors duration-300 ${
+                    isOpen 
+                      ? "bg-accent text-primary" 
+                      : "bg-primary/5 text-primary/50 group-hover:bg-primary/10"
+                  }`}>
                     {section.id.padStart(2, "0")}
                   </span>
-                  <span className="font-semibold text-primary text-base">
+                  <span className={`font-semibold text-base transition-colors duration-300 ${
+                    isOpen ? "text-primary" : "text-primary/80 group-hover:text-primary"
+                  }`}>
                     {section.title}
                   </span>
                 </div>
-                <span
-                  className={`text-primary text-xl transition-transform duration-200 ${
-                    isOpen ? "rotate-45" : ""
+                <ChevronDown
+                  size={20}
+                  className={`transition-transform duration-300 ${
+                    isOpen ? "rotate-180 text-accent" : "text-primary/40 group-hover:text-primary/60"
                   }`}
-                >
-                  +
-                </span>
+                />
               </button>
 
               {isOpen && (
-                <div className="px-6 pb-5">
-                  <div className="w-full h-px bg-white/10 mb-4" />
-                  <p className="text-gray-900 text-sm leading-7">
+                <div className="px-6 pb-6">
+                  <div className="w-full h-px bg-primary/5 mb-5" />
+                  <p className="text-primary/70 text-[15px] leading-7">
                     {section.content}
                   </p>
                 </div>
@@ -207,23 +284,26 @@ export default function LegalPage() {
           );
         })}
 
-        <div className="mt-10 bg-primary border text-white border-white/10 rounded-xl p-6 text-center">
-          <h3 className="font-semibold text-white mb-2">Have Questions?</h3>
-          <p className=" text-sm mb-4">
-            If you have any questions about our{" "}
-            {activeTab === "terms" ? "Terms & Conditions" : "Privacy Policy"},
-            please contact our legal team.
-          </p>
-          <a
-            href="mailto:legal@Yummynepal.com.np"
-            className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full text-sm font-medium bg-gradient-to-r from-primary via-primary to-primary text-white hover:opacity-90 transition"
-          >
-            legal@Yummynepal.com.np
-          </a>
+        {/* Footer CTA */}
+        <div className="mt-12 bg-primary rounded-2xl p-8 text-center relative overflow-hidden">
+          {/* Subtle pattern */}
+          <div className="absolute inset-0 opacity-[0.03] bg-[radial-gradient(circle_at_center,_#FFB703_1px,_transparent_1px)] bg-[size:24px_24px]" />
+          
+          <div className="relative z-10">
+            <h3 className="font-bold text-xl text-white mb-3">Have Questions?</h3>
+            <p className="text-white/60 text-sm mb-6 max-w-md mx-auto">
+              If you have any questions about our {activeTab === "terms" ? "Terms & Conditions" : "Privacy Policy"}, please contact our legal team.
+            </p>
+            <a
+              href="mailto:legal@Yummynepal.com.np"
+              className="inline-flex items-center gap-2 px-6 py-3 rounded-xl text-sm font-semibold bg-secondary text-white hover:bg-[#c9303c] transition-all duration-300 shadow-lg shadow-secondary/20  hover:-translate-y-0.5"
+            >
+              <Mail size={16} />
+              legal@Yummynepal.com.np
+            </a>
+          </div>
         </div>
       </div>
     </div>
-
-     </>
   );
 }

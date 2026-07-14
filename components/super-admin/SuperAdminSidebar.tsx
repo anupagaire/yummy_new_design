@@ -34,6 +34,8 @@ items: [
 title: 'Subscriptions',
 items: [
 { title: 'Subscriptions', href: '/super-admin/payments', icon: CreditCard },
+{ title: 'Subscriptions Info', href: '/super-admin/subscription-info', icon: CreditCard },
+
 { title: 'Invoices', href: '/super-admin/subscriptions/invoices', icon: FileText },
 { title: 'Plans', href: '/super-admin/subscriptions/plans', icon: CreditCard },
 { title: 'Promo Codes', href: '/super-admin/subscriptions/promo', icon: Tag },

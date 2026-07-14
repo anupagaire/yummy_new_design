@@ -1,6 +1,6 @@
-
 "use client";
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import { useSearchParams } from "next/navigation";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import {
@@ -221,14 +221,20 @@ function StatCard({ label, value, sub, accent }: {
   );
 }
 
+// ── OrderRow: expansion state now controlled by parent (needed for notification deep-link) ──
 function OrderRow({
   order,
+  expanded,
+  highlighted,
+  onToggle,
   onStatusChanged,
 }: {
   order: Order;
+  expanded: boolean;
+  highlighted: boolean;
+  onToggle: (orderId: number) => void;
   onStatusChanged: (orderId: number, newStatus: string) => void;
 }) {
-  const [expanded, setExpanded] = useState(false);
   const online = isOnlineOrder(order);
 
   const lines = (order.notes || "").split("\n");
@@ -239,8 +245,14 @@ function OrderRow({
   return (
     <>
       <tr
+        id={`order-row-${order.id}`}
         className="hover:bg-gray-50 cursor-pointer transition-colors"
-        onClick={() => setExpanded((p) => !p)}
+        onClick={() => onToggle(order.id)}
+        style={
+          highlighted
+            ? { boxShadow: "inset 0 0 0 2px #513012", background: "#fffaf0" }
+            : undefined
+        }
       >
         <td className="py-4 px-4">
           <div className="flex flex-col gap-1.5">
@@ -288,7 +300,6 @@ function OrderRow({
         </td>
 
         <td className="py-4 px-4">
-          {/* Status badge in table row */}
           <StatusBadge status={order.status} />
         </td>
 
@@ -360,7 +371,6 @@ function OrderRow({
                   </span>
                 </div>
 
-                {/* ✅ Status changer — inline in expanded row */}
                 <StatusChanger order={order} onStatusChanged={onStatusChanged} />
               </div>
 
@@ -421,6 +431,9 @@ function OrderRow({
 }
 
 export default function OrdersPage() {
+  const searchParams = useSearchParams();
+  const highlightId = searchParams.get("highlight");
+
   const [orders,        setOrders]        = useState<Order[]>([]);
   const [token,         setToken]         = useState<string>("");
   const [loading,       setLoading]       = useState(true);
@@ -429,18 +442,20 @@ export default function OrdersPage() {
   const [refreshing,    setRefreshing]    = useState(false);
   const [showTodayOnly, setShowTodayOnly] = useState(true);
   const [activeTab,     setActiveTab]     = useState<TabType>("all");
+  const [expandedIds,   setExpandedIds]   = useState<Set<number>>(new Set());
+  const hasScrolledToHighlight = useRef(false);
 
   useRequirePermission("viewOrders");
-const currentMonth = new Date().getMonth();
-const currentYear = new Date().getFullYear();
+  const currentMonth = new Date().getMonth();
+  const currentYear = new Date().getFullYear();
 
-const monthlyOrders = orders.filter(o => {
-  const d = new Date(o.created_on);
-  return d.getMonth() === currentMonth && d.getFullYear() === currentYear;
-});
+  const monthlyOrders = orders.filter(o => {
+    const d = new Date(o.created_on);
+    return d.getMonth() === currentMonth && d.getFullYear() === currentYear;
+  });
 
-const monthlyRevenue = monthlyOrders.reduce((s, o) => s + parseFloat(o.total_price || '0'), 0);
-  // ✅ Status update handler — updates local state without refetch
+  const monthlyRevenue = monthlyOrders.reduce((s, o) => s + parseFloat(o.total_price || '0'), 0);
+
   const handleStatusChanged = useCallback((orderId: number, newStatus: string) => {
     setOrders(prev =>
       prev.map(o =>
@@ -449,6 +464,15 @@ const monthlyRevenue = monthlyOrders.reduce((s, o) => s + parseFloat(o.total_pri
           : o
       )
     );
+  }, []);
+
+  const toggleExpanded = useCallback((orderId: number) => {
+    setExpandedIds(prev => {
+      const next = new Set(prev);
+      if (next.has(orderId)) next.delete(orderId);
+      else next.add(orderId);
+      return next;
+    });
   }, []);
 
   const fetchOrders = useCallback(async (currentToken: string, isManual = false) => {
@@ -513,6 +537,83 @@ const monthlyRevenue = monthlyOrders.reduce((s, o) => s + parseFloat(o.total_pri
     const interval = setInterval(() => fetchOrders(token), REFRESH_INTERVAL);
     return () => clearInterval(interval);
   }, [token, fetchOrders]);
+
+  // ── Deep-link from notification: expand + scroll to the highlighted order ──
+  useEffect(() => {
+    if (!highlightId || orders.length === 0 || hasScrolledToHighlight.current) return;
+
+    const id = Number(highlightId);
+    const match = orders.find(o => o.id === id);
+    if (!match) return;
+
+    // make sure filters don't hide it
+    setShowTodayOnly(false);
+    setActiveTab("all");
+    setExpandedIds(prev => new Set(prev).add(id));
+
+    // scroll after the row renders
+    setTimeout(() => {
+      document.getElementById(`order-row-${id}`)?.scrollIntoView({
+        behavior: "smooth",
+        block: "center",
+      });
+    }, 150);
+
+    hasScrolledToHighlight.current = true;
+  }, [highlightId, orders]);
+
+
+// ── SSE: real-time order_created / order_updated ──────────────
+useEffect(() => {
+  let sseInstance: EventSource | null = null;
+  let reconnectTimer: ReturnType<typeof setInterval> | null = null;
+  let retryTimeout: ReturnType<typeof setTimeout> | null = null;
+
+  const connectSSE = () => {
+    if (sseInstance) sseInstance.close();
+
+    const jwt = localStorage.getItem('access_token');
+    if (!jwt) return;
+
+    const es = new EventSource(
+      `${process.env.NEXT_PUBLIC_API_URL}/api/v1/notifications/stream/?token=${jwt}`
+    );
+    sseInstance = es;
+
+es.addEventListener('order_created', (event: MessageEvent) => {
+      const newOrder = JSON.parse(event.data);
+      setOrders(prev => {
+        if (prev.some(o => o.id === newOrder.id)) return prev; // avoid dupes
+        return [{ ...newOrder, items: newOrder.items ?? [] }, ...prev];
+      });
+    });
+
+    es.addEventListener('order_updated', (event: MessageEvent) => {
+      const updated: Order = JSON.parse(event.data);
+      setOrders(prev =>
+        prev.map(o => (o.id === updated.id ? { ...o, ...updated } : o))
+      );
+    });
+
+    es.onerror = () => {
+      es.close();
+      retryTimeout = setTimeout(connectSSE, 3000);
+    };
+  };
+
+  connectSSE();
+
+  reconnectTimer = setInterval(() => {
+    const freshToken = localStorage.getItem('access_token');
+    if (freshToken) connectSSE();
+  }, 10 * 60 * 1000);
+
+  return () => {
+    if (sseInstance) sseInstance.close();
+    if (reconnectTimer) clearInterval(reconnectTimer);
+    if (retryTimeout) clearTimeout(retryTimeout);
+  };
+}, []);
 
   const todayOrders = useMemo(() => {
     if (!showTodayOnly) return orders;
@@ -604,7 +705,7 @@ const monthlyRevenue = monthlyOrders.reduce((s, o) => s + parseFloat(o.total_pri
           <StatCard label="Online Orders" value={onlineCount}         sub={`Rs. ${onlineRevenue.toFixed(0)}`} accent="#16a34a" />
           <StatCard label="Table Orders"  value={tableCount}          sub={`Rs. ${tableRevenue.toFixed(0)}`}  accent="#b45309" />
           <StatCard label="Today Revenue"   value={`Rs. ${totalRevenue.toFixed(0)}`}   sub={`${todayOrders.length} orders`}   accent="#513012" />
-<StatCard label="Monthly Revenue" value={`Rs. ${monthlyRevenue.toFixed(0)}`} sub={`${monthlyOrders.length} orders`} accent="#7e22ce" />
+          <StatCard label="Monthly Revenue" value={`Rs. ${monthlyRevenue.toFixed(0)}`} sub={`${monthlyOrders.length} orders`} accent="#7e22ce" />
         </div>
 
         {/* Tabs */}
@@ -685,6 +786,9 @@ const monthlyRevenue = monthlyOrders.reduce((s, o) => s + parseFloat(o.total_pri
                       <OrderRow
                         key={order.id}
                         order={order}
+                        expanded={expandedIds.has(order.id)}
+                        highlighted={highlightId === String(order.id)}
+                        onToggle={toggleExpanded}
                         onStatusChanged={handleStatusChanged}
                       />
                     ))}

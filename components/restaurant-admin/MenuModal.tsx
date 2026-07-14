@@ -138,7 +138,7 @@ async function compressImage(file: File, targetSizeKB: number): Promise<File> {
 
         ctx.drawImage(img, 0, 0, width, height);
         
-        // Compress with quality adjustment
+        
         let quality = 0.8;
         let dataUrl = canvas.toDataURL('image/jpeg', quality);
         

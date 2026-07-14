@@ -23,6 +23,7 @@ import {
 import { motion, Variants } from 'framer-motion'
 import Image from 'next/image'
 import { useState, useEffect } from 'react'
+import TopRatedSectionClient from '@/components/menu/TopRatedSection';
 
 
 
@@ -60,6 +61,7 @@ const BASE_URL = process.env.NEXT_PUBLIC_API_URL || ''
 
 interface RestaurantAboutProps {
   restaurant: {
+    id: number;
     name: string
     address: string
     city: string
@@ -412,7 +414,15 @@ export default function RestaurantAbout({ restaurant }: RestaurantAboutProps) {
           </div>
         </div>
       </section>
-
+<section className="px-5 sm:px-10 lg:px-2 py-4 lg:py-10">
+        <div className="max-w-7xl mx-auto">
+          <TopRatedSectionClient 
+            restaurantId={restaurant.id} 
+            slug={slug} 
+            limit={6} 
+          />
+        </div>
+      </section>
       <section className="px-5 sm:px-10 lg:px-2 py-4 lg:py-10">
         <div className="max-w-7xl mx-auto">
          

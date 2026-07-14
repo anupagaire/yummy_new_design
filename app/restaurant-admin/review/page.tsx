@@ -1,12 +1,14 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, Suspense } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Star, Eye, Loader2, ChevronLeft, ChevronRight } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
 import Image from "next/image";
+
 interface Review {
   id: number;
   user: any;
@@ -17,23 +19,49 @@ interface Review {
   created_on: string;
 }
 
-export default function RestaurantReviewsPage() {
+function RestaurantReviewsContent() {
+  const searchParams = useSearchParams();
+  const highlightId = searchParams.get('highlight');
+
   const [reviews, setReviews] = useState<Review[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [restaurantName, setRestaurantName] = useState('');
   const [selectedReview, setSelectedReview] = useState<Review | null>(null);
+  const [highlightLoading, setHighlightLoading] = useState(false);
 
   // Pagination
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
-  const reviewsPerPage = 9; 
+  const reviewsPerPage = 9;
 
   const restaurantId = typeof window !== 'undefined' ? localStorage.getItem('restaurant_id') : null;
 
   useEffect(() => {
     if (restaurantId) fetchReviews();
   }, [restaurantId, currentPage]);
+
+  // ── Deep-link from notification: fetch the specific review & open modal ──
+  useEffect(() => {
+    if (!highlightId) return;
+
+    const fetchHighlightedReview = async () => {
+      setHighlightLoading(true);
+      try {
+        const res = await apiFetch(`/api/v1/restaurant-reviews/${highlightId}/`);
+        if (res.ok) {
+          const data = await res.json();
+          setSelectedReview(data);
+        }
+      } catch {
+        // silent — review might not exist / already deleted
+      } finally {
+        setHighlightLoading(false);
+      }
+    };
+
+    fetchHighlightedReview();
+  }, [highlightId]);
 
   const fetchReviews = async () => {
     try {
@@ -76,8 +104,6 @@ export default function RestaurantReviewsPage() {
     }
   };
 
-
-
   const formatDate = (date: string) => {
     return new Date(date).toLocaleDateString('en-US', {
       year: 'numeric',
@@ -85,17 +111,18 @@ export default function RestaurantReviewsPage() {
       day: 'numeric',
     });
   };
-const getReviewName = (reviewText: string): string => {
-  const match = reviewText.match(/^\[(.+?)\]/);
-  return match ? match[1] : 'Anonymous';
-};
 
-const getReviewText = (reviewText: string): string => {
-  return reviewText.replace(/^\[.+?\]\s*/, '');
-};
+  const getReviewName = (reviewText: string): string => {
+    const match = reviewText.match(/^\[(.+?)\]/);
+    return match ? match[1] : 'Anonymous';
+  };
+
+  const getReviewText = (reviewText: string): string => {
+    return reviewText.replace(/^\[.+?\]\s*/, '');
+  };
+
   return (
     <div className="p-6 lg:p-10 max-w-7xl mx-auto">
-      {/* Header */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-10 gap-4">
         <div>
           <h1 className="text-4xl font-bold text-primary">Customer Reviews</h1>
@@ -105,8 +132,15 @@ const getReviewText = (reviewText: string): string => {
         </Badge>
       </div>
 
+      {highlightLoading && (
+        <div className="flex items-center gap-2 text-sm text-primary mb-6">
+          <Loader2 className="w-4 h-4 animate-spin" />
+          Opening review from notification...
+        </div>
+      )}
+
       {error && (
-        <div className="bg-red-50 border border-red-300 text-red-700 p-4 rounded-xl mb-8">
+        <div className="bg-red-50 border border-red-300 text-secondary p-4 rounded-xl mb-8">
           {error}
         </div>
       )}
@@ -123,78 +157,85 @@ const getReviewText = (reviewText: string): string => {
         <>
           {/* Reviews Grid - 3 per row */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {reviews.map((review) => (
-              <Card key={review.id} className="hover:shadow-xl transition-shadow duration-300">
-                <CardHeader className="pb-4">
-                  <div className="flex justify-between items-start">
-                    <div className="flex items-center gap-3">
-                      <div className="flex text-2xl text-accent0">
-                        {Array.from({ length: review.rating }).map((_, i) => (
-                          <Star key={i} className="fill-current" />
-                        ))}
-                      </div>
-                      <span className="text-xl font-bold text-accent">{review.rating}</span>
-                    </div>
-
-                    <Badge variant={review.is_published ? "default" : "secondary"}>
-                      {review.is_published ? "Published" : "Hidden"}
-                    </Badge>
-                  </div>
-                </CardHeader>
-
-                <CardContent className="space-y-4">
-                 <div>
-  <p className="font-semibold text-gray-800 mb-1">
-    {review.user 
-      ? `${review.user.first_name} ${review.user.last_name || ''}`.trim() 
-      : getReviewName(review.review)}
-  </p>
-  <p className="text-gray-700 line-clamp-4 text-[15px] leading-relaxed">
-   Review: {getReviewText(review.review)}
-  </p>
-</div>
-                  <div className="text-xs text-primary">
-                    {formatDate(review.created_on)}
-                  </div>
-
-                  {review.photos?.length > 0 && (
-                    <div className="flex gap-2 flex-wrap">
-                      {review.photos.slice(0, 3).map((photo: any) => (
-                        <Image
-                          key={photo.id}
-                          src={photo.photo_url}
-                          alt="review"
-                           width={200}
-            height={200}
-                          className="w-12 h-12 object-cover rounded-lg border"
-                        />
-                      ))}
-                      {review.photos.length > 3 && (
-                        <div className="w-12 h-12 bg-gray-100 rounded-lg flex items-center justify-center text-xs text-primary">
-                          +{review.photos.length - 3}
+            {reviews.map((review) => {
+              const isHighlighted = highlightId === String(review.id);
+              return (
+                <Card
+                  key={review.id}
+                  className="hover:shadow-xl transition-shadow duration-300"
+                  style={
+                    isHighlighted
+                      ? { boxShadow: '0 0 0 2px #513012', background: '#fffaf0' }
+                      : undefined
+                  }
+                >
+                  <CardHeader className="pb-4">
+                    <div className="flex justify-between items-start">
+                      <div className="flex items-center gap-3">
+                        <div className="flex text-2xl text-accent">
+                          {Array.from({ length: review.rating }).map((_, i) => (
+                            <Star key={i} className="fill-current" />
+                          ))}
                         </div>
-                      )}
+                        <span className="text-xl font-bold text-accent">{review.rating}</span>
+                      </div>
+
+                      <Badge variant={review.is_published ? "default" : "secondary"}>
+                        {review.is_published ? "Published" : "Hidden"}
+                      </Badge>
                     </div>
-                  )}
+                  </CardHeader>
 
-                  <div className="flex gap-2 pt-4 border-t">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setSelectedReview(review)}
-                      className="flex-1"
-                    >
-                      <Eye className="w-4 h-4 mr-2" />
-                      View Full
-                    </Button>
+                  <CardContent className="space-y-4">
+                    <div>
+                      <p className="font-semibold text-gray-800 mb-1">
+                        {review.user
+                          ? `${review.user.first_name} ${review.user.last_name || ''}`.trim()
+                          : getReviewName(review.review)}
+                      </p>
+                      <p className="text-gray-700 line-clamp-4 text-[15px] leading-relaxed">
+                        Review: {getReviewText(review.review)}
+                      </p>
+                    </div>
+                    <div className="text-xs text-primary">
+                      {formatDate(review.created_on)}
+                    </div>
 
-                   
+                    {review.photos?.length > 0 && (
+                      <div className="flex gap-2 flex-wrap">
+                        {review.photos.slice(0, 3).map((photo: any) => (
+                          <Image
+                            key={photo.id}
+                            src={photo.photo_url}
+                            alt="review"
+                            width={200}
+                            height={200}
+                            className="w-12 h-12 object-cover rounded-lg border"
+                          />
+                        ))}
+                        {review.photos.length > 3 && (
+                          <div className="w-12 h-12 bg-gray-100 rounded-lg flex items-center justify-center text-xs text-primary">
+                            +{review.photos.length - 3}
+                          </div>
+                        )}
+                      </div>
+                    )}
 
-                   
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
+                    <div className="flex gap-2 pt-4 border-t">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setSelectedReview(review)}
+                        className="flex-1"
+                      >
+                        <Eye className="w-4 h-4 mr-2" />
+                        View Full
+                      </Button>
+                    </div>
+                  </CardContent>
+                </Card>
+              );
+            })}
           </div>
 
           {/* Pagination */}
@@ -249,17 +290,17 @@ const getReviewText = (reviewText: string): string => {
                 </Button>
               </div>
 
-             <div className="mb-6">
-  <p className="font-semibold text-xl text-gray-800">
-    {selectedReview.user 
-      ? `${selectedReview.user.first_name} ${selectedReview.user.last_name || ''}`.trim() 
-      : getReviewName(selectedReview.review)}
-  </p>
-</div>
+              <div className="mb-6">
+                <p className="font-semibold text-xl text-gray-800">
+                  {selectedReview.user
+                    ? `${selectedReview.user.first_name} ${selectedReview.user.last_name || ''}`.trim()
+                    : getReviewName(selectedReview.review)}
+                </p>
+              </div>
 
-<p className="text-lg leading-relaxed text-gray-800 whitespace-pre-wrap">
- Review: {getReviewText(selectedReview.review)}
-</p>
+              <p className="text-lg leading-relaxed text-gray-800 whitespace-pre-wrap">
+                Review: {getReviewText(selectedReview.review)}
+              </p>
 
               {selectedReview.photos?.length > 0 && (
                 <div className="mt-8">
@@ -270,6 +311,8 @@ const getReviewText = (reviewText: string): string => {
                         key={photo.id}
                         src={photo.photo_url}
                         alt="review"
+                        width={400}
+                        height={400}
                         className="rounded-xl border object-cover aspect-square"
                       />
                     ))}
@@ -281,5 +324,17 @@ const getReviewText = (reviewText: string): string => {
         </div>
       )}
     </div>
+  );
+}
+
+export default function RestaurantReviewsPage() {
+  return (
+    <Suspense fallback={
+      <div className="flex justify-center items-center h-64">
+        <Loader2 className="w-10 h-10 animate-spin text-primary" />
+      </div>
+    }>
+      <RestaurantReviewsContent />
+    </Suspense>
   );
 }

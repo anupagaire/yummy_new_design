@@ -1,5 +1,4 @@
-// Compresses an image file if it's larger than targetSizeKB.
-// Returns a new File (JPEG) if compression happened, otherwise the original file.
+
 async function compressImage(
   file: File,
   targetSizeKB = 300,
