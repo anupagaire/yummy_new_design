@@ -13,6 +13,7 @@ import AddUserModal from '@/components/super-admin/AddUserModal';
 import EditUserModal from '@/components/super-admin/EditUserModal';
 import { apiFetch } from '@/lib/api';
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL;
+import { Skeleton } from '@/components/ui/skeleton'
 export interface RestaurantAdmin {
   id: number;
   email: string;
@@ -209,9 +210,39 @@ const paginatedUsers = filteredUsers.slice(
         </CardHeader>
 
         <CardContent>
-          {loading ? (
-            <p className="text-center py-12 text-primary">Loading admins...</p>
-          ) : filteredUsers.length === 0 ? (
+       {loading ? (
+  <div className="space-y-4">
+    {/* Table Header Skeleton */}
+    <div className="flex items-center gap-4 pb-4 border-b">
+      {[...Array(4)].map((_, i) => (
+        <Skeleton key={i} className="h-5 w-32 bg-gray-200" />
+      ))}
+    </div>
+    
+    {/* Table Rows Skeleton */}
+    {[...Array(5)].map((_, i) => (
+      <div key={i} className="flex items-center gap-4 py-4 border-b border-gray-100">
+        <div className="flex-1 space-y-1">
+          <Skeleton className="h-4 w-32 bg-gray-200" />
+          <Skeleton className="h-3 w-40 bg-gray-200" />
+          <Skeleton className="h-3 w-28 bg-gray-200" />
+        </div>
+        <div className="flex-1 space-y-1">
+          <Skeleton className="h-4 w-36 bg-gray-200" />
+          <Skeleton className="h-3 w-24 bg-gray-200" />
+        </div>
+        <div className="flex-1">
+          <Skeleton className="h-6 w-20 bg-gray-200 rounded-full" />
+        </div>
+        <div className="flex gap-2">
+          <Skeleton className="h-8 w-8 rounded bg-gray-200" />
+          <Skeleton className="h-8 w-8 rounded bg-gray-200" />
+          <Skeleton className="h-8 w-20 rounded bg-gray-200" />
+        </div>
+      </div>
+    ))}
+  </div>
+) : filteredUsers.length === 0 ? (
             <p className="text-center text-primary py-12">No admins found.</p>
           ) : (
             <Table>

@@ -16,7 +16,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import SubscriptionGuard from '@/components/restaurant-admin/SubscriptionGuard';
 import { useAuth } from '@/context/AuthContext';
-
+import { Skeleton } from '@/components/ui/skeleton'
 interface MenuItem {
   id: number;
   name: string;
@@ -147,10 +147,7 @@ export default function MenuPage() {
       params.set('page', String(page));
       params.set('page_size', String(PAGE_SIZE));
       if (search) params.set('search', search);
-      // NOTE: `category` is not in the documented query params for this endpoint.
-      // If your backend doesn't support filtering by category server-side, remove
-      // this line and instead filter `menuItems` client-side on the current page
-      // (see the commented fallback further below).
+      
       if (categoryId !== 'All') params.set('category', String(categoryId));
 
       const res = await apiFetch(`/api/v1/menu/?${params.toString()}`);
@@ -158,7 +155,6 @@ export default function MenuPage() {
 
       const data = await res.json();
 
-      // Handle both paginated ({count, next, previous, results}) and plain array responses
       if (Array.isArray(data)) {
         setMenuItems(data);
         setTotalCount(data.length);
@@ -482,15 +478,46 @@ export default function MenuPage() {
               Menu Items ({totalCount})
               {searchQuery ? (
                 <span className="ml-2 text-sm font-normal text-gray-500">
-                  — results for "{searchQuery}"
+                  — results for &quot;{searchQuery}&quot;
                 </span>
               ) : null}
             </CardTitle>
           </CardHeader>
           <CardContent>
-            {loading ? (
-              <p className="text-center py-12">Loading menu...</p>
-            ) : filteredItems.length === 0 ? (
+           {loading ? (
+  <div className="space-y-4">
+    {/* Table Header Skeleton */}
+    <div className="flex items-center gap-4 pb-4 border-b">
+      {[...Array(6)].map((_, i) => (
+        <Skeleton key={i} className="h-5 w-20 bg-gray-200" />
+      ))}
+    </div>
+    
+    {/* Table Rows Skeleton */}
+    {[...Array(5)].map((_, i) => (
+      <div key={i} className="flex items-center gap-4 py-3 border-b border-gray-100">
+        <Skeleton className="h-12 w-12 rounded bg-gray-200" />
+        <Skeleton className="h-4 w-32 bg-gray-200" />
+        <Skeleton className="h-4 w-24 bg-gray-200" />
+        <Skeleton className="h-4 w-20 bg-gray-200" />
+        <Skeleton className="h-6 w-16 bg-gray-200" />
+        <div className="flex gap-2 ml-auto">
+          <Skeleton className="h-8 w-8 rounded bg-gray-200" />
+          <Skeleton className="h-8 w-8 rounded bg-gray-200" />
+        </div>
+      </div>
+    ))}
+    
+    {/* Pagination Skeleton */}
+    <div className="flex items-center justify-between mt-4 pt-4 border-t">
+      <Skeleton className="h-4 w-40 bg-gray-200" />
+      <div className="flex gap-2">
+        <Skeleton className="h-8 w-20 bg-gray-200" />
+        <Skeleton className="h-8 w-20 bg-gray-200" />
+      </div>
+    </div>
+  </div>
+) : filteredItems.length === 0 ? (
               <p className="text-center py-12 text-gray-500">
                 {searchQuery ? `No menu items match "${searchQuery}".` : 'No menu items yet.'}
               </p>

@@ -2,12 +2,12 @@
 import { useEffect, useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import dynamic from 'next/dynamic';
-
+import { Skeleton } from '@/components/ui/skeleton'
 const ReactQuill = dynamic(
   () => import('react-quill-new'),
   {
     ssr: false,
-    loading: () => <p>Loading editor...</p>,
+    loading: () => <Skeleton className="h-32 w-full bg-gray-200" />,
   }
 );
 import 'react-quill-new/dist/quill.snow.css';
@@ -92,8 +92,63 @@ const router = useRouter();
       return { ...prev, how_it_works_section: { ...prev.how_it_works_section, steps } };
     });
 
-  if (!data?.how_it_works_section) return <div className="p-6 text-secondary">Loading...</div>;
+if (!data?.how_it_works_section) {
+  return (
+    <div className="max-w-2xl mx-auto p-6 space-y-8">
+      {/* Back Button Skeleton */}
+      <Skeleton className="h-5 w-20 bg-gray-200" />
+      
+      {/* Header Skeleton */}
+      <Skeleton className="h-8 w-56 bg-gray-200" />
 
+      {/* Section Header Card Skeleton */}
+      <section className="border border-gray-200 rounded-xl p-5 space-y-3">
+        <Skeleton className="h-6 w-32 bg-gray-200" />
+        <div>
+          <Skeleton className="h-4 w-16 mb-1 bg-gray-200" />
+          <Skeleton className="h-10 w-full bg-gray-200" />
+        </div>
+        <div>
+          <Skeleton className="h-4 w-24 mb-1 bg-gray-200" />
+          <Skeleton className="h-32 w-full bg-gray-200" />
+        </div>
+      </section>
+
+      {/* Steps Section Skeleton */}
+      <section className="space-y-4">
+        <Skeleton className="h-6 w-24 bg-gray-200" />
+        
+        {[...Array(3)].map((_, i) => (
+          <div key={i} className="border border-gray-200 rounded-xl p-5 space-y-3">
+            <div className="flex items-center justify-between">
+              <Skeleton className="h-5 w-24 bg-gray-200" />
+              <Skeleton className="h-8 w-8 bg-gray-200" />
+            </div>
+            <div>
+              <Skeleton className="h-4 w-16 mb-1 bg-gray-200" />
+              <Skeleton className="h-10 w-full bg-gray-200" />
+            </div>
+            <div>
+              <Skeleton className="h-4 w-16 mb-1 bg-gray-200" />
+              <Skeleton className="h-10 w-full bg-gray-200" />
+            </div>
+            <div>
+              <Skeleton className="h-4 w-24 mb-1 bg-gray-200" />
+              <Skeleton className="h-32 w-full bg-gray-200" />
+            </div>
+          </div>
+        ))}
+        
+        <Skeleton className="h-9 w-28 bg-gray-200" />
+      </section>
+
+      {/* Save Button Skeleton */}
+      <div className="flex items-center gap-4">
+        <Skeleton className="h-10 w-32 bg-gray-200" />
+      </div>
+    </div>
+  );
+}
   const { title, description, steps } = data.how_it_works_section;
 
   return (

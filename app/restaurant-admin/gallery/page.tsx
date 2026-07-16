@@ -4,7 +4,7 @@ import { Plus, Trash2, Image as ImageIcon, Upload } from 'lucide-react';
 import Image from "next/image";
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL;
 
-
+import { Skeleton } from '@/components/ui/skeleton'
 async function compressImage(
   file: File,
   targetSizeKB = 300,
@@ -226,9 +226,18 @@ export default function GalleryAdminPage() {
       <section className="space-y-4">
         <h2 className="font-semibold text-lg">Gallery Photos ({photos.length})</h2>
 
-        {loading ? (
-          <p className="text-primary text-sm">Loading...</p>
-        ) : photos.length === 0 ? (
+       {loading ? (
+  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+    {[...Array(6)].map((_, i) => (
+      <div key={i} className="rounded-xl overflow-hidden border border-gray-100 shadow-sm">
+        <Skeleton className="w-full h-36 bg-gray-200" />
+        <div className="absolute bottom-0 left-0 right-0 px-2 py-1">
+          <Skeleton className="h-3 w-20 bg-gray-200" />
+        </div>
+      </div>
+    ))}
+  </div>
+) : photos.length === 0 ? (
           <div className="border border-dashed border-gray-200 rounded-xl p-12 flex flex-col items-center gap-3 text-primary">
             <ImageIcon className="w-10 h-10" />
             <p className="text-sm">No gallery photos yet. Upload one above.</p>

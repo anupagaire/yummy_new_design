@@ -5,7 +5,7 @@ import {
   Clock, CheckCircle2, XCircle, RefreshCw, Download,
   ChevronDown, ChevronUp, Loader2,
 } from 'lucide-react';
-
+import { Skeleton } from '@/components/ui/skeleton'
 const API = process.env.NEXT_PUBLIC_API_URL ?? '';
 
 function token() {
@@ -190,18 +190,30 @@ export default function PaymentHistoryPage() {
       </div>
 
       {/* Summary */}
-      <div className="grid grid-cols-3 gap-4 mb-8">
-        {[
-          { label: 'Total Requests', value: total,                                    color: '#513012' },
-          { label: 'Approved',       value: records.filter(r => r.status === 'approved').length, color: '#16a34a' },
-          { label: 'Total Paid',     value: `Rs. ${totalPaid.toLocaleString()}`,      color: '#7e22ce' },
-        ].map(({ label, value, color }) => (
-          <div key={label} className="bg-white rounded-2xl p-4 border border-gray-100 shadow-sm text-center">
-            <p className="text-xs text-secondary mb-1">{label}</p>
-            <p className="text-xl font-bold" style={{ color }}>{value}</p>
-          </div>
-        ))}
+     {/* Summary */}
+{loading ? (
+  <div className="grid grid-cols-3 gap-4 mb-8">
+    {[...Array(3)].map((_, i) => (
+      <div key={i} className="bg-white rounded-2xl p-4 border border-gray-100 shadow-sm text-center">
+        <Skeleton className="h-3 w-24 mx-auto bg-gray-200" />
+        <Skeleton className="h-7 w-20 mx-auto mt-1 bg-gray-200" />
       </div>
+    ))}
+  </div>
+) : (
+  <div className="grid grid-cols-3 gap-4 mb-8">
+    {[
+      { label: 'Total Requests', value: total,                                    color: '#513012' },
+      { label: 'Approved',       value: records.filter(r => r.status === 'approved').length, color: '#16a34a' },
+      { label: 'Total Paid',     value: `Rs. ${totalPaid.toLocaleString()}`,      color: '#7e22ce' },
+    ].map(({ label, value, color }) => (
+      <div key={label} className="bg-white rounded-2xl p-4 border border-gray-100 shadow-sm text-center">
+        <p className="text-xs text-secondary mb-1">{label}</p>
+        <p className="text-xl font-bold" style={{ color }}>{value}</p>
+      </div>
+    ))}
+  </div>
+)}
 
       {error && (
         <div className="p-4 bg-red-50 border border-red-200 rounded-xl text-red-700 text-sm mb-6">{error}</div>
@@ -215,11 +227,47 @@ export default function PaymentHistoryPage() {
           </h2>
         </div>
 
-        {loading ? (
-          <div className="flex justify-center py-16">
-            <Loader2 size={28} className="animate-spin" style={{ color: '#513012' }} />
-          </div>
-        ) : records.length === 0 ? (
+   {loading ? (
+  <div className="overflow-x-auto">
+    <table className="w-full text-sm">
+      <thead>
+        <tr style={{ borderBottom: '2px solid #f3f4f6' }}>
+          {['ID / Date', 'Plan', 'Amount', 'Status', 'Verified On', ''].map((h, i) => (
+            <th key={i} className="py-3 px-4 text-left">
+              <Skeleton className="h-3 w-20 bg-gray-200" />
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {[...Array(5)].map((_, i) => (
+          <tr key={i} className="border-b border-gray-100">
+            <td className="py-4 px-4">
+              <Skeleton className="h-4 w-16 bg-gray-200" />
+              <Skeleton className="h-3 w-20 mt-1 bg-gray-200" />
+            </td>
+            <td className="py-4 px-4">
+              <Skeleton className="h-4 w-32 bg-gray-200" />
+              <Skeleton className="h-3 w-16 mt-1 bg-gray-200" />
+            </td>
+            <td className="py-4 px-4">
+              <Skeleton className="h-4 w-20 bg-gray-200" />
+            </td>
+            <td className="py-4 px-4">
+              <Skeleton className="h-6 w-20 bg-gray-200 rounded-full" />
+            </td>
+            <td className="py-4 px-4">
+              <Skeleton className="h-3 w-24 bg-gray-200" />
+            </td>
+            <td className="py-4 px-4">
+              <Skeleton className="h-5 w-5 bg-gray-200" />
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+) : records.length === 0 ? (
           <div className="text-center py-16 text-secondary">
             <p className="font-medium">No payment history yet</p>
             <p className="text-xs mt-1">Your payment requests will appear here</p>

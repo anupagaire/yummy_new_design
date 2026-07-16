@@ -6,8 +6,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { CheckCircle2, AlertCircle, Loader2, User, Lock, Shield, Eye, EyeOff } from 'lucide-react';
-
+import { CheckCircle2, AlertCircle, Loader2, User, Lock, Eye, EyeOff } from 'lucide-react';
+import { Skeleton } from '@/components/ui/skeleton'
 interface SimpleRole {
   id: number;
   name: string;
@@ -141,12 +141,81 @@ export default function SettingsPage() {
     }
   };
 
-  if (loading) return (
-    <div className="flex justify-center items-center min-h-100">
-      <Loader2 className="w-8 h-8 animate-spin text-secondary" />
+if (loading) return (
+  <div className="max-w-2xl mx-auto px-4 sm:px-6 py-8 space-y-6">
+    {/* Header Skeleton */}
+    <div>
+      <Skeleton className="h-9 w-48 bg-gray-200" />
+      <Skeleton className="h-4 w-64 mt-1 bg-gray-200" />
     </div>
-  );
 
+    {/* Profile Card Skeleton */}
+    <Card>
+      <CardHeader>
+        <div className="flex items-center gap-2">
+          <Skeleton className="w-5 h-5 rounded-full bg-gray-200" />
+          <Skeleton className="h-6 w-40 bg-gray-200" />
+        </div>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <form className="space-y-4">
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1">
+              <Skeleton className="h-4 w-24 bg-gray-200" />
+              <Skeleton className="h-10 w-full bg-gray-200" />
+            </div>
+            <div className="space-y-1">
+              <Skeleton className="h-4 w-24 bg-gray-200" />
+              <Skeleton className="h-10 w-full bg-gray-200" />
+            </div>
+          </div>
+
+          <div className="space-y-1">
+            <Skeleton className="h-4 w-32 bg-gray-200" />
+            <Skeleton className="h-10 w-full bg-gray-200" />
+          </div>
+
+          <div className="space-y-1">
+            <Skeleton className="h-4 w-20 bg-gray-200" />
+            <Skeleton className="h-10 w-full bg-gray-200" />
+          </div>
+
+          <div className="space-y-1">
+            <Skeleton className="h-4 w-20 bg-gray-200" />
+            <Skeleton className="h-10 w-full bg-gray-200" />
+          </div>
+
+          <Skeleton className="h-10 w-full bg-gray-200" />
+        </form>
+      </CardContent>
+    </Card>
+
+    {/* Password Card Skeleton */}
+    <Card>
+      <CardHeader>
+        <div className="flex items-center gap-2">
+          <Skeleton className="w-5 h-5 rounded-full bg-gray-200" />
+          <Skeleton className="h-6 w-40 bg-gray-200" />
+        </div>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <form className="space-y-4">
+          <div className="space-y-1">
+            <Skeleton className="h-4 w-32 bg-gray-200" />
+            <Skeleton className="h-10 w-full bg-gray-200" />
+          </div>
+
+          <div className="space-y-1">
+            <Skeleton className="h-4 w-40 bg-gray-200" />
+            <Skeleton className="h-10 w-full bg-gray-200" />
+          </div>
+
+          <Skeleton className="h-10 w-full bg-gray-200" />
+        </form>
+      </CardContent>
+    </Card>
+  </div>
+);
   return (
     <div className="max-w-2xl mx-auto px-4 sm:px-6 py-8 space-y-6">
       <div>

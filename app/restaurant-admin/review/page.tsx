@@ -8,7 +8,7 @@ import { Badge } from '@/components/ui/badge';
 import { Star, Eye, Loader2, ChevronLeft, ChevronRight } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
 import Image from "next/image";
-
+import { Skeleton } from '@/components/ui/skeleton'
 interface Review {
   id: number;
   user: any;
@@ -145,11 +145,40 @@ function RestaurantReviewsContent() {
         </div>
       )}
 
-      {loading ? (
-        <div className="flex justify-center items-center h-64">
-          <Loader2 className="w-10 h-10 animate-spin text-primary" />
-        </div>
-      ) : reviews.length === 0 ? (
+ {loading ? (
+  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+    {[...Array(6)].map((_, i) => (
+      <Card key={i} className="hover:shadow-xl transition-shadow duration-300">
+        <CardHeader className="pb-4">
+          <div className="flex justify-between items-start">
+            <div className="flex items-center gap-3">
+              <div className="flex gap-1">
+                {[...Array(5)].map((_, j) => (
+                  <Skeleton key={j} className="w-5 h-5 bg-gray-200" />
+                ))}
+              </div>
+              <Skeleton className="h-7 w-8 bg-gray-200" />
+            </div>
+            <Skeleton className="h-5 w-16 bg-gray-200" />
+          </div>
+        </CardHeader>
+
+        <CardContent className="space-y-4">
+          <div>
+            <Skeleton className="h-5 w-32 bg-gray-200 mb-2" />
+            <Skeleton className="h-4 w-full bg-gray-200" />
+            <Skeleton className="h-4 w-3/4 bg-gray-200 mt-1" />
+            <Skeleton className="h-4 w-1/2 bg-gray-200 mt-1" />
+          </div>
+          <Skeleton className="h-3 w-24 bg-gray-200" />
+          <div className="flex gap-2 pt-4 border-t">
+            <Skeleton className="h-9 flex-1 bg-gray-200" />
+          </div>
+        </CardContent>
+      </Card>
+    ))}
+  </div>
+) : reviews.length === 0 ? (
         <Card className="py-20 text-center">
           <p className="text-primary text-xl">No reviews yet.</p>
         </Card>
@@ -330,8 +359,46 @@ function RestaurantReviewsContent() {
 export default function RestaurantReviewsPage() {
   return (
     <Suspense fallback={
-      <div className="flex justify-center items-center h-64">
-        <Loader2 className="w-10 h-10 animate-spin text-primary" />
+      <div className="p-6 lg:p-10 max-w-7xl mx-auto">
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-10 gap-4">
+          <div>
+            <Skeleton className="h-9 w-64 bg-gray-200" />
+          </div>
+          <Skeleton className="h-8 w-24 bg-gray-200" />
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {[...Array(6)].map((_, i) => (
+            <Card key={i} className="hover:shadow-xl transition-shadow duration-300">
+              <CardHeader className="pb-4">
+                <div className="flex justify-between items-start">
+                  <div className="flex items-center gap-3">
+                    <div className="flex gap-1">
+                      {[...Array(5)].map((_, j) => (
+                        <Skeleton key={j} className="w-5 h-5 bg-gray-200" />
+                      ))}
+                    </div>
+                    <Skeleton className="h-7 w-8 bg-gray-200" />
+                  </div>
+                  <Skeleton className="h-5 w-16 bg-gray-200" />
+                </div>
+              </CardHeader>
+
+              <CardContent className="space-y-4">
+                <div>
+                  <Skeleton className="h-5 w-32 bg-gray-200 mb-2" />
+                  <Skeleton className="h-4 w-full bg-gray-200" />
+                  <Skeleton className="h-4 w-3/4 bg-gray-200 mt-1" />
+                  <Skeleton className="h-4 w-1/2 bg-gray-200 mt-1" />
+                </div>
+                <Skeleton className="h-3 w-24 bg-gray-200" />
+                <div className="flex gap-2 pt-4 border-t">
+                  <Skeleton className="h-9 flex-1 bg-gray-200" />
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
       </div>
     }>
       <RestaurantReviewsContent />

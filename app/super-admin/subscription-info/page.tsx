@@ -5,6 +5,7 @@ import {
   CheckCircle2, Clock, XCircle, RefreshCw, Search,
   AlertTriangle, ChevronDown, ChevronUp,
 } from 'lucide-react';
+import { Skeleton } from '@/components/ui/skeleton'
 
 const API = process.env.NEXT_PUBLIC_API_URL ?? '';
 
@@ -120,14 +121,30 @@ function getPageNumbers(current: number, total: number): (number | '…')[] {
 
 // ─── Skeleton ─────────────────────────────────────────────────────────────────
 
+
 function SkeletonRow() {
   return (
     <tr className="border-b border-gray-100">
-      {Array.from({ length: 6 }).map((_, i) => (
-        <td key={i} className="py-4 px-4">
-          <div className="h-3.5 rounded-md animate-pulse bg-gray-200" style={{ width: `${60 + (i % 3) * 15}%` }} />
-        </td>
-      ))}
+      <td className="py-4 px-4">
+        <Skeleton className="h-4 w-32 bg-gray-200" />
+        <Skeleton className="h-3 w-20 mt-1 bg-gray-200" />
+      </td>
+      <td className="py-4 px-4">
+        <Skeleton className="h-4 w-24 bg-gray-200" />
+      </td>
+      <td className="py-4 px-4">
+        <Skeleton className="h-6 w-20 rounded-full bg-gray-200" />
+      </td>
+      <td className="py-4 px-4">
+        <Skeleton className="h-4 w-28 bg-gray-200" />
+        <Skeleton className="h-3 w-20 mt-1 bg-gray-200" />
+      </td>
+      <td className="py-4 px-4">
+        <Skeleton className="h-6 w-20 rounded-full bg-gray-200" />
+      </td>
+      <td className="py-4 px-4">
+        <Skeleton className="h-5 w-5 bg-gray-200" />
+      </td>
     </tr>
   );
 }
@@ -137,8 +154,8 @@ function SkeletonStats() {
     <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
       {Array.from({ length: 4 }).map((_, i) => (
         <div key={i} className="bg-white rounded-2xl p-5 border border-gray-100 shadow-sm">
-          <div className="h-3 w-16 rounded bg-gray-200 animate-pulse mb-3" />
-          <div className="h-6 w-12 rounded bg-gray-200 animate-pulse" />
+          <Skeleton className="h-3 w-16 bg-gray-200 mb-3" />
+          <Skeleton className="h-6 w-12 bg-gray-200" />
         </div>
       ))}
     </div>

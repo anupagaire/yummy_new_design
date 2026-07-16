@@ -7,7 +7,7 @@ import { useState, useEffect, useRef } from 'react'
 import Image from 'next/image'
 import { Upload, Trash2, Loader2, Plus, CheckCircle2, AlertCircle, Images, Lock } from 'lucide-react'
 
-
+import { Skeleton } from '@/components/ui/skeleton'
 
 const API = process.env.NEXT_PUBLIC_API_URL ?? ''
 
@@ -211,8 +211,53 @@ formData.append('alt', uploadFile.name.replace(/\.[^.]+$/, ''))
   }
 if (checkingPlan) {
   return (
-    <div className="flex items-center justify-center py-20">
-      <Loader2 size={24} className="animate-spin text-accent-400" />
+    <div className="p-6 max-w-4xl mx-auto space-y-6">
+      {/* Header Skeleton */}
+      <div>
+        <Skeleton className="h-8 w-64 bg-gray-200" />
+        <Skeleton className="h-4 w-96 mt-2 bg-gray-200" />
+      </div>
+
+      {/* Upload area Skeleton */}
+      <div className="border-2 border-dashed border-gray-200 rounded-2xl p-10 text-center">
+        <div className="flex flex-col items-center gap-3">
+          <Skeleton className="w-14 h-14 rounded-2xl bg-gray-200" />
+          <div>
+            <Skeleton className="h-5 w-48 bg-gray-200" />
+            <Skeleton className="h-4 w-56 mt-1 bg-gray-200" />
+          </div>
+          <Skeleton className="h-10 w-40 rounded-full bg-gray-200" />
+        </div>
+      </div>
+
+      {/* Count Skeleton */}
+      <div className="flex items-center justify-between text-sm">
+        <Skeleton className="h-4 w-32 bg-gray-200" />
+        <Skeleton className="h-3 w-48 bg-gray-200" />
+      </div>
+
+      {/* Photos grid Skeleton */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        {[...Array(3)].map((_, i) => (
+          <div
+            key={i}
+            className="rounded-2xl overflow-hidden border border-gray-100"
+            style={{ aspectRatio: '16/9' }}
+          >
+            <Skeleton className="w-full h-full bg-gray-200" />
+          </div>
+        ))}
+      </div>
+
+      {/* Tips Skeleton */}
+      <div className="bg-gray-50 rounded-2xl border border-gray-100 p-4">
+        <Skeleton className="h-5 w-40 bg-gray-200 mb-3" />
+        <div className="space-y-2">
+          {[...Array(5)].map((_, i) => (
+            <Skeleton key={i} className="h-3 w-full max-w-[90%] bg-gray-200" />
+          ))}
+        </div>
+      </div>
     </div>
   )
 }
@@ -304,12 +349,19 @@ if (!isEnterprisePlan) {
         )}
       </div>
 
-      {/* Photos grid */}
-      {loading ? (
-        <div className="flex items-center justify-center py-12">
-          <Loader2 size={24} className="animate-spin text-accent-400" />
-        </div>
-      ) : photos.length === 0 ? (
+  {loading ? (
+  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+    {[...Array(3)].map((_, i) => (
+      <div
+        key={i}
+        className="rounded-2xl overflow-hidden border border-gray-100"
+        style={{ aspectRatio: '16/9' }}
+      >
+        <Skeleton className="w-full h-full bg-gray-200" />
+      </div>
+    ))}
+  </div>
+) : photos.length === 0 ? (
         <div className="bg-gray-50 rounded-2xl p-12 text-center border border-gray-100">
           <Images size={40} className="text-gray-200 mx-auto mb-3" />
           <p className="text-secondary">No slider photos yet</p>

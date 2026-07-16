@@ -124,59 +124,80 @@ export default function NotificationBell() {
   }, [fetchUnreadCount]);
 
   // ── SSE connection with auto-reconnect every 10 min ─────────────
-  useEffect(() => {
-    let sseInstance: EventSource | null = null;
-    let reconnectTimer: ReturnType<typeof setInterval> | null = null;
-    let retryTimeout: ReturnType<typeof setTimeout> | null = null;
+ useEffect(() => {
+  let sseInstance: EventSource | null = null;
+  let reconnectTimer: ReturnType<typeof setInterval> | null = null;
+  let retryTimeout: ReturnType<typeof setTimeout> | null = null;
 
-    const connectSSE = () => {
-      // close existing connection first
-      if (sseInstance) {
-        sseInstance.close();
-      }
+  const refreshAccessToken = async (): Promise<string | null> => {
+    try {
+      const refresh = localStorage.getItem('refresh_token');
+      if (!refresh) return null;
 
-      const token = localStorage.getItem('access_token');
-      if (!token) return;
-
-      const es = new EventSource(
-        `${BASE_URL}/api/v1/notifications/notifications/stream/?token=${token}`
-      );
-      sseInstance = es;
-      eventSourceRef.current = es;
-
-      es.addEventListener('notification', (event: MessageEvent) => {
-        const notif: Notification = JSON.parse(event.data);
-        setNotifications(prev => [notif, ...prev]);
-        setUnreadCount(prev => prev + 1);
+      const res = await fetch(`${BASE_URL}/api/v1/token/refresh/`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refresh }),
       });
 
-      es.addEventListener('heartbeat', (event: MessageEvent) => {
-        const { unread_count } = JSON.parse(event.data);
-        setUnreadCount(unread_count);
-      });
+      if (!res.ok) return null;
 
-      es.onerror = () => {
-        console.warn('SSE connection lost. Retrying in 3s...');
-        es.close();
-        retryTimeout = setTimeout(connectSSE, 3000);
-      };
+      const data = await res.json();
+      localStorage.setItem('access_token', data.access);
+      return data.access;
+    } catch {
+      return null;
+    }
+  };
+
+  const connectSSE = async (forceRefresh = false) => {
+    if (sseInstance) {
+      sseInstance.close();
+    }
+
+    let token = localStorage.getItem('access_token');
+    if (forceRefresh || !token) {
+      const refreshed = await refreshAccessToken();
+      if (refreshed) token = refreshed;
+    }
+    if (!token) return;
+
+    const es = new EventSource(
+      `${BASE_URL}/api/v1/notifications/notifications/stream/?token=${token}`
+    );
+    sseInstance = es;
+    eventSourceRef.current = es;
+
+    es.addEventListener('notification', (event: MessageEvent) => {
+      const notif: Notification = JSON.parse(event.data);
+      setNotifications(prev => [notif, ...prev]);
+      setUnreadCount(prev => prev + 1);
+    });
+
+    es.addEventListener('heartbeat', (event: MessageEvent) => {
+      const { unread_count } = JSON.parse(event.data);
+      setUnreadCount(unread_count);
+    });
+
+    es.onerror = () => {
+      es.close();
+      // token expire भएर हो कि भनेर मानेर, फेरि जोड्दा token refresh गर्ने
+      retryTimeout = setTimeout(() => connectSSE(true), 3000);
     };
+  };
 
-    connectSSE();
+  connectSSE();
 
-    // Reconnect every 10 minutes with a fresh token (before 15-min JWT expiry)
-    reconnectTimer = setInterval(() => {
-      const freshToken = localStorage.getItem('access_token');
-      if (freshToken) connectSSE();
-    }, 10 * 60 * 1000);
+  reconnectTimer = setInterval(() => {
+    connectSSE(true); // प्रत्येक 10 मिनेटमा token forcibly refresh गरेर जोड्ने
+  }, 10 * 60 * 1000);
 
-    return () => {
-      if (sseInstance) sseInstance.close();
-      if (reconnectTimer) clearInterval(reconnectTimer);
-      if (retryTimeout) clearTimeout(retryTimeout);
-    };
-  }, []);
-
+  return () => {
+    if (sseInstance) sseInstance.close();
+    if (reconnectTimer) clearInterval(reconnectTimer);
+    if (retryTimeout) clearTimeout(retryTimeout);
+  };
+}, []);
   const handleToggle = () => {
     setShowDropdown(prev => {
       const next = !prev;
@@ -239,7 +260,7 @@ export default function NotificationBell() {
                   key={n.id}
                   onClick={() => handleNotificationClick(n)}
                   className={`px-4 py-3 border-b border-gray-50 cursor-pointer hover:bg-primary/5 ${
-                    !n.is_read ? 'bg-primary/[0.03]' : ''
+                    !n.is_read ? 'bg-primary/3' : ''
                   }`}
                 >
                   <div className="flex items-start gap-2">

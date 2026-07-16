@@ -5,7 +5,7 @@ import { useAuth } from '@/context/AuthContext';
 import { useRouter } from 'next/navigation';
 import dynamic from 'next/dynamic';
 import Image from 'next/image';
-
+import { Skeleton } from '@/components/ui/skeleton'
 const ReactQuill = dynamic(() => import('react-quill-new'), { ssr: false });
 import 'react-quill-new/dist/quill.snow.css';
 
@@ -171,8 +171,85 @@ export default function FooterContentPage() {
     }
   };
 
-  if (!data || !data.brand) return <div className="p-6 text-secondary">Loading...</div>;
+if (!data || !data.brand) {
+  return (
+    <div className="max-w-2xl mx-auto p-6 space-y-8">
+      {/* Back Button Skeleton */}
+      <Skeleton className="h-5 w-20 bg-gray-200" />
+      
+      {/* Header Skeleton */}
+      <Skeleton className="h-8 w-48 bg-gray-200" />
 
+      {/* Brand Card Skeleton */}
+      <section className="border border-gray-200 rounded-xl p-5">
+        <Skeleton className="h-6 w-24 bg-gray-200 mb-4" />
+        <div className="space-y-4">
+          <div>
+            <Skeleton className="h-4 w-16 mb-1 bg-gray-200" />
+            <div className="flex items-start gap-4">
+              <Skeleton className="w-20 h-20 rounded-lg bg-gray-200" />
+              <div className="flex-1 space-y-2">
+                <Skeleton className="h-9 w-32 bg-gray-200" />
+                <Skeleton className="h-3 w-48 bg-gray-200" />
+                <Skeleton className="h-10 w-full bg-gray-200" />
+              </div>
+            </div>
+          </div>
+          <div>
+            <Skeleton className="h-4 w-16 mb-1 bg-gray-200" />
+            <Skeleton className="h-10 w-full bg-gray-200" />
+          </div>
+          <div>
+            <Skeleton className="h-4 w-20 mb-1 bg-gray-200" />
+            <Skeleton className="h-10 w-full bg-gray-200" />
+          </div>
+          <div>
+            <Skeleton className="h-4 w-24 mb-1 bg-gray-200" />
+            <Skeleton className="h-32 w-full bg-gray-200" />
+          </div>
+        </div>
+      </section>
+
+      {/* Columns Card Skeleton */}
+      {[...Array(2)].map((_, i) => (
+        <section key={i} className="border border-gray-200 rounded-xl p-5">
+          <Skeleton className="h-6 w-32 bg-gray-200 mb-4" />
+          <div className="space-y-3">
+            {[...Array(3)].map((_, j) => (
+              <div key={j} className="flex gap-2 items-center">
+                <Skeleton className="flex-1 h-10 bg-gray-200" />
+                <Skeleton className="flex-1 h-10 bg-gray-200" />
+                <Skeleton className="h-10 w-10 bg-gray-200" />
+              </div>
+            ))}
+            <Skeleton className="h-9 w-28 bg-gray-200" />
+          </div>
+        </section>
+      ))}
+
+      {/* Socials Card Skeleton */}
+      <section className="border border-gray-200 rounded-xl p-5">
+        <Skeleton className="h-6 w-32 bg-gray-200 mb-4" />
+        <div className="space-y-3">
+          {[...Array(3)].map((_, i) => (
+            <div key={i} className="flex gap-2 items-center">
+              <Skeleton className="w-24 h-10 bg-gray-200" />
+              <Skeleton className="flex-1 h-10 bg-gray-200" />
+              <Skeleton className="flex-1 h-10 bg-gray-200" />
+              <Skeleton className="h-10 w-10 bg-gray-200" />
+            </div>
+          ))}
+          <Skeleton className="h-9 w-28 bg-gray-200" />
+        </div>
+      </section>
+
+      {/* Save Button Skeleton */}
+      <div className="flex items-center gap-4">
+        <Skeleton className="h-10 w-32 bg-gray-200" />
+      </div>
+    </div>
+  );
+}
   return (
     <div className="max-w-2xl mx-auto p-6 space-y-8">
       <button onClick={() => router.back()} className="flex items-center gap-1 text-sm text-secondary hover:text-secondary mb-2">

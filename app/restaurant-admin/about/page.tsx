@@ -7,7 +7,7 @@ import Image from 'next/image';
 import dynamic from 'next/dynamic';
 import { apiFetch } from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
-
+import { Skeleton } from '@/components/ui/skeleton'
 const ReactQuill = dynamic(() => import('react-quill-new'), { ssr: false });
 import 'react-quill-new/dist/quill.snow.css';
 
@@ -259,13 +259,92 @@ export default function RestaurantAboutAdminPage() {
     }
   };
 
-  if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <Loader2 className="w-8 h-8 animate-spin text-primary" />
+if (loading) {
+  return (
+    <div className="max-w-4xl mx-auto p-6 space-y-6">
+      {/* Header Skeleton */}
+      <div className="flex items-center justify-between">
+        <div>
+          <Skeleton className="h-9 w-40 bg-gray-200" />
+          <Skeleton className="h-5 w-64 mt-1 bg-gray-200" />
+        </div>
+        <Skeleton className="h-10 w-32 bg-gray-200 rounded-lg" />
       </div>
-    );
-  }
+
+      {/* Basic Info Card Skeleton */}
+      <div className="bg-white border border-gray-200 rounded-xl p-6 space-y-4">
+        <Skeleton className="h-7 w-48 bg-gray-200" />
+        
+        <div>
+          <Skeleton className="h-4 w-16 mb-2 bg-gray-200" />
+          <Skeleton className="h-10 w-full bg-gray-200" />
+        </div>
+
+        <div>
+          <Skeleton className="h-4 w-20 mb-2 bg-gray-200" />
+          <Skeleton className="h-10 w-full bg-gray-200" />
+        </div>
+
+        <div>
+          <Skeleton className="h-4 w-20 mb-2 bg-gray-200" />
+          <Skeleton className="h-32 w-full bg-gray-200" />
+        </div>
+
+        <div className="flex items-center gap-3">
+          <Skeleton className="w-4 h-4 bg-gray-200" />
+          <Skeleton className="h-4 w-48 bg-gray-200" />
+        </div>
+      </div>
+
+      {/* SEO Card Skeleton */}
+      <div className="bg-white border border-gray-200 rounded-xl p-6 space-y-4">
+        <Skeleton className="h-7 w-40 bg-gray-200" />
+        
+        <div>
+          <Skeleton className="h-4 w-24 mb-2 bg-gray-200" />
+          <Skeleton className="h-10 w-full bg-gray-200" />
+        </div>
+
+        <div>
+          <Skeleton className="h-4 w-32 mb-2 bg-gray-200" />
+          <Skeleton className="h-20 w-full bg-gray-200" />
+        </div>
+      </div>
+
+      {/* Photos Card Skeleton */}
+      <div className="bg-white border border-gray-200 rounded-xl p-6 space-y-4">
+        <div className="flex items-center justify-between">
+          <Skeleton className="h-7 w-40 bg-gray-200" />
+          <Skeleton className="h-9 w-28 bg-gray-200" />
+        </div>
+
+        {[...Array(2)].map((_, i) => (
+          <div key={i} className="border border-gray-200 rounded-lg p-4 space-y-3">
+            <div className="flex items-start justify-between">
+              <Skeleton className="h-5 w-24 bg-gray-200" />
+              <Skeleton className="h-7 w-7 bg-gray-200" />
+            </div>
+
+            <div className="flex items-center gap-4">
+              <Skeleton className="w-24 h-24 rounded-lg bg-gray-200" />
+              <Skeleton className="h-9 w-32 bg-gray-200" />
+            </div>
+
+            <div>
+              <Skeleton className="h-4 w-16 mb-1 bg-gray-200" />
+              <Skeleton className="h-9 w-full bg-gray-200" />
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Bottom Save Button Skeleton */}
+      <div className="flex justify-end">
+        <Skeleton className="h-12 w-44 bg-gray-200 rounded-lg" />
+      </div>
+    </div>
+  );
+}
 
   return (
     <div className="max-w-4xl mx-auto p-6 space-y-6">

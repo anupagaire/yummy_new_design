@@ -8,7 +8,7 @@ DollarSign, Loader2, X, Eye,
 } from 'lucide-react';
 import Image from "next/image";
 const API = process.env.NEXT_PUBLIC_API_URL ?? '';
-
+import { Skeleton } from '@/components/ui/skeleton'
 function token() {
   return typeof window !== 'undefined' ? localStorage.getItem('access_token') ?? '' : '';
 }
@@ -577,19 +577,31 @@ export default function SuperAdminPaymentsPage() {
       </div>
 
       {/* Stats */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-        {[
-          { label: 'Total',    value: total,                                  color: '#513012' },
-          { label: 'Pending',  value: pendingCount,                           color: '#b45309' },
-          { label: 'Approved', value: payments.filter(p => p.status === 'approved').length, color: '#16a34a' },
-          { label: 'Revenue',  value: `Rs. ${approvedRevenue.toLocaleString()}`, color: '#7e22ce' },
-        ].map(({ label, value, color }) => (
-          <div key={label} className="bg-white rounded-2xl p-5 border border-gray-100 shadow-sm">
-            <p className="text-xs font-bold uppercase tracking-widest text-secondary mb-1">{label}</p>
-            <p className="text-2xl font-bold" style={{ color }}>{value}</p>
-          </div>
-        ))}
+    {/* Stats */}
+{loading ? (
+  <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+    {[...Array(4)].map((_, i) => (
+      <div key={i} className="bg-white rounded-2xl p-5 border border-gray-100 shadow-sm">
+        <Skeleton className="h-3 w-16 bg-gray-200 mb-1" />
+        <Skeleton className="h-7 w-20 bg-gray-200" />
       </div>
+    ))}
+  </div>
+) : (
+  <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+    {[
+      { label: 'Total',    value: total,                                  color: '#513012' },
+      { label: 'Pending',  value: pendingCount,                           color: '#b45309' },
+      { label: 'Approved', value: payments.filter(p => p.status === 'approved').length, color: '#16a34a' },
+      { label: 'Revenue',  value: `Rs. ${approvedRevenue.toLocaleString()}`, color: '#7e22ce' },
+    ].map(({ label, value, color }) => (
+      <div key={label} className="bg-white rounded-2xl p-5 border border-gray-100 shadow-sm">
+        <p className="text-xs font-bold uppercase tracking-widest text-secondary mb-1">{label}</p>
+        <p className="text-2xl font-bold" style={{ color }}>{value}</p>
+      </div>
+    ))}
+  </div>
+)}
 
       {error && (
         <div className="p-4 bg-red-50 border border-red-200 rounded-xl text-red-700 text-sm">{error}</div>
@@ -628,11 +640,56 @@ export default function SuperAdminPaymentsPage() {
           <p className="text-xs text-secondary">Click row to expand · View proof before approving</p>
         </div>
 
-        {loading ? (
-          <div className="flex justify-center py-16">
-            <div className="w-8 h-8 border-4 border-secondary border-t-transparent rounded-full animate-spin" />
-          </div>
-        ) : payments.length === 0 ? (
+      {loading ? (
+  <div className="overflow-x-auto">
+    <table className="w-full text-sm">
+      <thead>
+        <tr style={{ borderBottom: '2px solid #f3f4f6' }}>
+          {['ID / Date', 'Restaurant', 'Plan', 'Amount', 'Status', 'Proof', 'Actions', ''].map((h, i) => (
+            <th key={i} className="py-3 px-4 text-left text-xs font-bold uppercase tracking-wider text-secondary">
+              <Skeleton className="h-3 w-16 bg-gray-200" />
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {[...Array(5)].map((_, i) => (
+          <tr key={i} className="border-b border-gray-100">
+            <td className="py-4 px-4">
+              <Skeleton className="h-4 w-16 bg-gray-200" />
+              <Skeleton className="h-3 w-20 mt-1 bg-gray-200" />
+            </td>
+            <td className="py-4 px-4">
+              <Skeleton className="h-4 w-32 bg-gray-200" />
+            </td>
+            <td className="py-4 px-4">
+              <Skeleton className="h-4 w-24 bg-gray-200" />
+              <Skeleton className="h-3 w-16 mt-1 bg-gray-200" />
+            </td>
+            <td className="py-4 px-4">
+              <Skeleton className="h-4 w-20 bg-gray-200" />
+            </td>
+            <td className="py-4 px-4">
+              <Skeleton className="h-6 w-20 rounded-full bg-gray-200" />
+            </td>
+            <td className="py-4 px-4">
+              <Skeleton className="h-6 w-16 bg-gray-200" />
+            </td>
+            <td className="py-4 px-4">
+              <div className="flex gap-2">
+                <Skeleton className="h-8 w-20 bg-gray-200" />
+                <Skeleton className="h-8 w-20 bg-gray-200" />
+              </div>
+            </td>
+            <td className="py-4 px-4">
+              <Skeleton className="h-5 w-5 bg-gray-200" />
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+) : payments.length === 0 ? (
           <div className="text-center py-16 text-secondary">
             <DollarSign size={40} className="mx-auto mb-3 opacity-20" />
             <p className="font-medium">No {filter === 'all' ? '' : filter} payments found</p>

@@ -3,7 +3,7 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { apiFetch } from "@/lib/api";
-
+import { Skeleton } from '@/components/ui/skeleton'
 type Status = "pending" | "approved" | "rejected";
 
 interface Application {
@@ -254,9 +254,13 @@ function getPageNumbers(current: number, total: number): (number | "…")[] {
        
         <div className="mb-6">
           <h1 className="text-3xl font-bold text-primary">Restaurant Applications</h1>
-          <p className="text-primary mt-1">
-            {count} total application{count !== 1 ? "s" : ""}
-          </p>
+         {loading ? (
+  <Skeleton className="h-5 w-40 bg-gray-200 mt-1" />
+) : (
+  <p className="text-primary mt-1">
+    {count} total application{count !== 1 ? "s" : ""}
+  </p>
+)}
         </div>
 
         {/* Filters */}
@@ -308,11 +312,53 @@ function getPageNumbers(current: number, total: number): (number | "…")[] {
 
         {/* Table */}
         <div className="bg-white border border-accent rounded-xl overflow-hidden">
-          {loading ? (
-            <div className="flex items-center justify-center py-20 text-primary text-sm">
-              Loading applications…
-            </div>
-          ) : error ? (
+         {loading ? (
+  <div className="overflow-x-auto">
+    <table className="w-full text-sm">
+      <thead>
+        <tr className="border-b border-accent bg-[#fdf5ec]">
+          {['S.N.', 'Restaurant', 'Owner', 'Location', 'Status', 'Submitted', ''].map((h, i) => (
+            <th key={i} className="text-left px-4 py-3 text-xs font-semibold uppercase tracking-wider text-primary">
+              <Skeleton className="h-3 w-16 bg-gray-200" />
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody className="divide-y divide-accent">
+        {[...Array(5)].map((_, i) => (
+          <tr key={i} className="hover:bg-[#fdf5ec] transition cursor-pointer">
+            <td className="px-4 py-3">
+              <Skeleton className="h-4 w-8 bg-gray-200" />
+            </td>
+            <td className="px-4 py-3">
+              <Skeleton className="h-4 w-32 bg-gray-200" />
+              <Skeleton className="h-3 w-24 mt-1 bg-gray-200" />
+            </td>
+            <td className="px-4 py-3 hidden md:table-cell">
+              <Skeleton className="h-4 w-28 bg-gray-200" />
+              <Skeleton className="h-3 w-20 mt-1 bg-gray-200" />
+            </td>
+            <td className="px-4 py-3 hidden lg:table-cell">
+              <Skeleton className="h-4 w-24 bg-gray-200" />
+            </td>
+            <td className="px-4 py-3">
+              <Skeleton className="h-6 w-20 rounded-full bg-gray-200" />
+            </td>
+            <td className="px-4 py-3 hidden md:table-cell">
+              <Skeleton className="h-3 w-24 bg-gray-200" />
+            </td>
+            <td className="px-4 py-3 text-right">
+              <div className="flex items-center justify-end gap-2">
+                <Skeleton className="h-8 w-16 bg-gray-200" />
+                <Skeleton className="h-8 w-16 bg-gray-200" />
+              </div>
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+) : error ? (
             <div className="flex items-center justify-center py-20 text-red-600 text-sm">
               {error}
             </div>

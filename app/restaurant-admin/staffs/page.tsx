@@ -12,6 +12,7 @@ import { apiFetch } from '@/lib/api';
 import { useRequirePermission } from '@/hooks/usePermission';
 import StaffModal from '@/components/restaurant-admin/StaffModal';
 import { useAuth } from '@/context/AuthContext';
+import { Skeleton } from '@/components/ui/skeleton'
 interface Role {
   id: number;
   name: string;
@@ -209,11 +210,30 @@ setRoles(list.filter(r =>
           <CardTitle className="text-lg">All Staff Members ({staffList.length})</CardTitle>
         </CardHeader>
         <CardContent>
-          {loading ? (
-            <div className="flex justify-center py-12">
-              <Loader2 className="w-8 h-8 animate-spin text-primary" />
-            </div>
-          ) : (
+         {loading ? (
+  <div className="space-y-4">
+    {/* Table Header Skeleton */}
+    <div className="flex items-center gap-4 pb-4 border-b">
+      {[...Array(5)].map((_, i) => (
+        <Skeleton key={i} className="h-5 w-24 bg-gray-200" />
+      ))}
+    </div>
+    
+    {/* Table Rows Skeleton */}
+    {[...Array(5)].map((_, i) => (
+      <div key={i} className="flex items-center gap-4 py-3 border-b border-gray-100">
+        <Skeleton className="h-5 w-32 bg-gray-200" />
+        <Skeleton className="h-4 w-40 bg-gray-200" />
+        <Skeleton className="h-4 w-28 bg-gray-200" />
+        <Skeleton className="h-6 w-20 bg-gray-200" />
+        <div className="flex gap-2 ml-auto">
+          <Skeleton className="h-8 w-8 rounded bg-gray-200" />
+          <Skeleton className="h-8 w-8 rounded bg-gray-200" />
+        </div>
+      </div>
+    ))}
+  </div>
+) : (
             <Table>
               <TableHeader>
                 <TableRow>

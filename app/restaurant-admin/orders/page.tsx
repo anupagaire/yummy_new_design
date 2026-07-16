@@ -10,7 +10,7 @@ import {
 import { apiFetch } from "@/lib/api";
 import { useRequirePermission } from "@/hooks/usePermission";
 import SubscriptionGuard from '@/components/restaurant-admin/SubscriptionGuard';
-
+import { Skeleton } from '@/components/ui/skeleton';
 interface OrderItem {
   id: number;
   menu_name: string;
@@ -633,12 +633,82 @@ es.addEventListener('order_created', (event: MessageEvent) => {
   const onlineRevenue = todayOrders.filter(isOnlineOrder).reduce((s, o) => s + parseFloat(o.total_price || "0"), 0);
   const tableRevenue  = todayOrders.filter((o) => !isOnlineOrder(o)).reduce((s, o) => s + parseFloat(o.total_price || "0"), 0);
 
-  if (loading) return (
-    <div className="flex flex-col items-center justify-center min-h-100 gap-4">
-      <div className="w-10 h-10 border-4 border-secondary border-t-transparent rounded-full animate-spin" />
-      <p className="text-secondary text-sm">Loading orders...</p>
+if (loading) return (
+  <SubscriptionGuard>
+    <div className="px-4 sm:px-6 lg:px-8 py-6 space-y-6 max-w-7xl mx-auto">
+      {/* Header Skeleton */}
+      <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-4">
+        <div>
+          <Skeleton className="h-8 w-64 bg-gray-200" />
+          <Skeleton className="h-4 w-72 mt-2 bg-gray-200" />
+        </div>
+        <div className="flex items-center gap-2 flex-wrap">
+          <Skeleton className="h-10 w-24 bg-gray-200" />
+          <Skeleton className="h-10 w-24 bg-gray-200" />
+          <Skeleton className="h-10 w-28 bg-gray-200" />
+        </div>
+      </div>
+
+      {/* Stats Cards Skeleton */}
+      <div className="grid grid-cols-2 sm:grid-cols-5 gap-4">
+        {[...Array(5)].map((_, i) => (
+          <div
+            key={i}
+            className="rounded-2xl p-5 flex flex-col gap-1"
+            style={{ background: "#fff", border: "1px solid rgba(0,0,0,0.07)" }}
+          >
+            <Skeleton className="h-3 w-20 bg-gray-200" />
+            <Skeleton className="h-8 w-24 bg-gray-200" />
+            <Skeleton className="h-3 w-16 bg-gray-200" />
+          </div>
+        ))}
+      </div>
+
+      {/* Tabs Skeleton */}
+      <div className="flex gap-1 p-1 rounded-2xl w-fit" style={{ background: "#f3f4f6" }}>
+        {[...Array(3)].map((_, i) => (
+          <Skeleton key={i} className="h-10 w-28 bg-gray-200 rounded-xl" />
+        ))}
+      </div>
+
+      {/* Orders Table Skeleton */}
+      <Card style={{ border: "1px solid rgba(0,0,0,0.07)" }}>
+        <CardHeader>
+          <div className="flex items-center justify-between">
+            <Skeleton className="h-6 w-40 bg-gray-200" />
+            <Skeleton className="h-4 w-48 bg-gray-200" />
+          </div>
+        </CardHeader>
+        <CardContent className="p-0">
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr style={{ borderBottom: "2px solid #f3f4f6" }}>
+                  {[...Array(7)].map((_, i) => (
+                    <th key={i} className="py-3 px-4 text-left">
+                      <Skeleton className="h-3 w-16 bg-gray-200" />
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-50">
+                {[...Array(5)].map((_, i) => (
+                  <tr key={i}>
+                    {[...Array(7)].map((_, j) => (
+                      <td key={j} className="py-4 px-4">
+                        <Skeleton className="h-5 w-full max-w-[120px] bg-gray-200" />
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </CardContent>
+      </Card>
     </div>
-  );
+  </SubscriptionGuard>
+);
 
   return (
     <SubscriptionGuard>

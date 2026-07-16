@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL;
-
+import { Skeleton } from '@/components/ui/skeleton'
 export default function NavbarHeroAdminPage() {
   const [data, setData] = useState<any>(null);
   const [saving, setSaving] = useState(false);
@@ -117,8 +117,69 @@ const validTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'image
     }));
   };
 
-  if (!data) return <div className="p-6 text-secondary">Loading...</div>;
+if (!data) {
+  return (
+    <div className="max-w-2xl mx-auto p-6 space-y-8">
+      {/* Back Button Skeleton */}
+      <Skeleton className="h-5 w-20 bg-gray-200" />
+      
+      {/* Header Skeleton */}
+      <Skeleton className="h-8 w-64 bg-gray-200" />
 
+      {/* Site Settings Card Skeleton */}
+      <section className="border border-gray-200 rounded-xl p-5 space-y-3">
+        <Skeleton className="h-6 w-32 bg-gray-200" />
+        <div>
+          <Skeleton className="h-4 w-24 mb-1 bg-gray-200" />
+          <Skeleton className="h-10 w-full bg-gray-200" />
+        </div>
+        <div>
+          <Skeleton className="h-4 w-16 mb-1 bg-gray-200" />
+          <div className="flex items-center gap-4">
+            <Skeleton className="w-20 h-20 rounded-lg bg-gray-200" />
+            <Skeleton className="h-9 w-28 bg-gray-200" />
+          </div>
+        </div>
+        <div>
+          <Skeleton className="h-4 w-24 mb-1 bg-gray-200" />
+          <Skeleton className="h-10 w-full bg-gray-200" />
+        </div>
+      </section>
+
+      {/* Navbar Links Card Skeleton */}
+      <section className="border border-gray-200 rounded-xl p-5 space-y-3">
+        <Skeleton className="h-6 w-32 bg-gray-200" />
+        {[...Array(3)].map((_, i) => (
+          <div key={i} className="flex gap-2 items-center">
+            <Skeleton className="flex-1 h-10 bg-gray-200" />
+            <Skeleton className="flex-1 h-10 bg-gray-200" />
+            <Skeleton className="h-10 w-10 bg-gray-200" />
+          </div>
+        ))}
+        <Skeleton className="h-9 w-28 bg-gray-200" />
+      </section>
+
+      {/* Navbar Buttons Card Skeleton */}
+      <section className="border border-gray-200 rounded-xl p-5 space-y-3">
+        <Skeleton className="h-6 w-32 bg-gray-200" />
+        {[...Array(2)].map((_, i) => (
+          <div key={i}>
+            <Skeleton className="h-4 w-24 mb-2 bg-gray-200" />
+            <div className="flex gap-2">
+              <Skeleton className="flex-1 h-10 bg-gray-200" />
+              <Skeleton className="flex-1 h-10 bg-gray-200" />
+            </div>
+          </div>
+        ))}
+      </section>
+
+      {/* Save Button Skeleton */}
+      <div className="flex items-center gap-4">
+        <Skeleton className="h-10 w-32 bg-gray-200" />
+      </div>
+    </div>
+  );
+}
   return (
     <div className="max-w-2xl mx-auto p-6 space-y-8">
       <button onClick={() => router.back()} className="flex items-center gap-1 text-sm text-secondary hover:text-secondary mb-2">

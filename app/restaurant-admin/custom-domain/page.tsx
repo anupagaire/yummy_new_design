@@ -4,9 +4,9 @@
 import { useState, useEffect } from 'react'
 import {
   Globe, CheckCircle2, Clock, XCircle, Copy, RefreshCw,
-  Trash2, ExternalLink, AlertCircle, ArrowRight, Shield
+   ExternalLink, AlertCircle, ArrowRight, Shield
 } from 'lucide-react'
-
+import { Skeleton } from '@/components/ui/skeleton'
 const API = process.env.NEXT_PUBLIC_API_URL ?? ''
 
 function token() {
@@ -151,13 +151,56 @@ export default function CustomDomainPage() {
     setTimeout(() => setCopied(null), 2000)
   }
 
-  if (loading) {
-    return (
-      <div className="p-8 flex items-center justify-center min-h-75">
-        <RefreshCw size={24} className="animate-spin text-accent-400" />
+if (loading) {
+  return (
+    <div className="p-6 max-w-2xl mx-auto space-y-6">
+      {/* Header Skeleton */}
+      <div className="flex items-center justify-between">
+        <div>
+          <Skeleton className="h-8 w-48 bg-gray-200" />
+          <Skeleton className="h-4 w-72 mt-1 bg-gray-200" />
+        </div>
+        <Skeleton className="h-9 w-9 rounded-xl bg-gray-200" />
       </div>
-    )
-  }
+
+      {/* Progress Steps Skeleton */}
+      <div className="flex items-center">
+        {[...Array(3)].map((_, i) => (
+          <div key={i} className="flex items-center flex-1">
+            <div className="flex items-center gap-2 flex-1">
+              <Skeleton className="w-7 h-7 rounded-full bg-gray-200" />
+              <Skeleton className="h-3 w-20 bg-gray-200" />
+            </div>
+            {i < 2 && <Skeleton className="w-4 h-4 bg-gray-200 shrink-0" />}
+          </div>
+        ))}
+      </div>
+
+      {/* Main Card Skeleton */}
+      <div className="bg-white rounded-2xl border border-gray-100 p-5 space-y-4">
+        <Skeleton className="h-6 w-48 bg-gray-200" />
+        <div className="flex gap-2">
+          <Skeleton className="flex-1 h-11 rounded-xl bg-gray-200" />
+          <Skeleton className="h-11 w-24 rounded-xl bg-gray-200" />
+        </div>
+        <Skeleton className="h-4 w-64 bg-gray-200" />
+      </div>
+
+      {/* How it works Skeleton */}
+      <div className="bg-white rounded-2xl border border-gray-100 p-5">
+        <Skeleton className="h-5 w-32 bg-gray-200 mb-4" />
+        <div className="space-y-3">
+          {[...Array(4)].map((_, i) => (
+            <div key={i} className="flex items-center gap-3">
+              <Skeleton className="w-6 h-6 rounded-full bg-gray-200" />
+              <Skeleton className="h-4 flex-1 bg-gray-200" />
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  )
+}
 
   return (
     <div className="p-6 max-w-2xl mx-auto space-y-6">
@@ -220,7 +263,7 @@ export default function CustomDomainPage() {
       <h3 className="font-bold text-gray-800">Custom Domain is a Premium Feature</h3>
     </div>
     <p className="text-sm text-gray-600">
-      Your current plan doesn't include custom domain support. Upgrade to connect your own domain and launch your enterprise site.
+      Your current plan doesn&apos;t include custom domain support. Upgrade to connect your own domain and launch your enterprise site.
     </p>
     <div className="flex items-center gap-3 pt-1">
       <a

@@ -93,9 +93,6 @@ async function authenticate() {
   }
 }
 
-// ---------------------------------------------------------------------------
-// WIPE EXISTING MENU + PHOTOS FOR THIS RESTAURANT
-// ---------------------------------------------------------------------------
 async function wipeExistingMenu(restaurantId) {
   console.log(`\n🔎 Scanning existing menu items for restaurant ${restaurantId}...`);
   const menuItems = await fetchAllPages(`/api/v1/menu/?restaurant=${restaurantId}&page_size=200`);

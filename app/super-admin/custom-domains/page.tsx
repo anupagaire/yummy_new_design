@@ -7,7 +7,7 @@ import {
 } from 'lucide-react'
 import React from 'react' 
 const API = process.env.NEXT_PUBLIC_API_URL ?? ''
-
+import { Skeleton } from '@/components/ui/skeleton'
 function token() {
   return typeof window !== 'undefined' ? localStorage.getItem('access_token') ?? '' : ''
 }
@@ -253,18 +253,30 @@ const paginated = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
       )}
 
       {/* Stats */}
-      <div className="grid grid-cols-3 gap-4">
-        {[
-          { label: 'Total Domains', value: stats.total, color: 'text-gray-900', bg: 'bg-gray-50', border: 'border-gray-100' },
-          { label: 'Verified', value: stats.verified, color: 'text-green-700', bg: 'bg-green-50', border: 'border-green-100' },
-          { label: 'Pending DNS', value: stats.pending, color: 'text-yellow-700', bg: 'bg-yellow-50', border: 'border-yellow-100' },
-        ].map(stat => (
-          <div key={stat.label} className={`${stat.bg} rounded-2xl p-5 border ${stat.border}`}>
-            <div className={`text-3xl font-bold ${stat.color}`}>{stat.value}</div>
-            <div className="text-xs text-gray-500 mt-1">{stat.label}</div>
-          </div>
-        ))}
+    {/* Stats */}
+{loading ? (
+  <div className="grid grid-cols-3 gap-4">
+    {[...Array(3)].map((_, i) => (
+      <div key={i} className="bg-gray-50 rounded-2xl p-5 border border-gray-100">
+        <Skeleton className="h-8 w-16 bg-gray-200" />
+        <Skeleton className="h-3 w-24 mt-1 bg-gray-200" />
       </div>
+    ))}
+  </div>
+) : (
+  <div className="grid grid-cols-3 gap-4">
+    {[
+      { label: 'Total Domains', value: stats.total, color: 'text-gray-900', bg: 'bg-gray-50', border: 'border-gray-100' },
+      { label: 'Verified', value: stats.verified, color: 'text-green-700', bg: 'bg-green-50', border: 'border-green-100' },
+      { label: 'Pending DNS', value: stats.pending, color: 'text-yellow-700', bg: 'bg-yellow-50', border: 'border-yellow-100' },
+    ].map(stat => (
+      <div key={stat.label} className={`${stat.bg} rounded-2xl p-5 border ${stat.border}`}>
+        <div className={`text-3xl font-bold ${stat.color}`}>{stat.value}</div>
+        <div className="text-xs text-gray-500 mt-1">{stat.label}</div>
+      </div>
+    ))}
+  </div>
+)}
 
       {/* Search + Filter */}
       <div className="flex flex-col sm:flex-row gap-3">
@@ -297,12 +309,46 @@ const paginated = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
       {/* Table */}
       <div className="bg-white rounded-2xl border border-gray-100 overflow-hidden">
-        {loading ? (
-          <div className="p-12 text-center">
-            <RefreshCw size={24} className="animate-spin text-accent-400 mx-auto mb-3" />
-            <p className="text-gray-400 text-sm">Loading...</p>
-          </div>
-        ) : filtered.length === 0 ? (
+       {loading ? (
+  <div className="overflow-hidden">
+    <table className="w-full">
+      <thead>
+        <tr className="border-b border-gray-50 bg-gray-50/60">
+          {['Restaurant', 'Custom Domain', 'Status', 'Verified At', 'Actions'].map((heading) => (
+            <th key={heading} className="text-left px-5 py-3.5">
+              <Skeleton className="h-3 w-20 bg-gray-200" />
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody className="divide-y divide-gray-50">
+        {[...Array(5)].map((_, i) => (
+          <tr key={i} className="hover:bg-gray-50/50 transition-colors">
+            <td className="px-5 py-4">
+              <Skeleton className="h-4 w-32 bg-gray-200" />
+              <Skeleton className="h-3 w-24 mt-1 bg-gray-200" />
+            </td>
+            <td className="px-5 py-4">
+              <Skeleton className="h-4 w-40 bg-gray-200" />
+            </td>
+            <td className="px-5 py-4">
+              <Skeleton className="h-6 w-20 bg-gray-200" />
+            </td>
+            <td className="px-5 py-4">
+              <Skeleton className="h-3 w-24 bg-gray-200" />
+            </td>
+            <td className="px-5 py-4">
+              <div className="flex items-center justify-end gap-2">
+                <Skeleton className="h-8 w-20 bg-gray-200" />
+                <Skeleton className="h-8 w-8 bg-gray-200" />
+              </div>
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+) : filtered.length === 0 ? (
           <div className="p-12 text-center">
             <Globe size={32} className="text-gray-200 mx-auto mb-3" />
             <p className="text-gray-400 text-sm">No results found</p>

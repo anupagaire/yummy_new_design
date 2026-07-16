@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { apiFetch } from "@/lib/api";
-
+import { Skeleton } from '@/components/ui/skeleton'
 type Status = "pending" | "resolved" | "rejected";
 
 interface ContactMessage {
@@ -351,11 +351,55 @@ function ContactMessagesContent() {
 
         {/* Table */}
         <div className="bg-white border border-accent rounded-xl overflow-hidden">
-          {loading ? (
-            <div className="flex items-center justify-center py-20 text-primary text-sm">
-              Loading messages…
-            </div>
-          ) : error ? (
+         {loading ? (
+  <div className="overflow-x-auto">
+    <table className="w-full text-sm">
+      <thead>
+        <tr className="border-b border-accent bg-[#fdf5ec]">
+          {['#', 'From', 'Subject', 'Status', 'Received', ''].map((h, i) => (
+            <th key={i} className="text-left px-4 py-3 text-xs font-semibold uppercase tracking-wider text-primary">
+              <Skeleton className="h-3 w-12 bg-gray-200" />
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody className="divide-y divide-accent">
+        {[...Array(5)].map((_, i) => (
+          <tr key={i} className="hover:bg-[#fdf5ec] transition cursor-pointer">
+            <td className="px-4 py-3">
+              <Skeleton className="h-4 w-8 bg-gray-200" />
+            </td>
+            <td className="px-4 py-3">
+              <div className="flex items-center gap-2">
+                <Skeleton className="w-1.5 h-1.5 rounded-full bg-gray-200 shrink-0" />
+                <div>
+                  <Skeleton className="h-4 w-32 bg-gray-200" />
+                  <Skeleton className="h-3 w-24 mt-1 bg-gray-200" />
+                </div>
+              </div>
+            </td>
+            <td className="px-4 py-3 hidden md:table-cell">
+              <Skeleton className="h-4 w-40 bg-gray-200" />
+              <Skeleton className="h-3 w-32 mt-1 bg-gray-200" />
+            </td>
+            <td className="px-4 py-3">
+              <Skeleton className="h-6 w-20 rounded-full bg-gray-200" />
+            </td>
+            <td className="px-4 py-3 hidden lg:table-cell">
+              <Skeleton className="h-3 w-24 bg-gray-200" />
+            </td>
+            <td className="px-4 py-3 text-right">
+              <div className="flex items-center justify-end gap-2">
+                <Skeleton className="h-8 w-16 bg-gray-200" />
+                <Skeleton className="h-8 w-16 bg-gray-200" />
+              </div>
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+) : error ? (
             <div className="flex items-center justify-center py-20 text-red-600 text-sm">{error}</div>
           ) : messages.length === 0 ? (
             <div className="flex items-center justify-center py-20 text-primary text-sm">
@@ -477,8 +521,76 @@ function ContactMessagesContent() {
 export default function ContactMessagesPage() {
   return (
     <Suspense fallback={
-      <div className="flex items-center justify-center py-20 text-primary text-sm">
-        Loading…
+      <div className="min-h-screen bg-[#faf8f5]">
+        <div className="max-w-7xl mx-auto px-4 py-10">
+          <div className="flex items-start justify-between mb-6 flex-wrap gap-3">
+            <div>
+              <Skeleton className="h-9 w-56 bg-gray-200" />
+              <Skeleton className="h-4 w-40 mt-1 bg-gray-200" />
+            </div>
+          </div>
+
+          <div className="bg-white border border-accent rounded-xl p-4 mb-6">
+            <div className="flex flex-wrap gap-3 items-end">
+              <div className="flex gap-2 flex-1 min-w-55">
+                <Skeleton className="flex-1 h-10 bg-gray-200" />
+                <Skeleton className="h-10 w-20 bg-gray-200" />
+              </div>
+              <Skeleton className="h-10 w-32 bg-gray-200" />
+              <Skeleton className="h-10 w-32 bg-gray-200" />
+            </div>
+          </div>
+
+          <div className="bg-white border border-accent rounded-xl overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b border-accent bg-[#fdf5ec]">
+                    {['#', 'From', 'Subject', 'Status', 'Received', ''].map((h, i) => (
+                      <th key={i} className="text-left px-4 py-3">
+                        <Skeleton className="h-3 w-12 bg-gray-200" />
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-accent">
+                  {[...Array(5)].map((_, i) => (
+                    <tr key={i}>
+                      <td className="px-4 py-3">
+                        <Skeleton className="h-4 w-8 bg-gray-200" />
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="flex items-center gap-2">
+                          <Skeleton className="w-1.5 h-1.5 rounded-full bg-gray-200 shrink-0" />
+                          <div>
+                            <Skeleton className="h-4 w-32 bg-gray-200" />
+                            <Skeleton className="h-3 w-24 mt-1 bg-gray-200" />
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-4 py-3 hidden md:table-cell">
+                        <Skeleton className="h-4 w-40 bg-gray-200" />
+                        <Skeleton className="h-3 w-32 mt-1 bg-gray-200" />
+                      </td>
+                      <td className="px-4 py-3">
+                        <Skeleton className="h-6 w-20 rounded-full bg-gray-200" />
+                      </td>
+                      <td className="px-4 py-3 hidden lg:table-cell">
+                        <Skeleton className="h-3 w-24 bg-gray-200" />
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        <div className="flex items-center justify-end gap-2">
+                          <Skeleton className="h-8 w-16 bg-gray-200" />
+                          <Skeleton className="h-8 w-16 bg-gray-200" />
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
       </div>
     }>
       <ContactMessagesContent />

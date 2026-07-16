@@ -4,7 +4,7 @@ import { Plus, Trash2, Upload, Loader2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import dynamic from 'next/dynamic';
 import Image from 'next/image';
-
+import { Skeleton } from '@/components/ui/skeleton'
 const ReactQuill = dynamic(() => import('react-quill-new'), { ssr: false });
 import 'react-quill-new/dist/quill.snow.css';
 async function compressImage(
@@ -140,8 +140,98 @@ export default function AboutSectionsAdminPage() {
     });
   };
 
-  if (!data) return <div className="p-6 text-secondary">Loading...</div>;
+if (!data) {
+  return (
+    <div className="max-w-2xl mx-auto p-6 space-y-8">
+      {/* Back Button Skeleton */}
+      <Skeleton className="h-5 w-20 bg-gray-200" />
+      
+      {/* Header Skeleton */}
+      <Skeleton className="h-8 w-56 bg-gray-200" />
 
+      {/* Commitment Section Card Skeleton */}
+      <section className="border border-gray-200 rounded-xl p-5 space-y-3">
+        <Skeleton className="h-6 w-48 bg-gray-200" />
+        
+        {[...Array(3)].map((_, i) => (
+          <div key={i}>
+            <Skeleton className="h-4 w-32 mb-1 bg-gray-200" />
+            <Skeleton className="h-10 w-full bg-gray-200" />
+          </div>
+        ))}
+        
+        {[...Array(2)].map((_, i) => (
+          <div key={i}>
+            <Skeleton className="h-4 w-24 mb-1 bg-gray-200" />
+            <Skeleton className="h-32 w-full bg-gray-200" />
+          </div>
+        ))}
+        
+        <div>
+          <Skeleton className="h-4 w-40 mb-2 bg-gray-200" />
+          {[...Array(3)].map((_, i) => (
+            <div key={i} className="flex gap-2 items-center mb-2">
+              <Skeleton className="flex-1 h-10 bg-gray-200" />
+              <Skeleton className="h-10 w-10 bg-gray-200" />
+            </div>
+          ))}
+          <Skeleton className="h-9 w-28 bg-gray-200" />
+        </div>
+
+        <div>
+          <Skeleton className="h-4 w-32 mb-2 bg-gray-200" />
+          {[...Array(2)].map((_, i) => (
+            <div key={i} className="flex gap-3 items-start p-3 border border-gray-200 rounded-lg">
+              <Skeleton className="w-6 h-6 bg-gray-200" />
+              <Skeleton className="w-20 h-20 rounded-lg bg-gray-200" />
+              <div className="flex-1 space-y-2">
+                <div className="flex items-center gap-2">
+                  <Skeleton className="h-9 w-32 bg-gray-200" />
+                  <Skeleton className="h-3 flex-1 bg-gray-200" />
+                </div>
+                <Skeleton className="h-10 w-full bg-gray-200" />
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* Why Choose Us Section Card Skeleton */}
+      <section className="border border-gray-200 rounded-xl p-5 space-y-3">
+        <Skeleton className="h-6 w-48 bg-gray-200" />
+        
+        <div>
+          <Skeleton className="h-4 w-16 mb-1 bg-gray-200" />
+          <Skeleton className="h-10 w-full bg-gray-200" />
+        </div>
+        
+        {[...Array(2)].map((_, i) => (
+          <div key={i}>
+            <Skeleton className="h-4 w-24 mb-1 bg-gray-200" />
+            <Skeleton className="h-32 w-full bg-gray-200" />
+          </div>
+        ))}
+        
+        <div>
+          <Skeleton className="h-4 w-24 mb-2 bg-gray-200" />
+          {[...Array(2)].map((_, i) => (
+            <div key={i} className="flex gap-2 items-center">
+              <Skeleton className="w-36 h-10 bg-gray-200" />
+              <Skeleton className="flex-1 h-10 bg-gray-200" />
+              <Skeleton className="h-10 w-10 bg-gray-200" />
+            </div>
+          ))}
+          <Skeleton className="h-9 w-28 bg-gray-200 mt-2" />
+        </div>
+      </section>
+
+      {/* Save Button Skeleton */}
+      <div className="flex items-center gap-4">
+        <Skeleton className="h-10 w-32 bg-gray-200" />
+      </div>
+    </div>
+  );
+}
   const c = data.commitment_section;
   const w = data.why_choose_us_section;
 

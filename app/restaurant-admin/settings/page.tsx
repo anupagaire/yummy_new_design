@@ -11,7 +11,7 @@ import Image from 'next/image';
 import { apiFetch } from '@/lib/api';
 import { useRequirePermission } from '@/hooks/usePermission';
 import CustomDomainSettings from '@/components/restaurant-admin/CustomDomainSettings'
-
+import { Skeleton } from '@/components/ui/skeleton'
 interface RestaurantData {
   id: number;
   name: string;
@@ -278,13 +278,103 @@ const handleCoverUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     }
   };
 
-  if (loadingPage) {
-    return (
-      <div className="flex items-center justify-center h-64">
-        <Loader2 className="w-8 h-8 animate-spin text-primary" />
+if (loadingPage) {
+  return (
+    <div className="px-4 sm:px-6 lg:px-8 py-6 space-y-8">
+      {/* Header Skeleton */}
+      <div>
+        <Skeleton className="h-9 w-48 bg-gray-200" />
+        <Skeleton className="h-5 w-72 mt-1 bg-gray-200" />
       </div>
-    );
-  }
+
+      {/* Grid of cards Skeleton */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+        {/* Logo Card Skeleton */}
+        <Card>
+          <CardHeader>
+            <Skeleton className="h-6 w-40 bg-gray-200" />
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="flex flex-col items-center justify-center border-2 border-dashed border-gray-200 rounded-2xl p-8 text-center">
+              <Skeleton className="w-14 h-14 rounded-full bg-gray-200" />
+              <Skeleton className="h-4 w-32 mt-2 bg-gray-200" />
+            </div>
+            <div className="flex justify-center">
+              <Skeleton className="h-10 w-32 bg-gray-200" />
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Cover Photo Card Skeleton */}
+        <Card>
+          <CardHeader>
+            <Skeleton className="h-6 w-40 bg-gray-200" />
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="flex flex-col items-center justify-center border-2 border-dashed border-gray-200 rounded-2xl p-8 text-center">
+              <Skeleton className="w-14 h-14 rounded-full bg-gray-200" />
+              <Skeleton className="h-4 w-32 mt-2 bg-gray-200" />
+            </div>
+            <div className="flex justify-center">
+              <Skeleton className="h-10 w-40 bg-gray-200" />
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Restaurant Info Card Skeleton */}
+        <Card>
+          <CardHeader>
+            <Skeleton className="h-6 w-48 bg-gray-200" />
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="space-y-1">
+              <Skeleton className="h-4 w-32 bg-gray-200" />
+              <Skeleton className="h-10 w-full bg-gray-200" />
+            </div>
+            <div className="space-y-1">
+              <Skeleton className="h-4 w-32 bg-gray-200" />
+              <Skeleton className="h-20 w-full bg-gray-200" />
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-1">
+                <Skeleton className="h-4 w-16 bg-gray-200" />
+                <Skeleton className="h-10 w-full bg-gray-200" />
+              </div>
+              <div className="space-y-1">
+                <Skeleton className="h-4 w-20 bg-gray-200" />
+                <Skeleton className="h-10 w-full bg-gray-200" />
+              </div>
+            </div>
+            <Skeleton className="h-10 w-full bg-gray-200" />
+          </CardContent>
+        </Card>
+
+        {/* Change Password Card Skeleton */}
+        <Card className="max-w-lg">
+          <CardHeader>
+            <div className="flex items-center gap-2">
+              <Skeleton className="w-5 h-5 rounded-full bg-gray-200" />
+              <Skeleton className="h-6 w-40 bg-gray-200" />
+            </div>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-4">
+              <div className="space-y-1">
+                <Skeleton className="h-4 w-32 bg-gray-200" />
+                <Skeleton className="h-10 w-full bg-gray-200" />
+              </div>
+              <div className="space-y-1">
+                <Skeleton className="h-4 w-40 bg-gray-200" />
+                <Skeleton className="h-10 w-full bg-gray-200" />
+              </div>
+              <Skeleton className="h-10 w-full bg-gray-200" />
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  );
+}
 
   return (
     <div className="px-4 sm:px-6 lg:px-8 py-6 space-y-8">

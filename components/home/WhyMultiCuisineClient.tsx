@@ -152,7 +152,7 @@ function SectionsSkeleton() {
                   <div className="h-4 w-full bg-gray-200 rounded" />
                   <div className="h-4 w-3/4 bg-gray-200 rounded" />
                 </div>
-                <div className="h-32 w-full max-w-[180px] mx-auto bg-gray-200 rounded" />
+                <div className="h-32 w-full max-w-45 mx-auto bg-gray-200 rounded" />
               </div>
             ))}
           </div>
@@ -394,7 +394,7 @@ const images = Array.from({ length: 4 }, (_, i) =>
           {/* Header */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-10 mb-14 lg:mb-16 items-center">
             <motion.div
-  className="relative order-first lg:order-2 w-full max-w-sm mx-auto lg:max-w-none h-[300px] lg:h-[400px]"
+  className="relative order-first lg:order-2 w-full max-w-sm mx-auto lg:max-w-none h-75 lg:h-100"
 >
   <Image
     src={STORE_IMAGE}
@@ -459,7 +459,7 @@ const images = Array.from({ length: 4 }, (_, i) =>
                     </div>
 
                     {/* Text */}
-                    <p className="text-primary font-light text-base lg:text-lg leading-relaxed break-words">
+                    <p className="text-primary font-light text-base lg:text-lg leading-relaxed wrap-break-word">
                       {benefit.text}
                     </p>
 
@@ -471,7 +471,7 @@ const images = Array.from({ length: 4 }, (_, i) =>
                          width={200}
             height={200}
                         aria-hidden="true"
-                        className="w-full max-w-[180px] h-auto object-contain opacity-80 group-hover:opacity-100 transition-opacity duration-300"
+                        className="w-full max-w-45 h-auto object-contain opacity-80 group-hover:opacity-100 transition-opacity duration-300"
                       />
                     </div>
                   </div>
@@ -492,7 +492,7 @@ const images = Array.from({ length: 4 }, (_, i) =>
               <Heart className="w-5 h-5 text-white" fill="white" />
             </div>
             <div
-              className="min-w-0 z-10 text-sm sm:text-base font-light text-primary/70 leading-relaxed ql-content break-words [&_em]:text-secondary [&_em]:italic [&_em]:font-medium"
+              className="min-w-0 z-10 text-sm sm:text-base font-light text-primary/70 leading-relaxed ql-content wrap-break-word [&_em]:text-secondary [&_em]:italic [&_em]:font-medium"
               dangerouslySetInnerHTML={{ __html: w.bottom_text }}
             />
             <Leaf className="absolute -right-2 -bottom-3 w-14 sm:w-16 rotate-[-10deg] opacity-30" />

@@ -10,7 +10,7 @@ import QRCode from 'react-qr-code';
 import SubscriptionGuard from '@/components/restaurant-admin/SubscriptionGuard';
 import { useAuth } from '@/context/AuthContext';
 const BASE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://yummynepal.com';
-
+import { Skeleton } from '@/components/ui/skeleton'
 interface MenuToken {
   id: number;
   restaurant: number;
@@ -226,6 +226,7 @@ useEffect(() => {
 
       const newToken: MenuToken = await res.json();
       console.log('✅ Generated token:', newToken);
+
       const frontendMenuUrl = `${BASE_URL}/menu/${restaurantId}?token=${newToken.raw_token}`;
       localStorage.setItem(`qr_token_url_${newToken.id}`, frontendMenuUrl);
 
@@ -455,12 +456,50 @@ formData.append('alt', `QR Token #${token.id}`);
             </CardTitle>
           </CardHeader>
           <CardContent>
-            {loading && (
-              <div className="flex justify-center py-12">
-                <div className="w-8 h-8 rounded-full border-4 animate-spin"
-                  style={{ borderColor: '#b8936a', borderTopColor: 'transparent' }} />
-              </div>
-            )}
+         {loading && (
+  <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+    {[...Array(2)].map((_, i) => (
+      <div
+        key={i}
+        className="rounded-2xl overflow-hidden border flex flex-col"
+        style={{
+          borderColor: 'rgba(184,147,106,0.3)',
+          background: '#fffdf8',
+        }}
+      >
+        {/* Header Skeleton */}
+        <div className="px-4 py-3 flex items-center justify-between" style={{ background: '#513012' }}>
+          <Skeleton className="h-5 w-24 bg-gray-300" />
+          <Skeleton className="h-5 w-16 bg-gray-300 rounded-full" />
+        </div>
+
+        {/* QR Code Skeleton */}
+        <div className="flex justify-center items-center p-6 bg-white">
+          <div
+            className="p-3 rounded-xl"
+            style={{
+              border: '2px solid rgba(184,147,106,0.25)',
+              background: 'white',
+            }}
+          >
+            <Skeleton className="w-[180px] h-[180px] bg-gray-200" />
+          </div>
+        </div>
+
+        {/* Bottom Text Skeleton */}
+        <div className="px-4 pb-2 space-y-2">
+          <Skeleton className="h-3 w-32 mx-auto bg-gray-200" />
+          <Skeleton className="h-3 w-24 mx-auto bg-gray-200" />
+        </div>
+
+        {/* Button Skeleton */}
+        <div className="px-4 pb-4 pt-2">
+          <Skeleton className="h-10 w-full bg-gray-200" />
+        </div>
+      </div>
+    ))}
+  </div>
+)}
 
             {!loading && tokens.length === 0 && (
               <div className="text-center py-12 text-secondary">

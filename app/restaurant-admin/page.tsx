@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Plus, QrCode, Settings, Menu, Eye, RefreshCw } from 'lucide-react';
+import { Plus, QrCode, Settings, Menu, Eye } from 'lucide-react';
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from '@/components/ui/table';
@@ -14,6 +14,7 @@ import { apiFetch } from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
 import SubscriptionBanner from '@/components/restaurant-admin/SubscriptionBanner';
 import RestaurantAnalytics from '@/components/restaurant-admin/RestaurantAnalytics';
+import { Skeleton } from '@/components/ui/skeleton';
 
 import type { MenuItem, Category } from '@/types/menu';
 
@@ -35,53 +36,53 @@ export default function RestaurantAdminDashboard() {
   const [editingItem, setEditingItem] = useState<MenuItem | null>(null);
   const [orders, setOrders] = useState<any[]>([]);
 
-
   useEffect(() => {
-  if (profile?.restaurant) {
-    fetchDashboardData(profile.restaurant);
-  }
-}, [profile]);
-const currentMonth = new Date().getMonth();
-const currentYear = new Date().getFullYear();
-const monthlyOrders = orders.filter(o => {
-  const d = new Date(o.created_on);
-  return d.getMonth() === currentMonth && d.getFullYear() === currentYear;
-});
-const monthlyRevenue = monthlyOrders.reduce((s, o) => s + parseFloat(o.total_price || '0'), 0);
+    if (profile?.restaurant) {
+      fetchDashboardData(profile.restaurant);
+    }
+  }, [profile]);
+
+  const currentMonth = new Date().getMonth();
+  const currentYear = new Date().getFullYear();
+  const monthlyOrders = orders.filter(o => {
+    const d = new Date(o.created_on);
+    return d.getMonth() === currentMonth && d.getFullYear() === currentYear;
+  });
+  const monthlyRevenue = monthlyOrders.reduce((s, o) => s + parseFloat(o.total_price || '0'), 0);
 
   const fetchDashboardData = async (restaurantId: number) => {
-  try {
-    setLoading(true);
-
-    const [restRes, menuRes, catRes] = await Promise.all([
-      apiFetch(`/api/v1/restaurant/${restaurantId}/`),
-      apiFetch(`/api/v1/menu/?restaurant=${restaurantId}&limit=6`),
-      apiFetch(`/api/v1/category/?restaurant=${restaurantId}`),
-    ]);
-
-    const restData = await restRes.json();
-    const menuData = await menuRes.json();
-    const catData  = await catRes.json();
-
-    setRestaurant(restData);
-    setMenuItems(Array.isArray(menuData) ? menuData : menuData.results || []);
-    setCategories(Array.isArray(catData) ? catData : catData.results || []);
-
     try {
-      const ordersRes  = await apiFetch(`/api/v1/admin/orders/?page_size=200`);
-      const ordersData = await ordersRes.json();
-      setOrders(Array.isArray(ordersData) ? ordersData : ordersData.results || []);
-    } catch {
-      setOrders([]);
-    }
+      setLoading(true);
 
-  } catch (err) {
-    console.error("Dashboard data fetch error:", err);
-    setError("Failed to load dashboard data");
-  } finally {
-    setLoading(false);
-  }
-};
+      const [restRes, menuRes, catRes] = await Promise.all([
+        apiFetch(`/api/v1/restaurant/${restaurantId}/`),
+        apiFetch(`/api/v1/menu/?restaurant=${restaurantId}&limit=6`),
+        apiFetch(`/api/v1/category/?restaurant=${restaurantId}`),
+      ]);
+
+      const restData = await restRes.json();
+      const menuData = await menuRes.json();
+      const catData = await catRes.json();
+
+      setRestaurant(restData);
+      setMenuItems(Array.isArray(menuData) ? menuData : menuData.results || []);
+      setCategories(Array.isArray(catData) ? catData : catData.results || []);
+
+      try {
+        const ordersRes = await apiFetch(`/api/v1/admin/orders/?page_size=200`);
+        const ordersData = await ordersRes.json();
+        setOrders(Array.isArray(ordersData) ? ordersData : ordersData.results || []);
+      } catch {
+        setOrders([]);
+      }
+
+    } catch (err) {
+      console.error("Dashboard data fetch error:", err);
+      setError("Failed to load dashboard data");
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const activeMenuItems = menuItems.filter(item => item.status).length;
 
@@ -95,31 +96,109 @@ const monthlyRevenue = monthlyOrders.reduce((s, o) => s + parseFloat(o.total_pri
     setIsModalOpen(true);
   };
 
-const handleMenuSubmit = async (payload: any, selectedFile: File | null) => {
-  if (profile?.restaurant) {  
-    await fetchDashboardData(profile.restaurant);  
-  }
-  setIsModalOpen(false);
-  setEditingItem(null);
-};
+  const handleMenuSubmit = async (payload: any, selectedFile: File | null) => {
+    if (profile?.restaurant) {
+      await fetchDashboardData(profile.restaurant);
+    }
+    setIsModalOpen(false);
+    setEditingItem(null);
+  };
 
-  if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="flex flex-col items-center gap-3">
-          <RefreshCw className="w-8 h-8 animate-spin text-secondary" />
-          <p>Loading dashboard...</p>
+  // Skeleton Loading Component
+  const DashboardSkeleton = () => (
+    <div className="px-6 py-8 max-w-7xl mx-auto">
+      {/* Header Skeleton */}
+      <div className="flex justify-between items-start mb-10">
+        <div>
+          <Skeleton className="h-10 w-64 mb-2" />
+          <Skeleton className="h-6 w-48" />
+        </div>
+        <div className="flex gap-3">
+          <Skeleton className="h-10 w-44" />
+          <Skeleton className="h-10 w-40" />
         </div>
       </div>
-    );
+
+      {/* Stats Cards Skeleton */}
+      <div className="grid grid-cols-2 md:grid-cols-5 gap-6 mb-10">
+        {[...Array(5)].map((_, i) => (
+          <Card key={i}>
+            <CardHeader className="pb-2">
+              <Skeleton className="h-4 w-24" />
+            </CardHeader>
+            <CardContent>
+              <Skeleton className="h-8 w-16" />
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+
+      {/* Quick Actions Skeleton */}
+      <div className="mb-10">
+        <Skeleton className="h-7 w-40 mb-4" />
+        <div className="flex flex-wrap gap-4">
+          {[...Array(5)].map((_, i) => (
+            <Skeleton key={i} className="h-20 w-40" />
+          ))}
+        </div>
+      </div>
+
+      {/* Analytics Skeleton */}
+      <div className="mb-10">
+        <Skeleton className="h-7 w-32 mb-4" />
+        <Card>
+          <CardContent className="pt-6">
+            <div className="h-64 flex items-center justify-center">
+              <Skeleton className="h-48 w-full" />
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Bottom Grid Skeleton */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+        <Card>
+          <CardHeader className="flex flex-row justify-between items-center">
+            <Skeleton className="h-6 w-40" />
+            <Skeleton className="h-8 w-20" />
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-3">
+              {[...Array(4)].map((_, i) => (
+                <div key={i} className="flex justify-between items-center">
+                  <Skeleton className="h-4 w-32" />
+                  <Skeleton className="h-4 w-20" />
+                  <Skeleton className="h-5 w-16" />
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <Skeleton className="h-6 w-40" />
+          </CardHeader>
+          <CardContent className="flex flex-col items-center justify-center py-10 text-center">
+            <Skeleton className="w-16 h-16 rounded-full mb-4" />
+            <Skeleton className="h-4 w-48 mb-4" />
+            <Skeleton className="h-4 w-64 mb-6" />
+            <Skeleton className="h-10 w-full max-w-xs" />
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  );
+
+  if (loading) {
+    return <DashboardSkeleton />;
   }
-return (
+
+  return (
     <div className="px-6 py-8 max-w-7xl mx-auto">
       <div className="flex justify-between items-start mb-10">
         <div>
           <h1 className="text-4xl font-bold text-secondary">
             Welcome back, {profile?.first_name || "Admin"}!
-
           </h1>
           <p className="text-gray-600 text-lg mt-1">
             {restaurant?.name || "Manage your restaurant efficiently"}
@@ -146,8 +225,8 @@ return (
       </div>
 
       {error && <p className="text-red-500 mb-6">{error}</p>}
-<SubscriptionBanner /> 
-     
+      <SubscriptionBanner />
+
       <div className="grid grid-cols-2 md:grid-cols-5 gap-6 mb-10">
         <Card>
           <CardHeader className="pb-2">
@@ -181,17 +260,16 @@ return (
             <p className="text-xl font-semibold truncate">{restaurant?.name || '-'}</p>
           </CardContent>
         </Card>
-       
 
-<Card>
-  <CardHeader className="pb-2">
-    <CardTitle className="text-sm text-secondary">Monthly Revenue</CardTitle>
-  </CardHeader>
-  <CardContent>
-    <p className="text-3xl font-bold text-purple-600">Rs. {monthlyRevenue.toFixed(0)}</p>
-    <p className="text-xs text-secondary mt-1">{monthlyOrders.length} orders</p>
-  </CardContent>
-</Card>
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm text-secondary">Monthly Revenue</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <p className="text-3xl font-bold text-purple-600">Rs. {monthlyRevenue.toFixed(0)}</p>
+            <p className="text-xs text-secondary mt-1">{monthlyOrders.length} orders</p>
+          </CardContent>
+        </Card>
       </div>
 
       <div className="mb-10">
@@ -241,10 +319,12 @@ return (
           <p className="text-secondary text-sm py-4">No quick actions available for your role.</p>
         )}
       </div>
-<div className="mb-10">
-  <h2 className="text-xl font-semibold mb-4">Analytics</h2>
-  <RestaurantAnalytics orders={orders} />
-</div>
+
+      <div className="mb-10">
+        <h2 className="text-xl font-semibold mb-4">Analytics</h2>
+        <RestaurantAnalytics orders={orders} />
+      </div>
+
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
         <Card>
           <CardHeader className="flex flex-row justify-between items-center">
@@ -312,9 +392,10 @@ return (
           categories={categories}
           restaurantId={profile?.restaurant || 0}
           onCategoryCreated={async () => {
-            if (profile?.restaurant) { await fetchDashboardData(profile.restaurant) 
+            if (profile?.restaurant) {
+              await fetchDashboardData(profile.restaurant);
             }
-        }}
+          }}
         />
       )}
     </div>

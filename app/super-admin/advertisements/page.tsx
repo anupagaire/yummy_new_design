@@ -8,7 +8,7 @@ const API = process.env.NEXT_PUBLIC_API_URL || "";
 const ADVERTISER_ENDPOINT = "/api/v1/advertiser/";
 const ILLUSTRATION_ENDPOINT = "/api/v1/illustration/";
 
-
+import { Skeleton } from '@/components/ui/skeleton'
 const ENABLED_FIELD = "enabled";
 
 // ─── API helpers ────────────────────────────────────────────────────────────
