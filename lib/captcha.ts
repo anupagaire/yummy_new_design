@@ -1,4 +1,3 @@
-// lib/captcha.ts
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL;
 
 interface CaptchaSession {
@@ -13,7 +12,7 @@ async function getSiteKey(): Promise<string> {
   if (!siteKeyPromise) {
     siteKeyPromise = fetch(`${BASE_URL}/api/v1/captcha/site-key/`)
       .then(res => res.json())
-      .then(data => data.site_key || data.key);
+      .then(data => data.recaptcha_site_key);
   }
   return siteKeyPromise;
 }
@@ -54,7 +53,7 @@ export async function getCaptchaToken(action: string = 'submit'): Promise<string
   const res = await fetch(`${BASE_URL}/api/v1/captcha/verify/`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ recaptcha_token: recaptchaToken }),
+    body: JSON.stringify({ token: recaptchaToken, provider: 'recaptcha' }),
   });
 
   if (!res.ok) {
@@ -63,11 +62,11 @@ export async function getCaptchaToken(action: string = 'submit'): Promise<string
   }
 
   const data = await res.json();
-  
+
   // Cache for 4 minutes to be safe (token is valid for 5 mins)
   session = {
     token: data.captcha_token,
-    expiresAt: Date.now() + 4 * 60 * 1000, 
+    expiresAt: Date.now() + 4 * 60 * 1000,
   };
 
   return data.captcha_token;
