@@ -15,13 +15,10 @@ interface PageProps {
   params: Promise<{ slug: string }>;
 }
 
-// ── Gallery Skeleton ─────────────────────────────────────────
 function GallerySkeleton() {
   return (
     <div className="min-h-screen bg-[#FAF9F6]">
-      {/* Hero Skeleton */}
       <div className="relative w-full h-32 bg-gradient-to-br from-primary via-[#132842] to-primary py-24 md:py-29 overflow-hidden">
-        {/* Background Blobs */}
         <div className="absolute top-0 right-0 w-100 h-100 bg-accent/10 rounded-full blur-[100px] -translate-y-1/2 translate-x-1/4" />
         <div className="absolute bottom-0 left-0 w-75 h-75 bg-secondary/10 rounded-full blur-[100px] translate-y-1/2 -translate-x-1/4" />
 
@@ -34,7 +31,6 @@ function GallerySkeleton() {
         </div>
       </div>
 
-      {/* Photo Grid Skeleton */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10">
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
           {[...Array(12)].map((_, i) => (

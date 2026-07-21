@@ -48,8 +48,6 @@ interface RestaurantSubscriptionDetail {
   table_count: number;
   current_subscription: SubscriptionInfo | string | null;
   latest_subscription: SubscriptionInfo | string | null;
-  // Docs say "string" but in practice this can come back as an object
-  // like { is_active, message } — handled defensively in getStateLabel().
   subscription_state: string | { is_active?: boolean; message?: string | null } | null;
 }
 
@@ -119,9 +117,6 @@ function getPageNumbers(current: number, total: number): (number | '…')[] {
   return [1, '…', current - 1, current, current + 1, '…', total];
 }
 
-// ─── Skeleton ─────────────────────────────────────────────────────────────────
-
-
 function SkeletonRow() {
   return (
     <tr className="border-b border-gray-100">
@@ -161,8 +156,6 @@ function SkeletonStats() {
     </div>
   );
 }
-
-// ─── Row ──────────────────────────────────────────────────────────────────────
 
 function SubscriptionRow({ detail }: { detail: RestaurantSubscriptionDetail }) {
   const [expanded, setExpanded] = useState(false);
@@ -229,11 +222,9 @@ function SubscriptionRow({ detail }: { detail: RestaurantSubscriptionDetail }) {
   );
 }
 
-// ─── Main Page ────────────────────────────────────────────────────────────────
 
 type FilterTab = 'expiring' | 'all' | 'active' | 'expired';
 
-// Fetch with limited concurrency so we don't fire 200 requests at once.
 async function fetchWithConcurrency<T>(items: number[], worker: (id: number) => Promise<T | null>, concurrency = 6): Promise<(T | null)[]> {
   const results: (T | null)[] = new Array(items.length).fill(null);
   let idx = 0;

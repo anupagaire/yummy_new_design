@@ -9,6 +9,7 @@ import CTA from '@/components/home/CTA';
 import TopRatedCuisines from "@/components/home/TopRatedCuisines";
 import MoodCollections from "@/components/home/MoodCollections";
 import AdBanner from "@/components/home/AdBanner";
+import PromoMarquee from '@/components/PromoMarquee'; 
 
 import FeaturedRestaurants from '@/components/home/FeaturedRestaurants';
 export default async function HomePage() {
@@ -20,6 +21,7 @@ export default async function HomePage() {
     
       <Hero  />
        <FeaturedRestaurants />
+        <PromoMarquee />
        <MoodCollections /> 
        <AdBanner />
        <TopRatedCuisines />

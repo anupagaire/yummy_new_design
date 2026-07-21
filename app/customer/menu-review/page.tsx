@@ -252,12 +252,9 @@ export default function CustomerReviewsPage() {
         setReviews(all);
         setCount(all.length);
 
-        // Step 2: collect unique IDs
         const menuIds       = [...new Set(all.map(r => r.menu))];
         const restaurantIds = [...new Set(all.map(r => r.restaurant).filter(Boolean))];
 
-        // Step 3: fetch ALL menus and restaurants in parallel
-        // (2 calls total instead of 2×N calls)
         const [menuResults, restResults] = await Promise.all([
           Promise.all(menuIds.map(id =>
             apiFetch(`/api/v1/menu/${id}/`).then(r => r.json()).then(d => d.data ?? d).catch(() => null)
@@ -267,7 +264,6 @@ export default function CustomerReviewsPage() {
           )),
         ]);
 
-        // Step 4: build lookup maps
         const mMap: Record<number, MenuDetail>         = {};
         const rMap: Record<number, RestaurantDetail>   = {};
         menuResults.forEach(m => { if (m?.id) mMap[m.id] = m; });

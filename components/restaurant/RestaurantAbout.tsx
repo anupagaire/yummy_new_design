@@ -103,7 +103,7 @@ const TicketNotches = () => (
   </>
 )
 
-// ── SKELETON COMPONENTS ──
+//v ──
 const SkeletonText = ({ className = '' }: { className?: string }) => (
   <div className={`animate-pulse bg-primary/5 rounded ${className}`} />
 )

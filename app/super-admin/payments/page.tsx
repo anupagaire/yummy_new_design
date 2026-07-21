@@ -36,8 +36,6 @@ async function post<T>(path: string, body: Record<string, any>): Promise<T> {
   return data as T;
 }
 
-// ─── Types ────────────────────────────────────────────────────────────────────
-
 interface PaymentRequest {
   id: number;
   restaurant: number;
@@ -87,7 +85,6 @@ function StatusBadge({ status }: { status: string }) {
   );
 }
 
-// ─── Approve / Reject Modal ───────────────────────────────────────────────────
 
 function VerifyModal({ payment, action, onClose, onDone }: {
   payment: PaymentRequest;
@@ -100,30 +97,7 @@ function VerifyModal({ payment, action, onClose, onDone }: {
   const [error, setError]     = useState('');
   const isApprove = action === 'approve';
 
-  // const handleSubmit = async () => {
-  //   if (!isApprove && !notes.trim()) {
-  //     setError('Please provide a reason for rejection.');
-  //     return;
-  //   }
-  //   setSaving(true);
-  //   setError('');
-  //   try {
-  //     const endpoint = isApprove
-  //       ? `/api/v1/subscription/payments/${payment.id}/admin-verify/`
-  //       : `/api/v1/subscription/payments/${payment.id}/admin-reject/`;
-
-  //     // Always send admin_notes — even empty string for approve
-  //     // Some backends require this field to be present
-  //     await post(endpoint, { admin_notes: notes.trim() || '' });
-  //     onDone();
-  //     onClose();
-  //   } catch (e: any) {
-  //     // Show the full error so we can debug the 500
-  //     setError(`Error: ${e.message}`);
-  //   } finally {
-  //     setSaving(false);
-  //   }
-  // };
+ 
 // Temporarily replace handleSubmit in VerifyModal with this:
 const handleSubmit = async () => {
   setSaving(true);
@@ -204,12 +178,16 @@ const handleSubmit = async () => {
           {payment.proof_image_url ? (
             <div className="mb-4">
               <p className="text-xs font-semibold mb-2" style={{ color: '#9a7458' }}>Payment Proof Screenshot</p>
-              <Image src={payment.proof_image_url} alt="Payment proof
-               width={200}
-            height={200}"
-                className="w-full rounded-xl object-contain border border-gray-100 cursor-pointer"
-                style={{ maxHeight: 200 }}
-                onClick={() => window.open(payment.proof_image_url!, '_blank')} />
+             <Image 
+  src={payment.proof_image_url} 
+  alt="Payment proof"
+  width={200}
+  height={200}
+  className="w-full rounded-xl object-contain border border-gray-100 cursor-pointer"
+  style={{ maxHeight: 200 }}
+  onClick={() => window.open(payment.proof_image_url!, '_blank')}
+  unoptimized 
+/>
               <p className="text-xs text-secondary mt-1">Click to open full size</p>
             </div>
           ) : (
@@ -384,8 +362,6 @@ function ManualActivateModal({ plans, restaurants, onClose, onDone }: {
   );
 }
 
-// ─── Payment Row ──────────────────────────────────────────────────────────────
-
 function PaymentRow({ payment, onAction }: {
   payment: PaymentRequest;
   onAction: (p: PaymentRequest, a: 'approve' | 'reject') => void;
@@ -444,7 +420,7 @@ function PaymentRow({ payment, onAction }: {
           )}
           {payment.admin_notes && payment.status !== 'pending' && (
             <p className="text-xs text-secondary italic max-w-[160px] truncate" title={payment.admin_notes}>
-              "{payment.admin_notes}"
+              &quot;{payment.admin_notes}&quot;
             </p>
           )}
         </td>
@@ -486,8 +462,6 @@ function PaymentRow({ payment, onAction }: {
     </>
   );
 }
-
-// ─── Main Page ────────────────────────────────────────────────────────────────
 
 type FilterStatus = 'all' | 'pending' | 'approved' | 'rejected' | 'expired' | 'cancelled';
 

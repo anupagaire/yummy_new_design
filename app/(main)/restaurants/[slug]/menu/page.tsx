@@ -65,11 +65,8 @@ export default async function MenuPage({ params }: PageProps) {
   );
 
   const activeMenus = (restaurant.menus ?? []).filter((item: any) => item.status);
-
-  // ── ROBUST PHOTO FETCHING FALLBACK ──
+ 
   let photoMap: Record<number, string> = {};
-  
-  // Check if photos array is actually empty
   const hasPhotos = activeMenus.length > 0 && activeMenus[0].photos && activeMenus[0].photos.length > 0;
 
   if (!hasPhotos) {

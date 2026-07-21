@@ -1,4 +1,3 @@
-// lib/restaurant.ts
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL;
 
 export function toSlug(name: string) {

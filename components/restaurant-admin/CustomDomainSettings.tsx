@@ -124,7 +124,6 @@ const handleReverify = async () => {
     setRemoving(true)
     setError('')
     try {
-      // DELETE /api/v1/restaurant/custom-domain/
       await apiFetch('/api/v1/restaurant/custom-domain/', { method: 'DELETE' })
       setData(null)
       setDomainInput('')

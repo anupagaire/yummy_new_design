@@ -59,20 +59,16 @@ export default function MenuPage() {
   const [restaurantId, setRestaurantId] = useState<number | null>(null);
   const [previewImage, setPreviewImage] = useState<string | null>(null);
 
-  // ── Search ────────────────────────────────────────────────────────────────
   const [searchInput, setSearchInput] = useState('');       // raw input value
   const [searchQuery, setSearchQuery] = useState('');       // debounced value actually sent to API
   const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // ── Pagination ───────────────────────────────────────────────────────────
   const [currentPage, setCurrentPage] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
   const [hasNext, setHasNext] = useState(false);
   const [hasPrevious, setHasPrevious] = useState(false);
 
   const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
-
-  // Table count gate
   const [restaurant, setRestaurant] = useState<Restaurant | null>(null);
   const [tableCountInput, setTableCountInput] = useState('');
   const [savingTableCount, setSavingTableCount] = useState(false);
@@ -227,7 +223,6 @@ export default function MenuPage() {
     }
   };
 
-  // ── Save table count ──────────────────────────────────────────────────────
   const handleSaveTableCount = async () => {
     if (!restaurantId) return;
     const count = parseInt(tableCountInput, 10);
@@ -259,7 +254,6 @@ export default function MenuPage() {
     }
   };
 
-  // ── Menu CRUD ─────────────────────────────────────────────────────────────
   const handleMenuSubmit = async (payload: any, selectedFile: File | null) => {
     if (!restaurantId) return;
     const isEditing = !!editingItem;
@@ -334,7 +328,6 @@ export default function MenuPage() {
     fetchMenuItems(page, searchQuery, selectedCategoryId);
   };
 
-  // ── Table count not set → show blocker ───────────────────────────────────
   const hasNoTables = restaurant && (!restaurant.table_count || restaurant.table_count < 1);
 
   if (!loading && hasNoTables) {
@@ -453,7 +446,7 @@ export default function MenuPage() {
           )}
         </div>
 
-        {/* Category Filter */}
+  
         <div className="flex gap-2 flex-wrap">
           <Button
             variant={selectedCategoryId === 'All' ? 'default' : 'outline'}
@@ -493,7 +486,6 @@ export default function MenuPage() {
       ))}
     </div>
     
-    {/* Table Rows Skeleton */}
     {[...Array(5)].map((_, i) => (
       <div key={i} className="flex items-center gap-4 py-3 border-b border-gray-100">
         <Skeleton className="h-12 w-12 rounded bg-gray-200" />
@@ -508,7 +500,6 @@ export default function MenuPage() {
       </div>
     ))}
     
-    {/* Pagination Skeleton */}
     <div className="flex items-center justify-between mt-4 pt-4 border-t">
       <Skeleton className="h-4 w-40 bg-gray-200" />
       <div className="flex gap-2">
@@ -579,7 +570,6 @@ export default function MenuPage() {
                   </TableBody>
                 </Table>
 
-                {/* Pagination controls */}
                 <div className="flex items-center justify-between mt-4 pt-4 border-t">
                   <p className="text-sm text-gray-500">
                     Page {currentPage} of {totalPages} &middot; {totalCount} total item{totalCount === 1 ? '' : 's'}

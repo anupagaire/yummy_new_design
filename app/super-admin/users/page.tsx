@@ -94,7 +94,7 @@ useEffect(() => {
           restaurantStatus: restaurant?.status ?? true,
           address: restaurant?.address ?? '',
           city: restaurant?.city ?? '',
-          latitude: restaurant?.latitude ?? '',      // ← add
+          latitude: restaurant?.latitude ?? '',     
 longitude: restaurant?.longitude ?? '', 
         };
       });

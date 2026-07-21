@@ -102,9 +102,6 @@ export default function AboutAdminPage() {
       
       if (res.ok) {
         let imageUrl = responseData.photo_url;
-        
-        // 🚀 CACHE BUSTER: Appends a timestamp to force the browser 
-        // to download the new image instead of using the cached version.
         const separator = imageUrl.includes('?') ? '&' : '?';
         imageUrl = `${imageUrl}${separator}t=${Date.now()}`;
         
@@ -192,7 +189,7 @@ export default function AboutAdminPage() {
           />
         </div>
 
-        {/* ✅ IMAGE UPLOAD */}
+      
         <div>
           <label className="block text-sm font-medium mb-1">Intro Image</label>
           <div className="flex items-center gap-4">
@@ -219,7 +216,7 @@ export default function AboutAdminPage() {
           {data.introSection?.image && <p className="text-xs text-secondary mt-1 truncate">{data.introSection.image}</p>}
         </div>
 
-        {/* ✅ Paragraphs with React Quill */}
+       
         <div>
           <label className="block text-sm font-medium mb-2">Paragraphs</label>
           <div className="space-y-4">

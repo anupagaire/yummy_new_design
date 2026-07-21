@@ -84,7 +84,6 @@ const list: Role[] = (d.data ?? d.results ?? []).map((r: any) => ({ id: r.id, na
     onClose();
   };
 
-  // ── Step 1: Create Restaurant ──────────────────────────────────────────────
   const handleCreateRestaurant = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
@@ -116,8 +115,7 @@ const list: Role[] = (d.data ?? d.results ?? []).map((r: any) => ({ id: r.id, na
     }
   };
 
-  // ── Step 2: Create User (POST /api/v1/user/) ───────────────────────────────
-  // Uses authenticated endpoint, assigns restaurant
+
   
   const handleCreateUser = async (e: React.FormEvent) => {
     e.preventDefault();

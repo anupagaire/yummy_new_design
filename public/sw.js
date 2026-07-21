@@ -1,4 +1,3 @@
-// public/sw.js
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();

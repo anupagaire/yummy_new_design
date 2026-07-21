@@ -211,7 +211,6 @@ export default function SubscriptionBanner() {
     );
   }
 
-  // ── No active sub / expired ───────────────────────────────────────────────
   if (isExpired) {
     return (
       <div className="rounded-2xl p-4 mb-6 flex items-start justify-between gap-3"

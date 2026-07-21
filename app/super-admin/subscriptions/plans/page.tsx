@@ -53,8 +53,6 @@ function PlanIcon({ plan }: { plan: Plan }) {
   return <Crown size={18} color={accent} />;
 }
 
-// ─── Plan Form Modal ──────────────────────────────────────────────────────────
-
 interface PlanFormData {
   code: string;
   name: string;

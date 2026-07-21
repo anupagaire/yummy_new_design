@@ -47,7 +47,7 @@ function CityPickerModal({
         className="flex items-center gap-2 px-4 py-2.5 rounded-full border-2 border-primary/15 text-primary text-sm font-medium hover:border-primary/40 transition-all bg-white shrink-0"
       >
         <MapPin size={14} className="text-secondary" />
-        <span className="truncate max-w-[100px] sm:max-w-none">
+        <span className="truncate max-w-25 sm:max-w-none">
           {selectedCity ? selectedCity : 'Select City'}
         </span>
         {selectedCity && (
@@ -155,7 +155,6 @@ export default function SearchAndFilterBar({
   const [radius, setRadius] = useState(10);
   const [nearMeActive, setNearMeActive] = useState(false);
 
-  // ── Detect user location ──
   const handleDetectLocation = () => {
     if (!navigator.geolocation) {
       alert('Geolocation is not supported by your browser.');

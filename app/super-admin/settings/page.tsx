@@ -44,7 +44,6 @@ export default function SettingsPage() {
   const [user,    setUser]    = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
 
-  // Profile
   const [profile, setProfile] = useState({
     email: '', first_name: '', last_name: '', contact_no: '', address: '',
   });
@@ -52,7 +51,7 @@ export default function SettingsPage() {
   const [profileSuccess, setProfileSuccess] = useState('');
   const [profileError,   setProfileError]   = useState('');
 
-  // Password
+  
   const [pw, setPw]           = useState({ password1: '', confirm: '' });
   const [showPw1, setShowPw1] = useState(false);
   const [showPw2, setShowPw2] = useState(false);
@@ -103,7 +102,7 @@ export default function SettingsPage() {
       const raw  = await res.json();
       if (!res.ok) throw new Error(raw?.detail ?? raw?.email?.[0] ?? JSON.stringify(raw));
       const data = raw.data ?? raw;
-      // Update user state
+     
       setUser(prev => prev ? { ...prev, ...data } : prev);
       // Update localStorage
       const stored = localStorage.getItem('user');

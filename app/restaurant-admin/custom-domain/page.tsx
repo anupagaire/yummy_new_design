@@ -50,7 +50,7 @@ export default function CustomDomainPage() {
   const [step, setStep] = useState<Step>('idle')
   const [changingDomain, setChangingDomain] = useState(false)
 
-  // Modals
+  
   const [showVerifyConfirm, setShowVerifyConfirm] = useState(false)
   const [showChangeWarning, setShowChangeWarning] = useState(false)
 
@@ -106,9 +106,7 @@ export default function CustomDomainPage() {
     showMsg('error', domainError ?? res.data?.detail ?? 'Failed to connect domain')
   }
 }}
-    //     showMsg('error', res.data?.custom_domain?.[0] ?? res.data?.detail ?? 'Failed to connect domain')
-    //   }
-    // }
+    
      catch {
       showMsg('error', 'Network error')
     } finally {
@@ -116,7 +114,6 @@ export default function CustomDomainPage() {
     }
   }
 
-  // ── Verify DNS (does NOT change token — safe to call multiple times)
   const handleVerify = async () => {
     if (!domain?.custom_domain) return
     setShowVerifyConfirm(false)
@@ -142,7 +139,6 @@ export default function CustomDomainPage() {
     }
   }
 
-  // ── Remove domain
   
 
   const copy = async (text: string, type: 'name' | 'value') => {

@@ -173,7 +173,7 @@ function PaymentStatusBanner({ statuses, onRefresh }: {
             {latest.admin_notes && (
               <div className="mt-2 text-sm p-3 rounded-lg font-medium"
                 style={{ background: 'rgba(220,38,38,0.1)', color: '#991b1b' }}>
-                Reason: "{latest.admin_notes}"
+                Reason: &quot;{latest.admin_notes}&quot;
               </div>
             )}
             <p className="text-xs text-red-500 mt-2">You can choose a plan below to try again.</p>
@@ -357,45 +357,60 @@ function PaymentModal({ plan, onClose, onSuccess }: {
     setProofPreview(URL.createObjectURL(f));
   };
 
-  const handleCreateRequest = async () => {
-    setSubmitting(true);
-    setError('');
-    try {
-      const body: Record<string, any> = { plan: plan.id };
-      if (promo?.code)  body.promo_code            = promo.code;
-      if (txRef.trim()) body.transaction_reference = txRef.trim();
-      if (note.trim())  body.payment_note          = note.trim();
+ const handleCreateRequest = async () => {
+  // Add validation for transaction reference
+  if (!isFree && !txRef.trim()) {
+    setError('Transaction reference is required. Please enter your eSewa TXN ID or bank reference.');
+    return;
+  }
 
-      const data = await post<{ id: number; payment_instructions: any; final_amount: string; amount: string }>(
-        '/api/v1/subscription/payments/', body,
-      );
-      setPaymentId(data.id);
-      setInstructions(data.payment_instructions);
-      if (isFree) { onSuccess(); } else { setStep('instructions'); }
-    } catch (e: any) {
-      setError(e.message || 'Failed to create payment request.');
-    } finally {
-      setSubmitting(false);
-    }
-  };
+  setSubmitting(true);
+  setError('');
+  try {
+    const body: Record<string, any> = { plan: plan.id };
+    if (promo?.code)  body.promo_code = promo.code;
+    if (txRef.trim()) body.transaction_reference = txRef.trim();
+    if (note.trim())  body.payment_note = note.trim();
 
-  const handleUploadProof = async () => {
-    if (!proofFile || !paymentId) return;
-    setSubmitting(true);
-    setError('');
-    try {
-      const fd = new FormData();
-      fd.append('proof_image', proofFile);
-      if (txRef.trim()) fd.append('transaction_reference', txRef.trim());
-      if (note.trim())  fd.append('payment_note', note.trim());
-      await postForm(`/api/v1/subscription/payments/${paymentId}/upload_proof/`, fd);
-      onSuccess();
-    } catch (e: any) {
-      setError(e.message || 'Failed to upload proof.');
-    } finally {
-      setSubmitting(false);
-    }
-  };
+    const data = await post<{ id: number; payment_instructions: any; final_amount: string; amount: string }>(
+      '/api/v1/subscription/payments/', body,
+    );
+    setPaymentId(data.id);
+    setInstructions(data.payment_instructions);
+    if (isFree) { onSuccess(); } else { setStep('instructions'); }
+  } catch (e: any) {
+    setError(e.message || 'Failed to create payment request.');
+  } finally {
+    setSubmitting(false);
+  }
+};
+ const handleUploadProof = async () => {
+  if (!proofFile || !paymentId) {
+    setError('Please upload a payment screenshot.');
+    return;
+  }
+  
+  // Add validation for transaction reference
+  if (!txRef.trim()) {
+    setError('Transaction reference is required.');
+    return;
+  }
+
+  setSubmitting(true);
+  setError('');
+  try {
+    const fd = new FormData();
+    fd.append('proof_image', proofFile);
+    fd.append('transaction_reference', txRef.trim());
+    if (note.trim()) fd.append('payment_note', note.trim());
+    await postForm(`/api/v1/subscription/payments/${paymentId}/upload_proof/`, fd);
+    onSuccess();
+  } catch (e: any) {
+    setError(e.message || 'Failed to upload proof.');
+  } finally {
+    setSubmitting(false);
+  }
+};
 
   return (
     <>
@@ -446,22 +461,46 @@ function PaymentModal({ plan, onClose, onSuccess }: {
                 </div>
               )}
               <PromoInput planId={plan.id} onApply={setPromo} onClear={() => setPromo(null)} />
-              {!isFree && (
-                <div className="mb-4">
-                  <label className="text-xs font-semibold mb-1 block" style={{ color: '#9a7458' }}>Transaction Reference (optional)</label>
-                  <input type="text" value={txRef} onChange={(e) => setTxRef(e.target.value)}
-                    placeholder="eSewa TXN ID / Bank ref"
-                    className="w-full px-4 py-2.5 rounded-xl text-sm outline-none"
-                    style={{ background: '#fdf6ec', border: '1px solid rgba(184,147,106,0.35)', color: 'secondary' }} />
-                </div>
-              )}
+
+{!isFree && (
+  <div className="mb-4">
+    <label className="text-xs font-semibold mb-1 block" style={{ color: '#9a7458' }}>
+      Transaction Reference <span style={{ color: '#dc2626' }}>*</span>
+    </label>
+    <input 
+      type="text" 
+      value={txRef} 
+      onChange={(e) => setTxRef(e.target.value)}
+      placeholder="eSewa TXN ID / Bank ref"
+      className="w-full px-4 py-2.5 rounded-xl text-sm outline-none"
+      style={{ 
+        background: '#fdf6ec', 
+        border: `1px solid ${!txRef.trim() && error ? '#dc2626' : 'rgba(184,147,106,0.35)'}`,
+        color: 'secondary' 
+      }}
+      required
+    />
+    {!txRef.trim() && error && (
+      <p className="text-xs text-red-600 mt-1">Transaction reference is required</p>
+    )}
+  </div>
+)}
+           
               {error && <p className="mb-3 text-sm text-center text-red-600">{error}</p>}
-              <button onClick={handleCreateRequest} disabled={submitting}
-                className="w-full py-4 rounded-2xl font-bold text-base flex items-center justify-center gap-2"
-                style={{ background: submitting ? '#b8936a' : '#513012', color: '#fdf6ec' }}>
-                {submitting && <Loader2 size={16} className="animate-spin" />}
-                {submitting ? 'Creating…' : isFree ? '✅ Activate Free Trial' : 'Get Payment Details →'}
-              </button>
+              <button 
+  onClick={handleCreateRequest} 
+  disabled={submitting || (!isFree && !txRef.trim())}
+  className="w-full py-4 rounded-2xl font-bold text-base flex items-center justify-center gap-2"
+  style={{ 
+    background: submitting || (!isFree && !txRef.trim()) ? '#b8936a' : '#513012', 
+    color: '#fdf6ec',
+    opacity: (!isFree && !txRef.trim()) ? 0.6 : 1,
+    cursor: (!isFree && !txRef.trim()) ? 'not-allowed' : 'pointer'
+  }}
+>
+  {submitting && <Loader2 size={16} className="animate-spin" />}
+  {submitting ? 'Creating…' : isFree ? '✅ Activate Free Trial' : 'Get Payment Details →'}
+</button>
             </>
           )}
 
@@ -491,7 +530,7 @@ function PaymentModal({ plan, onClose, onSuccess }: {
               <button onClick={() => setStep('upload')}
                 className="w-full py-4 rounded-2xl font-bold text-base"
                 style={{ background: '#513012', color: '#fdf6ec' }}>
-                I've Paid — Upload Screenshot →
+                I&apos;ve Paid — Upload Screenshot →
               </button>
             </>
           )}
@@ -522,13 +561,27 @@ function PaymentModal({ plan, onClose, onSuccess }: {
                 </label>
                 {proofFile && <p className="text-xs mt-1" style={{ color: '#16a34a' }}>✓ {proofFile.name}</p>}
               </div>
-              <div className="mb-4">
-                <label className="text-xs font-semibold mb-1 block" style={{ color: '#9a7458' }}>Transaction Reference</label>
-                <input type="text" value={txRef} onChange={(e) => setTxRef(e.target.value)}
-                  placeholder="Bank ref / eSewa TXN ID"
-                  className="w-full px-4 py-2.5 rounded-xl text-sm outline-none"
-                  style={{ background: '#fdf6ec', border: '1px solid rgba(184,147,106,0.35)', color: 'secondary' }} />
-              </div>
+            <div className="mb-4">
+      <label className="text-xs font-semibold mb-1 block" style={{ color: '#9a7458' }}>
+        Transaction Reference <span style={{ color: '#dc2626' }}>*</span>
+      </label>
+      <input 
+        type="text" 
+        value={txRef} 
+        onChange={(e) => setTxRef(e.target.value)}
+        placeholder="Bank ref / eSewa TXN ID"
+        className="w-full px-4 py-2.5 rounded-xl text-sm outline-none"
+        style={{ 
+          background: '#fdf6ec', 
+          border: `1px solid ${!txRef.trim() && error ? '#dc2626' : 'rgba(184,147,106,0.35)'}`,
+          color: 'secondary' 
+        }}
+        required
+      />
+      {!txRef.trim() && error && (
+        <p className="text-xs text-red-600 mt-1">Transaction reference is required</p>
+      )}
+    </div>
               <div className="mb-5">
                 <label className="text-xs font-semibold mb-1 block" style={{ color: '#9a7458' }}>Note (optional)</label>
                 <textarea value={note} onChange={(e) => setNote(e.target.value)}
@@ -618,7 +671,7 @@ export default function SubscriptionPage() {
             <p className="font-bold mb-1">What happens next?</p>
             <p>1. Our team reviews your payment screenshot</p>
             <p>2. If valid, your plan activates within a few hours</p>
-            <p>3. If rejected, you'll see the reason here and can resubmit</p>
+            <p>3. If rejected, you&apos;ll see the reason here and can resubmit</p>
           </div>
         )}
         <button onClick={() => { setShowSuccess(false); setSuccessPlan(null); loadData(); }}

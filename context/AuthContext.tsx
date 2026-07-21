@@ -40,6 +40,7 @@ interface AuthContextType {
   isAuthenticated: boolean;
   isLoading: boolean;
   refetchProfile: () => Promise<void>;
+  token: string | null; 
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -94,7 +95,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [isLoading, setIsLoading] = useState(true);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [profileLoading, setProfileLoading] = useState(false);
+const [token, setToken] = useState<string | null>(null);
 
+ useEffect(() => {
+    const checkToken = () => {
+      const t = localStorage.getItem('access_token');
+      setToken(t);
+    };
+    
+    checkToken();
+    
+    // Listen for storage changes (in case token is updated in another tab)
+    const handleStorageChange = () => checkToken();
+    window.addEventListener('storage', handleStorageChange);
+    
+    return () => window.removeEventListener('storage', handleStorageChange);
+  }, []);
   // ✅ FIXED: fetchProfile - handle errors gracefully
   const fetchProfile = async () => {
   const token = localStorage.getItem('access_token');
@@ -109,7 +125,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       headers: { Authorization: `Bearer ${token}` },
     });
 
-    // ✅ 401 आयो भने पहिले refresh try गर्छ
+   
     if (res.status === 401) {
       console.log('🔄 Access token expired, trying refresh...');
       const refresh = localStorage.getItem('refresh_token');
@@ -309,6 +325,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isAuthenticated,
       isLoading,
       refetchProfile: fetchProfile,
+       token,
     }}>
       {children}
     </AuthContext.Provider>

@@ -528,10 +528,11 @@ export default function PublicMenuPage() {
   const searchParams = useSearchParams();
   const token = searchParams.get('token') || '';
 
-  // ── FIXED: all hooks now run unconditionally, on every render, in the
-  // same order — this was the rules-of-hooks violation. The bad-slug check
-  // that used to sit here (before these hooks) has been moved below, after
-  // every hook call. ──
+
+const tableFromUrl = searchParams.get('table_number');
+const tableNumberFromQR = tableFromUrl ? Number(tableFromUrl) : null;
+
+
   const [restaurant, setRestaurant] = useState<Restaurant | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -541,11 +542,9 @@ export default function PublicMenuPage() {
   const [orderSuccess, setOrderSuccess] = useState(false);
   const [orderedTable, setOrderedTable] = useState<number>(1);
   const [visibleCount, setVisibleCount] = useState(50); // pagination — how many items to show at once
-  const [searchQuery, setSearchQuery] = useState(''); // NEW: live menu search
-
-  // ── reCAPTCHA — same pattern as Contact.tsx: fetch the site key once,
-  // load the recaptcha script when we have it, and expose execute/verify
-  // helpers down to OrderDrawer. ──
+  const [searchQuery, setSearchQuery] = useState(''); 
+const [tableNumber, setTableNumber] = useState<number | null>(tableNumberFromQR ?? null);
+ 
   const [siteKey, setSiteKey] = useState<string | null>(null);
   const recaptchaLoaded = useRef(false);
 
@@ -994,6 +993,8 @@ export default function PublicMenuPage() {
           verifyCaptcha={verifyCaptcha}
           onClose={() => setDrawerOpen(false)}
           onUpdateQty={updateQty}
+          // tableNumberFromQR?: number | null;
+
           onSuccess={(tableNum) => {
             setOrderedTable(tableNum);
             setDrawerOpen(false);

@@ -1,58 +1,51 @@
 'use client';
 
-import {Menu, LogOut, ChevronDown } from 'lucide-react';
+import { Menu, LogOut, ChevronDown } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { apiFetch } from '@/lib/api';
 import NotificationBell from '@/components/NotificationBell';
-
+import { getRestaurantDetail } from '@/lib/restaurant';
 interface TopHeaderProps {
   title: string;
   onMenuClick?: () => void;
 }
 
 export default function TopHeader({ title, onMenuClick }: TopHeaderProps) {
-  const { logout } = useAuth();
+  const { logout, profile, currentUser, refetchProfile } = useAuth(); 
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   const [restaurantName, setRestaurantName] = useState<string>('Loading...');
-  const [user, setUser] = useState<any>(null);
-  useEffect(() => {
-    const load = async () => {
-      try {
-        // const token = localStorage.getItem('access_token');
-        const res = await apiFetch('/api/v1/user/me/');
-if (!res.ok) throw new Error('Failed');
-const raw = await res.json();
-const data = raw.data ?? raw;
-setUser(data);
+const [loading, setLoading] = useState(false);
+ useEffect(() => {
+    const loadRestaurantName = async () => {
+      setLoading(true);
+      
+      if (!profile?.restaurant) {
+        setRestaurantName('No Restaurant');
+        setLoading(false);
+        return;
+      }
 
-if (data?.restaurant) {
-  try {
-    const rRes = await apiFetch(`/api/v1/restaurant/${data.restaurant}/`);
-    if (rRes.ok) {
-      const r = await rRes.json();
-      const rData = r.data ?? r;
-      setRestaurantName(rData.name || `Restaurant #${data.restaurant}`);
-    } else {
-      setRestaurantName(`Restaurant #${data.restaurant}`);
-    }
-  } catch {
-    setRestaurantName(`Restaurant #${data.restaurant}`);
-  }
-} else {
-  setRestaurantName('No Restaurant');
-}
+      try {
+        const restaurant = await getRestaurantDetail(profile.restaurant);
+        if (restaurant) {
+          setRestaurantName(restaurant.name || `Restaurant #${profile.restaurant}`);
+        } else {
+          setRestaurantName(`Restaurant #${profile.restaurant}`);
+        }
       } catch {
-        setRestaurantName('Restaurant');
+        setRestaurantName(`Restaurant #${profile.restaurant}`);
+      } finally {
+        setLoading(false);
       }
     };
-    load();
-  }, []);
 
-  const displayName =
-    user?.first_name
-      ? `${user.first_name} ${user.last_name || ''}`.trim()
-      : user?.email?.split('@')[0] || 'Admin';
+    loadRestaurantName();
+  }, [profile?.restaurant]);
+  // ✅ Use profile data directly
+  const displayName = profile?.first_name
+    ? `${profile.first_name} ${profile.last_name || ''}`.trim()
+    : currentUser?.email?.split('@')[0] || 'Admin';
 
   const initials = displayName
     .split(' ')
@@ -87,7 +80,8 @@ if (data?.restaurant) {
 
         {/* RIGHT */}
         <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-            <NotificationBell />
+          <NotificationBell />
+          
           {/* Profile */}
           <div className="relative">
             <button
@@ -115,7 +109,7 @@ if (data?.restaurant) {
                       </div>
                       <div className="min-w-0">
                         <p className="font-semibold text-primary truncate">{displayName}</p>
-                        <p className="text-xs text-primary truncate">{user?.email}</p>
+                        <p className="text-xs text-primary truncate">{profile?.email}</p>
                         <p className="text-xs text-accent truncate mt-0.5">{restaurantName}</p>
                       </div>
                     </div>

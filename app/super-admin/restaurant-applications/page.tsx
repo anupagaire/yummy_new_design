@@ -32,7 +32,6 @@ interface PaginatedResponse {
   results: Application[];
 }
 
-// ─── Constants ────────────────────────────────────────────────────────────────
 const STATUS_OPTIONS: Status[] = ["pending", "approved", "rejected"];
 
 const STATUS_STYLES: Record<Status, { badge: string; label: string }> = {
@@ -50,7 +49,6 @@ const STATUS_STYLES: Record<Status, { badge: string; label: string }> = {
   },
 };
 
-// ─── Detail Modal ─────────────────────────────────────────────────────────────
 const DetailModal = ({
   app,
   onClose,
@@ -172,7 +170,6 @@ const DetailModal = ({
   );
 };
 
-// ─── Main Page ────────────────────────────────────────────────────────────────
 const RestaurantApplications = () => {
   const [applications, setApplications] = useState<Application[]>([]);
   const [count, setCount] = useState(0);

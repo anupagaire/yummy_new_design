@@ -52,7 +52,6 @@ export default function LoginPage() {
   const { isAuthenticated, isLoading, currentUser } = useAuth();
 
   useEffect(() => {
-    // Simulate initial page load
     const timer = setTimeout(() => setInitialLoading(false), 500);
     return () => clearTimeout(timer);
   }, []);

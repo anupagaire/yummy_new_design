@@ -240,8 +240,6 @@ function SearchPageContent() {
       const data = await res.json();
       let items: Restaurant[] = data.results ?? [];
 
-      // Client-side sort only applies when NOT using proximity (backend already
-      // orders by distance_km or search_rank in that case — don't fight it).
       if (!hasProximity) {
         if (sortBy === 'views') items = [...items].sort((a, b) => b.view_count - a.view_count);
         if (sortBy === 'name') items = [...items].sort((a, b) => a.name.localeCompare(b.name));
@@ -333,8 +331,7 @@ function SearchPageContent() {
   const handleRadiusChange = (km: number) => {
     setRadius(km);
     setCurrentPage(1);
-    // re-fetch happens automatically via fetchResults dep on `radius`,
-    // but geolocation coords are already in state — no need to re-prompt.
+  
   };
 
   const clearNearMe = () => {

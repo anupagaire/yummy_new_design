@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Coordinate Picker with Google Map Preview</title>
+
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet"
+          href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+    <link rel="stylesheet"
+          href="https://unpkg.com/leaflet-control-geocoder@2.4.0/dist/Control.Geocoder.css"/>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            background: #f5f5f5;
+        }
+
+        h2 {
+            margin-bottom: 10px;
+        }
+
+        .map-container {
+            display: flex;
+            gap: 20px;
+            flex-wrap: wrap;
+        }
+
+        #map,
+        #googleMap {
+            width: 48%;
+            min-width: 400px;
+            height: 500px;
+            border: 1px solid #ccc;
+            border-radius: 8px;
+            background: white;
+        }
+
+        .output {
+            margin-top: 20px;
+            font-size: 18px;
+            font-weight: bold;
+        }
+
+        button {
+            margin-top: 15px;
+            padding: 10px 18px;
+            font-size: 16px;
+            cursor: pointer;
+        }
+
+        @media (max-width: 900px) {
+            #map,
+            #googleMap {
+                width: 100%;
+                min-width: auto;
+            }
+        }
+
+        /* Satellite / map toggle thumbnail (bottom-left, Google Maps style) */
+        .view-toggle {
+            width: 78px;
+            height: 78px;
+            border: none;
+            border-radius: 8px;
+            box-shadow: 0 1px 4px rgba(0,0,0,.35);
+            cursor: pointer;
+            background-size: cover;
+            background-position: center;
+            position: relative;
+            display: block;
+            overflow: hidden;
+            margin: 0 0 10px 10px !important;
+        }
+
+        .view-toggle:hover { opacity: 0.9; }
+
+        .view-toggle img {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+        }
+
+        .view-toggle span {
+            position: absolute;
+            left: 0;
+            right: 0;
+            bottom: 5px;
+            text-align: center;
+            font-size: 11px;
+            font-weight: 500;
+            font-family: Arial, sans-serif;
+            color: #fff;
+            text-shadow: 0 1px 2px rgba(0,0,0,.6);
+        }
+
+        /* --- Google Maps style search bar --- */
+        .leaflet-control-geocoder.leaflet-bar {
+            border: none !important;
+            border-radius: 24px !important;
+            box-shadow: 0 1px 4px rgba(0,0,0,.35) !important;
+            background: #fff;
+            display: flex !important;
+            align-items: center;
+            height: 44px;
+            width: 300px;
+            max-width: calc(100vw - 40px);
+            overflow: hidden;
+            margin: 14px 0 0 10px !important;
+            padding: 0;
+        }
+        .leaflet-control-geocoder-icon {
+            width: 44px !important;
+            height: 44px !important;
+            min-width: 44px;
+            line-height: 44px !important;
+            padding: 0 !important;
+            margin: 0 !important;
+            border: none !important;
+            background: #fff url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="%235f6368" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>') no-repeat center !important;
+            background-size: 20px !important;
+            box-shadow: none !important;
+            box-sizing: border-box;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+        .leaflet-control-geocoder-form {
+            display: flex !important;
+            align-items: center;
+            flex: 1;
+            margin: 0 !important;
+        }
+        .leaflet-control-geocoder-form input {
+            border: none !important;
+            outline: none;
+            width: 100%;
+            height: 44px;
+            line-height: 44px;
+            font-size: 15px;
+            font-family: Arial, sans-serif;
+            background: transparent;
+            padding: 0 16px 0 0;
+            margin: 0;
+            color: #202124;
+            box-sizing: border-box;
+        }
+        .leaflet-control-geocoder-alternatives {
+            background: #fff;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,.25);
+            margin-top: 8px;
+            overflow: hidden;
+            list-style: none;
+        }
+        .leaflet-control-geocoder-alternatives li {
+            padding: 10px 16px;
+            font-size: 14px;
+            font-family: Arial, sans-serif;
+            cursor: pointer;
+            border-bottom: 1px solid #f1f3f4;
+        }
+        .leaflet-control-geocoder-alternatives li:last-child { border-bottom: none; }
+        .leaflet-control-geocoder-alternatives li:hover,
+        .leaflet-control-geocoder-alternatives li.leaflet-control-geocoder-selected {
+            background: #f1f3f4;
+        }
+    </style>
+</head>
+<body>
+
+<h2>Select Location</h2>
+
+<div class="map-container">
+
+    <!-- Leaflet Map -->
+    <div id="map"></div>
+
+    <!-- Google Map Preview -->
+    <iframe
+        id="googleMap"
+        loading="lazy"
+        allowfullscreen
+        referrerpolicy="no-referrer-when-downgrade">
+    </iframe>
+
+</div>
+
+<div class="output">
+    Latitude:
+    <span id="lat">27.717200</span>
+    <br><br>
+    Longitude:
+    <span id="lng">85.324000</span>
+</div>
+
+<button onclick="copyCoordinates()">Copy Coordinates</button>
+
+<!-- Leaflet JS -->
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet-control-geocoder@2.4.0/dist/Control.Geocoder.js"></script>
+
+<script>
+
+const initialLat = 27.7172;
+const initialLng = 85.3240;
+
+// Street (OpenStreetMap) tiles
+const streetLayer = L.tileLayer(
+    'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+    {
+        maxZoom: 19,
+        attribution: '&copy; OpenStreetMap contributors'
+    }
+);
+
+// Satellite (Esri World Imagery) tiles
+const satelliteLayer = L.tileLayer(
+    'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+    {
+        maxZoom: 19,
+        attribution: '&copy; Esri'
+    }
+);
+
+// Create Leaflet map (starts on street view, default zoom control removed so we can reposition it)
+const map = L.map('map', { layers: [streetLayer], zoomControl: false }).setView([initialLat, initialLng], 13);
+
+// Zoom buttons -> bottom-right corner
+L.control.zoom({ position: 'bottomright' }).addTo(map);
+
+// Search box -> top-left corner, using Photon (supports live suggestions while typing,
+// unlike the default Nominatim geocoder which only searches after you press Enter)
+L.Control.geocoder({
+        position: 'topleft',
+        collapsed: false,
+        geocoder: L.Control.Geocoder.photon(),
+        defaultMarkGeocode: false,
+        placeholder: 'Search Google Maps'
+    })
+    .on('markgeocode', function (e) {
+        const c = e.geocode.center;
+        marker.setLatLng(c);
+        map.fitBounds(e.geocode.bbox);
+        updateLocation(c.lat, c.lng);
+    })
+    .addTo(map);
+
+// Remove the "Leaflet" text/link from the bottom-right attribution, keep the
+// map-data credit (OpenStreetMap / Esri) since that one is legally required
+map.attributionControl.setPrefix(false);
+
+// Draggable marker
+const marker = L.marker(
+    [initialLat, initialLng],
+    { draggable: true }
+).addTo(map);
+
+// Thumbnail images shown on the toggle button (shows a preview of the OTHER view).
+// Built as inline SVGs (not fetched from a tile server) so they always render,
+// instead of depending on a live tile request that can silently fail to load.
+const satelliteSVG = '<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160">' +
+    '<rect width="160" height="160" fill="#3a5a35"/>' +
+    '<circle cx="25" cy="20" r="30" fill="#456b3d"/>' +
+    '<circle cx="130" cy="30" r="40" fill="#4d7644"/>' +
+    '<circle cx="20" cy="120" r="45" fill="#3f6338"/>' +
+    '<circle cx="120" cy="130" r="38" fill="#537d49"/>' +
+    '<circle cx="75" cy="75" r="26" fill="#5a8650" opacity="0.8"/>' +
+    '<path d="M0 60 Q40 40 80 65 T160 55 L160 80 Q120 65 80 85 T0 82 Z" fill="#2f6690" opacity="0.85"/>' +
+    '<circle cx="45" cy="45" r="4" fill="#2e4a29"/>' +
+    '<circle cx="100" cy="20" r="3" fill="#2e4a29"/>' +
+    '<circle cx="140" cy="100" r="4" fill="#2e4a29"/>' +
+    '<circle cx="60" cy="120" r="3" fill="#2e4a29"/>' +
+    '<circle cx="20" cy="90" r="3" fill="#264322"/>' +
+    '<rect x="90" y="95" width="10" height="8" fill="#8a8a7c" opacity="0.7"/>' +
+    '<rect x="105" y="98" width="7" height="6" fill="#8a8a7c" opacity="0.7"/>' +
+    '</svg>';
+
+const streetSVG = '<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160">' +
+    '<rect width="160" height="160" fill="#f2efe8"/>' +
+    '<rect x="0" y="0" width="55" height="55" fill="#d7ecd1"/>' +
+    '<rect x="0" y="60" width="160" height="16" fill="#ffd699"/>' +
+    '<rect x="0" y="59" width="160" height="1.5" fill="#e0a95c"/>' +
+    '<rect x="0" y="77" width="160" height="1.5" fill="#e0a95c"/>' +
+    '<rect x="70" y="0" width="14" height="160" fill="#ffffff"/>' +
+    '<rect x="69" y="0" width="1" height="160" fill="#d8d0bd"/>' +
+    '<rect x="85" y="0" width="1" height="160" fill="#d8d0bd"/>' +
+    '<rect x="0" y="105" width="160" height="8" fill="#ffffff"/>' +
+    '<rect x="0" y="104" width="160" height="1" fill="#d8d0bd"/>' +
+    '<rect x="0" y="114" width="160" height="1" fill="#d8d0bd"/>' +
+    '<path d="M0 20 Q60 10 100 40 T160 30" stroke="#a9d1e8" stroke-width="4" fill="none"/>' +
+    '<rect x="15" y="85" width="16" height="12" fill="#f4c98a"/>' +
+    '<rect x="35" y="88" width="12" height="10" fill="#f4c98a"/>' +
+    '<rect x="100" y="88" width="14" height="12" fill="#f4c98a"/>' +
+    '<rect x="118" y="130" width="18" height="14" fill="#f4c98a"/>' +
+    '<rect x="20" y="130" width="30" height="20" fill="#cfe8c9"/>' +
+    '<circle cx="77" cy="68" r="5" fill="#ea4335"/>' +
+    '</svg>';
+
+// Fallback icons, only used if a live tile image fails to load (e.g. offline)
+const thumbFallback = {
+    satellite: 'data:image/svg+xml,' + encodeURIComponent(satelliteSVG),
+    street: 'data:image/svg+xml,' + encodeURIComponent(streetSVG)
+};
+
+let currentView = 'street';
+
+// Work out which OSM/Esri tile covers a given lat/lng at a given zoom,
+// so the thumbnail can show a real preview of the actual current area
+function latLngToTile(lat, lng, z) {
+    const n = Math.pow(2, z);
+    const x = Math.floor((lng + 180) / 360 * n);
+    const latRad = lat * Math.PI / 180;
+    const y = Math.floor((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / Math.PI) / 2 * n);
+    return { x, y, z };
+}
+
+function tileUrlFor(view, lat, lng, zoom) {
+    const z = Math.min(Math.max(Math.round(zoom), 3), 18);
+    const t = latLngToTile(lat, lng, z);
+    return view === 'street'
+        ? `https://tile.openstreetmap.org/${t.z}/${t.x}/${t.y}.png`
+        : `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${t.z}/${t.y}/${t.x}`;
+}
+
+const ViewToggleControl = L.Control.extend({
+    options: { position: 'bottomleft' },
+    onAdd: function () {
+        const btn = L.DomUtil.create('a', 'view-toggle');
+        L.DomEvent.disableClickPropagation(btn);
+
+        const img = document.createElement('img');
+        img.alt = 'Toggle map view';
+        btn.appendChild(img);
+
+        const label = document.createElement('span');
+        label.textContent = 'Satellite';
+        btn.appendChild(label);
+
+        // Shows a real preview tile of whichever view you'd switch TO
+        function refreshThumbnail() {
+            const otherView = currentView === 'street' ? 'satellite' : 'street';
+            const c = map.getCenter();
+            img.onerror = () => { img.onerror = null; img.src = thumbFallback[otherView]; };
+            img.src = tileUrlFor(otherView, c.lat, c.lng, map.getZoom());
+            label.textContent = otherView === 'satellite' ? 'Satellite' : 'Map';
+        }
+        refreshThumbnail();
+
+        btn.onclick = function (e) {
+            e.preventDefault();
+            if (currentView === 'street') {
+                map.removeLayer(streetLayer);
+                map.addLayer(satelliteLayer);
+                currentView = 'satellite';
+            } else {
+                map.removeLayer(satelliteLayer);
+                map.addLayer(streetLayer);
+                currentView = 'street';
+            }
+            refreshThumbnail();
+        };
+        return btn;
+    }
+});
+map.addControl(new ViewToggleControl());
+
+// Update latitude & longitude
+function updateCoordinates(lat, lng) {
+    document.getElementById("lat").textContent = lat.toFixed(6);
+    document.getElementById("lng").textContent = lng.toFixed(6);
+}
+
+// Update embedded Google Map
+function updateGoogleMap(lat, lng) {
+    document.getElementById("googleMap").src =
+        `https://maps.google.com/maps?q=${lat},${lng}&z=16&output=embed`;
+}
+
+// Update everything
+function updateLocation(lat, lng) {
+    updateCoordinates(lat, lng);
+    updateGoogleMap(lat, lng);
+}
+
+// Marker drag
+marker.on("dragend", function () {
+    const pos = marker.getLatLng();
+    updateLocation(pos.lat, pos.lng);
+});
+
+// Click map to move marker
+map.on("click", function (e) {
+    marker.setLatLng(e.latlng);
+    updateLocation(e.latlng.lat, e.latlng.lng);
+});
+
+// Copy coordinates
+function copyCoordinates() {
+
+    const lat = document.getElementById("lat").textContent;
+    const lng = document.getElementById("lng").textContent;
+
+    navigator.clipboard.writeText(`${lat}, ${lng}`)
+        .then(() => alert("Coordinates copied:\n" + lat + ", " + lng))
+        .catch(() => alert("Unable to copy coordinates."));
+}
+
+// Initial Google Map
+updateGoogleMap(initialLat, initialLng);
+
+</script>
+
+</body>
+</html>

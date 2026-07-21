@@ -163,7 +163,6 @@ export default function EditUserModal({
     setLoading(true);
 
     try {
-      // ── 1. PATCH User ────────────────────────────────────────
       const userPayload: any = {
         first_name: userForm.first_name,
         last_name:  userForm.last_name || '',
@@ -181,8 +180,7 @@ export default function EditUserModal({
         return;
       }
 
-      // ── 2. Assign Role (if changed) ──────────────────────────
-      // ── 2. Role update (remove old, assign new) ──────────────────
+    
 if (selectedRoleId) {
   // First fetch current roles to remove them
   const rolesRes  = await apiFetch(`/api/v1/user/${user.id}/`);
@@ -209,7 +207,6 @@ if (selectedRoleId) {
   }
 }
 
-      // ── 3. PATCH Restaurant ──────────────────────────────────
       if (user.restaurantId) {
         const restaurantPayload: any = {
           name:    restaurantForm.name,
@@ -235,7 +232,6 @@ if (restaurantForm.longitude?.trim()) restaurantPayload.longitude = restaurantFo
         }
       }
 
-      // ── 4. Update UI ─────────────────────────────────────────
       const assignedRole = roles.find(r => r.id === selectedRoleId);
       onSave({
         ...user,
@@ -270,7 +266,6 @@ if (restaurantForm.longitude?.trim()) restaurantPayload.longitude = restaurantFo
           </DialogDescription>
         </DialogHeader>
 
-        {/* Section indicator */}
         <div className="flex items-center gap-2 mb-2">
           {sections.map((label, i) => (
             <div key={label} className="flex items-center gap-1 flex-1">

@@ -54,7 +54,7 @@ function SocialIcon({ icon }: { icon: string }) {
   }
 }
 
-// ── Skeleton Components ─────────────────────────────────────
+//v ─────────────────────────────────────
 function SkeletonBrandSection() {
   return (
     <div className="text-center sm:text-left animate-pulse">

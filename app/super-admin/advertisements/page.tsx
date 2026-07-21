@@ -8,10 +8,8 @@ const API = process.env.NEXT_PUBLIC_API_URL || "";
 const ADVERTISER_ENDPOINT = "/api/v1/advertiser/";
 const ILLUSTRATION_ENDPOINT = "/api/v1/illustration/";
 
-import { Skeleton } from '@/components/ui/skeleton'
 const ENABLED_FIELD = "enabled";
 
-// ─── API helpers ────────────────────────────────────────────────────────────
 async function apiFetch(path: string, options: RequestInit = {}) {
   const token = typeof window !== "undefined" ? localStorage.getItem("access_token") : "";
 
@@ -140,7 +138,6 @@ function Modal({ title, onClose, children }: { title: string; onClose: () => voi
   );
 }
 
-// ─── Toggle Switch ──────────────────────────────────────────────────────
 function ToggleSwitch({ checked, onChange, disabled }: { checked: boolean; onChange: () => void; disabled?: boolean }) {
   return (
     <button
@@ -161,7 +158,6 @@ function ToggleSwitch({ checked, onChange, disabled }: { checked: boolean; onCha
   );
 }
 
-// ─── Illustration Form ────────────────────────────────────────────────────
 function IllustrationForm({
   initial,
   advertisers,
@@ -456,18 +452,16 @@ function AdvertiserForm({ initial, onSave, onClose }: { initial: Advertiser | nu
   );
 }
 
-// ─── Main Page ────────────────────────────────────────────────────────────
 export default function AdminIllustrationsPage() {
   const [tab, setTab] = useState<"banners" | "advertisers">("banners");
 
-  // Illustrations
+  
   const [illustrations, setIllustrations] = useState<Illustration[]>([]);
   const [loading, setLoading] = useState(true);
   const [modalMode, setModalMode] = useState<"create" | "edit" | null>(null);
   const [selectedItem, setSelectedItem] = useState<Illustration | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Illustration | null>(null);
 
-  // Advertisers
   const [advertisers, setAdvertisers] = useState<Advertiser[]>([]);
   const [advertisersLoading, setAdvertisersLoading] = useState(true);
   const [advModalMode, setAdvModalMode] = useState<"create" | "edit" | null>(null);
@@ -560,8 +554,11 @@ export default function AdminIllustrationsPage() {
     actions: { display: "flex", gap: 8, alignItems: "center", flexShrink: 0 },
     actionButton: (color?: "red") => ({
       padding: "6px 14px", border: `1px solid ${color === "red" ? "#fecaca" : "#e2e8f0"}`, borderRadius: 6,
-      background: color === "red" ? "#fef2f2" : "#f8fafc", color: color === "red" ? "#dc2626" : "#374151",
-      fontSize: 12, fontWeight: 500, cursor: "pointer",
+      background: color === "red" ? "#fef2f2" : "#f8fafc", 
+      color: color === "red" ? "#dc2626" : "#374151",
+      fontSize: 12,
+       fontWeight: 500, 
+      cursor: "pointer",
     }),
     badge: (on: boolean): CSSProperties => ({
       fontSize: 11, fontWeight: 600, padding: "2px 8px", borderRadius: 999,

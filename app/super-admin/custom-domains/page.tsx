@@ -100,7 +100,6 @@ const handleReverify = async (r: RestaurantDomain) => {
     setTimeout(() => setMsg(null), 5000)
   }
 
-  // ── GET /api/v1/admin/restaurant-domain/ ──────────────────────────
   const load = async (searchTerm = '') => {
     setLoading(true)
     try {
@@ -123,7 +122,6 @@ const handleReverify = async (r: RestaurantDomain) => {
 
   useEffect(() => { load() }, [])
 
-  // ── POST /api/v1/admin/restaurant-domain/{id}/verify-domain/ ──────
   const handleVerify = async (r: RestaurantDomain) => {
     setVerifying(r.id)
     try {
@@ -147,7 +145,6 @@ const handleReverify = async (r: RestaurantDomain) => {
     }
   }
 
-  // ── POST /api/v1/admin/restaurant-domain/{id}/set-domain/ ─────────
   const handleSetDomain = async () => {
     if (!setDomainModal || !domainInput.trim()) return
     setSettingDomain(true)
@@ -173,7 +170,6 @@ const handleReverify = async (r: RestaurantDomain) => {
     }
   }
 
-  // ── POST /api/v1/admin/restaurant-domain/{id}/clear-domain/ ───────
   const handleClear = async (r: RestaurantDomain) => {
     if (!confirm(`Remove domain "${r.custom_domain}" from ${r.name}?`)) return
     setClearing(r.id)
@@ -197,7 +193,6 @@ const handleReverify = async (r: RestaurantDomain) => {
     }
   }
 
-  // ── Filter + Search ────────────────────────────────────────────────
   const filtered = restaurants.filter(r => {
     const matchSearch =
       r.name.toLowerCase().includes(search.toLowerCase()) ||

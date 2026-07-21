@@ -3,10 +3,7 @@ import { MapPin, Navigation, Copy, Check, ExternalLink } from 'lucide-react'
 import { motion, Variants } from 'framer-motion'
 import { useState } from 'react'
 
-/* ── palette ──────────────────────────────────────────────────────────────── */
-// #FFB703  amber/gold accent
-// #E63946  red accent
-// #0D1B2A  deep navy background
+
 
 const fadeUp: Variants = {
   hidden: { opacity: 0, y: 32 },
@@ -273,17 +270,13 @@ export default function RestaurantLocation({ restaurant, isLoading }: Restaurant
               </div>
             </div>
 
-            {/* coords */}
             {hasCoords && (
-              <p className="text-[10px] text-primary/40 font-mono -mt-1 pl-[52px]">
+              <p className="text-[10px] text-primary/40 font-mono -mt-1 pl-13">
                 {lat.toFixed(5)}, {lng.toFixed(5)}
               </p>
             )}
-
-            {/* divider */}
             <div className="h-px w-full" style={{ background: 'rgba(255,183,3,0.1)' }} />
 
-            {/* actions */}
             <div className="flex flex-col gap-3">
               <button
                 onClick={handleCopy}

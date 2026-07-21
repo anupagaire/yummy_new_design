@@ -27,7 +27,6 @@ interface PaginatedResponse {
   results: ContactMessage[];
 }
 
-// ─── Constants ────────────────────────────────────────────────────────────────
 const STATUS_OPTIONS: Status[] = ["pending", "resolved", "rejected"];
 
 const STATUS_STYLES: Record<Status, string> = {
@@ -36,7 +35,6 @@ const STATUS_STYLES: Record<Status, string> = {
   rejected: "bg-red-50 text-red-800 border border-red-200",
 };
 
-// ─── Detail Modal ─────────────────────────────────────────────────────────────
 const DetailModal = ({
   msg,
   onClose,

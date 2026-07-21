@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Plus, QrCode, Settings, Menu, Eye } from 'lucide-react';
+import { Plus, QrCode, Settings, Menu, Eye, MapPin } from 'lucide-react';
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from '@/components/ui/table';
@@ -15,6 +15,7 @@ import { useAuth } from '@/context/AuthContext';
 import SubscriptionBanner from '@/components/restaurant-admin/SubscriptionBanner';
 import RestaurantAnalytics from '@/components/restaurant-admin/RestaurantAnalytics';
 import { Skeleton } from '@/components/ui/skeleton';
+import LocationSettings from '@/components/restaurant-admin/LocationSettings'; // ✅ Import
 
 import type { MenuItem, Category } from '@/types/menu';
 
@@ -31,16 +32,17 @@ export default function RestaurantAdminDashboard() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  // Menu Modal States
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<MenuItem | null>(null);
   const [orders, setOrders] = useState<any[]>([]);
+
+  const [locationUpdated, setLocationUpdated] = useState(false);
 
   useEffect(() => {
     if (profile?.restaurant) {
       fetchDashboardData(profile.restaurant);
     }
-  }, [profile]);
+  }, [profile, locationUpdated]); // ✅ Refresh when location updates
 
   const currentMonth = new Date().getMonth();
   const currentYear = new Date().getFullYear();
@@ -102,6 +104,11 @@ export default function RestaurantAdminDashboard() {
     }
     setIsModalOpen(false);
     setEditingItem(null);
+  };
+
+  // ✅ Handle location update
+  const handleLocationUpdate = () => {
+    setLocationUpdated(prev => !prev);
   };
 
   // Skeleton Loading Component
@@ -226,6 +233,18 @@ export default function RestaurantAdminDashboard() {
 
       {error && <p className="text-red-500 mb-6">{error}</p>}
       <SubscriptionBanner />
+
+      {/* ✅ Location Settings - Now visible to all admins */}
+      <div className="mb-10">
+       <LocationSettings
+  restaurantId={profile?.restaurant || 0}
+  initialLatitude={restaurant?.latitude}
+  initialLongitude={restaurant?.longitude}
+  initialAddress={restaurant?.address}
+  restaurantName={restaurant?.name}
+  onUpdate={handleLocationUpdate}
+/>
+      </div>
 
       <div className="grid grid-cols-2 md:grid-cols-5 gap-6 mb-10">
         <Card>
