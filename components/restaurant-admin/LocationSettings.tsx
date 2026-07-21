@@ -4,7 +4,15 @@ import { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { MapPin, Loader2, CheckCircle2, AlertCircle } from 'lucide-react';
-import InteractiveLocationPicker from './InteractiveLocationPicker';
+import dynamic from 'next/dynamic';
+
+const InteractiveLocationPicker = dynamic(
+  () => import('./InteractiveLocationPicker'),
+  { 
+    ssr: false,
+    loading: () => <p className="text-sm text-gray-500">Loading map...</p> 
+  }
+);
 import { apiFetch } from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
 
@@ -33,13 +41,6 @@ export default function LocationSettings({
   const [error, setError] = useState('');
 
   useEffect(() => {
-    console.log('🔍 Current User:', {
-      id: currentUser?.id,
-      role: currentUser?.role,
-      permissions: currentUser?.permissions,
-      restaurantId: profile?.restaurant,
-    });
-    console.log('🔍 Restaurant being updated:', restaurantId);
   }, [currentUser, profile, restaurantId]);
 
   const handleLocationSelect = (lat: number, lng: number) => {

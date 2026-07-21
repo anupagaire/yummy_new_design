@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Plus, QrCode, Settings, Menu, Eye, MapPin } from 'lucide-react';
+import { Plus, QrCode, Settings, Menu, Eye } from 'lucide-react';
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from '@/components/ui/table';
@@ -15,7 +15,6 @@ import { useAuth } from '@/context/AuthContext';
 import SubscriptionBanner from '@/components/restaurant-admin/SubscriptionBanner';
 import RestaurantAnalytics from '@/components/restaurant-admin/RestaurantAnalytics';
 import { Skeleton } from '@/components/ui/skeleton';
-import LocationSettings from '@/components/restaurant-admin/LocationSettings'; // ✅ Import
 
 import type { MenuItem, Category } from '@/types/menu';
 
@@ -106,15 +105,12 @@ export default function RestaurantAdminDashboard() {
     setEditingItem(null);
   };
 
-  // ✅ Handle location update
-  const handleLocationUpdate = () => {
-    setLocationUpdated(prev => !prev);
-  };
+  
 
   // Skeleton Loading Component
   const DashboardSkeleton = () => (
     <div className="px-6 py-8 max-w-7xl mx-auto">
-      {/* Header Skeleton */}
+     
       <div className="flex justify-between items-start mb-10">
         <div>
           <Skeleton className="h-10 w-64 mb-2" />
@@ -234,17 +230,7 @@ export default function RestaurantAdminDashboard() {
       {error && <p className="text-red-500 mb-6">{error}</p>}
       <SubscriptionBanner />
 
-      {/* ✅ Location Settings - Now visible to all admins */}
-      <div className="mb-10">
-       <LocationSettings
-  restaurantId={profile?.restaurant || 0}
-  initialLatitude={restaurant?.latitude}
-  initialLongitude={restaurant?.longitude}
-  initialAddress={restaurant?.address}
-  restaurantName={restaurant?.name}
-  onUpdate={handleLocationUpdate}
-/>
-      </div>
+     
 
       <div className="grid grid-cols-2 md:grid-cols-5 gap-6 mb-10">
         <Card>

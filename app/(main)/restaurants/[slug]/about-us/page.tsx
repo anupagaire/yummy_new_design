@@ -313,7 +313,6 @@ export default function AboutAdminPage() {
         ))}
       </section>
 
-      {/* ── VIBES ── */}
       <section className="border border-gray-200 rounded-xl p-5 space-y-3">
         <h2 className="font-semibold text-lg">Vibes Section</h2>
         <div>

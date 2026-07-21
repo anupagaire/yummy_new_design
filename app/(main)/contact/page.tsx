@@ -117,7 +117,6 @@ const Contact = () => {
           font-family: 'Inter', system-ui, sans-serif;
         }
 
-        /* ── HERO ── */
         .hero {
           position: relative;
           height: 52vh;
@@ -164,7 +163,6 @@ const Contact = () => {
           line-height: 1.6;
         }
 
-        /* ── INFO STRIP ── */
         .info-strip {
           max-width: 1200px;
           margin: -36px auto 0;
@@ -224,7 +222,6 @@ const Contact = () => {
           color: var(--text-muted);
         }
 
-        /* ── MAIN SECTION ── */
         .main-section {
           max-width: 1200px;
           margin: 0 auto;
@@ -236,7 +233,7 @@ const Contact = () => {
         }
         @media (max-width: 900px) { .main-section { grid-template-columns: 1fr; } }
 
-        /* ── FORM CARD ── */
+       
         .form-card {
           background: var(--white);
           border: 1px solid var(--border);

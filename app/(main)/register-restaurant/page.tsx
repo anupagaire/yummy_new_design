@@ -142,8 +142,8 @@ const RegisterRestaurant = () => {
         <div className="min-h-[70vh] flex flex-col items-center justify-center text-center px-4">
           <div className="bg-white border border-accent rounded-2xl p-10 max-w-md w-full">
             <div className="text-4xl mb-4">🎉</div>
-            <h2 className="text-2xl font-semibold text-secondary mb-2">Application Submitted!</h2>
-            <p className="text-secondary mb-6">
+            <h2 className="text-2xl font-semibold text-primary mb-2">Application Submitted!</h2>
+            <p className="text-primary mb-6">
               We&apos;ve received your venue details. Our team will review your application and get
               back to you within 2–3 business days.
             </p>
@@ -163,8 +163,8 @@ const RegisterRestaurant = () => {
     <div className="min-h-screen w-full bg-[#faf8f5]">
       <div className="max-w-screen-sm mx-auto px-4 py-22">
         <div className="mb-8">
-          <h1 className="text-3xl font-bold text-secondary mb-2">Register Your Venue</h1>
-          <p className="text-secondary">
+          <h1 className="text-3xl font-bold text-primary mb-2">Register Your Venue</h1>
+          <p className="text-primary">
             Fill in the details below and our team will set up your digital menu and QR ordering system.
           </p>
         </div>
@@ -311,7 +311,7 @@ const RegisterRestaurant = () => {
             <button
               type="button"
               onClick={() => router.back()}
-              className="px-5 py-2.5 text-sm text-secondary border border-accent rounded-lg hover:bg-[#fdf5ec] transition"
+              className="px-5 py-2.5 text-sm text-primary border border-accent rounded-lg hover:bg-[#fdf5ec] transition"
             >
               Cancel
             </button>
@@ -330,11 +330,11 @@ const RegisterRestaurant = () => {
 };
 
 const inputClass =
-  "w-full px-3 py-2.5 text-sm border border-accent rounded-lg bg-white text-secondary placeholder:text-primary focus:outline-none focus:border-secondary transition";
+  "w-full px-3 py-2.5 text-sm border border-accent rounded-lg bg-white text-primary placeholder:text-primary focus:outline-none focus:border-secondary transition";
 
 const Section = ({ title, children }: { title: string; children: React.ReactNode }) => (
   <div className="bg-white border border-accent rounded-xl p-6">
-    <h3 className="text-xs font-semibold uppercase tracking-wider text-secondary mb-4 pb-3 border-b border-accent">
+    <h3 className="text-xs font-semibold uppercase tracking-wider text-primary mb-4 pb-3 border-b border-accent">
       {title}
     </h3>
     <div className="space-y-4">{children}</div>
@@ -351,8 +351,8 @@ const Field = ({
   children: React.ReactNode;
 }) => (
   <div className="flex flex-col gap-1.5">
-    <label className="text-xs font-medium text-secondary">
-      {label} {required && <span className="text-secondary">*</span>}
+    <label className="text-xs font-medium text-primary">
+      {label} {required && <span className="text-primary">*</span>}
     </label>
     {children}
   </div>

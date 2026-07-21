@@ -230,14 +230,12 @@ const satelliteLayer = L.tileLayer(
     }
 );
 
-// Create Leaflet map (starts on street view, default zoom control removed so we can reposition it)
 const map = L.map('map', { layers: [streetLayer], zoomControl: false }).setView([initialLat, initialLng], 13);
 
-// Zoom buttons -> bottom-right corner
+
 L.control.zoom({ position: 'bottomright' }).addTo(map);
 
-// Search box -> top-left corner, using Photon (supports live suggestions while typing,
-// unlike the default Nominatim geocoder which only searches after you press Enter)
+
 L.Control.geocoder({
         position: 'topleft',
         collapsed: false,
@@ -253,8 +251,7 @@ L.Control.geocoder({
     })
     .addTo(map);
 
-// Remove the "Leaflet" text/link from the bottom-right attribution, keep the
-// map-data credit (OpenStreetMap / Esri) since that one is legally required
+
 map.attributionControl.setPrefix(false);
 
 // Draggable marker
@@ -263,9 +260,7 @@ const marker = L.marker(
     { draggable: true }
 ).addTo(map);
 
-// Thumbnail images shown on the toggle button (shows a preview of the OTHER view).
-// Built as inline SVGs (not fetched from a tile server) so they always render,
-// instead of depending on a live tile request that can silently fail to load.
+
 const satelliteSVG = '<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160">' +
     '<rect width="160" height="160" fill="#3a5a35"/>' +
     '<circle cx="25" cy="20" r="30" fill="#456b3d"/>' +
@@ -312,8 +307,7 @@ const thumbFallback = {
 
 let currentView = 'street';
 
-// Work out which OSM/Esri tile covers a given lat/lng at a given zoom,
-// so the thumbnail can show a real preview of the actual current area
+
 function latLngToTile(lat, lng, z) {
     const n = Math.pow(2, z);
     const x = Math.floor((lng + 180) / 360 * n);

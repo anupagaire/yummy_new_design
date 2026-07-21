@@ -434,7 +434,7 @@ export default function ReviewSection({ restaurantId }: Props) {
 
   return (
     <div className="mt-12">
-      {/* ── Write a review box ── */}
+    
       <div className="mb-8">
         <ComposeBox placeholder="Share your experience..." onSubmit={handleSubmit} showName showRating />
         {submitted && (

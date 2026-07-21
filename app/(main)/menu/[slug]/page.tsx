@@ -48,6 +48,24 @@ function resolveImage(url?: string | null): string | null {
   return `${BASE_URL}${url.startsWith('/') ? '' : '/'}${url}`;
 }
 
+function getCleanErrorMessage(error: unknown): string {
+  if (error instanceof Error) {
+    const msg = error.message;
+    if (msg.includes('<!DOCTYPE') || msg.includes('<html')) {
+      return 'Server error. Please try again later.';
+    }
+    if (msg.startsWith('{')) {
+      try {
+        const parsed = JSON.parse(msg);
+        return parsed.detail || parsed.message || parsed.error || 'Something went wrong.';
+      } catch {
+        return msg.slice(0, 200);
+      }
+    }
+    return msg;
+  }
+  return 'An unexpected error occurred. Please try again.';
+}
 function getCategoryEmoji(category?: string): string {
   const map: Record<string, string> = {
     pizza: '🍕', burger: '🍔', drink: '🥤', drinks: '🥤', coffee: '☕',
@@ -130,11 +148,7 @@ function TablePicker({ tableCount, selected, onSelect }: {
   );
 }
 
-// ── reCAPTCHA-aware order drawer ──────────────────────────────
-// siteKey / executeRecaptcha / verifyCaptcha are passed down from the page
-// component, which owns loading the recaptcha script (same pattern as
-// Contact.tsx). If siteKey is null (still loading, or endpoint failed),
-// the order is submitted without a captcha token — backend decides.
+
 function OrderDrawer({
   cart,
   restaurant,
@@ -145,6 +159,7 @@ function OrderDrawer({
   onClose,
   onUpdateQty,
   onSuccess,
+  presetTableNumber,
 }: {
   cart: CartItem[];
   restaurant: Restaurant;
@@ -155,8 +170,11 @@ function OrderDrawer({
   onClose: () => void;
   onUpdateQty: (itemId: number, delta: number) => void;
   onSuccess: (tableNumber: number) => void;
+  presetTableNumber?: number | null;  
 }) {
-  const [tableNumber, setTableNumber] = useState<number | null>(null);
+  // const [tableNumber, setTableNumber] = useState<number | null>(null);
+    const [tableNumber, setTableNumber] = useState<number | null>(presetTableNumber ?? null);  // ✅ CHANGED
+
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
@@ -182,10 +200,7 @@ function OrderDrawer({
       if (!token) throw new Error('Invalid QR token. Please scan again.');
       if (!restaurant?.id) throw new Error('Restaurant not found.');
 
-      // ── Captcha, same flow as Contact.tsx: get a recaptcha action token,
-      // verify it against the backend, and get back a short-lived
-      // captcha_token to attach to the order. If anything here fails we
-      // silently continue without it — backend decides what to do. ──
+      
       let captchaToken: string | null = null;
       if (siteKey) {
         try {
@@ -232,7 +247,7 @@ function OrderDrawer({
 
       onSuccess(tableNumber);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Failed to place order.');
+        setError(getCleanErrorMessage(err)); 
     } finally {
       setSubmitting(false);
     }
@@ -249,13 +264,13 @@ function OrderDrawer({
         className="fixed bottom-0 left-0 right-0 z-50 rounded-t-3xl overflow-y-auto"
         style={{ background: '#fffdf8', maxHeight: '90vh' }}
       >
-        {/* Drag handle */}
+       
         <div className="flex justify-center pt-3 pb-1">
           <div className="w-10 h-1 rounded-full" style={{ background: '#d4b896' }} />
         </div>
 
         <div className="px-5 pb-10 max-w-2xl mx-auto">
-          {/* Header */}
+          
           <div className="flex items-center justify-between py-4">
             <h2 className="font-bold text-xl" style={{ color: 'secondary', fontFamily: 'Playfair Display, serif' }}>
               Your Order
@@ -303,20 +318,53 @@ function OrderDrawer({
 
           <div className="mt-5">
             <div className="flex items-center justify-between mb-3">
-              <p className="text-xs font-bold uppercase tracking-widest" style={{ color: '#b8936a' }}>
+
+<p className="text-xs font-bold uppercase tracking-widest" style={{ color: '#b8936a' }}>
+      {presetTableNumber ? 'Your Table' : 'Select Your Table *'}
+    </p>
+    {tableNumber && (
+      <span
+        className="text-xs font-bold px-3 py-1 rounded-full"
+        style={{ background: '#513012', color: '#fdf6ec' }}
+      >
+        Table {tableNumber} selected ✓
+      </span>
+    )}
+
+ </div>
+
+{presetTableNumber ? (
+    // ✅ QR ma table number thiyo — picker dekhाउनु पर्दैन, seedhai confirm text
+    <p className="text-sm text-center py-2" style={{ color: '#9a7458' }}>
+      You&apos;re ordering from <strong style={{ color: '#513012' }}>Table {presetTableNumber}</strong>.
+    </p>
+  ) : restaurant.table_count > 0 ? (
+    <TablePicker
+      tableCount={restaurant.table_count}
+      selected={tableNumber}
+      onSelect={setTableNumber}
+    />
+  ) : (
+    <p className="text-sm text-center py-3" style={{ color: '#9a7458' }}>
+      No tables configured. Please ask staff for help.
+    </p>
+  )}
+
+
+              {/* <p className="text-xs font-bold uppercase tracking-widest" style={{ color: '#b8936a' }}>
                 Select Your Table *
-              </p>
-              {tableNumber && (
+              </p> */}
+              {/* {tableNumber && (
                 <span
                   className="text-xs font-bold px-3 py-1 rounded-full"
                   style={{ background: '#513012', color: '#fdf6ec' }}
                 >
                   Table {tableNumber} selected ✓
                 </span>
-              )}
+              )} */}
             </div>
 
-            {restaurant.table_count > 0 ? (
+            {/* {restaurant.table_count > 0 ? (
               <TablePicker
                 tableCount={restaurant.table_count}
                 selected={tableNumber}
@@ -326,57 +374,79 @@ function OrderDrawer({
               <p className="text-sm text-center py-3" style={{ color: '#9a7458' }}>
                 No tables configured. Please ask staff for help.
               </p>
-            )}
-          </div>
+            )} */}
+          {/* </div> */}
 
           <OrnamentDivider />
-
-          <div className="mt-5 space-y-3">
-            <p className="text-xs font-bold uppercase tracking-widest" style={{ color: '#b8936a' }}>
-              Your Details (optional)
-            </p>
-            {[
-              { label: 'Name', value: name, set: setName, type: 'text', placeholder: 'Your name' },
-              { label: 'Phone', value: phone, set: setPhone, type: 'tel', placeholder: '98XXXXXXXX' },
-              { label: 'Email', value: email, set: setEmail, type: 'email', placeholder: 'you@email.com' },
-            ].map(({ label, value, set, type, placeholder }) => (
-              <div key={label}>
-                <label className="text-xs mb-1 block" style={{ color: '#9a7458' }}>{label}</label>
-                <input
-                  type={type}
-                  value={value}
-                  onChange={(e) => set(e.target.value)}
-                  placeholder={placeholder}
-                  className="w-full px-4 py-3 rounded-xl text-sm outline-none"
-                  style={{
-                    background: '#fdf6ec',
-                    border: '1px solid rgba(184,147,106,0.35)',
-                    color: 'secondary',
-                    fontFamily: 'Lato, sans-serif',
-                  }}
-                />
-              </div>
-            ))}
-            <div>
-              <label className="text-xs mb-1 block" style={{ color: '#9a7458' }}>Special Notes</label>
-              <textarea
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                placeholder="Any special requests..."
-                rows={2}
-                className="w-full px-4 py-3 rounded-xl text-sm outline-none resize-none"
-                style={{
-                  background: '#fdf6ec',
-                  border: '1px solid rgba(184,147,106,0.35)',
-                  color: 'secondary',
-                  fontFamily: 'Lato, sans-serif',
-                }}
-              />
-            </div>
-          </div>
-
-          {/* reCAPTCHA notice — only shown once the site key has loaded,
-              same wording as the Contact form */}
+<div className="mt-5 space-y-3">
+  <p className="text-xs font-bold uppercase tracking-widest" style={{ color: '#b8936a' }}>
+    Your Details (optional)
+  </p>
+  {[
+    { label: 'Name', value: name, set: setName, type: 'text', placeholder: 'Your name' },
+    { 
+      label: 'Phone', 
+      value: phone, 
+      set: setPhone, 
+      type: 'tel', 
+      placeholder: '+977 98XXXXXXXX', 
+      isPhone: true // ✅ 1. यहाँ isPhone: true थपिएको छ
+    },          
+    { label: 'Email', value: email, set: setEmail, type: 'email', placeholder: 'you@email.com' },
+  ].map(({ label, value, set, type, placeholder, isPhone }) => ( // ✅ 2. यहाँ isPhone destructuring मा थपिएको छ
+    <div key={label}>
+      <label className="text-xs mb-1 block" style={{ color: '#9a7458' }}>{label}</label>
+      <input
+        type={type}
+        value={value}
+        onChange={(e) => {
+          if (isPhone) {
+            // ✅ 3. Phone को लागि special logic
+            let val = e.target.value;
+            if (!val.startsWith('+977')) val = '+977 ';
+            if (val.length > 15) val = val.slice(0, 15); // Max 15 chars (+977 98XXXXXXX)
+            set(val);
+          } else {
+            // ✅ Name र Email को लागि normal logic
+            set(e.target.value);
+          }
+        }}
+        onFocus={() => {
+          // ✅ 4. Click गर्दा empty छ भने automatically '+977 ' राखिदिने
+          if (isPhone && (!value || value === '+977')) {
+            set('+977 ');
+          }
+        }}
+        placeholder={placeholder}
+        className="w-full px-4 py-3 rounded-xl text-sm outline-none"
+        style={{
+          background: '#fdf6ec',
+          border: '1px solid rgba(184,147,106,0.35)',
+          color: '#513012', // (Note: 'secondary' string inline style मा काम गर्दैन, त्यसैले hex code राखेको छु)
+          fontFamily: 'Lato, sans-serif',
+        }}
+      />
+    </div>
+  ))}
+  
+  <div>
+    <label className="text-xs mb-1 block" style={{ color: '#9a7458' }}>Special Notes</label>
+    <textarea
+      value={notes}
+      onChange={(e) => setNotes(e.target.value)}
+      placeholder="Any special requests..."
+      rows={2}
+      className="w-full px-4 py-3 rounded-xl text-sm outline-none resize-none"
+      style={{
+        background: '#fdf6ec',
+        border: '1px solid rgba(184,147,106,0.35)',
+        color: '#513012',
+        fontFamily: 'Lato, sans-serif',
+      }}
+    />
+  </div>
+</div>
+      
           {siteKey && (
             <p className="mt-4 text-[11px] leading-relaxed" style={{ color: '#b09080' }}>
               Protected by reCAPTCHA —{' '}
@@ -686,8 +756,6 @@ const [tableNumber, setTableNumber] = useState<number | null>(tableNumberFromQR 
     return [];
   };
 
-  // ── FIXED: this used to be an early `return null` above all the useState
-  // calls, which violated rules-of-hooks. Same behavior, safe position. ──
   if (isBadSlug) {
     return null;
   }
@@ -728,7 +796,6 @@ const [tableNumber, setTableNumber] = useState<number | null>(tableNumberFromQR 
   const categories = restaurant.categories?.filter((c) => c.status !== false) || [];
   const coverPhoto = restaurant.photos?.[0]?.photo_url;
 
- 
   const searchLower = searchQuery.trim().toLowerCase();
   const isSearching = searchLower.length > 0;
 
@@ -921,7 +988,7 @@ const [tableNumber, setTableNumber] = useState<number | null>(tableNumberFromQR 
             <div className="text-center py-16">
               <div className="text-5xl mb-4">🔍</div>
               <p className="menu-serif italic text-lg" style={{ color: '#b8936a' }}>
-                Couldn't find "{searchQuery}" on the menu.
+                Couldn&apos;t find &quot;{searchQuery}&quot; on the menu.
               </p>
               <p className="text-sm mt-2" style={{ color: '#9a7458' }}>Try a different word, or browse by category.</p>
             </div>
@@ -993,8 +1060,7 @@ const [tableNumber, setTableNumber] = useState<number | null>(tableNumberFromQR 
           verifyCaptcha={verifyCaptcha}
           onClose={() => setDrawerOpen(false)}
           onUpdateQty={updateQty}
-          // tableNumberFromQR?: number | null;
-
+          presetTableNumber={tableNumberFromQR} 
           onSuccess={(tableNum) => {
             setOrderedTable(tableNum);
             setDrawerOpen(false);
