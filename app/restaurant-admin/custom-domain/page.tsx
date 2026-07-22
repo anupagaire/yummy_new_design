@@ -1,4 +1,3 @@
-
 'use client'
 
 import { useState, useEffect } from 'react'
@@ -35,6 +34,9 @@ async function apiFetch(path: string, options?: RequestInit) {
   return { ok: res.ok, data }
 }
 
+
+const PLAN_CODES_WITH_CUSTOM_DOMAIN = ['ENTERPRISE']
+
 type Step = 'idle' | 'dns' | 'done'
 
 export default function CustomDomainPage() {
@@ -50,7 +52,9 @@ export default function CustomDomainPage() {
   const [step, setStep] = useState<Step>('idle')
   const [changingDomain, setChangingDomain] = useState(false)
 
-  
+  // NEW: whether the restaurant's current plan includes custom domain support.
+  const [planSupportsCustomDomain, setPlanSupportsCustomDomain] = useState(true)
+
   const [showVerifyConfirm, setShowVerifyConfirm] = useState(false)
   const [showChangeWarning, setShowChangeWarning] = useState(false)
 
@@ -74,12 +78,29 @@ export default function CustomDomainPage() {
       }
     } catch {
       setDomain(null)
+    }
+
+    // NEW: figure out whether the current plan supports setting up a NEW
+    // custom domain. Fails quietly — defaults to "supported" so we never
+    // wrongly block someone due to a network hiccup.
+    try {
+      const subRes = await apiFetch('/api/v1/subscription/subscriptions/current/')
+      const planCode: string | undefined = subRes.data?.current_subscription?.plan?.code
+      setPlanSupportsCustomDomain(
+        planCode ? PLAN_CODES_WITH_CUSTOM_DOMAIN.includes(planCode.toUpperCase()) : true,
+      )
+    } catch {
+      setPlanSupportsCustomDomain(true)
     } finally {
       setLoading(false)
     }
   }
 
   useEffect(() => { load() }, [])
+
+  // NEW: has a domain from a previous higher-tier plan, but current plan
+  // wouldn't allow setting a new one if removed.
+  const isGrandfathered = !!domain?.custom_domain && !planSupportsCustomDomain
 
   // ── Connect new domain (generates NEW token — warn if already has domain)
   const handleConnect = async () => {
@@ -100,14 +121,13 @@ export default function CustomDomainPage() {
         showMsg('success', 'Domain connected! Add the TXT record below to your DNS.')
       } else {
         const domainError = res.data?.errors?.custom_domain
-         if (typeof domainError === 'string' && domainError.toLowerCase().includes('subscription')) {
-    setError('__upgrade__') // special flag
-  } else {
-    showMsg('error', domainError ?? res.data?.detail ?? 'Failed to connect domain')
-  }
-}}
-    
-     catch {
+        if (typeof domainError === 'string' && domainError.toLowerCase().includes('subscription')) {
+          setError('__upgrade__') // special flag
+        } else {
+          showMsg('error', domainError ?? res.data?.detail ?? 'Failed to connect domain')
+        }
+      }
+    } catch {
       showMsg('error', 'Network error')
     } finally {
       setSaving(false)
@@ -139,64 +159,62 @@ export default function CustomDomainPage() {
     }
   }
 
-  
-
   const copy = async (text: string, type: 'name' | 'value') => {
     await navigator.clipboard.writeText(text)
     setCopied(type)
     setTimeout(() => setCopied(null), 2000)
   }
 
-if (loading) {
-  return (
-    <div className="p-6 max-w-2xl mx-auto space-y-6">
-      {/* Header Skeleton */}
-      <div className="flex items-center justify-between">
-        <div>
-          <Skeleton className="h-8 w-48 bg-gray-200" />
-          <Skeleton className="h-4 w-72 mt-1 bg-gray-200" />
-        </div>
-        <Skeleton className="h-9 w-9 rounded-xl bg-gray-200" />
-      </div>
-
-      {/* Progress Steps Skeleton */}
-      <div className="flex items-center">
-        {[...Array(3)].map((_, i) => (
-          <div key={i} className="flex items-center flex-1">
-            <div className="flex items-center gap-2 flex-1">
-              <Skeleton className="w-7 h-7 rounded-full bg-gray-200" />
-              <Skeleton className="h-3 w-20 bg-gray-200" />
-            </div>
-            {i < 2 && <Skeleton className="w-4 h-4 bg-gray-200 shrink-0" />}
+  if (loading) {
+    return (
+      <div className="p-6 max-w-2xl mx-auto space-y-6">
+        {/* Header Skeleton */}
+        <div className="flex items-center justify-between">
+          <div>
+            <Skeleton className="h-8 w-48 bg-gray-200" />
+            <Skeleton className="h-4 w-72 mt-1 bg-gray-200" />
           </div>
-        ))}
-      </div>
-
-      {/* Main Card Skeleton */}
-      <div className="bg-white rounded-2xl border border-gray-100 p-5 space-y-4">
-        <Skeleton className="h-6 w-48 bg-gray-200" />
-        <div className="flex gap-2">
-          <Skeleton className="flex-1 h-11 rounded-xl bg-gray-200" />
-          <Skeleton className="h-11 w-24 rounded-xl bg-gray-200" />
+          <Skeleton className="h-9 w-9 rounded-xl bg-gray-200" />
         </div>
-        <Skeleton className="h-4 w-64 bg-gray-200" />
-      </div>
 
-      {/* How it works Skeleton */}
-      <div className="bg-white rounded-2xl border border-gray-100 p-5">
-        <Skeleton className="h-5 w-32 bg-gray-200 mb-4" />
-        <div className="space-y-3">
-          {[...Array(4)].map((_, i) => (
-            <div key={i} className="flex items-center gap-3">
-              <Skeleton className="w-6 h-6 rounded-full bg-gray-200" />
-              <Skeleton className="h-4 flex-1 bg-gray-200" />
+        {/* Progress Steps Skeleton */}
+        <div className="flex items-center">
+          {[...Array(3)].map((_, i) => (
+            <div key={i} className="flex items-center flex-1">
+              <div className="flex items-center gap-2 flex-1">
+                <Skeleton className="w-7 h-7 rounded-full bg-gray-200" />
+                <Skeleton className="h-3 w-20 bg-gray-200" />
+              </div>
+              {i < 2 && <Skeleton className="w-4 h-4 bg-gray-200 shrink-0" />}
             </div>
           ))}
         </div>
+
+        {/* Main Card Skeleton */}
+        <div className="bg-white rounded-2xl border border-gray-100 p-5 space-y-4">
+          <Skeleton className="h-6 w-48 bg-gray-200" />
+          <div className="flex gap-2">
+            <Skeleton className="flex-1 h-11 rounded-xl bg-gray-200" />
+            <Skeleton className="h-11 w-24 rounded-xl bg-gray-200" />
+          </div>
+          <Skeleton className="h-4 w-64 bg-gray-200" />
+        </div>
+
+        {/* How it works Skeleton */}
+        <div className="bg-white rounded-2xl border border-gray-100 p-5">
+          <Skeleton className="h-5 w-32 bg-gray-200 mb-4" />
+          <div className="space-y-3">
+            {[...Array(4)].map((_, i) => (
+              <div key={i} className="flex items-center gap-3">
+                <Skeleton className="w-6 h-6 rounded-full bg-gray-200" />
+                <Skeleton className="h-4 flex-1 bg-gray-200" />
+              </div>
+            ))}
+          </div>
+        </div>
       </div>
-    </div>
-  )
-}
+    )
+  }
 
   return (
     <div className="p-6 max-w-2xl mx-auto space-y-6">
@@ -250,79 +268,108 @@ if (loading) {
         })}
       </div>
 
+      {/* NEW: grandfathered notice — domain still active despite plan downgrade */}
+      {isGrandfathered && step !== 'idle' && (
+        <div className="flex items-start gap-2 bg-blue-50 border border-blue-100 rounded-xl p-3.5 text-sm text-blue-700">
+          <CheckCircle2 size={16} className="shrink-0 mt-0.5" />
+          <span>
+            Your custom domain stays active from a previous plan, even though your current plan doesn&apos;t include
+            custom domains. If you remove it, you won&apos;t be able to set up a new one without upgrading.
+          </span>
+        </div>
+      )}
+
       {/* Messages */}
-     {/* Messages */}
-{error === '__upgrade__' ? (
-  <div className="bg-gradient-to-br from-accent-50 to-yellow-50 border border-accent-200 rounded-2xl p-5 space-y-3">
-    <div className="flex items-center gap-2">
-      <span className="text-xl">🔒</span>
-      <h3 className="font-bold text-gray-800">Custom Domain is a Premium Feature</h3>
-    </div>
-    <p className="text-sm text-gray-600">
-      Your current plan doesn&apos;t include custom domain support. Upgrade to connect your own domain and launch your enterprise site.
-    </p>
-    <div className="flex items-center gap-3 pt-1">
-      <a
-        href="/restaurant-admin/subscription"
-        className="bg-accent hover:bg-accent-600 text-sm text-white font-semibold px-4 py-2 rounded-xl transition-colors"
-      >
-        View Plans & Upgrade →
-      </a>
-      <button
-        onClick={() => setError('')}
-        className="text-sm text-gray-400 hover:text-gray-600"
-      >
-        Dismiss
-      </button>
-    </div>
-  </div>
-) : error ? (
-  <div className="flex items-start gap-2 bg-red-50 border border-red-100 rounded-xl p-3.5 text-sm text-red-700">
-    <XCircle size={16} className="shrink-0 mt-0.5" /> {error}
-  </div>
-) : null}
-{success && (
-  <div className="flex items-start gap-2 bg-green-50 border border-green-100 rounded-xl p-3.5 text-sm text-green-700">
-    <CheckCircle2 size={16} className="shrink-0 mt-0.5" /> {success}
-  </div>
-)}
+      {error === '__upgrade__' ? (
+        <div className="bg-gradient-to-br from-accent-50 to-yellow-50 border border-accent-200 rounded-2xl p-5 space-y-3">
+          <div className="flex items-center gap-2">
+            <span className="text-xl">🔒</span>
+            <h3 className="font-bold text-gray-800">Custom Domain is a Premium Feature</h3>
+          </div>
+          <p className="text-sm text-gray-600">
+            Your current plan doesn&apos;t include custom domain support. Upgrade to connect your own domain and launch your enterprise site.
+          </p>
+          <div className="flex items-center gap-3 pt-1">
+            <a
+              href="/restaurant-admin/subscription"
+              className="bg-accent hover:bg-accent-600 text-sm text-white font-semibold px-4 py-2 rounded-xl transition-colors"
+            >
+              View Plans & Upgrade →
+            </a>
+            <button
+              onClick={() => setError('')}
+              className="text-sm text-gray-400 hover:text-gray-600"
+            >
+              Dismiss
+            </button>
+          </div>
+        </div>
+      ) : error ? (
+        <div className="flex items-start gap-2 bg-red-50 border border-red-100 rounded-xl p-3.5 text-sm text-red-700">
+          <XCircle size={16} className="shrink-0 mt-0.5" /> {error}
+        </div>
+      ) : null}
+      {success && (
+        <div className="flex items-start gap-2 bg-green-50 border border-green-100 rounded-xl p-3.5 text-sm text-green-700">
+          <CheckCircle2 size={16} className="shrink-0 mt-0.5" /> {success}
+        </div>
+      )}
 
       {/* ── STEP 1 — idle or changing ── */}
       {(step === 'idle' || changingDomain) && (
-        <div className="bg-white rounded-2xl border border-gray-100 p-5 space-y-4">
-          <h2 className="font-semibold text-gray-800">
-            {changingDomain ? 'Change Domain' : 'Connect Your Domain'}
-          </h2>
-          <div className="flex gap-2">
-            <input
-              type="text"
-              value={input}
-              onChange={e => setInput(e.target.value)}
-              onKeyDown={e => e.key === 'Enter' && !saving && input.trim() && handleConnect()}
-              placeholder="www.yourrestaurant.com"
-              className="flex-1 border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-accent-400"
-              autoFocus={changingDomain}
-            />
-            <button
-              onClick={handleConnect}
-              disabled={saving || !input.trim()}
-              className="bg-accent-900 hover:bg-accent-600 text-black font-semibold px-5 py-2.5 rounded-xl text-sm disabled:opacity-40 transition-colors whitespace-nowrap"
-            >
-              {saving ? 'Connecting...' : 'Connect'}
-            </button>
-            {changingDomain && (
-              <button
-                onClick={() => { setChangingDomain(false); setInput(domain?.custom_domain ?? '') }}
-                className="border border-gray-200 text-gray-500 px-3 py-2.5 rounded-xl text-sm hover:bg-gray-50"
+        <>
+          {/* NEW: proactive block — no domain yet, and current plan doesn't support setting one up.
+              Only applies to a fresh setup (step === 'idle'), not to "changingDomain" since that
+              flow is reached from an already-grandfathered domain and handled by the warning modal. */}
+          {step === 'idle' && !changingDomain && !domain?.custom_domain && !planSupportsCustomDomain ? (
+            <div className="rounded-2xl border border-accent-100 bg-accent-50/50 p-6 text-center space-y-2">
+              <p className="text-2xl">🔒</p>
+              <p className="font-semibold text-gray-800 text-sm">Custom domains are available on the Enterprise plan.</p>
+              <p className="text-xs text-gray-500">Upgrade your plan to connect your own domain to your enterprise site.</p>
+              <a
+                href="/restaurant-admin/subscription"
+                className="inline-block mt-2 bg-accent-500 hover:bg-accent-600 text-white font-semibold px-5 py-2.5 rounded-xl text-sm transition-colors"
               >
-                Cancel
-              </button>
-            )}
-          </div>
-          <p className="text-xs text-gray-400">
-            Without https:// · e.g. <code className="bg-gray-100 px-1 rounded">www.myrestaurant.com</code>
-          </p>
-        </div>
+                View Plans & Upgrade →
+              </a>
+            </div>
+          ) : (
+            <div className="bg-white rounded-2xl border border-gray-100 p-5 space-y-4">
+              <h2 className="font-semibold text-gray-800">
+                {changingDomain ? 'Change Domain' : 'Connect Your Domain'}
+              </h2>
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={input}
+                  onChange={e => setInput(e.target.value)}
+                  onKeyDown={e => e.key === 'Enter' && !saving && input.trim() && handleConnect()}
+                  placeholder="www.yourrestaurant.com"
+                  className="flex-1 border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-accent-400"
+                  autoFocus={changingDomain}
+                />
+                <button
+                  onClick={handleConnect}
+                  disabled={saving || !input.trim()}
+                  className="bg-accent-900 hover:bg-accent-600 text-black font-semibold px-5 py-2.5 rounded-xl text-sm disabled:opacity-40 transition-colors whitespace-nowrap"
+                >
+                  {saving ? 'Connecting...' : 'Connect'}
+                </button>
+                {changingDomain && (
+                  <button
+                    onClick={() => { setChangingDomain(false); setInput(domain?.custom_domain ?? '') }}
+                    className="border border-gray-200 text-gray-500 px-3 py-2.5 rounded-xl text-sm hover:bg-gray-50"
+                  >
+                    Cancel
+                  </button>
+                )}
+              </div>
+              <p className="text-xs text-gray-400">
+                Without https:// · e.g. <code className="bg-gray-100 px-1 rounded">www.myrestaurant.com</code>
+              </p>
+            </div>
+          )}
+        </>
       )}
 
       {/* ── STEP 2 — dns ── */}
@@ -581,14 +628,26 @@ if (loading) {
               </p>
             </div>
 
-            <div className="bg-yellow-50 border border-yellow-100 rounded-xl p-4 text-sm text-yellow-800 space-y-2">
-              <p className="font-semibold">What will happen:</p>
-              <ul className="space-y-1.5 text-xs">
-                <li>• Your current TXT record value will become <strong>invalid</strong></li>
-                <li>• You must <strong>update your DNS</strong> with the new token</li>
-                <li>• Your enterprise site will go <strong>offline</strong> until re-verified</li>
-              </ul>
-            </div>
+            {/* NEW: grandfathered users get the stronger "you'll lose the ability
+                to set up a new domain" warning instead of the generic one. */}
+            {isGrandfathered ? (
+              <div className="bg-red-50 border border-red-100 rounded-xl p-4 text-sm text-red-800 space-y-2">
+                <p className="font-semibold">⚠️ Your plan doesn&apos;t include custom domains</p>
+                <p className="text-xs">
+                  Removing your custom domain will disable it. Since your current plan doesn&apos;t include custom
+                  domains, you won&apos;t be able to set it up again without upgrading.
+                </p>
+              </div>
+            ) : (
+              <div className="bg-yellow-50 border border-yellow-100 rounded-xl p-4 text-sm text-yellow-800 space-y-2">
+                <p className="font-semibold">What will happen:</p>
+                <ul className="space-y-1.5 text-xs">
+                  <li>• Your current TXT record value will become <strong>invalid</strong></li>
+                  <li>• You must <strong>update your DNS</strong> with the new token</li>
+                  <li>• Your enterprise site will go <strong>offline</strong> until re-verified</li>
+                </ul>
+              </div>
+            )}
 
             <div className="flex gap-3">
               <button
