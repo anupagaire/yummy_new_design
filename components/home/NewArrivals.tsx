@@ -39,7 +39,6 @@ function daysAgo(dateStr: string): string {
   return `${Math.floor(days / 30)}mo ago`;
 }
 
-// ── Skeleton ──────────────────────────────────────────────────────────────────
 function Skeleton() {
   return (
     <div className="shrink-0 w-52 rounded-2xl overflow-hidden bg-gray-200 border border-gray-200 animate-pulse">
@@ -53,7 +52,6 @@ function Skeleton() {
   );
 }
 
-// ── Card ──────────────────────────────────────────────────────────────────────
 function ArrivalCard({ r, index }: { r: NewRestaurant; index: number }) {
   const photo = resolvePhoto(r.cover_photo?.photo_url);
 const slug = toSlug(r.name);
@@ -85,7 +83,6 @@ const slug = toSlug(r.name);
             </div>
           )}
 
-          {/* NEW badge */}
           <span
             className="absolute top-2.5 bg-accent text-white left-2.5 flex items-center gap-1 text-[9px] font-bold tracking-[0.15em] uppercase px-2 py-1 rounded-full z-10"
           >

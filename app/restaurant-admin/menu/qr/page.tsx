@@ -24,7 +24,7 @@ interface MenuToken {
   created_on: string;
 }
 
-// ── NEW: local-only "table QR" entries. These don't map to separate
+// ── local-only "table QR" entries. These don't map to separate
 // backend tokens anymore — they all reuse the SAME restaurant token,
 // with a different table_number query param baked into the QR image. ──
 interface LocalTableQR {
@@ -141,6 +141,58 @@ function GenerateConfirmDialog({
   );
 }
 
+/* ------------------------------------------------------------------ */
+/* NEW: Mode selection screen — asks the restaurant admin whether they  */
+/* want a single restaurant-wide QR or a separate QR per table.         */
+/* ------------------------------------------------------------------ */
+function ModeSelectionScreen({ onSelect }: { onSelect: (mode: 'table' | 'restaurant') => void }) {
+  return (
+    <Card className="border-accent">
+      <CardHeader>
+        <CardTitle className="text-lg" style={{ color: '#513012' }}>
+          How do you want to generate QR codes?
+        </CardTitle>
+        <p className="text-sm text-gray-600 mt-1">
+          Choose one — you can change this anytime from &quot;Change QR type&quot;.
+        </p>
+      </CardHeader>
+      <CardContent className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <button
+          onClick={() => onSelect('restaurant')}
+          className="text-left rounded-2xl p-5 transition-all hover:shadow-md"
+          style={{ border: '1.5px solid rgba(184,147,106,0.4)', background: '#fffdf8', cursor: 'pointer' }}
+        >
+          <div className="w-12 h-12 rounded-full flex items-center justify-center mb-3" style={{ background: '#f4ead9' }}>
+            <QrCode className="h-6 w-6" style={{ color: '#513012' }} />
+          </div>
+          <h3 className="font-bold text-base mb-1" style={{ color: '#513012', fontFamily: 'Georgia, serif' }}>
+            One QR for whole restaurant
+          </h3>
+          <p className="text-sm text-gray-600">
+            A single QR code that works on every table. Simple to print and manage.
+          </p>
+        </button>
+
+        <button
+          onClick={() => onSelect('table')}
+          className="text-left rounded-2xl p-5 transition-all hover:shadow-md"
+          style={{ border: '1.5px solid rgba(184,147,106,0.4)', background: '#fffdf8', cursor: 'pointer' }}
+        >
+          <div className="w-12 h-12 rounded-full flex items-center justify-center mb-3" style={{ background: '#f4ead9' }}>
+            <Table2 className="h-6 w-6" style={{ color: '#513012' }} />
+          </div>
+          <h3 className="font-bold text-base mb-1" style={{ color: '#513012', fontFamily: 'Georgia, serif' }}>
+            Separate QR per table
+          </h3>
+          <p className="text-sm text-gray-600">
+            Each table gets its own QR, so orders auto-tag with the table number.
+          </p>
+        </button>
+      </CardContent>
+    </Card>
+  );
+}
+
 function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
   ctx.beginPath();
   ctx.moveTo(x + r, y);
@@ -156,6 +208,8 @@ function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
 }
 
 const LOCAL_TABLE_QRS_KEY = (restaurantId: number) => `local_table_qrs_${restaurantId}`;
+// NEW: persists the admin's chosen QR mode ('table' | 'restaurant') per restaurant.
+const LOCAL_QR_MODE_KEY = (restaurantId: number) => `qr_mode_${restaurantId}`;
 
 export default function QRMenuPage() {
   const [restaurantId, setRestaurantId] = useState<number | null>(null);
@@ -165,12 +219,15 @@ export default function QRMenuPage() {
   const [loading, setLoading] = useState(true);
   const [showConfirm, setShowConfirm] = useState(false);
 
-  // ── table-wise state (now LOCAL, not backend tokens) ──
+  // ── table-wise state (LOCAL, not backend tokens) ──
   const [localTableQRs, setLocalTableQRs] = useState<LocalTableQR[]>([]);
   const [activeTab, setActiveTab] = useState<TabKey>('restaurant');
   const [tableNumberInput, setTableNumberInput] = useState('');
   const [showTableConfirm, setShowTableConfirm] = useState(false);
   const [generatingTable, setGeneratingTable] = useState(false);
+
+  // ── NEW: which QR mode the admin has chosen for this restaurant ──
+  const [qrMode, setQrMode] = useState<'table' | 'restaurant' | null>(null);
 
   const { profile } = useAuth();
 
@@ -197,7 +254,7 @@ export default function QRMenuPage() {
     }
   };
 
-  // ── NEW: load locally-tracked table QRs from localStorage ──
+  // ── load locally-tracked table QRs from localStorage ──
   const loadLocalTableQRs = (rid: number) => {
     try {
       const raw = localStorage.getItem(LOCAL_TABLE_QRS_KEY(rid));
@@ -216,6 +273,13 @@ export default function QRMenuPage() {
     if (restaurantId !== null) {
       fetchTokens();
       loadLocalTableQRs(restaurantId);
+
+      // NEW: restore previously chosen QR mode, if any.
+      const savedMode = localStorage.getItem(LOCAL_QR_MODE_KEY(restaurantId));
+      if (savedMode === 'table' || savedMode === 'restaurant') {
+        setQrMode(savedMode);
+        setActiveTab(savedMode);
+      }
     } else {
       setLoading(false);
     }
@@ -295,6 +359,20 @@ export default function QRMenuPage() {
       return;
     }
     setShowTableConfirm(true);
+  };
+
+  // ── NEW: mode selection / change handlers ──
+  const handleSelectMode = (mode: 'table' | 'restaurant') => {
+    if (restaurantId === null) return;
+    localStorage.setItem(LOCAL_QR_MODE_KEY(restaurantId), mode);
+    setQrMode(mode);
+    setActiveTab(mode);
+  };
+
+  const handleChangeMode = () => {
+    if (restaurantId === null) return;
+    localStorage.removeItem(LOCAL_QR_MODE_KEY(restaurantId));
+    setQrMode(null);
   };
 
  const handleConfirmedTableGenerate = async () => {
@@ -404,9 +482,7 @@ export default function QRMenuPage() {
     });
   };
 
-  // ── Same rendering, but for a local table QR — image is generated for
-  // download only, not uploaded as a separate backend photo (since it's
-  // not a separate backend token). ──
+
   const saveQRImageForLocalTable = async (entry: LocalTableQR): Promise<void> => {
     return new Promise((resolve) => {
       const tempDiv = document.createElement('div');
@@ -425,15 +501,15 @@ export default function QRMenuPage() {
     });
   };
 
-  const downloadQR = (svgElementId: string, filename: string) => {
+  const downloadQR = (svgElementId: string, filename: string, tableNumber?: number) => {
     const svgEl = document.getElementById(svgElementId) as SVGSVGElement | null;
     if (!svgEl) return;
 
     const CANVAS_W = 600;
-    const CANVAS_H = 720;
-    const QR_SIZE = 400;
+    const CANVAS_H = 780; // fits the instruction line + two-line footer
+    const QR_SIZE = 380;
     const QR_X = (CANVAS_W - QR_SIZE) / 2;
-    const QR_Y = 130;
+    const QR_Y = 175;
 
     const svgData = new XMLSerializer().serializeToString(svgEl);
     const svgBlob = new Blob([svgData], { type: 'image/svg+xml;charset=utf-8' });
@@ -446,21 +522,53 @@ export default function QRMenuPage() {
 
     const img = new Image();
     img.onload = () => {
+      // ── Background ──
       ctx.fillStyle = '#fffdf8';
       ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
       ctx.fillStyle = '#513012';
       ctx.fillRect(0, 0, CANVAS_W, 8);
       ctx.fillRect(0, CANVAS_H - 8, CANVAS_W, 8);
-      ctx.fillStyle = '#513012';
-      ctx.font = 'bold 34px Georgia, serif';
+
+      // ── Decorative corner icons (fork & knife) ──
+      ctx.save();
+      ctx.globalAlpha = 0.14;
+      ctx.font = '26px sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText(restaurantName || 'Restaurant Menu', CANVAS_W / 2, 65);
+      ctx.fillText('🍴', 45, 50);
+      ctx.fillText('🍴', CANVAS_W - 45, 50);
+      ctx.fillText('🍴', 45, CANVAS_H - 45);
+      ctx.fillText('🍴', CANVAS_W - 45, CANVAS_H - 45);
+      ctx.restore();
+
+      // ── Header: table number (big) or restaurant name ──
+      ctx.fillStyle = '#513012';
+      ctx.textAlign = 'center';
+      if (tableNumber) {
+        ctx.font = 'bold 44px Georgia, serif';
+        ctx.fillText(`Table ${tableNumber}`, CANVAS_W / 2, 65);
+        ctx.font = '18px Georgia, serif';
+        ctx.fillStyle = '#9a7458';
+        ctx.fillText(restaurantName || 'Restaurant Menu', CANVAS_W / 2, 95);
+      } else {
+        ctx.font = 'bold 34px Georgia, serif';
+        ctx.fillText(restaurantName || 'Restaurant Menu', CANVAS_W / 2, 65);
+      }
+
+      // ── Divider ──
       ctx.strokeStyle = '#d4b896';
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.moveTo(60, 112);
       ctx.lineTo(CANVAS_W - 60, 112);
       ctx.stroke();
+
+      // ── "Scan to view menu" instruction ──
+      ctx.fillStyle = '#7a5c3a';
+      ctx.font = 'italic 16px Georgia, serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('📱 Scan to view menu', CANVAS_W / 2, 145);
+
+      // ── QR box ──
       const padding = 16;
       roundRect(ctx, QR_X - padding, QR_Y - padding, QR_SIZE + padding * 2, QR_SIZE + padding * 2, 16);
       ctx.fillStyle = '#ffffff';
@@ -472,12 +580,26 @@ export default function QRMenuPage() {
       ctx.shadowBlur = 0;
       ctx.shadowOffsetY = 0;
       ctx.drawImage(img, QR_X, QR_Y, QR_SIZE, QR_SIZE);
+
+      // ── Bottom divider ──
+      const bottomLineY = QR_Y + QR_SIZE + 60;
       ctx.strokeStyle = '#d4b896';
       ctx.lineWidth = 1;
       ctx.beginPath();
-      ctx.moveTo(60, CANVAS_H - 60);
-      ctx.lineTo(CANVAS_W - 60, CANVAS_H - 60);
+      ctx.moveTo(60, bottomLineY);
+      ctx.lineTo(CANVAS_W - 60, bottomLineY);
       ctx.stroke();
+
+      // ── Footer: Powered by YummyNepal ──
+      ctx.fillStyle = '#513012';
+      ctx.font = 'bold 16px Georgia, serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('Powered by YummyNepal', CANVAS_W / 2, bottomLineY + 35);
+
+      ctx.fillStyle = '#9a7458';
+      ctx.font = '13px Georgia, serif';
+      ctx.fillText('yummynepal.com', CANVAS_W / 2, bottomLineY + 58);
+
       const link = document.createElement('a');
       link.download = filename;
       link.href = canvas.toDataURL('image/png');
@@ -550,7 +672,7 @@ export default function QRMenuPage() {
           </div>
           <div className="px-4 pb-4 pt-2">
             <Button
-              onClick={() => downloadQR(svgId, `QR-Table-${entry.tableNumber}.png`)}
+              onClick={() => downloadQR(svgId, `QR-Table-${entry.tableNumber}.png`, entry.tableNumber)}
               className="w-full"
               variant="outline"
               style={{ borderColor: '#513012', color: '#513012' }}
@@ -586,112 +708,122 @@ export default function QRMenuPage() {
           </p>
         </div>
 
-        <div className="flex gap-1 p-1 rounded-xl w-fit" style={{ background: '#f4ead9', border: '1px solid rgba(184,147,106,0.25)' }}>
-          <button
-            onClick={() => setActiveTab('restaurant')}
-            className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition-colors"
-            style={activeTab === 'restaurant' ? { background: '#513012', color: '#fdf6ec' } : { background: 'transparent', color: '#9a7458', cursor: 'pointer' }}
-          >
-            <QrCode className="h-4 w-4" /> Restaurant QR
-          </button>
-          <button
-            onClick={() => setActiveTab('table')}
-            className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition-colors"
-            style={activeTab === 'table' ? { background: '#513012', color: '#fdf6ec' } : { background: 'transparent', color: '#9a7458', cursor: 'pointer' }}
-          >
-            <Table2 className="h-4 w-4" /> Table-wise QR
-          </button>
-        </div>
+        {/* NEW: ask the admin which mode they want before showing any generation UI */}
+        {qrMode === null && <ModeSelectionScreen onSelect={handleSelectMode} />}
 
-        {activeTab === 'restaurant' && (
+        {qrMode !== null && (
           <>
-            <Card className="border-accent">
-              <CardHeader>
-                <CardTitle className="text-lg" style={{ color: '#513012' }}>Generate New QR Code</CardTitle>
-              </CardHeader>
-              <CardContent className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
-                <p className="text-sm text-gray-600 flex-1">
-                  Each QR code links directly to your restaurant menu via a secure token. Print and place on tables.
-                </p>
-                <Button
-                  onClick={handleGenerateClick}
-                  disabled={generating || !restaurantId}
-                  size="lg"
-                  className="whitespace-nowrap"
-                  style={{ background: '#513012', color: 'white' }}
-                >
-                  {generating ? (<><RefreshCw className="mr-2 h-4 w-4 animate-spin" /> Generating…</>) : (<><QrCode className="mr-2 h-5 w-5" /> Generate QR Code</>)}
-                </Button>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader>
-                <CardTitle style={{ color: '#513012' }}>Your QR Codes {!loading && `(${restaurantTokens.length})`}</CardTitle>
-              </CardHeader>
-              <CardContent>
-                {loading && <TokenGridSkeleton />}
-                {!loading && restaurantTokens.length === 0 && (
-                  <div className="text-center py-12 text-secondary">
-                    <QrCode className="mx-auto mb-3 h-12 w-12 opacity-30" />
-                    <p>No QR codes yet. Generate your first one above.</p>
-                  </div>
+            <div className="flex items-center justify-between">
+              <div
+                className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold w-fit"
+                style={{ background: '#513012', color: '#fdf6ec' }}
+              >
+                {qrMode === 'restaurant' ? (
+                  <><QrCode className="h-4 w-4" /> Restaurant QR</>
+                ) : (
+                  <><Table2 className="h-4 w-4" /> Table-wise QR</>
                 )}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">{restaurantTokens.map(renderRestaurantTokenCard)}</div>
-              </CardContent>
-            </Card>
-          </>
-        )}
+              </div>
+              <button
+                onClick={handleChangeMode}
+                className="text-xs font-medium"
+                style={{ color: '#9a7458', background: 'none', border: 'none', cursor: 'pointer', textDecoration: 'underline' }}
+              >
+                ⚙️ Change QR type
+              </button>
+            </div>
 
-        {activeTab === 'table' && (
-          <>
-            <Card className="border-accent">
-              <CardHeader>
-                <CardTitle className="text-lg" style={{ color: '#513012' }}>Generate QR for Tables</CardTitle>
-              </CardHeader>
-              <CardContent className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
-                <div className="flex-1 w-full">
-                  <label className="text-sm text-gray-600 mb-1 block">
-                    Enter how many tables you have — QR codes will be generated for Table 1 through Table {tableNumberInput || 'N'}.
-                    Tables that already have a QR will be skipped automatically.
-                  </label>
-                  <input
-                    type="number"
-                    min={1}
-                    value={tableNumberInput}
-                    onChange={(e) => setTableNumberInput(e.target.value)}
-                    placeholder="e.g. 10 (for 10 tables)"
-                    className="mt-2 w-full sm:w-40 rounded-lg px-3 py-2 text-sm"
-                    style={{ border: '1px solid rgba(184,147,106,0.4)', color: '#513012' }}
-                  />
-                </div>
-                <Button
-                  onClick={handleTableGenerateClick}
-                  disabled={generatingTable || !restaurantId}
-                  size="lg"
-                  className="whitespace-nowrap"
-                  style={{ background: '#513012', color: 'white' }}
-                >
-                  {generatingTable ? (<><RefreshCw className="mr-2 h-4 w-4 animate-spin" /> Generating…</>) : (<><Table2 className="mr-2 h-5 w-5" /> Generate Table QR</>)}
-                </Button>
-              </CardContent>
-            </Card>
+            {qrMode === 'restaurant' && (
+              <>
+                <Card className="border-accent">
+                  <CardHeader>
+                    <CardTitle className="text-lg" style={{ color: '#513012' }}>Generate New QR Code</CardTitle>
+                  </CardHeader>
+                  <CardContent className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
+                    <p className="text-sm text-gray-600 flex-1">
+                      Each QR code links directly to your restaurant menu via a secure token. Print and place on tables.
+                    </p>
+                    <Button
+                      onClick={handleGenerateClick}
+                      disabled={generating || !restaurantId}
+                      size="lg"
+                      className="whitespace-nowrap"
+                      style={{ background: '#513012', color: 'white' }}
+                    >
+                      {generating ? (<><RefreshCw className="mr-2 h-4 w-4 animate-spin" /> Generating…</>) : (<><QrCode className="mr-2 h-5 w-5" /> Generate QR Code</>)}
+                    </Button>
+                  </CardContent>
+                </Card>
 
-            <Card>
-              <CardHeader>
-                <CardTitle style={{ color: '#513012' }}>Table QR Codes {!loading && `(${localTableQRs.length})`}</CardTitle>
-              </CardHeader>
-              <CardContent>
-                {loading && <TokenGridSkeleton />}
-                {!loading && localTableQRs.length === 0 && (
-                  <div className="text-center py-12 text-secondary">
-                    <Table2 className="mx-auto mb-3 h-12 w-12 opacity-30" />
-                    <p>No table QR codes yet. Enter a table number above to generate one.</p>
-                  </div>
-                )}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">{localTableQRs.map(renderTableQRCard)}</div>
-              </CardContent>
-            </Card>
+                <Card>
+                  <CardHeader>
+                    <CardTitle style={{ color: '#513012' }}>Your QR Codes {!loading && `(${restaurantTokens.length})`}</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    {loading && <TokenGridSkeleton />}
+                    {!loading && restaurantTokens.length === 0 && (
+                      <div className="text-center py-12 text-secondary">
+                        <QrCode className="mx-auto mb-3 h-12 w-12 opacity-30" />
+                        <p>No QR codes yet. Generate your first one above.</p>
+                      </div>
+                    )}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">{restaurantTokens.map(renderRestaurantTokenCard)}</div>
+                  </CardContent>
+                </Card>
+              </>
+            )}
+
+            {qrMode === 'table' && (
+              <>
+                <Card className="border-accent">
+                  <CardHeader>
+                    <CardTitle className="text-lg" style={{ color: '#513012' }}>Generate QR for Tables</CardTitle>
+                  </CardHeader>
+                  <CardContent className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
+                    <div className="flex-1 w-full">
+                      <label className="text-sm text-gray-600 mb-1 block">
+                        Enter how many tables you have — QR codes will be generated for Table 1 through Table {tableNumberInput || 'N'}.
+                        Tables that already have a QR will be skipped automatically.
+                      </label>
+                      <input
+                        type="number"
+                        min={1}
+                        value={tableNumberInput}
+                        onChange={(e) => setTableNumberInput(e.target.value)}
+                        placeholder="e.g. 10 (for 10 tables)"
+                        className="mt-2 w-full sm:w-40 rounded-lg px-3 py-2 text-sm"
+                        style={{ border: '1px solid rgba(184,147,106,0.4)', color: '#513012' }}
+                      />
+                    </div>
+                    <Button
+                      onClick={handleTableGenerateClick}
+                      disabled={generatingTable || !restaurantId}
+                      size="lg"
+                      className="whitespace-nowrap"
+                      style={{ background: '#513012', color: 'white' }}
+                    >
+                      {generatingTable ? (<><RefreshCw className="mr-2 h-4 w-4 animate-spin" /> Generating…</>) : (<><Table2 className="mr-2 h-5 w-5" /> Generate Table QR</>)}
+                    </Button>
+                  </CardContent>
+                </Card>
+
+                <Card>
+                  <CardHeader>
+                    <CardTitle style={{ color: '#513012' }}>Table QR Codes {!loading && `(${localTableQRs.length})`}</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    {loading && <TokenGridSkeleton />}
+                    {!loading && localTableQRs.length === 0 && (
+                      <div className="text-center py-12 text-secondary">
+                        <Table2 className="mx-auto mb-3 h-12 w-12 opacity-30" />
+                        <p>No table QR codes yet. Enter a table number above to generate one.</p>
+                      </div>
+                    )}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">{localTableQRs.map(renderTableQRCard)}</div>
+                  </CardContent>
+                </Card>
+              </>
+            )}
           </>
         )}
       </div>

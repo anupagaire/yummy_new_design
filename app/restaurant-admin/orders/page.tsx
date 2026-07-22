@@ -96,7 +96,6 @@ function dedupeOrders(orders: Order[]): Order[] {
   });
 }
 
-// ─── Status Badge ─────────────────────────────────────────────────────────────
 function StatusBadge({ status }: { status: string }) {
   const cfg = STATUS_CONFIG[status] ?? { label: status, bg: "#f3f4f6", color: "#374151", border: "rgba(0,0,0,0.1)" };
   return (
@@ -109,7 +108,6 @@ function StatusBadge({ status }: { status: string }) {
   );
 }
 
-// ─── Status Changer ───────────────────────────────────────────────────────────
 function StatusChanger({
   order,
   onStatusChanged,
@@ -221,7 +219,6 @@ function StatCard({ label, value, sub, accent }: {
   );
 }
 
-// ── OrderRow: expansion state now controlled by parent (needed for notification deep-link) ──
 function OrderRow({
   order,
   expanded,
@@ -538,7 +535,6 @@ export default function OrdersPage() {
     return () => clearInterval(interval);
   }, [token, fetchOrders]);
 
-  // ── Deep-link from notification: expand + scroll to the highlighted order ──
   useEffect(() => {
     if (!highlightId || orders.length === 0 || hasScrolledToHighlight.current) return;
 
@@ -546,12 +542,10 @@ export default function OrdersPage() {
     const match = orders.find(o => o.id === id);
     if (!match) return;
 
-    // make sure filters don't hide it
     setShowTodayOnly(false);
     setActiveTab("all");
     setExpandedIds(prev => new Set(prev).add(id));
 
-    // scroll after the row renders
     setTimeout(() => {
       document.getElementById(`order-row-${id}`)?.scrollIntoView({
         behavior: "smooth",
@@ -563,7 +557,6 @@ export default function OrdersPage() {
   }, [highlightId, orders]);
 
 
-// ── SSE: real-time order_created / order_updated ──────────────
 useEffect(() => {
   let sseInstance: EventSource | null = null;
   let reconnectTimer: ReturnType<typeof setInterval> | null = null;
@@ -664,14 +657,12 @@ if (loading) return (
         ))}
       </div>
 
-      {/* Tabs Skeleton */}
       <div className="flex gap-1 p-1 rounded-2xl w-fit" style={{ background: "#f3f4f6" }}>
         {[...Array(3)].map((_, i) => (
           <Skeleton key={i} className="h-10 w-28 bg-gray-200 rounded-xl" />
         ))}
       </div>
 
-      {/* Orders Table Skeleton */}
       <Card style={{ border: "1px solid rgba(0,0,0,0.07)" }}>
         <CardHeader>
           <div className="flex items-center justify-between">
@@ -769,7 +760,7 @@ if (loading) return (
           </div>
         )}
 
-        {/* Stats */}
+        
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-4">
           <StatCard label="Total Orders"  value={todayOrders.length} sub={`Rs. ${totalRevenue.toFixed(0)}`}  accent="#513012" />
           <StatCard label="Online Orders" value={onlineCount}         sub={`Rs. ${onlineRevenue.toFixed(0)}`} accent="#16a34a" />
@@ -778,7 +769,7 @@ if (loading) return (
           <StatCard label="Monthly Revenue" value={`Rs. ${monthlyRevenue.toFixed(0)}`} sub={`${monthlyOrders.length} orders`} accent="#7e22ce" />
         </div>
 
-        {/* Tabs */}
+     
         <div className="flex gap-1 p-1 rounded-2xl w-fit" style={{ background: "#f3f4f6" }}>
           {(
             [
@@ -815,7 +806,7 @@ if (loading) return (
           ))}
         </div>
 
-        {/* Orders table */}
+   
         <Card style={{ border: "1px solid rgba(0,0,0,0.07)", boxShadow: "0 2px 12px rgba(0,0,0,0.04)" }}>
           <CardHeader>
             <div className="flex items-center justify-between">

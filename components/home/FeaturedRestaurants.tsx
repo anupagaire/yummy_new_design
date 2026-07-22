@@ -83,7 +83,6 @@ function StarRating({ restaurantId }: { restaurantId: number }) {
 
   useEffect(() => { loadAvg(); }, [restaurantId]);
 
-  // 👇 2. UPDATED: Added Captcha logic with 403 retry
   const handleRate = async (val: number) => {
     if (submitting) return;
     setMyRating(val);
@@ -108,11 +107,9 @@ function StarRating({ restaurantId }: { restaurantId: number }) {
     };
 
     try {
-      // Get captcha token
       let token = await getCaptchaToken('quick_rating');
       let res = await executeRequest(token);
 
-      // If 403 (Token expired), clear cache and retry once with a fresh token
       if (res.status === 403) {
         clearCaptchaSession();
         token = await getCaptchaToken('quick_rating');
@@ -181,7 +178,6 @@ function StarRating({ restaurantId }: { restaurantId: number }) {
   );
 }
 
-// ── Skeleton Card (Desktop/Tablet) ───────────────────────────
 function SkeletonCard() {
   return (
     <div className="rounded-[1.5rem] overflow-hidden bg-white border border-primary/5 animate-pulse relative h-full flex flex-col shadow-sm">
@@ -210,7 +206,6 @@ function SkeletonCard() {
   );
 }
 
-// ── Skeleton Card (Mobile - Horizontal) ─────────────────────
 function SkeletonCardMobile() {
   return (
     <div className="rounded-2xl overflow-hidden bg-white border border-primary/5 animate-pulse flex shadow-sm">
@@ -238,7 +233,6 @@ function SkeletonCardMobile() {
   );
 }
 
-// ── Main Component ───────────────────────────────────────────
 export default function FeaturedRestaurants() {
   const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
   const [loading, setLoading] = useState(true);

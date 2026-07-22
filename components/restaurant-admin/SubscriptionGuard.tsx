@@ -3,7 +3,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useSubscription } from '@/hooks/useSubscription';
-import { AlertTriangle, ArrowRight, Loader2 } from 'lucide-react';
+import { AlertTriangle, ArrowRight } from 'lucide-react';
 
 interface Props {
   children: React.ReactNode;

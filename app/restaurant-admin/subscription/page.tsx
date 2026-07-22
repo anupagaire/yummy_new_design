@@ -43,8 +43,6 @@ async function postForm<T>(path: string, fd: FormData): Promise<T> {
   return data as T;
 }
 
-// ─── Types ────────────────────────────────────────────────────────────────────
-
 interface Plan {
   id: number;
   code: string;
@@ -91,9 +89,6 @@ interface CurrentSub {
     status: string;
   } | null;
 }
-
-// ─── Helpers ──────────────────────────────────────────────────────────────────
-
 function planAccent(plan: Plan) {
   if (plan.is_trial) return '#16a34a';
   return parseFloat(plan.price) < 2000 ? '#1d4ed8' : '#7e22ce';
@@ -121,16 +116,12 @@ function featuresArray(features: Record<string, any> | string | null): string[] 
     .map(([k]) => k.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()));
 }
 
-// ─── Payment Status Banner ────────────────────────────────────────────────────
-// Shows after user submits payment — tells them if pending/approved/rejected
-
 function PaymentStatusBanner({ statuses, onRefresh }: {
   statuses: PaymentStatus[];
   onRefresh: () => void;
 }) {
   if (!statuses.length) return null;
 
-  // Show the latest payment status
   const latest = statuses[0];
 
   if (latest.status === 'approved') {
@@ -211,8 +202,6 @@ function PaymentStatusBanner({ statuses, onRefresh }: {
   return null;
 }
 
-// ─── Current Subscription Card ────────────────────────────────────────────────
-
 function CurrentSubCard({ data, onRefresh }: { data: CurrentSub; onRefresh: () => void }) {
   const sub = data.current_subscription;
   const latest = data.latest_subscription;
@@ -263,8 +252,6 @@ function CurrentSubCard({ data, onRefresh }: { data: CurrentSub; onRefresh: () =
     </div>
   );
 }
-
-// ─── Promo Input ──────────────────────────────────────────────────────────────
 
 function PromoInput({ planId, onApply, onClear }: {
   planId: number;
@@ -327,7 +314,6 @@ function PromoInput({ planId, onApply, onClear }: {
   );
 }
 
-// ─── Payment Modal ────────────────────────────────────────────────────────────
 
 function PaymentModal({ plan, onClose, onSuccess }: {
   plan: Plan;
@@ -605,8 +591,6 @@ function PaymentModal({ plan, onClose, onSuccess }: {
   );
 }
 
-// ─── Main Page ────────────────────────────────────────────────────────────────
-
 export default function SubscriptionPage() {
   const [currentSub,    setCurrentSub]    = useState<CurrentSub | null>(null);
   const [plans,         setPlans]         = useState<Plan[]>([]);
@@ -626,7 +610,6 @@ export default function SubscriptionPage() {
       setCurrentSub(subData);
       setPlans(plansData.results ?? []);
 
-      // Also load payment status to show pending/approved/rejected banner
       try {
         const statusData = await get<{ results: PaymentStatus[] } | PaymentStatus[]>(
           '/api/v1/subscription/payments/status/',
@@ -644,7 +627,7 @@ export default function SubscriptionPage() {
   useEffect(() => { loadData(); }, [loadData]);
 
   const hasPendingPayment  = paymentStatus.some(p => p.status === 'pending');
-  const hasRejectedPayment = paymentStatus.some(p => p.status === 'rejected');
+  // const hasRejectedPayment = paymentStatus.some(p => p.status === 'rejected');
   const latestPayment      = paymentStatus[0] ?? null;
 
   // Show plans if: no payment, or last payment was rejected (can retry), or active sub (can renew)
@@ -702,11 +685,9 @@ export default function SubscriptionPage() {
           {latestPayment && (
             <PaymentStatusBanner statuses={paymentStatus} onRefresh={loadData} />
           )}
-
-          {/* Active subscription card */}
+          
           {currentSub && <CurrentSubCard data={currentSub} onRefresh={loadData} />}
 
-          {/* No active sub and no pending payment */}
           {!currentSub?.current_subscription && !hasPendingPayment && (
             <div className="rounded-xl p-4 mb-6 text-sm flex items-start gap-3"
               style={{ background: '#fef2f2', border: '1px solid rgba(220,38,38,0.2)', color: '#dc2626' }}>
@@ -718,7 +699,6 @@ export default function SubscriptionPage() {
             </div>
           )}
 
-          {/* Plans section */}
           <div className="mb-5">
             <h2 className="font-bold text-lg" style={{ color: 'secondary', fontFamily: 'Georgia, serif' }}>
               {isRenewal ? 'Renew or Change Plan' : 'Choose a Plan'}
@@ -726,7 +706,6 @@ export default function SubscriptionPage() {
             <p className="text-sm text-secondary mt-0.5">Select a plan to get started</p>
           </div>
 
-          {/* Pending = block plan selection */}
           {hasPendingPayment ? (
             <div className="rounded-2xl p-8 text-center"
               style={{ background: '#fef3e2', border: '1px solid rgba(180,83,9,0.2)' }}>

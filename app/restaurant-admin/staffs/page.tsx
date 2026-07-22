@@ -7,7 +7,7 @@ import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
-import { Plus, Pencil, Trash2, Loader2 } from 'lucide-react';
+import { Plus, Pencil, Trash2 } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
 import { useRequirePermission } from '@/hooks/usePermission';
 import StaffModal from '@/components/restaurant-admin/StaffModal';
@@ -41,8 +41,6 @@ export default function StaffsPage() {
   const [submitting, setSubmitting]   = useState(false);
 const { profile } = useAuth()
   useRequirePermission('manageStaff');
-
-  // ── Fetch staff list ───────────────────────────────────────────────────────
   const fetchStaff = useCallback(async () => {
     setLoading(true);
     try {
@@ -52,7 +50,6 @@ const { profile } = useAuth()
 
       const list: Staff[] = data.data ?? data.results ?? [];
 
-      // Show only staff — hide admin and customer roles
       const staffOnly = list.filter(u =>
         u.roles?.some(r => r.name.toLowerCase().includes('staff')) &&
         !u.roles?.some(r =>

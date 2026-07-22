@@ -27,10 +27,7 @@ function formatCity(city: string) {
 
 
 export default function HeroSection() {
-  // ── search state (UNCHANGED logic — still drives /menusearch?q=) ──
   const [query, setQuery] = useState("");
-  // Optional, purely additive — only appended to the URL if the user fills it in,
-  // so your existing /menusearch?q= handling keeps working exactly as before.
   const [location, setLocation] = useState("");
 
   const [entered, setEntered] = useState(false);

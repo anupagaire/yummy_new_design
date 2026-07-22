@@ -64,8 +64,6 @@ function durationLabel(days: number) {
   return `${days} Days`;
 }
 
-// ─── Invoice Preview ──────────────────────────────────────────────────────────
-
 function InvoicePreview({ payment, restaurant }: {
   payment: PaymentRequest;
   restaurant: Restaurant | null;
@@ -79,7 +77,6 @@ function InvoicePreview({ payment, restaurant }: {
     <div id="invoice-print-area" className="bg-white rounded-2xl border border-gray-200 overflow-hidden"
       style={{ fontFamily: 'Georgia, serif' }}>
 
-      {/* Header */}
       <div className="p-8 pb-6" style={{ background: 'linear-gradient(135deg, #513012 0%, #7c4a1e 100%)' }}>
         <div className="flex items-start justify-between">
           <div>
@@ -95,7 +92,6 @@ function InvoicePreview({ payment, restaurant }: {
       </div>
 
       <div className="p-8">
-        {/* Bill To + Invoice Details */}
         <div className="grid grid-cols-2 gap-8 mb-8">
           <div>
             <p className="text-xs font-bold uppercase tracking-widest text-secondary mb-3">Bill To</p>
@@ -136,7 +132,6 @@ function InvoicePreview({ payment, restaurant }: {
           </div>
         </div>
 
-        {/* Line Items */}
         <div className="mb-8">
           <table className="w-full">
             <thead>

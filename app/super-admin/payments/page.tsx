@@ -249,8 +249,6 @@ const handleSubmit = async () => {
   );
 }
 
-// ─── Manual Activate Modal ────────────────────────────────────────────────────
-
 function ManualActivateModal({ plans, restaurants, onClose, onDone }: {
   plans: { id: number; name: string }[];
   restaurants: Restaurant[];

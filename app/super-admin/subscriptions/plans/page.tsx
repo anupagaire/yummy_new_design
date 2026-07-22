@@ -7,8 +7,6 @@ import {
 } from 'lucide-react';
 import { plansApi, Plan } from '@/lib/subscription-api';
 
-// ─── Helpers ──────────────────────────────────────────────────────────────────
-
 function parseLines(val: any): string[] {
   if (!val) return [];
   if (typeof val === 'string') {
@@ -279,8 +277,6 @@ function PlanFormModal({
   );
 }
 
-// ─── Plan Card ────────────────────────────────────────────────────────────────
-
 function PlanCard({
   plan,
   onEdit,
@@ -376,8 +372,6 @@ function PlanCard({
     </div>
   );
 }
-
-// ─── Main Page ────────────────────────────────────────────────────────────────
 
 export default function SuperAdminPlansPage() {
   const [plans,      setPlans]      = useState<Plan[]>([]);

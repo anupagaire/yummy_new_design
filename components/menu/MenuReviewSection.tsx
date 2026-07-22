@@ -15,7 +15,7 @@ import {
 import Image from "next/image"
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL || '';
 const MAX_DEPTH = 3;
-
+import { getCaptchaToken, clearCaptchaSession } from '@/lib/captcha';
 
 interface ReviewUser {
   id: number;
@@ -51,87 +51,6 @@ export interface MenuReviewSectionProps {
   onClose?: () => void;
 }
 
-
-interface CaptchaSession {
-  token: string;
-  expiresAt: number; // ms epoch
-}
-
-let captchaSession: CaptchaSession | null = null;
-let siteKeyPromise: Promise<string> | null = null;
-let recaptchaScriptLoaded = false;
-
-async function fetchSiteKey(): Promise<string> {
-  const res = await fetch(`${BASE_URL}/api/v1/captcha/site-key/`);
-  if (!res.ok) throw new Error('Could not load captcha configuration.');
-  const data = await res.json();
-  const key = data.site_key || data.key;
-  if (!key) throw new Error('Captcha site key missing from response.');
-  return key;
-}
-
-function getSiteKey(): Promise<string> {
-  if (!siteKeyPromise) siteKeyPromise = fetchSiteKey();
-  return siteKeyPromise;
-}
-
-function loadRecaptchaScript(siteKey: string): Promise<void> {
-  return new Promise((resolve) => {
-    if (recaptchaScriptLoaded || typeof (window as any).grecaptcha !== 'undefined') {
-      recaptchaScriptLoaded = true;
-      resolve();
-      return;
-    }
-    const script = document.createElement('script');
-    script.src = `https://www.google.com/recaptcha/api.js?render=${siteKey}`;
-    script.async = true;
-    script.defer = true;
-    script.onload = () => { recaptchaScriptLoaded = true; resolve(); };
-    document.head.appendChild(script);
-  });
-}
-
-/**
- * Returns a valid captcha_token (the backend-signed one from
- * /captcha/verify/, NOT the raw Google token). Reuses the cached token
- * while it's still within its 4-minute safety window; pass forceRefresh
- * to skip the cache (used after a 403 to get a brand new one).
- */
-async function getCaptchaToken(forceRefresh = false): Promise<string> {
-  if (!forceRefresh && captchaSession && Date.now() < captchaSession.expiresAt) {
-    return captchaSession.token;
-  }
-
-  const siteKey = await getSiteKey();
-  await loadRecaptchaScript(siteKey);
-
-  await new Promise<void>((resolve) => {
-    (window as any).grecaptcha.ready(() => resolve());
-  });
-
-  const recaptchaToken: string = await (window as any).grecaptcha.execute(siteKey, {
-    action: 'register',
-  });
-
-  const res = await fetch(`${BASE_URL}/api/v1/captcha/verify/`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ recaptcha_token: recaptchaToken }),
-  });
-
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({} as any));
-    throw new Error(err.error || 'reCAPTCHA verification failed. Please try again.');
-  }
-
-  const data = await res.json();
-  captchaSession = { token: data.captcha_token, expiresAt: Date.now() + 4 * 60 * 1000 };
-  return captchaSession.token;
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// API
-// ─────────────────────────────────────────────────────────────────────────────
 async function apiRegister(params: {
   email: string; password: string; name: string;
   phone: string | null; restaurantId: number;
@@ -156,14 +75,14 @@ async function apiRegister(params: {
       body,
     });
 
-  const captchaToken = await getCaptchaToken();
-  let res = await doRequest(captchaToken);
+let captchaToken = await getCaptchaToken('register');
+let res = await doRequest(captchaToken);
 
- 
-  if (res.status === 403) {
-    const freshToken = await getCaptchaToken(true);
-    res = await doRequest(freshToken);
-  }
+if (res.status === 403) {
+  clearCaptchaSession();
+  const freshToken = await getCaptchaToken('register');
+  res = await doRequest(freshToken);
+}
 
   const text = await res.text();
   if (!res.ok) {

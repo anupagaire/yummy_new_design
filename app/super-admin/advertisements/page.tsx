@@ -113,8 +113,6 @@ function Toast({ message, type, onClose }: { message: string; type: "success" | 
     </div>
   );
 }
-
-// ─── Modal Component ──────────────────────────────────────────────────────
 function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
   return (
     <div style={{
@@ -375,8 +373,6 @@ function IllustrationForm({
     </div>
   );
 }
-
-// ─── Advertiser Form ──────────────────────────────────────────────────────
 function AdvertiserForm({ initial, onSave, onClose }: { initial: Advertiser | null; onSave: () => void; onClose: () => void }) {
   const [titleEn, setTitleEn] = useState(initial?.title_en || "");
   const [titleNe, setTitleNe] = useState(initial?.title_ne || "");

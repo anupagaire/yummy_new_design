@@ -77,7 +77,6 @@ export default function AboutSectionsAdminPage() {
     fetchData();
   }, [token]);
 
-    // ✅ IMAGE UPLOAD HANDLER
   const handleImageUpload = async (idx: number, e: React.ChangeEvent<HTMLInputElement>) => {
     const rawFile = e.target.files?.[0]; // 1. Renamed to rawFile
     if (!rawFile || !token) return;

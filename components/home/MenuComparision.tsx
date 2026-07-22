@@ -61,7 +61,7 @@ function resolvePhoto(url?: string | null): string | null {
   return `${base}${url.startsWith('/') ? '' : '/'}${url}`;
 }
 
-// ─── Restaurant cache
+
 const restaurantCache: Record<number, RestaurantInfo> = {};
 
 async function getRestaurantInfo(id: number): Promise<RestaurantInfo | null> {
@@ -83,7 +83,6 @@ async function getRestaurantInfo(id: number): Promise<RestaurantInfo | null> {
   }
 }
 
-// ─── Sub-components
 function StarRow({ rating, count }: { rating: number; count: number }) {
   return (
     <div className="flex items-center gap-1">
@@ -185,7 +184,6 @@ function MenuCard({
   );
 }
 
-// ─── Main component ───────────────────────────────────────────────────────────
 const QUICK_SEARCHES = ['Momo', 'Chowmein', 'Pizza', 'Burger', 'Thali', 'Sekuwa', 'Buff', 'Pasta'];
 
 interface MenuComparisonProps {

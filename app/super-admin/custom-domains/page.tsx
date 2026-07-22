@@ -67,8 +67,6 @@ export default function CustomDomainsPage() {
   const [expanded, setExpanded] = useState<number | null>(null)
   const [msg, setMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
 const [page, setPage] = useState(1);
-
-  // Set domain modal
   const [setDomainModal, setSetDomainModal] = useState<RestaurantDomain | null>(null)
   const [domainInput, setDomainInput] = useState('')
   const [settingDomain, setSettingDomain] = useState(false)

@@ -268,7 +268,10 @@ const images = Array.from({ length: 4 }, (_, i) =>
                 transition={{ duration: 0.8, ease: 'easeOut' }}
                 className="relative w-85 h-85 rounded-full overflow-hidden shadow-2xl border-8 border-white z-10"
               >
-                <Image src={images[0].image} fill className="object-cover" alt={images[0].alt ?? 'Main Ambiance'} priority />
+                <Image src={images[0].image} fill className="object-cover" alt={images[0].alt ?? 'Main Ambiance'} 
+                priority
+  sizes="(max-width: 768px) 100vw, 50vw"
+                />
               </motion.div>
 
               <motion.div
@@ -278,7 +281,8 @@ const images = Array.from({ length: 4 }, (_, i) =>
                 transition={{ duration: 0.6, delay: 0.3 }}
                 className="absolute top-8 right-8 w-54 h-44 rounded-full overflow-hidden shadow-xl border-4 border-white z-30"
               >
-                <Image src={images[1].image} fill className="object-cover" alt={images[1].alt ?? 'Gallery 1'} />
+                <Image src={images[1].image} fill className="object-cover" alt={images[1].alt ?? 'Gallery 1'} priority
+  sizes="(max-width: 768px) 100vw, 50vw" />
               </motion.div>
 
               <motion.div
@@ -397,12 +401,13 @@ const images = Array.from({ length: 4 }, (_, i) =>
   className="relative order-first lg:order-2 w-full max-w-sm mx-auto lg:max-w-none h-75 lg:h-100"
 >
   <Image
-    src={STORE_IMAGE}
-    alt="Restaurant illustration"
-    fill
-    className="object-contain"
-    priority
-  />
+  src={STORE_IMAGE}
+  alt="Restaurant illustration"
+  fill
+  sizes="(min-width: 1024px) 50vw, 384px"
+  className="object-contain"
+  priority
+/>
 </motion.div>
             <div className="min-w-0 lg:order-1">
               <motion.p

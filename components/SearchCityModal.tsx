@@ -208,7 +208,7 @@ export default function SearchAndFilterBar({
 
   return (
     <div className="w-full">
-      {/* Search input */}
+   
       <div className="flex justify-center mb-4 px-1">
         <div className="relative w-full max-w-md">
           <Search size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-primary/40" />
@@ -222,7 +222,6 @@ export default function SearchAndFilterBar({
         </div>
       </div>
 
-      {/* Near Me + City picker */}
       <div className="flex flex-wrap justify-center items-center gap-2 mb-3 px-1">
         <button
           onClick={handleDetectLocation}
@@ -253,7 +252,6 @@ export default function SearchAndFilterBar({
         )}
       </div>
 
-      {/* Radius selector — only when Near Me is active */}
       {nearMeActive && (
         <div className="flex flex-wrap justify-center items-center gap-1.5 mb-4 px-1">
           <span className="text-xs text-primary/50 font-medium mr-1">Radius:</span>
@@ -272,8 +270,6 @@ export default function SearchAndFilterBar({
           ))}
         </div>
       )}
-
-      {/* Location banner */}
       {locationBanner && (
         <div className="flex items-center justify-center mb-4 px-1">
           <div className="flex items-center gap-2 bg-accent/15 border-2 border-accent/40 text-primary text-xs sm:text-sm px-4 py-2 rounded-full max-w-full">
@@ -286,7 +282,6 @@ export default function SearchAndFilterBar({
         </div>
       )}
 
-      {/* Active city filter tag */}
       {selectedCity && !locationBanner && (
         <div className="flex justify-center mb-4 px-1">
           <span className="flex items-center gap-2 bg-primary/5 border-2 border-primary/10 text-primary text-xs sm:text-sm px-4 py-1.5 rounded-full max-w-full">

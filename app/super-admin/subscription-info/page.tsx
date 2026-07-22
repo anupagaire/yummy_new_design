@@ -20,17 +20,12 @@ async function get<T>(path: string): Promise<T> {
   return data as T;
 }
 
-// ─── Types ────────────────────────────────────────────────────────────────────
-
 interface RestaurantBase {
   id: number;
   name: string;
   city?: string;
 }
 
-// current_subscription / latest_subscription come back either as a nested
-// object (same shape as the /subscriptions/current/ endpoint) or, per the
-// swagger doc, possibly a plain string. We handle both defensively.
 interface SubscriptionInfo {
   id?: number;
   plan?: { name: string };
@@ -78,9 +73,6 @@ function getIsActive(detail: RestaurantSubscriptionDetail): boolean {
   return false;
 }
 
-// subscription_state can apparently come back as either a plain string label
-// ("active" / "expired" / ...) OR an object like { is_active, message }.
-// This always returns a safe, renderable string — never render the raw field directly.
 function getStateLabel(detail: RestaurantSubscriptionDetail): string {
   const state = detail.subscription_state as unknown;
   if (typeof state === 'string' && state) return state;

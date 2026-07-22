@@ -17,12 +17,9 @@ export default function AdBanner() {
         const res = await fetch(`${API_URL}/api/v1/illustration/?page_size=1000`);
         if (!res.ok) throw new Error("Failed to fetch");
         const data = await res.json();
-
-        // Paginated response handle garne
         const allAds = data.results || data;
 
-        // No "enabled" field exists on the API yet — existence of the
-        // banner IS the on/off switch. Delete it in admin to hide it.
+        
         setAds(allAds);
       } catch (err) {
         console.error("Failed to fetch ads:", err);
@@ -41,14 +38,11 @@ export default function AdBanner() {
     setCurrent((prev) => (prev - 1 + ads.length) % ads.length);
   };
 
-  // Auto-slide every 4 seconds
   useEffect(() => {
     if (ads.length <= 1) return;
     const timer = setInterval(next, 4000);
     return () => clearInterval(timer);
   }, [ads.length, next]);
-
-  // ── Skeleton Loader ──────────────────────────────────────
   if (loading) {
     return (
       <div className="relative w-full max-w-7xl mx-auto bg-[#FDF8F0] rounded-lg overflow-hidden">
@@ -63,10 +57,8 @@ export default function AdBanner() {
     );
   }
 
-  // Active ad chaina bhaye kei nadekhauune
   if (!ads.length) return null;
 
-  // Single active ad bhaye direct image dekhauune
   if (ads.length === 1) {
     const ad = ads[0];
     const Wrapper = ad.external_link ? Link : "div";
@@ -89,7 +81,6 @@ export default function AdBanner() {
     );
   }
 
-  // Multiple active ads bhaye slider dekhauune
   return (
     <div className="relative bg-[#FDF8F0] max-w-7xl mx-auto overflow-hidden rounded-lg group">
       <div className="relative max-w-7xl mx-auto">

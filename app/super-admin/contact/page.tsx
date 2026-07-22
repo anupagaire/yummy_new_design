@@ -183,7 +183,6 @@ const DetailModal = ({
   );
 };
 
-// ─── Main Page ────────────────────────────────────────────────────────────────
 function ContactMessagesContent() {
   const searchParams = useSearchParams();
   const highlightId = searchParams.get("highlight");
@@ -230,7 +229,6 @@ function ContactMessagesContent() {
     fetchMessages();
   }, [fetchMessages]);
 
-  // ── Deep-link from notification: fetch the specific message & open modal ──
   useEffect(() => {
     if (!highlightId) return;
 

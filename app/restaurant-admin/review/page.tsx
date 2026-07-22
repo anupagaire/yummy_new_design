@@ -41,7 +41,6 @@ function RestaurantReviewsContent() {
     if (restaurantId) fetchReviews();
   }, [restaurantId, currentPage]);
 
-  // ── Deep-link from notification: fetch the specific review & open modal ──
   useEffect(() => {
     if (!highlightId) return;
 
@@ -184,7 +183,7 @@ function RestaurantReviewsContent() {
         </Card>
       ) : (
         <>
-          {/* Reviews Grid - 3 per row */}
+          
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {reviews.map((review) => {
               const isHighlighted = highlightId === String(review.id);
@@ -267,7 +266,6 @@ function RestaurantReviewsContent() {
             })}
           </div>
 
-          {/* Pagination */}
           {totalPages > 1 && (
             <div className="flex justify-center items-center gap-4 mt-12">
               <Button
@@ -294,7 +292,6 @@ function RestaurantReviewsContent() {
         </>
       )}
 
-      {/* Full Review Modal */}
       {selectedReview && (
         <div className="fixed inset-0 bg-primary/70 flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-auto">

@@ -1,7 +1,7 @@
 const API = process.env.NEXT_PUBLIC_API_URL;
 
 function buildUrl(path: string) {
-  const base = (API || '').replace(/\/+$/, '');       // strip trailing slash(es) from base
+  const base = (API || '').replace(/\/+$/, '');   
   const cleanPath = path.startsWith('/') ? path : `/${path}`; // ensure exactly one leading slash
   return `${base}${cleanPath}`;
 }

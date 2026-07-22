@@ -63,7 +63,6 @@ setData(json);
   };
 }
 
-// Call this to clear cache after payment submitted
 export function clearSubscriptionCache() {
   cache = null;
   cacheTime = 0;

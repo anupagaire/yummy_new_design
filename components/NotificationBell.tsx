@@ -86,6 +86,11 @@ export default function NotificationBell() {
 
       case 'subscription_activated':
       case 'subscription_expired':
+      // NEW: grace-period related notifications route to the same
+      // subscription management page as the existing subscription types.
+      case 'grace_period_ending':
+      case 'subscription_restricted':
+      case 'staff_grace_ended':
         return `/dashboard/subscription`;
 
       case 'payment_approved':
@@ -104,6 +109,15 @@ export default function NotificationBell() {
       default:
         return null;
     }
+  };
+
+  // NEW: grace-period related types get an accent color + (for
+  // grace_period_ending) a prominent inline "Renew Now" action button,
+  // instead of relying on the whole row being clickable.
+  const GRACE_NOTIFICATION_STYLES: Record<string, { accent: string; bg: string }> = {
+    grace_period_ending: { accent: '#b45309', bg: 'rgba(180,83,9,0.06)' },   // amber
+    subscription_restricted: { accent: '#c2410c', bg: 'rgba(234,88,12,0.06)' }, // orange
+    staff_grace_ended: { accent: '#dc2626', bg: 'rgba(220,38,38,0.06)' },   // red
   };
 
   const handleNotificationClick = async (n: Notification) => {
@@ -255,30 +269,57 @@ export default function NotificationBell() {
             ) : notifications.length === 0 ? (
               <div className="p-6 text-center text-sm text-gray-500">No notifications</div>
             ) : (
-              notifications.map(n => (
-                <div
-                  key={n.id}
-                  onClick={() => handleNotificationClick(n)}
-                  className={`px-4 py-3 border-b border-gray-50 cursor-pointer hover:bg-primary/5 ${
-                    !n.is_read ? 'bg-primary/3' : ''
-                  }`}
-                >
-                  <div className="flex items-start gap-2">
-                    {!n.is_read && (
-                      <span className="w-2 h-2 rounded-full bg-red-500 mt-1.5 shrink-0" />
-                    )}
-                    <div className="min-w-0">
-                      <p className="text-sm font-medium text-gray-800 truncate">
-                        {n.title}
-                      </p>
-                      <p className="text-xs text-gray-600 line-clamp-2">{n.body}</p>
-                      <p className="text-[11px] text-gray-400 mt-1">
-                        {formatTime(n.created_on)}
-                      </p>
+              notifications.map(n => {
+                const graceStyle = GRACE_NOTIFICATION_STYLES[n.notification_type];
+                return (
+                  <div
+                    key={n.id}
+                    onClick={() => handleNotificationClick(n)}
+                    className={`px-4 py-3 border-b border-gray-50 cursor-pointer hover:bg-primary/5 ${
+                      !n.is_read ? 'bg-primary/3' : ''
+                    }`}
+                    style={
+                      graceStyle
+                        ? { borderLeft: `3px solid ${graceStyle.accent}`, background: !n.is_read ? graceStyle.bg : undefined }
+                        : undefined
+                    }
+                  >
+                    <div className="flex items-start gap-2">
+                      {!n.is_read && (
+                        <span
+                          className="w-2 h-2 rounded-full mt-1.5 shrink-0"
+                          style={{ background: graceStyle ? graceStyle.accent : '#ef4444' }}
+                        />
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-medium text-gray-800 truncate">
+                          {n.title}
+                        </p>
+                        <p className="text-xs text-gray-600 line-clamp-2">{n.body}</p>
+                        <div className="flex items-center justify-between mt-1">
+                          <p className="text-[11px] text-gray-400">
+                            {formatTime(n.created_on)}
+                          </p>
+
+                          {/* NEW: prominent inline action for grace_period_ending */}
+                          {n.notification_type === 'grace_period_ending' && (
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleNotificationClick(n);
+                              }}
+                              className="text-[11px] font-bold px-2.5 py-1 rounded-full"
+                              style={{ background: graceStyle?.accent, color: '#fff' }}
+                            >
+                              Renew Now
+                            </button>
+                          )}
+                        </div>
+                      </div>
                     </div>
                   </div>
-                </div>
-              ))
+                );
+              })
             )}
           </div>
         </>

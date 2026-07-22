@@ -22,8 +22,6 @@ function getPageNumbers(current: number, total: number): (number | '…')[] {
   return [1, '…', current - 1, current, current + 1, '…', total];
 }
 
-// ─── Promo Form Modal ─────────────────────────────────────────────────────────
-
 interface PromoFormData {
   code: string;
   description: string;
@@ -292,8 +290,6 @@ function PromoFormModal({
     </>
   );
 }
-
-// ─── Main Page ────────────────────────────────────────────────────────────────
 
 const PAGE_SIZE = 10;
 

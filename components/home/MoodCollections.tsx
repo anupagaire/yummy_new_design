@@ -168,7 +168,6 @@ async function fetchMoodData(query: string): Promise<{
   }
 }
 
-// ── Star Rating Display ──────────────────────────────────────
 function RatingStars({ rating }: { rating: number }) {
   return (
     <div className="flex items-center gap-2">
@@ -191,7 +190,6 @@ function RatingStars({ rating }: { rating: number }) {
   );
 }
 
-// ── Skeleton Mood Card ──────────────────────────────────────
 function SkeletonMoodCard() {
   return (
     <div className="relative flex-1 min-h-80 sm:min-h-100 h-[50vh] sm:h-[60vh] max-h-150 rounded-3xl overflow-hidden bg-gray-300 border border-white/5 animate-pulse shadow-xl">
@@ -228,7 +226,6 @@ function SkeletonMoodCard() {
   );
 }
 
-// ── Mood Card ─────────────────────────────────────────────
 function MoodCard({ mood, index }: { mood: MoodCardData; index: number }) {
   const [photo, setPhoto] = useState<string | null>(mood.staticPhoto ?? null);
   const [meta, setMeta] = useState({
@@ -269,6 +266,7 @@ function MoodCard({ mood, index }: { mood: MoodCardData; index: number }) {
             <Image src={photo} alt={mood.query}
             width={200}
             height={200}
+             priority
              className="w-full h-full object-cover" />
           </div>
         )}
@@ -417,10 +415,11 @@ export default function MoodCollections() {
 
 
         <div className="hidden lg:flex relative items-center justify-center w-[500px] h-64 shrink-0">
- <Image
+<Image
   src="/illa.png"
   alt="Café illustration"
   fill
+  sizes="(max-width: 768px) 100vw, 50vw"
   className="object-contain scale-125"
 />
 </div>
