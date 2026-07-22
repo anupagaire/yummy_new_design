@@ -842,7 +842,7 @@ function TokenGridSkeleton() {
           </div>
           <div className="flex justify-center items-center p-6 bg-white">
             <div className="p-3 rounded-xl" style={{ border: '2px solid rgba(184,147,106,0.25)', background: 'white' }}>
-              <Skeleton className="w-[180px] h-[180px] bg-gray-200" />
+              <Skeleton className="w-45 h-[180px] bg-gray-200" />
             </div>
           </div>
           <div className="px-4 pb-2 space-y-2">
