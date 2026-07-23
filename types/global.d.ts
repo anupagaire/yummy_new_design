@@ -1,7 +1,17 @@
-// types/global.d.ts
-interface Window {
-  grecaptcha: {
-    ready: (callback: () => void) => void;
-    execute: (siteKey: string, options: { action: string }) => Promise<string>;
-  };
+export {};
+
+declare global {
+  interface Window {
+    grecaptcha: Grecaptcha;
+
+    turnstile: {
+      render(
+        container: HTMLElement,
+        opts: {
+          sitekey: string;
+          callback(token: string): void;
+        }
+      ): void;
+    };
+  }
 }

@@ -290,20 +290,19 @@ function RegisterModal({ plan, onClose }: { plan: Plan; onClose: () => void }) {
   );
 }
 
-// ── Page ─────────────────────────────────────────────────────────────────
 export default function PricingPage() {
   const [plans, setPlans] = useState<Plan[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [selectedPlan, setSelectedPlan] = useState<Plan | null>(null);
 
-  useEffect(() => {
-    plansApi
-      .list('is_active=true&ordering=ordering')
-      .then((res: { results: Plan[] }) => setPlans(res.results))
-      .catch((e: any) => setError(e.message))
-      .finally(() => setLoading(false));
-  }, []);
+useEffect(() => {
+  plansApi
+    .list('is_active=true&ordering=ordering')
+    .then((res) => setPlans(res.results as unknown as Plan[]))
+    .catch((e: any) => setError(e.message))
+    .finally(() => setLoading(false));
+}, []);
 
   return (
     <>

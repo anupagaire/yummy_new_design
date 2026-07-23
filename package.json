@@ -38,6 +38,7 @@
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
+    "@types/grecaptcha": "^3.0.9",
     "@types/leaflet": "^1.9.21",
     "@types/node": "^20",
     "@types/qrcode": "^1.5.6",

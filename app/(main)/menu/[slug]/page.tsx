@@ -573,10 +573,9 @@ const tableNumberFromQR = tableFromUrl ? Number(tableFromUrl) : null;
   const [orderedTable, setOrderedTable] = useState<number>(1);
   const [visibleCount, setVisibleCount] = useState(50); // pagination — how many items to show at once
   const [searchQuery, setSearchQuery] = useState(''); 
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 const [tableNumber, setTableNumber] = useState<number | null>(tableNumberFromQR ?? null);
- 
-  // const [siteKey, setSiteKey] = useState<string | null>(null);
-  // const recaptchaLoaded = useRef(false);
+
 
   const API = process.env.NEXT_PUBLIC_API_URL;
 

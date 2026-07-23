@@ -18,20 +18,20 @@ export interface CaptchaProviders {
 }
 
 // Minimal ambient types so TS doesn't complain about the injected globals.
-declare global {
-  interface Window {
-    grecaptcha?: {
-      ready: (cb: () => void) => void;
-      execute: (siteKey: string, opts: { action: string }) => Promise<string>;
-    };
-    turnstile?: {
-      render: (
-        container: HTMLElement,
-        opts: { sitekey: string; action?: string; callback: (token: string) => void },
-      ) => void;
-    };
-  }
-}
+// declare global {
+//   interface Window {
+//     grecaptcha?: {
+//       ready: (cb: () => void) => void;
+//       execute: (siteKey: string, opts: { action: string }) => Promise<string>;
+//     };
+//     turnstile?: {
+//       render: (
+//         container: HTMLElement,
+//         opts: { sitekey: string; action?: string; callback: (token: string) => void },
+//       ) => void;
+//     };
+//   }
+// }
 
 interface CaptchaSession {
   token: string;
@@ -109,7 +109,7 @@ export async function getCaptchaToken(action: string = 'submit'): Promise<string
     providerToken = await new Promise<string>((resolve) => {
       window.turnstile!.render(document.createElement('div'), {
         sitekey: providers.turnstile_site_key!,
-        action,
+        // action,
         callback: (token: string) => resolve(token),
       });
     });
@@ -146,10 +146,6 @@ export async function getCaptchaToken(action: string = 'submit'): Promise<string
   return data.captcha_token;
 }
 
-/**
- * Clears the cached token for an action (or all actions if none given).
- * Call this after a 403 so the next getCaptchaToken() call re-solves.
- */
 export function clearCaptchaSession(action?: string): void {
   if (action) sessions.delete(action);
   else sessions.clear();

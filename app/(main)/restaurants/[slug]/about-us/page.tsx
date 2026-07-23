@@ -4,6 +4,7 @@ import { Plus, Trash2, Upload, Loader2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 import dynamic from 'next/dynamic';
+import { Skeleton } from '@/components/ui/skeleton';
 
 const ReactQuill = dynamic(() => import('react-quill-new'), { ssr: false });
 import 'react-quill-new/dist/quill.snow.css';
@@ -52,6 +53,76 @@ async function compressImage(
     type: 'image/jpeg',
     lastModified: Date.now(),
   });
+}
+
+// ── Skeleton — mirrors the real page's section layout so the loading
+// state doesn't jump/reflow once data arrives. ──
+function AboutPageSkeleton() {
+  return (
+    <div className="max-w-2xl mx-auto p-6 space-y-8">
+      <Skeleton className="h-4 w-16" />
+      <Skeleton className="h-8 w-64" />
+
+      {/* Intro section */}
+      <section className="border border-gray-200 rounded-xl p-5 space-y-3">
+        <Skeleton className="h-5 w-32" />
+        <div className="space-y-1">
+          <Skeleton className="h-3 w-16" />
+          <Skeleton className="h-10 w-full" />
+        </div>
+        <div className="space-y-1">
+          <Skeleton className="h-3 w-20" />
+          <Skeleton className="h-24 w-full" />
+        </div>
+        <div className="flex items-center gap-4">
+          <Skeleton className="w-20 h-20 rounded-lg" />
+          <Skeleton className="h-9 w-28 rounded-lg" />
+        </div>
+        <div className="space-y-2">
+          <Skeleton className="h-3 w-20" />
+          <Skeleton className="h-20 w-full" />
+          <Skeleton className="h-20 w-full" />
+        </div>
+      </section>
+
+      {/* Vision section */}
+      <section className="border border-gray-200 rounded-xl p-5 space-y-5">
+        <Skeleton className="h-5 w-32" />
+        {[0, 1].map((i) => (
+          <div key={i} className="space-y-3">
+            <Skeleton className="h-3 w-20" />
+            <Skeleton className="h-10 w-full" />
+            <Skeleton className="h-16 w-full" />
+          </div>
+        ))}
+      </section>
+
+      {/* Vibes section */}
+      <section className="border border-gray-200 rounded-xl p-5 space-y-3">
+        <Skeleton className="h-5 w-28" />
+        <Skeleton className="h-10 w-full" />
+        <div className="grid grid-cols-2 gap-3">
+          <Skeleton className="h-24 w-full rounded-lg" />
+          <Skeleton className="h-24 w-full rounded-lg" />
+        </div>
+      </section>
+
+      {/* Features section */}
+      <section className="space-y-4">
+        <Skeleton className="h-5 w-24" />
+        {[0, 1].map((i) => (
+          <div key={i} className="border border-gray-200 rounded-xl p-5 space-y-3">
+            <Skeleton className="h-4 w-24" />
+            <Skeleton className="h-10 w-full" />
+            <Skeleton className="h-16 w-full" />
+            <Skeleton className="h-16 w-16 rounded-lg" />
+          </div>
+        ))}
+      </section>
+
+      <Skeleton className="h-10 w-32 rounded-lg" />
+    </div>
+  );
 }
 
 export default function AboutAdminPage() {
@@ -152,7 +223,7 @@ export default function AboutAdminPage() {
     });
   };
 
-  if (!data) return <div className="p-6 text-secondary">Loading...</div>;
+  if (!data) return <AboutPageSkeleton />;
 
   return (
     <div className="max-w-2xl mx-auto p-6 space-y-8">

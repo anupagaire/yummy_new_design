@@ -3,7 +3,7 @@
 import { motion, Variants } from 'framer-motion'
 import Image from 'next/image'
 import Link from 'next/link'
-
+import { Star, Users, Leaf, Award, ChefHat, Truck, Shield, Heart } from 'lucide-react'
 const fadeUp: Variants = {
   hidden: { opacity: 0, y: 25 },
   show: (i: number = 0) => ({
@@ -12,7 +12,10 @@ const fadeUp: Variants = {
     transition: { duration: 0.6, ease: 'easeOut', delay: i * 0.05 },
   }),
 }
-
+const fadeIn: Variants = {
+  hidden: { opacity: 0 },
+  show: { opacity: 1, transition: { duration: 0.6 } },
+}
 const scaleIn: Variants = {
   hidden: { opacity: 0, scale: 0.95 },
   show: { opacity: 1, scale: 1, transition: { duration: 0.8, ease: 'easeOut' } },
@@ -59,7 +62,7 @@ export default function EnterpriseAbout({ restaurant, coverPhotoUrl }: Props) {
   const imageUrl = coverPhotoUrl ?? (coverPhoto?.photo_url ?? null)
 
 
-
+const isLoading = false
 const pillars = [
     {
       icon: Star,
@@ -248,7 +251,6 @@ const pillars = [
                   NO.{ticketNo}
                 </span>
  
-                {/* Stamped icon seal — rotated slightly, like a hand-stamped ticket mark */}
                 <div
                   className="w-11 h-11 rounded-full flex items-center justify-center mb-4 transition-transform duration-300 group-hover:rotate-[8deg]"
                   style={{
@@ -259,7 +261,6 @@ const pillars = [
                   <Icon className="w-4.5 h-4.5" style={{ color: '#e11d48' }} strokeWidth={1.75} />
                 </div>
  
-                {/* Perforated tear line — separates the seal from the description, as on a real stub */}
                 <div
                   className="border-b border-dashed mb-4"
                   style={{ borderColor: 'rgba(17,24,39,0.15)' }}

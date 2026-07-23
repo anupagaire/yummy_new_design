@@ -2,43 +2,35 @@
 import Link from 'next/link'
 import RestaurantPhotoSlider from './RestaurantPhotoSlider'
 import {
-  MapPin,
-  Utensils,
-  ChevronRight,
-  Star,
-  Users,
-  Leaf,
-  Award,
-  Coffee,
-  Heart,
-  Crown,
-  Shield,
-  ChefHat,
-  Truck,
-  Ticket,
-  Quote,
-  Check,
-  CalendarCheck,
+  MapPin,Utensils,  ChevronRight,
+  Star,  Users,  Leaf,  Award,  Coffee,  Heart,
+  Crown,  Shield,  ChefHat,  Truck,  Ticket,  Quote,  Check,  CalendarCheck,
 } from 'lucide-react'
-import { motion, Variants } from 'framer-motion'
 import Image from 'next/image'
 import { useState, useEffect } from 'react'
 import TopRatedSectionClient from '@/components/menu/TopRatedSection';
+import { motion, type Variants } from "framer-motion";
+
 const fadeIn = {
   hidden: { opacity: 0 },
   show: { opacity: 1, transition: { duration: 0.6 } },
 };
  
-const fadeUp = {
-  hidden: { opacity: 0, y: 14 },
-  show: (i: number) => ({
+const fadeUp: Variants = {
+  hidden: {
+    opacity: 0,
+    y: 14,
+  },
+  show: (i: number = 0) => ({
     opacity: 1,
     y: 0,
-    transition: { duration: 0.5, delay: i * 0.04, ease: 'easeOut' },
+    transition: {
+      duration: 0.5,
+      delay: i * 0.04,
+      ease: [0.22, 1, 0.36, 1],
+    },
   }),
 };
-
-
 
 const scaleIn: Variants = {
   hidden: { opacity: 0, scale: 0.93 },
@@ -377,7 +369,7 @@ export default function RestaurantAbout({ restaurant }: RestaurantAboutProps) {
               {isLoading ? (
                 <SkeletonImage />
               ) : (
-                <div className="relative w-full aspect-[4/5] max-h-[580px] rounded-[2rem] overflow-hidden border-4 border-white shadow-2xl shadow-primary/10 group">
+                <div className="relative w-full aspect-[4/5] max-h-145 rounded-[2rem] overflow-hidden border-4 border-white shadow-2xl shadow-primary/10 group">
                   {imageUrl ? (
                     <Image
                       src={imageUrl}
