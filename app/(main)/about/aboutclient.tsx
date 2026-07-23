@@ -328,7 +328,7 @@ export default function About() {
       </div>
     );
 
-  const { hero, introSection, visionSection, vibes, features } = data;
+  const { hero, introSection,  vibes, features } = data;
 
   return (
     <>
@@ -509,16 +509,17 @@ export default function About() {
 <Link href="/restaurants" className="text-red-500 font-medium text-sm mt-6 inline-block hover:underline">
   View all partner restaurants →
 </Link>
-                {/* Phone Mockup */}
                 <div className="mt-8 flex justify-center">
                   <div className="relative w-64 h-96 bg-gray-900 rounded-[2rem] p-3 shadow-2xl">
                     <div className="w-full h-full bg-white rounded-[1.5rem] overflow-hidden relative">
-                      <Image
-                        src="/abc_phone.png"
-                        fill
-                        className="object-cover"
-                        alt="App screenshot"
-                      />
+                     <Image
+  src="/abc_phone.png"
+  fill
+  alt="Restaurant"
+  sizes="100vw"
+  className="object-cover"
+  priority
+/>
                       <div className="absolute bottom-4 left-4 right-4 bg-red-500 text-white text-center py-2 rounded-lg text-sm font-medium">
                         Scan QR to Order
                       </div>

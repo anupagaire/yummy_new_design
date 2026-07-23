@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
-import { Menu, X, MapPin, UtensilsCrossed, ChevronDown, Phone } from 'lucide-react'
+import { Menu, X, MapPin, UtensilsCrossed, ChevronDown  } from 'lucide-react'
 import Image from 'next/image'
 
 interface Restaurant {
@@ -46,6 +46,7 @@ export default function EnterpriseNavbar({ restaurant }: { restaurant: Restauran
                   src={logoUrl}
                   alt={restaurant.name}
                   fill
+                  sizes="100vw"
                   className="object-cover"
                 />
               </div>

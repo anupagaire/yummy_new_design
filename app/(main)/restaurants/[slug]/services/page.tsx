@@ -384,6 +384,7 @@ export default async function RestaurantServicesPage({ params }: PageProps) {
                   src={galleryPhotos[0].photo_url}
                   alt={galleryPhotos[0].alt || 'Service photo 2'}
                   fill
+                  sizes="100vw"
                   className="object-cover transition-transform duration-700 group-hover:scale-105"
                   unoptimized
                 />
@@ -405,6 +406,7 @@ export default async function RestaurantServicesPage({ params }: PageProps) {
                         src={photo.photo_url}
                         alt={photo.alt || `Service photo ${index + 3}`}
                         fill
+                        sizes="100vw"
                         className="object-cover transition-transform duration-700 group-hover:scale-110"
                         unoptimized
                       />

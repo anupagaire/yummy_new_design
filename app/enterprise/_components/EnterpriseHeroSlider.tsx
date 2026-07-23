@@ -9,7 +9,7 @@ interface Photo {
   id: number
   photo_url: string
   alt?: string
-  purpose?: string   // 👈 add this
+  purpose?: string 
 }
 
 interface Props {

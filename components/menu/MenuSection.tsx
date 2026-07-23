@@ -4,7 +4,7 @@ import { useState, useMemo, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   ShoppingCart, X, Plus, Minus,
-  Truck, CheckCircle2, LogIn, Star, 
+  Truck, CheckCircle2, LogIn
 } from 'lucide-react';
 import Image from 'next/image';
 import MenuReviewSection from './MenuReviewSection';
@@ -166,7 +166,7 @@ function OrderDrawer({ cart, restaurantId, auth, onClose, onUpdateQty, onSuccess
 
       if (!currentAuth) {
         if (authMode === 'register') {
-          let captchaToken = await getCaptchaToken('register');
+          const captchaToken = await getCaptchaToken('register');
           try {
             await submitRegistration(captchaToken);
           } catch (err: unknown) {

@@ -47,6 +47,7 @@ export default function EnterpriseFooter({ restaurant }: { restaurant: Restauran
                     src={logoUrl}
                     alt={restaurant.name}
                     fill
+                    sizes="100vw"
                     className="object-cover"
                   />
                 </div>

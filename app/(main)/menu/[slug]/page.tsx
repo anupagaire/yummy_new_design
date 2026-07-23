@@ -1,9 +1,9 @@
 'use client';
 
 import { useParams, useSearchParams } from 'next/navigation';
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect } from 'react';
 import Image from 'next/image';
-
+import { getCaptchaToken, clearCaptchaSession } from '@/lib/captcha';
 interface MenuItem {
   id: number;
   name: string;
@@ -153,9 +153,6 @@ function OrderDrawer({
   cart,
   restaurant,
   token,
-  siteKey,
-  executeRecaptcha,
-  verifyCaptcha,
   onClose,
   onUpdateQty,
   onSuccess,
@@ -164,15 +161,11 @@ function OrderDrawer({
   cart: CartItem[];
   restaurant: Restaurant;
   token: string;
-  siteKey: string | null;
-  executeRecaptcha: () => Promise<string>;
-  verifyCaptcha: (recaptchaToken: string) => Promise<string>;
   onClose: () => void;
   onUpdateQty: (itemId: number, delta: number) => void;
   onSuccess: (tableNumber: number) => void;
   presetTableNumber?: number | null;  
 }) {
-  // const [tableNumber, setTableNumber] = useState<number | null>(null);
     const [tableNumber, setTableNumber] = useState<number | null>(presetTableNumber ?? null);  // ✅ CHANGED
 
   const [name, setName] = useState('');
@@ -199,17 +192,7 @@ function OrderDrawer({
     try {
       if (!token) throw new Error('Invalid QR token. Please scan again.');
       if (!restaurant?.id) throw new Error('Restaurant not found.');
-
-      
-      let captchaToken: string | null = null;
-      if (siteKey) {
-        try {
-          const recaptchaToken = await executeRecaptcha();
-          captchaToken = await verifyCaptcha(recaptchaToken);
-        } catch {
-          // If captcha fails, continue without it — backend decides
-        }
-      }
+      const captchaToken = await getCaptchaToken('order');  
 
       const payload = {
         restaurant: restaurant.id,
@@ -219,14 +202,27 @@ function OrderDrawer({
         customer_email: email.trim() || null,
         notes: notes.trim() || null,
         items: cart.map((c) => ({ menu_id: c.menuItem.id, quantity: c.quantity })),
-        ...(captchaToken ? { captcha_token: captchaToken } : {}),
+        // ...(captchaToken ? { captcha_token: captchaToken } : {}),
       };
 
-      const res = await fetch(`${API}/api/v1/orders/?token=${encodeURIComponent(token)}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify(payload),
-      });
+     const doSubmit = (capToken: string) =>
+  fetch(`${API}/api/v1/orders/?token=${encodeURIComponent(token)}`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+      'X-Captcha-Token': capToken,
+    },
+    body: JSON.stringify(payload),
+  });
+
+let res = await doSubmit(captchaToken);
+
+if (res.status === 403) {
+  clearCaptchaSession('order');
+  const freshToken = await getCaptchaToken('order');
+  res = await doSubmit(freshToken);
+}
 
       const responseText = await res.text();
       if (!res.ok) {
@@ -349,33 +345,7 @@ function OrderDrawer({
       No tables configured. Please ask staff for help.
     </p>
   )}
-
-
-              {/* <p className="text-xs font-bold uppercase tracking-widest" style={{ color: '#b8936a' }}>
-                Select Your Table *
-              </p> */}
-              {/* {tableNumber && (
-                <span
-                  className="text-xs font-bold px-3 py-1 rounded-full"
-                  style={{ background: '#513012', color: '#fdf6ec' }}
-                >
-                  Table {tableNumber} selected ✓
-                </span>
-              )} */}
             </div>
-
-            {/* {restaurant.table_count > 0 ? (
-              <TablePicker
-                tableCount={restaurant.table_count}
-                selected={tableNumber}
-                onSelect={setTableNumber}
-              />
-            ) : (
-              <p className="text-sm text-center py-3" style={{ color: '#9a7458' }}>
-                No tables configured. Please ask staff for help.
-              </p>
-            )} */}
-          {/* </div> */}
 
           <OrnamentDivider />
 <div className="mt-5 space-y-3">
@@ -401,18 +371,15 @@ function OrderDrawer({
         value={value}
         onChange={(e) => {
           if (isPhone) {
-            // ✅ 3. Phone को लागि special logic
             let val = e.target.value;
             if (!val.startsWith('+977')) val = '+977 ';
-            if (val.length > 15) val = val.slice(0, 15); // Max 15 chars (+977 98XXXXXXX)
+            if (val.length > 15) val = val.slice(0, 15); 
             set(val);
           } else {
-            // ✅ Name र Email को लागि normal logic
             set(e.target.value);
           }
         }}
         onFocus={() => {
-          // ✅ 4. Click गर्दा empty छ भने automatically '+977 ' राखिदिने
           if (isPhone && (!value || value === '+977')) {
             set('+977 ');
           }
@@ -422,7 +389,7 @@ function OrderDrawer({
         style={{
           background: '#fdf6ec',
           border: '1px solid rgba(184,147,106,0.35)',
-          color: '#513012', // (Note: 'secondary' string inline style मा काम गर्दैन, त्यसैले hex code राखेको छु)
+          color: '#513012', 
           fontFamily: 'Lato, sans-serif',
         }}
       />
@@ -447,26 +414,22 @@ function OrderDrawer({
   </div>
 </div>
       
-          {siteKey && (
-            <p className="mt-4 text-[11px] leading-relaxed" style={{ color: '#b09080' }}>
-              Protected by reCAPTCHA —{' '}
-              <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer" style={{ color: '#9a7458', textDecoration: 'underline' }}>
-                Privacy Policy
-              </a>{' '}
-              &amp;{' '}
-              <a href="https://policies.google.com/terms" target="_blank" rel="noopener noreferrer" style={{ color: '#9a7458', textDecoration: 'underline' }}>
-                Terms
-              </a>{' '}
-              apply.
-            </p>
-          )}
+         <p className="mt-4 text-[11px] leading-relaxed" style={{ color: '#b09080' }}>
+  This site is protected by reCAPTCHA/Turnstile —{' '}
+  <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer" style={{ color: '#9a7458', textDecoration: 'underline' }}>
+    Privacy Policy
+  </a>{' '}
+  &amp;{' '}
+  <a href="https://policies.google.com/terms" target="_blank" rel="noopener noreferrer" style={{ color: '#9a7458', textDecoration: 'underline' }}>
+    Terms
+  </a>{' '}
+  apply.
+</p>
 
-          {/* Error */}
+       
           {error && (
             <p className="mt-3 text-sm text-center" style={{ color: '#c0392b' }}>{error}</p>
           )}
-
-          {/* Place order button */}
           <button
             onClick={handleSubmit}
             disabled={submitting || cart.length === 0 || !tableNumber}
@@ -526,9 +489,6 @@ function OrderSuccess({
   );
 }
 
-// ── Compact, list-style card: small thumbnail + details, instead of a
-// full-width hero image. Fits far more items per screen and reads like an
-// actual printed menu rather than a product-grid. ──
 function MenuItemCard({ item, categoryName, qty, onAdd, onUpdate }: {
   item: MenuItem;
   categoryName: string;
@@ -615,8 +575,8 @@ const tableNumberFromQR = tableFromUrl ? Number(tableFromUrl) : null;
   const [searchQuery, setSearchQuery] = useState(''); 
 const [tableNumber, setTableNumber] = useState<number | null>(tableNumberFromQR ?? null);
  
-  const [siteKey, setSiteKey] = useState<string | null>(null);
-  const recaptchaLoaded = useRef(false);
+  // const [siteKey, setSiteKey] = useState<string | null>(null);
+  // const recaptchaLoaded = useRef(false);
 
   const API = process.env.NEXT_PUBLIC_API_URL;
 
@@ -628,69 +588,8 @@ const [tableNumber, setTableNumber] = useState<number | null>(tableNumberFromQR 
   }, [slug, token]);
 
   useEffect(() => {
-    if (isBadSlug) return;
-    const fetchSiteKey = async () => {
-      try {
-        const res = await fetch(`${API}/api/v1/captcha/site-key/`);
-        if (res.ok) {
-          const data = await res.json();
-          setSiteKey(data.site_key || data.key);
-        }
-      } catch (e) {
-        console.error('Failed to fetch captcha site key:', e);
-      }
-    };
-    fetchSiteKey();
-  }, [isBadSlug, API]);
-
-  useEffect(() => {
-    if (!siteKey || recaptchaLoaded.current) return;
-    const script = document.createElement('script');
-    script.src = `https://www.google.com/recaptcha/api.js?render=${siteKey}`;
-    script.async = true;
-    script.defer = true;
-    script.onload = () => { recaptchaLoaded.current = true; };
-    document.body.appendChild(script);
-    return () => {
-      const s = document.querySelector(`script[src*="recaptcha/api.js"]`);
-      if (s) document.body.removeChild(s);
-    };
-  }, [siteKey]);
-
-  const executeRecaptcha = (): Promise<string> =>
-    new Promise((resolve, reject) => {
-      if (!siteKey) return reject(new Error('reCAPTCHA not initialized'));
-      const grecaptcha = (window as any).grecaptcha;
-      const attempt = () => {
-        if (typeof (window as any).grecaptcha === 'undefined') return setTimeout(attempt, 200);
-        (window as any).grecaptcha.ready(() => {
-          (window as any).grecaptcha
-            .execute(siteKey, { action: 'order' })
-            .then(resolve)
-            .catch(reject);
-        });
-      };
-      attempt();
-    });
-
-  const verifyCaptcha = async (recaptchaToken: string): Promise<string> => {
-    const res = await fetch(`${API}/api/v1/captcha/verify/`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ recaptcha_token: recaptchaToken }),
-    });
-    if (!res.ok) throw new Error('Captcha verification failed. Please try again.');
-    const data = await res.json();
-    return data.captcha_token;
-  };
-
-  useEffect(() => {
     const fetchMenu = async () => {
       console.log('QR Scan Debug:', { slug, token, tokenLength: token.length });
-
-      // ── FIXED: guard moved inside the effect instead of an early return
-      // above the hooks. Same behavior (skips the fetch for a bad slug),
-      // but no longer breaks hook ordering. ──
       if (isBadSlug) {
         setLoading(false);
         return;
@@ -1055,9 +954,7 @@ const [tableNumber, setTableNumber] = useState<number | null>(tableNumberFromQR 
           cart={cart}
           restaurant={restaurant}
           token={token}
-          siteKey={siteKey}
-          executeRecaptcha={executeRecaptcha}
-          verifyCaptcha={verifyCaptcha}
+          
           onClose={() => setDrawerOpen(false)}
           onUpdateQty={updateQty}
           presetTableNumber={tableNumberFromQR} 

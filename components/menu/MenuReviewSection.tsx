@@ -75,7 +75,7 @@ async function apiRegister(params: {
       body,
     });
 
-let captchaToken = await getCaptchaToken('register');
+const captchaToken = await getCaptchaToken('register');
 let res = await doRequest(captchaToken);
 
 if (res.status === 403) {

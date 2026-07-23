@@ -24,23 +24,21 @@ import { motion, Variants } from 'framer-motion'
 import Image from 'next/image'
 import { useState, useEffect } from 'react'
 import TopRatedSectionClient from '@/components/menu/TopRatedSection';
-
-
-
-// ── ANIMATION VARIANTS ──
-const fadeUp: Variants = {
-  hidden: { opacity: 0, y: 30 },
-  show: (i: number = 0) => ({
+const fadeIn = {
+  hidden: { opacity: 0 },
+  show: { opacity: 1, transition: { duration: 0.6 } },
+};
+ 
+const fadeUp = {
+  hidden: { opacity: 0, y: 14 },
+  show: (i: number) => ({
     opacity: 1,
     y: 0,
-    transition: { duration: 0.65, ease: [0.22, 1, 0.36, 1], delay: i * 0.07 },
+    transition: { duration: 0.5, delay: i * 0.04, ease: 'easeOut' },
   }),
-}
+};
 
-const fadeIn: Variants = {
-  hidden: { opacity: 0 },
-  show: { opacity: 1, transition: { duration: 1, ease: 'easeOut' } },
-}
+
 
 const scaleIn: Variants = {
   hidden: { opacity: 0, scale: 0.93 },
@@ -84,18 +82,8 @@ function resolvePhoto(url?: string | null): string | null {
   return `${BASE_URL}${url.startsWith('/') ? '' : '/'}${url}`
 }
 
-// ── EYEBROW LABEL (perforation-dot motif, used everywhere instead of plain lines) ──
-const Eyebrow = ({ children }: { children: React.ReactNode }) => (
-  <div className="flex items-center justify-center gap-2 mb-3">
-    <span className="w-1.5 h-1.5 rounded-full bg-secondary" />
-    <span className="text-[11px] tracking-[0.35em] uppercase font-semibold text-primary/50">
-      {children}
-    </span>
-    <span className="w-1.5 h-1.5 rounded-full bg-accent" />
-  </div>
-)
 
-// ── TICKET NOTCH (simulates a torn/perforated card edge against the page bg) ──
+
 const TicketNotches = () => (
   <>
     <span className="absolute -left-3 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-[#FDF8F0]" />
@@ -423,106 +411,99 @@ export default function RestaurantAbout({ restaurant }: RestaurantAboutProps) {
           />
         </div>
       </section>
-      <section className="px-5 sm:px-10 lg:px-2 py-4 lg:py-10">
-        <div className="max-w-7xl mx-auto">
-         
-
-<motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6 }}
-            className="text-center mb-16"
-          >
-            <h2 className="text-4xl sm:text-5xl lg:text-6xl font-bold text-gray-900 mb-4">
-              What Makes Us {' '}
-              <span className="text-red-500 italic relative">
-                Special
-               
-              </span>
-            </h2>
-           
-          </motion.div>
+    
+<section className="px-5 sm:px-10 lg:px-14 py-14 lg:py-14">
+  <div className="max-w-7xl mx-auto">
  
-
-
-
-          {isLoading ? (
-            <SkeletonPillars />
-          ) : (
+    <motion.div
+      initial={{ opacity: 0, y: 20 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.6 }}
+      className="text-center mb-16"
+    >
+      
+      <h2 className="text-4xl sm:text-5xl lg:text-6xl font-bold text-gray-900">
+        What Makes Us{' '}
+        <span className="italic" style={{ color: '#e11d48' }}>
+          Special
+        </span>
+      </h2>
+    </motion.div>
+ 
+    {isLoading ? (
+      <SkeletonPillars />
+    ) : (
+      <motion.div
+        variants={fadeIn}
+        initial="hidden"
+        whileInView="show"
+        viewport={{ once: true }}
+        className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8 pt-2"
+      >
+        {pillars.map((p, i) => {
+          const Icon = p.icon;
+          const ticketNo = String(i + 1).padStart(2, '0');
+          return (
             <motion.div
-              variants={fadeIn}
+              key={i}
+              variants={fadeUp}
               initial="hidden"
               whileInView="show"
               viewport={{ once: true }}
-              className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 pt-2"
+              custom={i + 1}
+              className="group relative"
             >
-              {pillars.map((p, i) => {
-                const Icon = p.icon
-                return (
-                  <motion.div
-                    key={i}
-                    variants={fadeUp}
-                    initial="hidden"
-                    whileInView="show"
-                    viewport={{ once: true }}
-                    custom={i + 1}
-                    className="group relative"
-                  >
-                    <div className="relative bg-white rounded-xl px-5 pt-6 pb-5 border border-primary/8 shadow-sm hover:shadow-lg hover:-translate-y-1 transition-all duration-300">
-                      <TicketNotches />
-                      <div className="flex items-center justify-between border-b border-dashed border-primary/15 pb-3 mb-4">
-                        <div className="w-9 h-9 rounded-full flex items-center justify-center bg-accent/15 group-hover:bg-accent/25 transition-colors">
-                          <Icon className="w-4 h-4 text-primary" />
-                        </div>
-                      </div>
-                      <div className="text-base font-semibold text-primary mb-1.5 font-serif">{p.label}</div>
-                      <div className="text-sm font-light text-primary/50 leading-relaxed">{p.desc}</div>
-                    </div>
-                  </motion.div>
-                )
-              })}
-            </motion.div>
-          )}
-        </div>
-      </section>
-
-      {/* ── SECTION 3: VALUE PROPOSITIONS ── */}
-      <section className="px-5 sm:px-10 lg:px-20 py-8 lg:py-10">
-        <div className="max-w-7xl mx-auto">
-          <motion.div
-            variants={fadeIn}
-            initial="hidden"
-            whileInView="show"
-            viewport={{ once: true }}
-            className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"
-          >
-            {valueProps.map((prop, i) => {
-              const Icon = prop.icon
-              return (
-                <motion.div
-                  key={i}
-                  variants={fadeUp}
-                  initial="hidden"
-                  whileInView="show"
-                  viewport={{ once: true }}
-                  custom={i + 1}
-                  className="flex items-start gap-4 p-4 rounded-2xl border border-transparent hover:border-primary/8 hover:bg-white transition-all duration-300 group"
+              <div
+                className="relative rounded-lg px-5 pt-8 pb-6 border border-primary/8 shadow-sm transition-all duration-300 group-hover:shadow-xl group-hover:-translate-y-1.5 group-hover:rotate-[-0.6deg]"
+                style={{ background: '#fffdf9' }}
+              >
+                <div
+                  className="absolute top-0 left-0 right-0 h-1.5 rounded-t-lg"
+                  style={{ background: 'linear-gradient(90deg, #e11d48, rgba(225,29,72,0.3))' }}
+                />
+ 
+                <TicketNotches />
+ 
+                <span
+                  className="absolute top-3.5 right-4 text-[10px] font-bold tracking-widest"
+                  style={{ color: 'rgba(17,24,39,0.28)', fontFamily: "'Courier New', monospace" }}
                 >
-                  <div className="w-10 h-10 rounded-full flex items-center justify-center shrink-0 bg-primary group-hover:bg-secondary transition-colors duration-300">
-                    <Icon className="w-4 h-4 text-accent group-hover:text-white transition-colors" />
-                  </div>
-                  <div>
-                    <h4 className="text-sm font-semibold text-primary mb-1">{prop.label}</h4>
-                    <p className="text-xs text-primary/45 leading-relaxed">{prop.desc}</p>
-                  </div>
-                </motion.div>
-              )
-            })}
-          </motion.div>
-        </div>
-      </section>
+                  NO.{ticketNo}
+                </span>
+ 
+                <div
+                  className="w-11 h-11 rounded-full flex items-center justify-center mb-4 transition-transform duration-300 group-hover:rotate-[8deg]"
+                  style={{
+                    background: 'rgba(225,29,72,0.08)',
+                    border: '1.5px dashed rgba(225,29,72,0.35)',
+                  }}
+                >
+                  <Icon className="w-4.5 h-4.5" style={{ color: '#e11d48' }} strokeWidth={1.75} />
+                </div>
+ 
+               
+                <div
+                  className="border-b border-dashed mb-4"
+                  style={{ borderColor: 'rgba(17,24,39,0.15)' }}
+                />
+ 
+                <div className="text-base font-semibold text-primary mb-1.5 font-serif">
+                  {p.label}
+                </div>
+                <div className="text-sm font-light text-primary leading-relaxed">
+                  {p.desc}
+                </div>
+              </div>
+            </motion.div>
+          );
+        })}
+      </motion.div>
+    )}
+  </div>
+</section>
+ 
 
-
+   
 
 
       {/* ── SECTION 4: GALLERY ── */}
@@ -585,58 +566,145 @@ export default function RestaurantAbout({ restaurant }: RestaurantAboutProps) {
         </section>
       )}
 
-      {/* ── SECTION 5: AMENITIES — printed menu list ── */}
-      <section className="px-5 sm:px-10 lg:px-20 py-10 lg:py-14">
-        <div className="max-w-4xl mx-auto">
-          
-
-
-
-<motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6 }}
-            className="text-center mb-16"
-          >
-            <h2 className="text-4xl sm:text-5xl lg:text-6xl font-bold text-gray-900 mb-4">
-             Everything You{' '}
-              <span className="text-red-500 italic relative">
-               Need
-               
-              </span>
-            </h2>
-            
-          </motion.div>
+    
+<section className="px-5 sm:px-10 lg:px-20 py-16 lg:py-4">
+  <div className="max-w-5xl mx-auto">
  
-
+    <motion.div
+      initial={{ opacity: 0, y: 20 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true }}
+      transition={{ duration: 0.6 }}
+      className="text-center mb-14"
+    >
+     
+      <h2
+        className="text-4xl sm:text-5xl lg:text-6xl font-bold text-gray-900 mb-5"
+      >
+        Everything You{' '}
+        <span className="italic" style={{ color: '#e11d48' }}>
+          Need
+        </span>
+      </h2>
+    </motion.div>
+ 
+    <motion.div
+      variants={fadeIn}
+      initial="hidden"
+      whileInView="show"
+      viewport={{ once: true }}
+      className="bg-white rounded-3xl border border-gray-100 px-6 sm:px-14 py-10 sm:py-14"
+      style={{ boxShadow: '0 12px 48px rgba(0,0,0,0.05)' }}
+    >
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-14 gap-y-1">
+        {amenities.map((amenity, i) => (
           <motion.div
-            variants={fadeIn}
+            key={i}
+            variants={fadeUp}
+            custom={i}
             initial="hidden"
             whileInView="show"
             viewport={{ once: true }}
-            className="bg-white rounded-2xl border border-primary/8 shadow-sm px-6 sm:px-10 py-8 grid grid-cols-1 sm:grid-cols-2 gap-x-10 gap-y-4"
+            className="group flex items-baseline gap-2 py-3.5"
           >
-            {amenities.map((amenity, i) => (
-              <motion.div
-                key={i}
-                variants={fadeUp}
-                initial="hidden"
-                whileInView="show"
-                viewport={{ once: true }}
-                custom={i + 1}
-                className="flex items-center gap-3 py-1.5 border-b border-dotted border-primary/15 last:border-b-0"
-              >
-                <span className="w-5 h-5 rounded-full bg-accent/20 flex items-center justify-center shrink-0">
-                  <Check className="w-3 h-3 text-primary" />
-                </span>
-                <span className="text-sm text-primary/70 font-light">{amenity}</span>
-              </motion.div>
-            ))}
+            <span className="text-[15px] text-gray-800 font-medium whitespace-nowrap">
+              {amenity}
+            </span>
+ 
+          
+            <span
+              className="flex-1 border-b border-dotted transition-colors duration-300"
+              style={{
+                borderColor: 'rgba(17,24,39,0.18)',
+                transform: 'translateY(-4px)',
+              }}
+            />
+ 
+            <span
+              className="w-5 h-5 rounded-full flex items-center justify-center shrink-0 transition-transform duration-300 group-hover:scale-110"
+              style={{ background: 'rgba(225,29,72,0.1)' }}
+            >
+              <Check className="w-3 h-3" style={{ color: '#e11d48' }} strokeWidth={3} />
+            </span>
           </motion.div>
-        </div>
-      </section>
+        ))}
+      </div>
+    </motion.div>
+ 
+  </div>
+</section>
 
-      {/* ── SECTION 6: CTA — reservation stub ── */}
+     
+<section className="px-5 sm:px-10 lg:px-10 py-10 lg:py-1">
+  <div className="max-w-7xl mx-auto">
+    <motion.div
+      variants={fadeIn}
+      initial="hidden"
+      whileInView="show"
+      viewport={{ once: true }}
+      className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-10 pt-4"
+    >
+      {valueProps.map((prop, i) => {
+        const Icon = prop.icon;
+        return (
+          <motion.div
+            key={i}
+            variants={fadeUp}
+            initial="hidden"
+            whileInView="show"
+            viewport={{ once: true }}
+            custom={i + 1}
+            className="group relative pt-4"
+          >
+         
+            <svg
+              width="14"
+              height="18"
+              viewBox="0 0 14 18"
+              className="absolute -top-1 left-6 transition-transform duration-300 origin-top group-hover:rotate-[10deg]"
+              style={{ overflow: 'visible' }}
+            >
+              <path
+                d="M7 18 C 7 10, 1 10, 1 2"
+                stroke="rgba(17,24,39,0.28)"
+                strokeWidth="1.2"
+                fill="none"
+                strokeDasharray="2 2"
+              />
+              <circle cx="1" cy="2" r="2" fill="none" stroke="rgba(17,24,39,0.35)" strokeWidth="1.2" />
+            </svg>
+ 
+         
+            <div
+              className="relative bg-white border border-primary/10 p-5 pl-6 transition-all duration-300 group-hover:-translate-y-1 group-hover:shadow-lg group-hover:rotate-[-1deg]"
+              style={{
+                clipPath: 'polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 0 100%)',
+                borderRadius: '2px 14px 10px 10px',
+              }}
+            >
+              <span
+                className="absolute top-4 left-3 w-2.5 h-2.5 rounded-full bg-[#faf8f5]"
+                style={{ border: '1.5px solid rgba(17,24,39,0.3)' }}
+              />
+ 
+              {/* Stamped icon mark */}
+              <div className="w-10 h-10 rounded-full flex items-center justify-center shrink-0 bg-primary group-hover:bg-secondary transition-colors duration-300 mb-3 ml-1">
+                <Icon className="w-4 h-4 text-accent group-hover:text-white transition-colors" />
+              </div>
+ 
+              <h4 className="text-sm font-semibold text-primary mb-1 ml-1">{prop.label}</h4>
+              <p className="text-xs text-primary leading-relaxed ml-1">{prop.desc}</p>
+            </div>
+          </motion.div>
+        );
+      })}
+    </motion.div>
+  </div>
+</section>
+ 
+
+
+
       <section className="px-5 sm:px-10 lg:px-20 pb-14 lg:pb-20 pt-4">
         <div className="max-w-6xl mx-auto">
           {isLoading ? (
