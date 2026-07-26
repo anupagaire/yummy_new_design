@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+export const dynamic = "force-dynamic";
 import "./globals.css";
 import { headers } from 'next/headers';
 import { getWebsiteContent } from "@/lib/websiteContent";
