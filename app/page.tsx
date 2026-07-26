@@ -1,4 +1,5 @@
 import Hero from '../components/home/Hero';
+export const dynamic = "force-dynamic";
 import CTASection from '@/components/home/CTASection';
 import Testimonials from '../components/home/Testimonials';
 import WhyMultiCusine from '../components/home/WhyMultiCuisine';
