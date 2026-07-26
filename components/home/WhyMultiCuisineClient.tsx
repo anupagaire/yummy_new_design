@@ -202,7 +202,7 @@ const images = Array.from({ length: 4 }, (_, i) =>
 
   return (
     <>
-      <section className="relative bg-[#FDF8F0] overflow-hidden py-14 lg:py-20">
+      <section className="relative bg-[#FDF8F0] overflow-hidden py-4 lg:py-2">
         <div className="absolute top-0 left-0 w-96 h-96 bg-accent/10 rounded-full blur-3xl -translate-x-1/2 -translate-y-1/2 pointer-events-none" />
         <div className="absolute bottom-0 right-0 w-96 h-96 bg-secondary/5 rounded-full blur-3xl translate-x-1/2 translate-y-1/2 pointer-events-none" />
 
@@ -215,20 +215,8 @@ const images = Array.from({ length: 4 }, (_, i) =>
         </div>
 
         <div className="relative z-10 max-w-7xl mx-auto px-6 lg:px-12">
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-20 items-center">
-
-            
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-20 items-center">            
             <div className="min-w-0 order-2 lg:order-1 lg:pl-8">
-              <motion.p
-                initial={{ opacity: 0, y: 10 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ duration: 0.6 }}
-                className="text-secondary text-xs tracking-[0.3em] uppercase font-semibold mb-3"
-              >
-                About Us
-              </motion.p>
-
               <motion.div
                 initial={{ opacity: 0, y: 40 }}
                 whileInView={{ opacity: 1, y: 0 }}
@@ -237,8 +225,6 @@ const images = Array.from({ length: 4 }, (_, i) =>
                 className="mb-6"
               >
             <h2 className="text-4xl sm:text-5xl lg:text-6xl font-bold text-gray-900 mb-4 leading-tight wrap-break-word">
-
-
                   {c.title}
                   <br />
                   <span className="italic font-serif text-secondary">{c.highlight_text}</span>
@@ -333,7 +319,6 @@ const images = Array.from({ length: 4 }, (_, i) =>
             </div>
           </div>
 
-          {/* Experience box + quote */}
           <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] gap-5">
             <motion.div
               initial={{ opacity: 0, y: 20 }}
@@ -392,13 +377,11 @@ const images = Array.from({ length: 4 }, (_, i) =>
       </section>
 
       {/* ============ WHY CHOOSE US ============ */}
-      <section className="relative overflow-hidden py-16 lg:py-20 bg-[#FDF8F0]">
-        <div className="relative z-10 max-w-7xl mx-auto px-6 lg:px-12">
-
-          {/* Header */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-10 mb-14 lg:mb-16 items-center">
-            <motion.div
-  className="relative order-first lg:order-2 w-full max-w-sm mx-auto lg:max-w-none h-75 lg:h-100"
+ <section className="relative overflow-hidden py-6 lg:py-4 bg-[#FDF8F0]">
+      <div className="relative z-10 max-w-7xl mx-auto px-6 lg:px-12">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-10 mb-4 lg:mb-6 items-center">
+          <motion.div
+  className="relative order-first lg:order-2 w-full max-w-sm mx-auto lg:max-w-none h-75 lg:h-80"
 >
   <Image
   src={STORE_IMAGE}
@@ -419,7 +402,6 @@ const images = Array.from({ length: 4 }, (_, i) =>
               >
                 Why Choose Us
               </motion.p>
-
               <motion.h2
                 initial={{ opacity: 0, y: 40 }}
                 whileInView={{ opacity: 1, y: 0 }}
@@ -429,8 +411,7 @@ const images = Array.from({ length: 4 }, (_, i) =>
               >
                 {w.title}
               </motion.h2>
-              <span className="block h-1 w-14 bg-accent rounded-full mb-5" />
-
+              <span className="block h-1 w-14 bg-accent rounded-full mb-2" />
               <motion.div
                 initial={{ opacity: 0, y: 20 }}
                 whileInView={{ opacity: 1, y: 0 }}
@@ -442,7 +423,6 @@ const images = Array.from({ length: 4 }, (_, i) =>
             </div>
           </div>
 
-          {/* Benefits Grid */}
           <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
             {w.benefits.map((benefit, index) => {
               const isGlobe = benefit.icon === 'globe';
@@ -458,23 +438,20 @@ const images = Array.from({ length: 4 }, (_, i) =>
                   className="group relative p-5 lg:p-6 bg-white rounded-2xl border border-primary/5 hover:border-accent/50 hover:shadow-2xl hover:shadow-accent/10 transition-all duration-500 overflow-hidden"
                 >
                   <div className="relative z-10">
-                    {/* Icon */}
                     <div className="w-12 h-12 rounded-full bg-[#FFF4DC] border border-accent/30 flex items-center justify-center mb-5 overflow-hidden group-hover:bg-secondary group-hover:border-secondary transition-all duration-300 group-hover:scale-110">
                       <Icon className="w-6 h-6 text-secondary group-hover:text-white transition-colors duration-300" />
                     </div>
 
-                    {/* Text */}
                     <p className="text-primary font-light text-base lg:text-lg leading-relaxed wrap-break-word">
                       {benefit.text}
                     </p>
 
-                    {/* Static Image below text */}
                     <div className="mt-6 flex justify-center">
                       <Image
                         src={BENEFIT_IMAGES[index] || '/placeholder.png'}
                         alt="why_yummy_nepal"
                          width={200}
-            height={200}
+                         height={200}
                         aria-hidden="true"
                         className="w-full max-w-45 h-auto object-contain opacity-80 group-hover:opacity-100 transition-opacity duration-300"
                       />
@@ -491,7 +468,7 @@ const images = Array.from({ length: 4 }, (_, i) =>
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
             transition={{ duration: 0.8, delay: 0.4 }}
-            className="relative mt-10 lg:mt-14 flex items-center gap-5 bg-white rounded-2xl border border-primary/10 px-6 py-6 lg:px-10 lg:py-8 overflow-hidden"
+            className="relative mt-10 lg:mt-4 flex items-center gap-5 bg-white rounded-2xl border border-primary/10 px-6 py-6 lg:px-10 lg:py-8 overflow-hidden"
           >
             <div className="shrink-0 w-11 h-11 rounded-full bg-secondary flex items-center justify-center z-10">
               <Heart className="w-5 h-5 text-white" fill="white" />

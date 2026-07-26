@@ -139,7 +139,7 @@ export default function ListYourRestaurant() {
   }, []);
 
   return (
-    <section className="relative overflow-hidden py-16 sm:py-24 bg-[#FDF8F0] ">
+    <section className="relative overflow-hidden py-6 sm:py-4 bg-[#FDF8F0] ">
       {/* Background Decorations */}
       <div className="absolute top-0 right-0 w-96 h-96 bg-orange-200/20 rounded-full blur-3xl -translate-y-1/2 translate-x-1/4" />
       <div className="absolute bottom-0 left-0 w-96 h-96 bg-red-200/20 rounded-full blur-3xl translate-y-1/2 -translate-x-1/4" />

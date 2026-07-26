@@ -342,7 +342,6 @@ export default function About() {
       </Head>
 
       <main className="min-h-screen w-full bg-[#fdf9f4] font-light overflow-x-hidden">
-        {/* Hero Section - Welcome to Restaurant Platform */}
         <section className="relative py-16 md:py-24 bg-[#fdf9f4] overflow-hidden">
           <div className="max-w-7xl mx-auto px-6 sm:px-12 lg:px-20">
             <div className="grid lg:grid-cols-2 gap-10 lg:gap-16 items-center">
@@ -354,7 +353,7 @@ export default function About() {
                 transition={{ duration: 0.85, ease: "easeOut" }}
                 className="order-2 lg:order-1"
               >
-                <div className="relative h-100 md:h-100 rounded-[2rem] overflow-hidden shadow-[0_30px_80px_rgba(59,28,50,0.12)]">
+                <div className="relative h-70 md:h-100 rounded-[2rem] overflow-hidden shadow-[0_30px_80px_rgba(59,28,50,0.12)]">
                   <Image
                     src={introSection.image || "/abc.png"}
                     fill
@@ -365,13 +364,13 @@ export default function About() {
                 </div>
               </motion.div>
 
-              {/* Content */}
+            
               <motion.div
                 variants={stagger}
                 initial="hidden"
                 whileInView="show"
                 viewport={{ once: true }}
-                className="order-1 lg:order-2 space-y-6"
+                className="order-1 lg:order-2 space-y-6 py-4"
               >
                 <div>
                   <span className="inline-flex items-center gap-1.5 text-amber-700 text-xs font-bold tracking-[0.2em] uppercase mb-4 bg-amber-50 px-4 py-2 rounded-full border border-amber-200">
@@ -426,43 +425,49 @@ export default function About() {
                 </motion.div>
             {/* CTA Bar */}
             <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.6, delay: 0.3 }}
-              className="mt-16 bg-amber-50/50 rounded-2xl border border-amber-100 p-8 md:p-10 flex flex-col md:flex-row items-center justify-between gap-6"
-            >
-              <div className="flex items-center gap-4">
-                <div className="w-16 h-16 rounded-full bg-white border border-amber-200 flex items-center justify-center text-3xl">
-                  
-                </div>
-                <div>
-                  <h3 className="text-xl font-bold text-gray-900">Hungry? Let&apos;s get you started!</h3>
-                  <p className="text-sm text-gray-600 font-light">Find your favorite food and enjoy a seamless dining experience.</p>
-                </div>
-              </div>
-              <div className="flex gap-4">
-                <Link href="/restaurants" className="bg-red-500 hover:bg-red-600 text-white px-8 py-3 rounded-full font-medium transition-colors flex items-center gap-2 cursor-pointer">
-  Explore Restaurants →
-</Link>
-                <Link href="/register-restaurant" className="bg-white hover:bg-gray-50 text-red-500 border border-red-200 px-8 py-3 rounded-full font-medium transition-colors flex items-center gap-2 cursor-pointer">
- Register Your Venue
-</Link>
-              </div>
-            </motion.div>
+  initial={{ opacity: 0, y: 20 }}
+  whileInView={{ opacity: 1, y: 0 }}
+  viewport={{ once: true }}
+  transition={{ duration: 0.6, delay: 0.3 }}
+  className="mt-6 rounded-2xl border border-amber-100 bg-amber-50/50 p-2 md:p-8"
+>
+  <div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
+    {/* Text */}
+    <div className="text-center md:text-left">
+      <h3 className="text-xl font-bold text-gray-900">
+        Hungry? Let&apos;s get you started!
+      </h3>
+      <p className="mt-2 text-sm font-light text-gray-600">
+        Find your favorite food and enjoy a seamless dining experience.
+      </p>
+    </div>
+
+    {/* Buttons */}
+    <div className="flex w-full flex-col gap-3 md:w-auto md:flex-row">
+      <Link
+        href="/restaurants"
+        className="w-full rounded-full bg-red-500 px-6 py-3 text-center font-medium text-white transition-colors hover:bg-red-600 md:w-auto"
+      >
+        Explore Restaurants →
+      </Link>
+
+      <Link
+        href="/register-restaurant"
+        className="w-full rounded-full border border-red-200 bg-white px-6 py-3 text-center font-medium text-red-500 transition-colors hover:bg-gray-50 md:w-auto"
+      >
+        Register Your Venue
+      </Link>
+    </div>
+  </div>
+</motion.div>
           </div>
         </section>
 
-       
-
-  
-      
-
         {/* Platform Section - The Digital Dining Experience (Static) */}
-        <section className="py-16 md:py-24 bg-[#fdf9f4] overflow-hidden">
+        <section className="py-2 md:py-2 bg-[#fdf9f4] overflow-hidden">
           <div className="max-w-7xl mx-auto px-6 sm:px-12 lg:px-20">
-            <div className="text-center mb-12 md:mb-16">
-              <span className="inline-flex items-center gap-1.5 text-amber-700 text-xs font-bold tracking-[0.2em] uppercase mb-4">
+            <div className="text-center mb-2 md:mb-6">
+              <span className="inline-flex items-center gap-1.5 text-amber-700 text-xs font-bold tracking-[0.2em] uppercase mb-1">
                 <Sparkles size={13} className="text-amber-600" />
                 OUR PLATFORM
               </span>
@@ -528,7 +533,6 @@ export default function About() {
                 </div>
               </motion.div>
 
-              {/* For Restaurants Card */}
               <motion.div
                 initial={{ opacity: 0, y: 30 }}
                 whileInView={{ opacity: 1, y: 0 }}
@@ -623,8 +627,8 @@ export default function About() {
 
         {/* Vibes Section */}
         {vibes.images && vibes.images.length > 0 && (
-          <section aria-labelledby="vibes-heading" className="py-16 bg-[#fdf9f4] overflow-hidden">
-            <div className="max-w-7xl mx-auto px-6 sm:px-12 lg:px-20 mb-14">
+          <section aria-labelledby="vibes-heading" className="py-6 bg-[#fdf9f4] overflow-hidden">
+            <div className="max-w-7xl mx-auto px-6 sm:px-12 lg:px-20 mb-4">
               <div className="mb-10 sm:mb-12 grid grid-cols-1 lg:grid-cols-[1fr_auto] items-center gap-6">
                 <div>
                   <span className="inline-flex items-center gap-1.5 text-amber-700 text-xs font-bold tracking-[0.2em] uppercase mb-4">
@@ -664,17 +668,16 @@ export default function About() {
                 {vibes.images.map((src, index) => (
                   <div
                     key={index}
-                    className="relative overflow-hidden rounded-[1.5rem] group cursor-pointer h-95 md:h-110"
+                    className="relative overflow-hidden rounded-[1.5rem] group cursor-pointer h-55 md:h-70"
                   >
                     <Image
                       src={src}
-                      className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
+                      className="w-90 h-70 object-cover transition-transform duration-700 ease-out group-hover:scale-105"
                       alt={`${vibes.title} ${index + 1}`}
                       width={200}
                       height={200}
                       loading="lazy"
                     />
-                    <div className="absolute bottom-0 left-0 right-0 h-1 bg-amber-500 scale-x-0 group-hover:scale-x-100 origin-left transition-transform duration-500" />
                   </div>
                 ))}
               </Carousel>
@@ -684,16 +687,16 @@ export default function About() {
 
         {/* Features Section */}
         {features && features.length > 0 && (
-          <section aria-labelledby="features-heading" className="relative py-16 md:py-24 bg-[#faf7f0] overflow-hidden">
+          <section aria-labelledby="features-heading" className="relative py-2 md:py-4 bg-[#faf7f0] overflow-hidden">
             <div className="relative z-10 max-w-7xl mx-auto px-6 sm:px-12 lg:px-20">
               <div className="mb-10 sm:mb-12 grid grid-cols-1 lg:grid-cols-[1fr_auto] items-center gap-6">
                 <div>
-                  <span className="inline-flex items-center gap-1.5 text-amber-700 text-xs font-bold tracking-[0.2em] uppercase mb-4">
+                  <span className="inline-flex items-center gap-1.5 text-amber-700 text-xs font-bold tracking-[0.2em] uppercase mb-2">
                     Features
                     <Sparkles size={13} className="text-amber-600" />
                   </span>
 
-                  <h2 className="text-4xl sm:text-5xl lg:text-6xl font-bold text-gray-900 mb-4">
+                  <h2 className="text-4xl sm:text-5xl lg:text-6xl font-bold text-gray-900 mb-2">
                     Everything you need,
                     <span className="text-red-500 italic relative"> in one place</span>
                   </h2>
@@ -711,9 +714,9 @@ export default function About() {
                   <motion.article
                     key={index}
                     variants={fadeUp}
-                    className="group relative flex flex-col rounded-[1.75rem] bg-white border border-amber-100 hover:border-amber-300 p-8 md:p-10 transition-all duration-500 overflow-hidden"
+                    className="group relative flex flex-col rounded-[1.75rem] bg-white border border-amber-100 hover:border-amber-300 p-4 transition-all duration-500 overflow-hidden"
                   >
-                    <div className="mb-6 w-16 h-16 rounded-2xl bg-amber-50 border border-amber-100 flex items-center justify-center overflow-hidden group-hover:bg-amber-100 transition-colors duration-400">
+                    <div className="mb-4 w-16 h-16 rounded-2xl bg-amber-50 border border-amber-100 flex items-center justify-center overflow-hidden group-hover:bg-amber-100 transition-colors duration-400">
                       {feature.image ? (
                         <Image
                           src={feature.image}

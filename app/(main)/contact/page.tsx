@@ -67,7 +67,7 @@ const Contact = () => {
 
     try {
       // 1. Get token (uses cache if available)
-      let captchaToken = await getCaptchaToken("contact");
+      const captchaToken = await getCaptchaToken("contact");
       await submitForm(captchaToken);
       
       setSuccess(true);

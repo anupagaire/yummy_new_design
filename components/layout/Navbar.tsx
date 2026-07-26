@@ -5,7 +5,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Search, Menu, X, LogOut } from 'lucide-react';
+import { Search, Menu, X } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL;
@@ -40,8 +40,7 @@ export default function Navbar({ logo, links, loginBtn, registerBtn, darkBg = fa
   const searchRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  // const { currentUser, isAuthenticated, logout } = useAuth();
-  const { currentUser, isAuthenticated, logout, isLoading: isAuthLoading } = useAuth(); 
+  const { currentUser, isAuthenticated, isLoading: isAuthLoading } = useAuth(); 
   const [scrolled, setScrolled] = useState(false);
 const [isLogoLoaded, setIsLogoLoaded] = useState(false);
   useEffect(() => {
@@ -270,17 +269,12 @@ const [isLogoLoaded, setIsLogoLoaded] = useState(false);
                   onClick={handleProfileClick}
                   className={`text-sm font-semibold whitespace-nowrap cursor-pointer ${isTransparent ? 'text-[#F2E8D5]' : 'text-[#1A0D06]'}`}
                 >
-                  Hi {currentUser.name.split(" ")[0]}
+                  Hi {currentUser.name.split(" ")[0]} 👋
+ <span className="ml-1 text-xs font-normal opacity-70">
+    (Go to Dashboard)
+  </span>
                 </span>
-                <button
-                  onClick={() => { logout(); router.push("/"); }}
-                  className={`p-2 rounded-full border transition ${
-                    isTransparent ? 'border-[#F2E8D5]/40 text-[#F2E8D5] hover:bg-[#F2E8D5]/10' : 'border-[#1A0D06]/15 text-[#1A0D06] hover:bg-accent/10'
-                  }`}
-                  title="Logout"
-                >
-                  <LogOut size={18} />
-                </button>
+                
               </>
             ) : (
               <>
@@ -335,15 +329,13 @@ const [isLogoLoaded, setIsLogoLoaded] = useState(false);
             {isAuthenticated && currentUser && (
               <>
                 <span className={`text-sm font-medium ${isTransparent ? 'text-[#F2E8D5]' : 'text-[#1A0D06]'}`}>
-                  Hi {currentUser.name.split(" ")[0]}
+                  Hi {currentUser.name.split(" ")[0]} 👋
+
+                  <span className="ml-1 text-xs font-normal opacity-70">
+    (Go to Dashboard)
+  </span>
                 </span>
-                <button
-                  onClick={() => { logout(); router.push("/"); }}
-                  className={`flex items-center justify-center w-8 h-8 rounded-full transition ${isTransparent ? 'text-[#F2E8D5]' : 'text-[#1A0D06]'}`}
-                  title="Logout"
-                >
-                  <LogOut size={16} />
-                </button>
+                
               </>
             )}
 

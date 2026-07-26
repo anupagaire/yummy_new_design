@@ -24,9 +24,6 @@ interface MenuToken {
   created_on: string;
 }
 
-// ── local-only "table QR" entries. These don't map to separate
-// backend tokens anymore — they all reuse the SAME restaurant token,
-// with a different table_number query param baked into the QR image. ──
 interface LocalTableQR {
   tableNumber: number;
   menuUrl: string;
@@ -35,9 +32,6 @@ interface LocalTableQR {
 
 type TabKey = 'restaurant' | 'table';
 
-/* ------------------------------------------------------------------ */
-/* Confirm dialog */
-/* ------------------------------------------------------------------ */
 function GenerateConfirmDialog({
   tokenCount,
   tableLabel,
@@ -141,10 +135,6 @@ function GenerateConfirmDialog({
   );
 }
 
-/* ------------------------------------------------------------------ */
-/* NEW: Mode selection screen — asks the restaurant admin whether they  */
-/* want a single restaurant-wide QR or a separate QR per table.         */
-/* ------------------------------------------------------------------ */
 function ModeSelectionScreen({ onSelect }: { onSelect: (mode: 'table' | 'restaurant') => void }) {
   return (
     <Card className="border-accent">
@@ -288,14 +278,20 @@ export default function QRMenuPage() {
   // Restaurant-wide tokens = backend tokens (no table_number, real DB rows)
   const restaurantTokens = tokens;
 
-  const getMenuUrl = (tokenItem: MenuToken): string => {
+  // const getMenuUrl = (tokenItem: MenuToken): string => {
+  //   if (tokenItem.menu_url?.includes('/menu/')) return tokenItem.menu_url;
+  //   if (tokenItem.raw_token) return `${window.location.origin}/menu/${restaurantId}?token=${tokenItem.raw_token}`;
+  //   const saved = localStorage.getItem(`qr_token_url_${tokenItem.id}`);
+  //   if (saved) return saved;
+  //   return `${window.location.origin}/menu/${restaurantId}?token=${tokenItem.id}`;
+  // };
+const getMenuUrl = (tokenItem: MenuToken): string => {
     if (tokenItem.menu_url?.includes('/menu/')) return tokenItem.menu_url;
-    if (tokenItem.raw_token) return `${window.location.origin}/menu/${restaurantId}?token=${tokenItem.raw_token}`;
+    if (tokenItem.raw_token) return `${BASE_URL}/menu/${restaurantId}?token=${tokenItem.raw_token}`;   // ✅ badliyo
     const saved = localStorage.getItem(`qr_token_url_${tokenItem.id}`);
     if (saved) return saved;
-    return `${window.location.origin}/menu/${restaurantId}?token=${tokenItem.id}`;
-  };
-
+    return `${BASE_URL}/menu/${restaurantId}?token=${tokenItem.id}`;   // ✅ badliyo
+};
   const handleGenerateClick = () => {
     setShowConfirm(true);
   };
@@ -314,7 +310,28 @@ export default function QRMenuPage() {
       setGenerating(false);
     }
   };
-
+// const handleConfirmedGenerate = async () => {
+//     setShowConfirm(false);
+//     if (!restaurantId) return;
+//     setGenerating(true);
+//     try {
+//       if (tokens.length > 0) {
+//         // ✅ Token पहिले नै छ — backend मा नयाँ token नबनाउने, existing image मात्र regenerate
+//         const existing = tokens[0];
+//         const frontendMenuUrl = getMenuUrl(existing);
+//         await saveQRImageForToken({ ...existing, menu_url: frontendMenuUrl }, false);
+//       } else {
+//         // ✅ पहिलो पटक मात्र नयाँ token
+//         await generateBaseToken();
+//       }
+//       await fetchTokens();
+//     } catch (err) {
+//       console.error(err);
+//       alert(err instanceof Error ? err.message : 'Failed to generate QR token. Please try again.');
+//     } finally {
+//       setGenerating(false);
+//     }
+// };
   // ── Get (or create) the single restaurant token that all table QRs reuse ──
   const getOrCreateBaseToken = async (): Promise<MenuToken> => {
     if (tokens.length > 0) return tokens[0];
@@ -401,7 +418,7 @@ export default function QRMenuPage() {
           createdOn: new Date().toISOString(),
         };
         updated.push(entry);
-        await saveQRImageForLocalTable(entry);
+        await saveQRImageForLocalTable(entry, base.id);
       }
 
       updated.sort((a, b) => a.tableNumber - b.tableNumber);
@@ -483,23 +500,69 @@ export default function QRMenuPage() {
   };
 
 
-  const saveQRImageForLocalTable = async (entry: LocalTableQR): Promise<void> => {
-    return new Promise((resolve) => {
-      const tempDiv = document.createElement('div');
-      tempDiv.style.position = 'fixed';
-      tempDiv.style.left = '-9999px';
-      tempDiv.style.top = '-9999px';
-      document.body.appendChild(tempDiv);
-      const { createRoot } = require('react-dom/client');
-      const root = createRoot(tempDiv);
-      root.render(<QRCode value={entry.menuUrl} size={200} bgColor="#ffffff" fgColor="secondary" />);
-      setTimeout(() => {
+ const saveQRImageForLocalTable = async (entry: LocalTableQR, baseTokenId: number): Promise<void> => {
+  return new Promise((resolve) => {
+    const CANVAS_SIZE = 400;
+    const tempDiv = document.createElement('div');
+    tempDiv.style.position = 'fixed';
+    tempDiv.style.left = '-9999px';
+    tempDiv.style.top = '-9999px';
+    document.body.appendChild(tempDiv);
+
+    const { createRoot } = require('react-dom/client');
+    const root = createRoot(tempDiv);
+    root.render(<QRCode value={entry.menuUrl} size={CANVAS_SIZE} bgColor="#ffffff" fgColor="secondary" />);
+
+    setTimeout(() => {
+      const svgNode = tempDiv.querySelector('svg');
+      if (!svgNode) {
         root.unmount();
         document.body.removeChild(tempDiv);
         resolve();
-      }, 60);
-    });
-  };
+        return;
+      }
+      const svgData = new XMLSerializer().serializeToString(svgNode);
+      const svgBlob = new Blob([svgData], { type: 'image/svg+xml;charset=utf-8' });
+      const svgUrl = URL.createObjectURL(svgBlob);
+      const canvas = document.createElement('canvas');
+      canvas.width = CANVAS_SIZE;
+      canvas.height = CANVAS_SIZE;
+      const ctx = canvas.getContext('2d')!;
+      const img = new Image();
+      img.onload = async () => {
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, CANVAS_SIZE, CANVAS_SIZE);
+        ctx.drawImage(img, 0, 0, CANVAS_SIZE, CANVAS_SIZE);
+        URL.revokeObjectURL(svgUrl);
+        root.unmount();
+        document.body.removeChild(tempDiv);
+
+        canvas.toBlob(async (blob) => {
+          if (!blob) { resolve(); return; }
+          try {
+            const formData = new FormData();
+            formData.append('object_id', String(baseTokenId));
+            formData.append('type', 'qr');
+            formData.append('photo', blob, `qr-table-${entry.tableNumber}.png`);
+            formData.append('purpose', 'qr');
+            formData.append('alt', `QR Table #${entry.tableNumber}`);   // ✅ table number ले पहिचान हुने
+            formData.append('id', String(baseTokenId));
+            await apiFetch('/api/v1/photo/', { method: 'POST', body: formData });
+          } catch (e) {
+            console.warn('Table QR photo upload error:', e);
+          }
+          resolve();
+        }, 'image/png');
+      };
+      img.onerror = () => {
+        root.unmount();
+        document.body.removeChild(tempDiv);
+        resolve();
+      };
+      img.src = svgUrl;
+    }, 100);
+  });
+};
 
   const downloadQR = (svgElementId: string, filename: string, tableNumber?: number) => {
     const svgEl = document.getElementById(svgElementId) as SVGSVGElement | null;

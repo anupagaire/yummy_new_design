@@ -77,7 +77,7 @@ export default function RegisterPage() {
     };
 
     try {
-      let captchaToken = await getCaptchaToken("register");
+      const captchaToken = await getCaptchaToken("register");
       await submitRegistration(captchaToken);
       router.push("/login?registered=1");
     } catch (err: unknown) {

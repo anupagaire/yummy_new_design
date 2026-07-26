@@ -232,12 +232,10 @@ function CuisineCard({
 
 export default function TopRatedCuisines() {
   return (
-    <section className="px-6 py-16 bg-[#FAF9F6] relative overflow-hidden">
+    <section className="px-6 py-6 bg-[#FAF9F6] relative overflow-hidden">
       {/* Background Blobs */}
       <div className="absolute top-0 left-1/4 w-[400px] h-[400px] bg-accent/10 rounded-full blur-[100px]" />
       <div className="absolute bottom-0 right-1/4 w-[400px] h-[400px] bg-secondary/10 rounded-full blur-[100px]" />
-      
-      {/* Top gold rule */}
       <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-accent/40 to-transparent" />
 
       <div className="max-w-6xl mx-auto relative z-10">
@@ -250,7 +248,6 @@ export default function TopRatedCuisines() {
           linkHref="/menusearch"
         />
 
-        {/* Grid */}
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4 mt-10">
           {CUISINES.map((cuisine) => (
             <CuisineCard key={cuisine.query} cuisine={cuisine} />

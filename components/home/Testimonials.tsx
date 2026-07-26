@@ -101,7 +101,7 @@ const Testimonials = ({ data }: Props) => {
   };
 
   return (
-    <section className="relative bg-[#FDF8F0] text-primary py-16 md:py-24 overflow-hidden">
+    <section className="relative bg-[#FDF8F0] text-primary py-6 md:py-2 overflow-hidden">
       {/* Giant ghost quote mark watermark */}
       <div
         aria-hidden="true"

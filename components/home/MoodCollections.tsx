@@ -341,11 +341,9 @@ function MoodCard({ mood, index }: { mood: MoodCardData; index: number }) {
     </motion.div>
   );
 }
-
-// ── Trust Bar ──────────────────────────────────────────────
 function TrustBar() {
   return (
-    <div className="mt-10 sm:mt-12 lg:mt-14 grid grid-cols-1 md:grid-cols-4 gap-4 sm:gap-5 rounded-3xl border border-primary/8 bg-white/60 p-5 sm:p-6">
+    <div className=" sm:mt-2 lg:mt-4 grid grid-cols-1 md:grid-cols-4 gap-4 sm:gap-5 rounded-3xl border border-primary/8 bg-white/60 p-5 sm:p-6">
       {TRUST_ITEMS.map((item, i) => {
         const Icon = item.icon;
         return (
@@ -381,13 +379,11 @@ export default function MoodCollections() {
   }, []);
 
   return (
-    <section className="py-14 sm:py-16 lg:py-20 bg-[#FDF8F0] overflow-hidden relative">
-      {/* Background Blobs */}
+    <section className="py-4 sm:py-6 lg:py-6 bg-[#FDF8F0] overflow-hidden relative">
       <div className="absolute bottom-0 left-0 w-80 sm:w-100 lg:w-125 h-80 sm:h-100 lg:h-125 bg-secondary/15 rounded-full blur-[120px] translate-y-1/2 -translate-x-1/4" />
       <div className="absolute top-1/2 left-1/2 w-60 sm:w-80 lg:w-100 h-60 sm:h-80 lg:h-100 bg-primary/5 rounded-full blur-[100px] -translate-x-1/2 -translate-y-1/2" />
 
       <div className="relative z-10 max-w-7xl mx-auto px-6 sm:px-8 lg:px-10">
-        {/* Header */}
         <div className="mb-10 sm:mb-12 grid grid-cols-1 lg:grid-cols-[1fr_auto] items-center gap-6">
           <div>
             <span className="inline-flex items-center gap-1.5 text-secondary text-xs font-bold tracking-[0.2em] uppercase mb-4">
@@ -395,7 +391,7 @@ export default function MoodCollections() {
               <Sparkles size={13} className="text-accent" />
             </span>
 
-            <h2 className="text-4xl sm:text-5xl lg:text-6xl font-bold text-gray-900 mb-4">
+            <h2 className="text-4xl sm:text-5xl lg:text-6xl font-bold text-gray-900 mb-2">
               Find the Right Place,{' '}
               <span className="text-red-500 italic relative">Right Now</span>
             </h2>
@@ -404,17 +400,7 @@ export default function MoodCollections() {
               Discover curated collections of the best dining experiences
             </p>
           </div>
-
-
-
-
-
- 
-
-
-
-
-        <div className="hidden lg:flex relative items-center justify-center w-[500px] h-64 shrink-0">
+        <div className="hidden lg:flex relative items-center justify-center w-[500px] h-54 shrink-0">
 <Image
   src="/illa.png"
   alt="Café illustration"
@@ -425,7 +411,7 @@ export default function MoodCollections() {
 </div>
         </div>
 
-        {/* Cards Grid */}
+     
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 sm:gap-6 lg:gap-8">
           {loading ? (
             <>
@@ -437,7 +423,6 @@ export default function MoodCollections() {
           )}
         </div>
 
-        {/* Trust Bar */}
         <TrustBar />
       </div>
     </section>

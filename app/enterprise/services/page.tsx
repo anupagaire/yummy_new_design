@@ -301,7 +301,6 @@ export default async function EnterpriseServicesPage() {
           </div>
         </section>
 
-        {/* GALLERY — featured + grid */}
         {galleryPhotos.length > 0 && (
           <section className="py-16 sm:py-20 md:py-28">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 md:px-12">
@@ -324,7 +323,6 @@ export default async function EnterpriseServicesPage() {
                 </div>
               </div>
 
-              {/* Featured first image */}
               <div className="relative w-full h-[220px] sm:h-75 md:h-105 rounded-2xl sm:rounded-3xl overflow-hidden group mb-5 sm:mb-6 bg-gray-100">
                 <Image
                   src={galleryPhotos[0].photo_url}

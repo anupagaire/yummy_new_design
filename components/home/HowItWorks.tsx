@@ -153,7 +153,6 @@ export default function HowItWorks() {
             <StepSkeleton />
           ) : (
             <>
-              {/* Horizontal connector line (desktop only) */}
               <div
                 aria-hidden="true"
                 className="hidden md:block absolute top-[3.75rem] left-[16.66%] right-[16.66%] h-px bg-primary/10 z-0"
@@ -184,7 +183,7 @@ export default function HowItWorks() {
                       {/* Step number circle */}
                       <div className="relative mb-5">
                         <div className="w-20 h-20 rounded-full bg-white border border-primary/10 flex items-center justify-center group-hover:border-accent/60 group-hover:shadow-lg transition-all duration-500">
-                          <div className="w-14 h-14 rounded-full bg-primaryflex flex-col items-center justify-center group-hover:bg-secondary transition-colors duration-500">
+                          <div className="w-14 h-14 rounded-full bg-primaryflex flex-col items-center justify-center group-hover: transition-colors duration-500">
                             <span className="text-[7px] tracking-[0.2em] text-primary uppercase font-light leading-none">
                               Step
                             </span>

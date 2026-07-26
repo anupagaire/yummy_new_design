@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { motion } from 'framer-motion';
 
 interface SectionHeaderProps {
-  // Content
+
   title: string;
   highlight?: string;
   subtitle?: string;
@@ -44,7 +44,7 @@ function SectionHeaderSkeleton() {
     <div className="mb-14 md:mb-18 animate-pulse">
       <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
         <div className="space-y-3">
-          {/* Badge Skeleton */}
+        
           <div className="h-5 w-24 bg-accent/20 rounded-full" />
           
           {/* Title Skeleton */}
@@ -75,8 +75,6 @@ export default function SectionHeader({
   badge,
   linkText,
   linkHref,
-  
-  // Animation & Layout
   withAnimation = true,
   withDivider = true,
   skeleton = false,
@@ -108,7 +106,7 @@ export default function SectionHeader({
   }
 
   const content = (
-    <div className={`mb-14 md:mb-18 ${className}`}>
+    <div className={`mb-4 md:mb-4 ${className}`}>
       <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
         <div>
           {badge && (
@@ -116,14 +114,6 @@ export default function SectionHeader({
               {badge}
             </span>
           )}
-
-
-
-
-
-
-
-
           <h2 className={`text-4xl sm:text-5xl lg:text-6xl font-bold ${titleColor} mb-4 ${titleClassName}`}>
             {title}{' '}
             {highlight && (
@@ -141,7 +131,6 @@ export default function SectionHeader({
           )}
         </div>
 
-        {/* Right Side: Link/Button */}
         {linkText && linkHref && (
           <Link
             href={linkHref}
@@ -161,8 +150,6 @@ export default function SectionHeader({
           </Link>
         )}
       </div>
-      
-      {/* Bottom Divider */}
       {withDivider && (
         <div className={`mt-8 w-full h-px ${dividerColor} ${dividerClassName}`} />
       )}
