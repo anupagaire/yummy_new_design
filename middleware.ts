@@ -25,7 +25,9 @@ export async function middleware(request: NextRequest) {
     hostname === MAIN_DOMAIN.split(':')[0] ||
     hostname.includes('localhost') ||
     hostname.includes('127.0.0.1') ||
-    hostname.endsWith('.vercel.app');
+    hostname.endsWith('.vercel.app') ||
+    hostname.endsWith(".workers.dev") ||
+    hostname.endsWith(".pages.dev");
 
   if (!isMainDomain) {
     try {
