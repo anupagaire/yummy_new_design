@@ -15,11 +15,12 @@ export default function ClientLayout({
   footerData: any;
 }) {
   const pathname = usePathname();
-
+const isPublicMenuPage = /^\/menu\/[^/]+$/.test(pathname);
   const shouldHideNavbar = 
     pathname.startsWith('/restaurant-admin') ||
     pathname.startsWith('/super-admin') ||
     pathname.startsWith('/customer') ||
+    isPublicMenuPage ||
     // Hide only on individual restaurant pages (slug), but show on /restaurants list
     /^\/restaurants\/[^/]+$/.test(pathname) ||
     /^\/restaurants\/[^/]+\/.*$/.test(pathname);
@@ -27,7 +28,8 @@ export default function ClientLayout({
   const shouldHideFooter = 
     pathname.startsWith('/restaurant-admin') ||
     pathname.startsWith('/super-admin') ||
-    pathname.startsWith('/customer');
+    pathname.startsWith('/customer')||
+    isPublicMenuPage;
 
   const isHomePage = pathname === '/';
 

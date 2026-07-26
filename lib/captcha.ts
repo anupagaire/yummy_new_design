@@ -9,8 +9,10 @@
 // The `action` param (e.g. "register", "contact", "order") is passed through
 // to reCAPTCHA v3's execute() for better per-action bot scoring, and to
 // Turnstile's render() options where supported.
-
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || '/api/v1';
+const API_BASE = process.env.NEXT_PUBLIC_API_URL
+  ? `${process.env.NEXT_PUBLIC_API_URL}/api/v1`
+  : '/api/v1';
+// const API_BASE = process.env.NEXT_PUBLIC_API_URL || '/api/v1';
 
 export interface CaptchaProviders {
   recaptcha_site_key?: string; // present if reCAPTCHA is configured
