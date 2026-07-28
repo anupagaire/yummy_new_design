@@ -18,7 +18,8 @@ interface MenuToken {
   raw_token?: string;
   menu_url?: string;
   table_number?: number | null;
-  photos: { id: number; photo_url: string }[];
+  photos: { id: number; photo_url: string; alt?: string }[];
+
   is_active: boolean;
   expires_at: string | null;
   created_on: string;
@@ -129,7 +130,15 @@ function GenerateConfirmDialog({
     </>
   );
 }
-
+const getGeneratedTableNumbers = (token: MenuToken | undefined): number[] => {
+  if (!token) return [];
+  const nums = new Set<number>();
+  for (const p of token.photos || []) {
+    const match = /table\s*#?\s*(\d+)/i.exec(p.alt || '');
+    if (match) nums.add(Number(match[1]));
+  }
+  return Array.from(nums).sort((a, b) => a - b);
+};
 function ModeSelectionScreen({ onSelect }: { onSelect: (mode: 'table' | 'restaurant') => void }) {
   return (
     <Card className="border-accent">
@@ -221,22 +230,35 @@ export default function QRMenuPage() {
     if (profile?.restaurant) setRestaurantId(profile.restaurant);
   }, [profile]);
 
-  const fetchTokens = async () => {
-    try {
-      const res = await apiFetch('/api/v1/menu-tokens/my_tokens/');
-      if (!res.ok) {
-        setTokens([]);
-        return;
-      }
-      const data = await res.json();
-      const list: MenuToken[] = Array.isArray(data) ? data : data.results ?? [];
-      setTokens(list);
-    } catch (err) {
+ const fetchTokens = async () => {
+  try {
+    const res = await apiFetch('/api/v1/menu-tokens/my_tokens/');
+    if (!res.ok) {
       setTokens([]);
-    } finally {
-      setLoading(false);
+      return;
     }
-  };
+    const data = await res.json();
+    const list: MenuToken[] = Array.isArray(data) ? data : data.results ?? [];
+
+    // ✅ har token ko menu_url bata table_number parse garने (backend ले top-level field pathaudaina)
+    const parsedList = list.map((t) => {
+      if (t.table_number != null) return t; // already cha vane skip
+      try {
+        const url = new URL(t.menu_url || '');
+        const tn = url.searchParams.get('table_number');
+        return tn ? { ...t, table_number: Number(tn) } : t;
+      } catch {
+        return t;
+      }
+    });
+
+    setTokens(parsedList);
+  } catch (err) {
+    setTokens([]);
+  } finally {
+    setLoading(false);
+  }
+};
 
 
   useEffect(() => {
@@ -252,15 +274,10 @@ export default function QRMenuPage() {
     }
   }, [restaurantId]);
 
-  // Restaurant-wide tokens = backend tokens (no table_number, real DB rows)
-  // const restaurantTokens = tokens;
-// const restaurantTokens = tokens.filter((t) => t.table_number == null);
-
-// Restaurant-wide token = table_number nabhako
-const restaurantTokens = tokens.filter((t) => t.table_number == null);
-// Table-wise tokens = table_number bhako
-const tableTokens = tokens.filter((t) => t.table_number != null);
-
+// Restaurant token = euta matra base token (sabai table le reuse garने)
+const restaurantTokens = tokens; // sabai token nai restaurant-level ho, ahile euटै हुन्छ
+const baseToken = tokens[0]; // euта matra token
+const generatedTableNumbers = getGeneratedTableNumbers(baseToken);
   // const getMenuUrl = (tokenItem: MenuToken): string => {
   //   if (tokenItem.menu_url?.includes('/menu/')) return tokenItem.menu_url;
   //   if (tokenItem.raw_token) return `${window.location.origin}/menu/${restaurantId}?token=${tokenItem.raw_token}`;
@@ -383,34 +400,26 @@ const handleConfirmedTableGenerate = async () => {
   if (!restaurantId) return;
   const tableCount = Number(tableNumberInput);
 
-  // Backend bata already existing table tokens (table_number bhako) haru nikalne
-  const existingTableNumbers = new Set(
-    tokens.filter((t) => t.table_number != null).map((t) => t.table_number)
-  );
-
   setGeneratingTable(true);
   try {
+    const base = await getOrCreateBaseToken();
+    const baseMenuUrl = getMenuUrl(base);
+
+    // ✅ Backend photos बाट already-generated table numbers पत्ता लगाउने
+    const existingTableNumbers = new Set(getGeneratedTableNumbers(base));
+
     for (let tableNum = 1; tableNum <= tableCount; tableNum++) {
       if (existingTableNumbers.has(tableNum)) continue; // already cha, skip
 
-      const res = await apiFetch('/api/v1/menu-tokens/generate_token/', {
-        method: 'POST',
-        body: JSON.stringify({ restaurant_id: restaurantId, table_number: tableNum }),
-      });
-
-      if (!res.ok) {
-        console.error(`Failed to generate token for table ${tableNum}`);
-        continue;
-      }
-
-      const newToken: MenuToken = await res.json();
-      const frontendMenuUrl = `${BASE_URL}/menu/${restaurantId}?token=${newToken.raw_token}`;
-      localStorage.setItem(`qr_token_url_${newToken.id}`, frontendMenuUrl); // cache matra, source of truth hoina
-
-      await saveQRImageForToken({ ...newToken, menu_url: frontendMenuUrl }, false);
+      const menuUrl = `${baseMenuUrl}&table_number=${tableNum}`;
+      await saveQRImageForToken(
+        { ...base, menu_url: menuUrl },
+        false,
+        `QR Table #${tableNum}`
+      );
     }
 
-    await fetchTokens(); // backend bata fresh list leraउने
+    await fetchTokens(); // backend बाट fresh photos list (नयाँ table numbers सहित) leraउने
     setTableNumberInput('');
   } catch (err) {
     console.error(err);
@@ -422,70 +431,74 @@ const handleConfirmedTableGenerate = async () => {
   // ── Renders a QR for a given URL off-screen, converts to PNG, and (optionally)
   // uploads it as a photo tied to the base token id. Table QR photos are tagged
   // in the alt text with the table number for identification. ──
-  const saveQRImageForToken = async (token: MenuToken, _unused = true): Promise<void> => {
-    return new Promise((resolve) => {
-      const menuUrl = token.menu_url!;
-      const CANVAS_SIZE = 400;
-      const tempDiv = document.createElement('div');
-      tempDiv.style.position = 'fixed';
-      tempDiv.style.left = '-9999px';
-      tempDiv.style.top = '-9999px';
-      document.body.appendChild(tempDiv);
+ const saveQRImageForToken = async (
+  token: MenuToken,
+  _unused = true,
+  altText?: string
+): Promise<void> => {
+  return new Promise((resolve) => {
+    const menuUrl = token.menu_url!;
+    const CANVAS_SIZE = 400;
+    const tempDiv = document.createElement('div');
+    tempDiv.style.position = 'fixed';
+    tempDiv.style.left = '-9999px';
+    tempDiv.style.top = '-9999px';
+    document.body.appendChild(tempDiv);
 
-      const { createRoot } = require('react-dom/client');
-      const root = createRoot(tempDiv);
-      root.render(<QRCode value={menuUrl} size={CANVAS_SIZE} bgColor="#ffffff" fgColor="secondary" />);
+    const { createRoot } = require('react-dom/client');
+    const root = createRoot(tempDiv);
+    root.render(<QRCode value={menuUrl} size={CANVAS_SIZE} bgColor="#ffffff" fgColor="secondary" />);
 
-      setTimeout(() => {
-        const svgNode = tempDiv.querySelector('svg');
-        if (!svgNode) {
-          root.unmount();
-          document.body.removeChild(tempDiv);
+    setTimeout(() => {
+      const svgNode = tempDiv.querySelector('svg');
+      if (!svgNode) {
+        root.unmount();
+        document.body.removeChild(tempDiv);
+        resolve();
+        return;
+      }
+      const svgData = new XMLSerializer().serializeToString(svgNode);
+      const svgBlob = new Blob([svgData], { type: 'image/svg+xml;charset=utf-8' });
+      const svgUrl = URL.createObjectURL(svgBlob);
+      const canvas = document.createElement('canvas');
+      canvas.width = CANVAS_SIZE;
+      canvas.height = CANVAS_SIZE;
+      const ctx = canvas.getContext('2d')!;
+      const img = new Image();
+      img.onload = async () => {
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, CANVAS_SIZE, CANVAS_SIZE);
+        ctx.drawImage(img, 0, 0, CANVAS_SIZE, CANVAS_SIZE);
+        URL.revokeObjectURL(svgUrl);
+        root.unmount();
+        document.body.removeChild(tempDiv);
+
+        canvas.toBlob(async (blob) => {
+          if (!blob) { resolve(); return; }
+          try {
+            const formData = new FormData();
+            formData.append('object_id', String(token.id));
+            formData.append('type', 'qr');
+            formData.append('photo', blob, `qr-${token.id}-${altText || 'main'}.png`);
+            formData.append('purpose', 'qr');
+            formData.append('alt', altText || `QR Token #${token.id}`);
+            formData.append('id', String(token.id));
+            await apiFetch('/api/v1/photo/', { method: 'POST', body: formData });
+          } catch (e) {
+            console.warn('QR photo upload error:', e);
+          }
           resolve();
-          return;
-        }
-        const svgData = new XMLSerializer().serializeToString(svgNode);
-        const svgBlob = new Blob([svgData], { type: 'image/svg+xml;charset=utf-8' });
-        const svgUrl = URL.createObjectURL(svgBlob);
-        const canvas = document.createElement('canvas');
-        canvas.width = CANVAS_SIZE;
-        canvas.height = CANVAS_SIZE;
-        const ctx = canvas.getContext('2d')!;
-        const img = new Image();
-        img.onload = async () => {
-          ctx.fillStyle = '#ffffff';
-          ctx.fillRect(0, 0, CANVAS_SIZE, CANVAS_SIZE);
-          ctx.drawImage(img, 0, 0, CANVAS_SIZE, CANVAS_SIZE);
-          URL.revokeObjectURL(svgUrl);
-          root.unmount();
-          document.body.removeChild(tempDiv);
-
-          canvas.toBlob(async (blob) => {
-            if (!blob) { resolve(); return; }
-            try {
-              const formData = new FormData();
-              formData.append('object_id', String(token.id));
-              formData.append('type', 'qr');
-              formData.append('photo', blob, `qr-${token.id}.png`);
-              formData.append('purpose', 'qr');
-              formData.append('alt', `QR Token #${token.id}`);
-              formData.append('id', String(token.id));
-              await apiFetch('/api/v1/photo/', { method: 'POST', body: formData });
-            } catch (e) {
-              console.warn('QR photo upload error:', e);
-            }
-            resolve();
-          }, 'image/png');
-        };
-        img.onerror = () => {
-          root.unmount();
-          document.body.removeChild(tempDiv);
-          resolve();
-        };
-        img.src = svgUrl;
-      }, 100);
-    });
-  };
+        }, 'image/png');
+      };
+      img.onerror = () => {
+        root.unmount();
+        document.body.removeChild(tempDiv);
+        resolve();
+      };
+      img.src = svgUrl;
+    }, 100);
+  });
+};
 
 
  
@@ -638,19 +651,18 @@ const handleConfirmedTableGenerate = async () => {
     );
   };
 
-  const renderTableQRCard = (token: MenuToken) => {
-  const svgId = `qr-svg-table-${token.id}`;
-  const menuUrl = getMenuUrl(token);
+ const renderTableQRCard = (tableNum: number) => {
+  if (!baseToken) return null;
+  const svgId = `qr-svg-table-${tableNum}`;
+  const menuUrl = `${getMenuUrl(baseToken)}&table_number=${tableNum}`;
   return (
-    <SubscriptionGuard key={token.id}>
+    <SubscriptionGuard key={tableNum}>
       <div className="rounded-2xl overflow-hidden border flex flex-col" style={{ borderColor: 'rgba(184,147,106,0.3)', background: '#fffdf8' }}>
         <div className="px-4 py-3 flex items-center justify-between" style={{ background: '#513012' }}>
           <span className="text-white font-semibold text-sm" style={{ fontFamily: 'Georgia, serif' }}>
-            Table {token.table_number}
+            Table {tableNum}
           </span>
-          <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${token.is_active ? 'bg-green-400 text-green-900' : 'bg-red-300 text-red-900'}`}>
-            {token.is_active ? 'Active' : 'Inactive'}
-          </span>
+          <span className="text-xs px-2 py-0.5 rounded-full font-medium bg-green-400 text-green-900">Active</span>
         </div>
         <div className="flex justify-center items-center p-6 bg-white">
           <div className="p-3 rounded-xl" style={{ border: '2px solid rgba(184,147,106,0.25)', background: 'white' }}>
@@ -658,12 +670,11 @@ const handleConfirmedTableGenerate = async () => {
           </div>
         </div>
         <div className="px-4 pb-2">
-          <p className="text-xs text-center text-secondary italic">Secure QR — Table {token.table_number} orders</p>
-          <p className="text-xs text-center mt-1" style={{ color: '#c0a080' }}>Created {formatDate(token.created_on)}</p>
+          <p className="text-xs text-center text-secondary italic">Secure QR — Table {tableNum} orders</p>
         </div>
         <div className="px-4 pb-4 pt-2">
           <Button
-            onClick={() => downloadQR(svgId, `QR-Table-${token.table_number}.png`, token.table_number!)}
+            onClick={() => downloadQR(svgId, `QR-Table-${tableNum}.png`, tableNum)}
             className="w-full"
             variant="outline"
             style={{ borderColor: '#513012', color: '#513012' }}
@@ -683,12 +694,12 @@ const handleConfirmedTableGenerate = async () => {
         <GenerateConfirmDialog tokenCount={restaurantTokens.length} onConfirm={handleConfirmedGenerate} onCancel={() => setShowConfirm(false)} />
       )}
      {showTableConfirm && (
-  <GenerateConfirmDialog
-    tokenCount={tableTokens.length}
-          tableLabel={`Table ${tableNumberInput}`}
-          onConfirm={handleConfirmedTableGenerate}
-          onCancel={() => setShowTableConfirm(false)}
-        />
+   <GenerateConfirmDialog
+    tokenCount={generatedTableNumbers.length}
+    tableLabel={`Table ${tableNumberInput}`}
+    onConfirm={handleConfirmedTableGenerate}
+    onCancel={() => setShowTableConfirm(false)}
+  />
       )}
 
       <div className="px-4 sm:px-6 py-8 space-y-8 max-w-3xl mx-auto">
@@ -800,18 +811,18 @@ const handleConfirmedTableGenerate = async () => {
 
                 <Card>
                   <CardHeader>
-                    <CardTitle style={{ color: '#513012' }}>Table QR Codes {!loading && `(${tableTokens.length})`}</CardTitle>
+<CardTitle style={{ color: '#513012' }}>Table QR Codes {!loading && `(${generatedTableNumbers.length})`}</CardTitle>
 
                   </CardHeader>
                   <CardContent>
                     {loading && <TokenGridSkeleton />}
-                   {!loading && tableTokens.length === 0 && (
+                  {!loading && generatedTableNumbers.length === 0 && (
                       <div className="text-center py-12 text-secondary">
                         <Table2 className="mx-auto mb-3 h-12 w-12 opacity-30" />
                         <p>No table QR codes yet. Enter a table number above to generate one.</p>
                       </div>
                     )}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">{tableTokens.map(renderTableQRCard)}</div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">{generatedTableNumbers.map(renderTableQRCard)}</div>
                   </CardContent>
                 </Card>
               </>
