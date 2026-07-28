@@ -26,14 +26,12 @@ export default async function HomePage() {
        <AdBanner />
        <TopRatedCuisines />
         <WhyMultiCusine />
+        <PromoMarquee />
             <HowItWorks />  
          <CTA />
-
-  
-  
-        
             <NewArrivals/>
                         <Testimonials data={content?.testimonials_section ?? null} />
+                     
       <CTASection />
       </div>
     </>

@@ -7,8 +7,11 @@ import Image from "next/image";
 import Head from "next/head";
 import { motion, Variants } from "framer-motion";
 import AdBanner from "@/components/home/AdBanner";
-import { Sparkles, Search, QrCode, ShoppingBag, Heart, Store, ClipboardList, BarChart3, Settings, Star, Headphones } from "lucide-react";
+import { Sparkles, Search, QrCode, ShoppingBag, Heart, Store, 
+  ClipboardList, BarChart3, Settings, Star, Headphones } from "lucide-react";
 import Link from "next/link";
+import PromoMarquee from '@/components/PromoMarquee'; 
+
 const fadeUp: Variants = {
   hidden: {
     opacity: 0,
@@ -314,6 +317,7 @@ export default function About() {
         <HeroSkeleton />
         <IntroSectionSkeleton />
         <VisionSectionSkeleton />
+        <PromoMarquee />
         <PlatformSectionSkeleton />
         <AdBanner />
         <VibesSectionSkeleton />

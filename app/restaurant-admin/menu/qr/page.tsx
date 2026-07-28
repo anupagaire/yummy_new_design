@@ -24,11 +24,6 @@ interface MenuToken {
   created_on: string;
 }
 
-interface LocalTableQR {
-  tableNumber: number;
-  menuUrl: string;
-  createdOn: string;
-}
 
 type TabKey = 'restaurant' | 'table';
 
@@ -210,7 +205,6 @@ export default function QRMenuPage() {
   const [showConfirm, setShowConfirm] = useState(false);
 
   // ── table-wise state (LOCAL, not backend tokens) ──
-  const [localTableQRs, setLocalTableQRs] = useState<LocalTableQR[]>([]);
   const [activeTab, setActiveTab] = useState<TabKey>('restaurant');
   const [tableNumberInput, setTableNumberInput] = useState('');
   const [showTableConfirm, setShowTableConfirm] = useState(false);
@@ -244,27 +238,10 @@ export default function QRMenuPage() {
     }
   };
 
-  // ── load locally-tracked table QRs from localStorage ──
-  const loadLocalTableQRs = (rid: number) => {
-    try {
-      const raw = localStorage.getItem(LOCAL_TABLE_QRS_KEY(rid));
-      setLocalTableQRs(raw ? JSON.parse(raw) : []);
-    } catch {
-      setLocalTableQRs([]);
-    }
-  };
-
-  const saveLocalTableQRs = (rid: number, list: LocalTableQR[]) => {
-    localStorage.setItem(LOCAL_TABLE_QRS_KEY(rid), JSON.stringify(list));
-    setLocalTableQRs(list);
-  };
 
   useEffect(() => {
     if (restaurantId !== null) {
       fetchTokens();
-      loadLocalTableQRs(restaurantId);
-
-      // NEW: restore previously chosen QR mode, if any.
       const savedMode = localStorage.getItem(LOCAL_QR_MODE_KEY(restaurantId));
       if (savedMode === 'table' || savedMode === 'restaurant') {
         setQrMode(savedMode);
@@ -276,7 +253,13 @@ export default function QRMenuPage() {
   }, [restaurantId]);
 
   // Restaurant-wide tokens = backend tokens (no table_number, real DB rows)
-  const restaurantTokens = tokens;
+  // const restaurantTokens = tokens;
+// const restaurantTokens = tokens.filter((t) => t.table_number == null);
+
+// Restaurant-wide token = table_number nabhako
+const restaurantTokens = tokens.filter((t) => t.table_number == null);
+// Table-wise tokens = table_number bhako
+const tableTokens = tokens.filter((t) => t.table_number != null);
 
   // const getMenuUrl = (tokenItem: MenuToken): string => {
   //   if (tokenItem.menu_url?.includes('/menu/')) return tokenItem.menu_url;
@@ -286,11 +269,13 @@ export default function QRMenuPage() {
   //   return `${window.location.origin}/menu/${restaurantId}?token=${tokenItem.id}`;
   // };
 const getMenuUrl = (tokenItem: MenuToken): string => {
-    if (tokenItem.menu_url?.includes('/menu/')) return tokenItem.menu_url;
-    if (tokenItem.raw_token) return `${BASE_URL}/menu/${restaurantId}?token=${tokenItem.raw_token}`;   // ✅ badliyo
-    const saved = localStorage.getItem(`qr_token_url_${tokenItem.id}`);
-    if (saved) return saved;
-    return `${BASE_URL}/menu/${restaurantId}?token=${tokenItem.id}`;   // ✅ badliyo
+  if (tokenItem.raw_token) {
+    return `${BASE_URL}/menu/${restaurantId}?token=${tokenItem.raw_token}`;
+  }
+  const saved = localStorage.getItem(`qr_token_url_${tokenItem.id}`);
+  if (saved) return saved;
+  if (tokenItem.menu_url) return tokenItem.menu_url;
+  return `${BASE_URL}/menu/${restaurantId}?token=${tokenItem.id}`;
 };
   const handleGenerateClick = () => {
     setShowConfirm(true);
@@ -392,45 +377,48 @@ const getMenuUrl = (tokenItem: MenuToken): string => {
     setQrMode(null);
   };
 
- const handleConfirmedTableGenerate = async () => {
-    setShowTableConfirm(false);
-    if (!restaurantId) return;
-    const tableCount = Number(tableNumberInput);
+ // ── table-wise generate — backend ma har table ko lagi छुट्टै token banauchha ──
+const handleConfirmedTableGenerate = async () => {
+  setShowTableConfirm(false);
+  if (!restaurantId) return;
+  const tableCount = Number(tableNumberInput);
 
-    const base = await getOrCreateBaseToken();
-    const baseMenuUrl = getMenuUrl(base);
+  // Backend bata already existing table tokens (table_number bhako) haru nikalne
+  const existingTableNumbers = new Set(
+    tokens.filter((t) => t.table_number != null).map((t) => t.table_number)
+  );
 
-    // ✅ purano broken (token=undefined) entries lai automatically clean garने
-    const cleanedExisting = localTableQRs.filter((t) => !t.menuUrl.includes('token=undefined'));
-    const existingTableNumbers = new Set(cleanedExisting.map((t) => t.tableNumber));
+  setGeneratingTable(true);
+  try {
+    for (let tableNum = 1; tableNum <= tableCount; tableNum++) {
+      if (existingTableNumbers.has(tableNum)) continue; // already cha, skip
 
-    setGeneratingTable(true);
-    try {
-      const updated = [...cleanedExisting];
+      const res = await apiFetch('/api/v1/menu-tokens/generate_token/', {
+        method: 'POST',
+        body: JSON.stringify({ restaurant_id: restaurantId, table_number: tableNum }),
+      });
 
-      for (let tableNum = 1; tableNum <= tableCount; tableNum++) {
-        if (existingTableNumbers.has(tableNum)) continue;
-
-        const menuUrl = `${baseMenuUrl}&table_number=${tableNum}`;
-        const entry: LocalTableQR = {
-          tableNumber: tableNum,
-          menuUrl,
-          createdOn: new Date().toISOString(),
-        };
-        updated.push(entry);
-        await saveQRImageForLocalTable(entry, base.id);
+      if (!res.ok) {
+        console.error(`Failed to generate token for table ${tableNum}`);
+        continue;
       }
 
-      updated.sort((a, b) => a.tableNumber - b.tableNumber);
-      saveLocalTableQRs(restaurantId, updated);
-      setTableNumberInput('');
-    } catch (err) {
-      console.error(err);
-      alert(err instanceof Error ? err.message : 'Failed to generate table QR codes. Please try again.');
-    } finally {
-      setGeneratingTable(false);
+      const newToken: MenuToken = await res.json();
+      const frontendMenuUrl = `${BASE_URL}/menu/${restaurantId}?token=${newToken.raw_token}`;
+      localStorage.setItem(`qr_token_url_${newToken.id}`, frontendMenuUrl); // cache matra, source of truth hoina
+
+      await saveQRImageForToken({ ...newToken, menu_url: frontendMenuUrl }, false);
     }
-  };
+
+    await fetchTokens(); // backend bata fresh list leraउने
+    setTableNumberInput('');
+  } catch (err) {
+    console.error(err);
+    alert(err instanceof Error ? err.message : 'Failed to generate table QR codes. Please try again.');
+  } finally {
+    setGeneratingTable(false);
+  }
+};
   // ── Renders a QR for a given URL off-screen, converts to PNG, and (optionally)
   // uploads it as a photo tied to the base token id. Table QR photos are tagged
   // in the alt text with the table number for identification. ──
@@ -500,70 +488,7 @@ const getMenuUrl = (tokenItem: MenuToken): string => {
   };
 
 
- const saveQRImageForLocalTable = async (entry: LocalTableQR, baseTokenId: number): Promise<void> => {
-  return new Promise((resolve) => {
-    const CANVAS_SIZE = 400;
-    const tempDiv = document.createElement('div');
-    tempDiv.style.position = 'fixed';
-    tempDiv.style.left = '-9999px';
-    tempDiv.style.top = '-9999px';
-    document.body.appendChild(tempDiv);
-
-    const { createRoot } = require('react-dom/client');
-    const root = createRoot(tempDiv);
-    root.render(<QRCode value={entry.menuUrl} size={CANVAS_SIZE} bgColor="#ffffff" fgColor="secondary" />);
-
-    setTimeout(() => {
-      const svgNode = tempDiv.querySelector('svg');
-      if (!svgNode) {
-        root.unmount();
-        document.body.removeChild(tempDiv);
-        resolve();
-        return;
-      }
-      const svgData = new XMLSerializer().serializeToString(svgNode);
-      const svgBlob = new Blob([svgData], { type: 'image/svg+xml;charset=utf-8' });
-      const svgUrl = URL.createObjectURL(svgBlob);
-      const canvas = document.createElement('canvas');
-      canvas.width = CANVAS_SIZE;
-      canvas.height = CANVAS_SIZE;
-      const ctx = canvas.getContext('2d')!;
-      const img = new Image();
-      img.onload = async () => {
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(0, 0, CANVAS_SIZE, CANVAS_SIZE);
-        ctx.drawImage(img, 0, 0, CANVAS_SIZE, CANVAS_SIZE);
-        URL.revokeObjectURL(svgUrl);
-        root.unmount();
-        document.body.removeChild(tempDiv);
-
-        canvas.toBlob(async (blob) => {
-          if (!blob) { resolve(); return; }
-          try {
-            const formData = new FormData();
-            formData.append('object_id', String(baseTokenId));
-            formData.append('type', 'qr');
-            formData.append('photo', blob, `qr-table-${entry.tableNumber}.png`);
-            formData.append('purpose', 'qr');
-            formData.append('alt', `QR Table #${entry.tableNumber}`);   // ✅ table number ले पहिचान हुने
-            formData.append('id', String(baseTokenId));
-            await apiFetch('/api/v1/photo/', { method: 'POST', body: formData });
-          } catch (e) {
-            console.warn('Table QR photo upload error:', e);
-          }
-          resolve();
-        }, 'image/png');
-      };
-      img.onerror = () => {
-        root.unmount();
-        document.body.removeChild(tempDiv);
-        resolve();
-      };
-      img.src = svgUrl;
-    }, 100);
-  });
-};
-
+ 
   const downloadQR = (svgElementId: string, filename: string, tableNumber?: number) => {
     const svgEl = document.getElementById(svgElementId) as SVGSVGElement | null;
     if (!svgEl) return;
@@ -713,50 +638,53 @@ const getMenuUrl = (tokenItem: MenuToken): string => {
     );
   };
 
-  const renderTableQRCard = (entry: LocalTableQR) => {
-    const svgId = `qr-svg-table-${entry.tableNumber}`;
-    return (
-      <SubscriptionGuard key={entry.tableNumber}>
-        <div className="rounded-2xl overflow-hidden border flex flex-col" style={{ borderColor: 'rgba(184,147,106,0.3)', background: '#fffdf8' }}>
-          <div className="px-4 py-3 flex items-center justify-between" style={{ background: '#513012' }}>
-            <span className="text-white font-semibold text-sm" style={{ fontFamily: 'Georgia, serif' }}>
-              Table {entry.tableNumber}
-            </span>
-            <span className="text-xs px-2 py-0.5 rounded-full font-medium bg-green-400 text-green-900">Active</span>
-          </div>
-          <div className="flex justify-center items-center p-6 bg-white">
-            <div className="p-3 rounded-xl" style={{ border: '2px solid rgba(184,147,106,0.25)', background: 'white' }}>
-              <QRCode id={svgId} value={entry.menuUrl} size={180} bgColor="#ffffff" fgColor="secondary" />
-            </div>
-          </div>
-          <div className="px-4 pb-2">
-            <p className="text-xs text-center text-secondary italic">Secure QR — Table {entry.tableNumber} orders</p>
-            <p className="text-xs text-center mt-1" style={{ color: '#c0a080' }}>Created {formatDate(entry.createdOn)}</p>
-          </div>
-          <div className="px-4 pb-4 pt-2">
-            <Button
-              onClick={() => downloadQR(svgId, `QR-Table-${entry.tableNumber}.png`, entry.tableNumber)}
-              className="w-full"
-              variant="outline"
-              style={{ borderColor: '#513012', color: '#513012' }}
-            >
-              <Download className="mr-2 h-4 w-4" />
-              Download for Printing
-            </Button>
+  const renderTableQRCard = (token: MenuToken) => {
+  const svgId = `qr-svg-table-${token.id}`;
+  const menuUrl = getMenuUrl(token);
+  return (
+    <SubscriptionGuard key={token.id}>
+      <div className="rounded-2xl overflow-hidden border flex flex-col" style={{ borderColor: 'rgba(184,147,106,0.3)', background: '#fffdf8' }}>
+        <div className="px-4 py-3 flex items-center justify-between" style={{ background: '#513012' }}>
+          <span className="text-white font-semibold text-sm" style={{ fontFamily: 'Georgia, serif' }}>
+            Table {token.table_number}
+          </span>
+          <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${token.is_active ? 'bg-green-400 text-green-900' : 'bg-red-300 text-red-900'}`}>
+            {token.is_active ? 'Active' : 'Inactive'}
+          </span>
+        </div>
+        <div className="flex justify-center items-center p-6 bg-white">
+          <div className="p-3 rounded-xl" style={{ border: '2px solid rgba(184,147,106,0.25)', background: 'white' }}>
+            <QRCode id={svgId} value={menuUrl} size={180} bgColor="#ffffff" fgColor="secondary" />
           </div>
         </div>
-      </SubscriptionGuard>
-    );
-  };
+        <div className="px-4 pb-2">
+          <p className="text-xs text-center text-secondary italic">Secure QR — Table {token.table_number} orders</p>
+          <p className="text-xs text-center mt-1" style={{ color: '#c0a080' }}>Created {formatDate(token.created_on)}</p>
+        </div>
+        <div className="px-4 pb-4 pt-2">
+          <Button
+            onClick={() => downloadQR(svgId, `QR-Table-${token.table_number}.png`, token.table_number!)}
+            className="w-full"
+            variant="outline"
+            style={{ borderColor: '#513012', color: '#513012' }}
+          >
+            <Download className="mr-2 h-4 w-4" />
+            Download for Printing
+          </Button>
+        </div>
+      </div>
+    </SubscriptionGuard>
+  );
+};
 
   return (
     <>
       {showConfirm && (
         <GenerateConfirmDialog tokenCount={restaurantTokens.length} onConfirm={handleConfirmedGenerate} onCancel={() => setShowConfirm(false)} />
       )}
-      {showTableConfirm && (
-        <GenerateConfirmDialog
-          tokenCount={localTableQRs.length}
+     {showTableConfirm && (
+  <GenerateConfirmDialog
+    tokenCount={tableTokens.length}
           tableLabel={`Table ${tableNumberInput}`}
           onConfirm={handleConfirmedTableGenerate}
           onCancel={() => setShowTableConfirm(false)}
@@ -872,17 +800,18 @@ const getMenuUrl = (tokenItem: MenuToken): string => {
 
                 <Card>
                   <CardHeader>
-                    <CardTitle style={{ color: '#513012' }}>Table QR Codes {!loading && `(${localTableQRs.length})`}</CardTitle>
+                    <CardTitle style={{ color: '#513012' }}>Table QR Codes {!loading && `(${tableTokens.length})`}</CardTitle>
+
                   </CardHeader>
                   <CardContent>
                     {loading && <TokenGridSkeleton />}
-                    {!loading && localTableQRs.length === 0 && (
+                   {!loading && tableTokens.length === 0 && (
                       <div className="text-center py-12 text-secondary">
                         <Table2 className="mx-auto mb-3 h-12 w-12 opacity-30" />
                         <p>No table QR codes yet. Enter a table number above to generate one.</p>
                       </div>
                     )}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">{localTableQRs.map(renderTableQRCard)}</div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">{tableTokens.map(renderTableQRCard)}</div>
                   </CardContent>
                 </Card>
               </>

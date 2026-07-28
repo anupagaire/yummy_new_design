@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from '@/components/ui/table';
-import { Plus, Pencil, Trash2, Image as ImageIcon, RefreshCw, UtensilsCrossed, X, Search, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Plus, Pencil, Trash2, Image as ImageIcon, RefreshCw,ScanLine, UtensilsCrossed, X, Search, ChevronLeft, ChevronRight } from 'lucide-react';
 import MenuModal from '@/components/restaurant-admin/MenuModal';
 import { apiFetch } from '@/lib/api';
 import { Badge } from '@/components/ui/badge';
@@ -17,6 +17,8 @@ import { Label } from '@/components/ui/label';
 import SubscriptionGuard from '@/components/restaurant-admin/SubscriptionGuard';
 import { useAuth } from '@/context/AuthContext';
 import { Skeleton } from '@/components/ui/skeleton'
+import BulkMenuOcrModal from '@/components/restaurant-admin/BulkMenuOcrModal';
+
 interface MenuItem {
   id: number;
   name: string;
@@ -58,6 +60,7 @@ export default function MenuPage() {
   const [selectedCategoryId, setSelectedCategoryId] = useState<number | 'All'>('All');
   const [restaurantId, setRestaurantId] = useState<number | null>(null);
   const [previewImage, setPreviewImage] = useState<string | null>(null);
+const [isOcrModalOpen, setIsOcrModalOpen] = useState(false);
 
   const [searchInput, setSearchInput] = useState('');       // raw input value
   const [searchQuery, setSearchQuery] = useState('');       // debounced value actually sent to API
@@ -422,6 +425,10 @@ export default function MenuPage() {
               <Plus className="mr-2 h-4 w-4" />
               Add New Item
             </Button>
+            <Button onClick={() => setIsOcrModalOpen(true)} variant="outline">
+  <ScanLine className="mr-2 h-4 w-4" />
+  Scan Paper Menu
+</Button>
           </div>
         </div>
 
@@ -609,6 +616,13 @@ export default function MenuPage() {
           restaurantId={restaurantId!}
           onCategoryCreated={fetchCategories}
         />
+        <BulkMenuOcrModal
+  isOpen={isOcrModalOpen}
+  onClose={() => setIsOcrModalOpen(false)}
+  categories={categories}
+  restaurantId={restaurantId!}
+  onImported={fetchAll}
+/>
       </div>
 
       {previewImage && (

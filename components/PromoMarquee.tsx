@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Sparkles, Tag } from 'lucide-react';
 import { promosApi, PromoCode } from '@/lib/promo-api';
 
@@ -8,11 +8,17 @@ function isExpired(d: string) {
   return new Date(d) < new Date();
 }
 
-const MIN_VISIBLE_ITEMS = 8;
+const VISIBLE_DURATION_MS = 3500; // how long a promo sits still in the center
+const SLIDE_DURATION_MS = 500; // must match the CSS transition duration below
+
+type SlideState = 'entering' | 'idle' | 'exiting';
 
 export default function PromoMarquee() {
   const [promos, setPromos] = useState<PromoCode[]>([]);
   const [loading, setLoading] = useState(true);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [slideState, setSlideState] = useState<SlideState>('idle');
+  const timeoutsRef = useRef<ReturnType<typeof setTimeout>[]>([]);
 
   useEffect(() => {
     let cancelled = false;
@@ -55,34 +61,58 @@ export default function PromoMarquee() {
     };
   }, []);
 
+  // Ticker cycle: slide in -> sit idle -> slide out -> swap -> repeat.
+  useEffect(() => {
+    if (promos.length <= 1) return;
+
+    const cycle = () => {
+      // 1. sit idle in the center
+      const t1 = setTimeout(() => {
+        setSlideState('exiting');
+        // 2. after exit animation finishes, swap to next promo and enter
+        const t2 = setTimeout(() => {
+          setActiveIndex((prev) => (prev + 1) % promos.length);
+          setSlideState('entering');
+          // 3. next frame, settle into idle so the enter transition plays
+          const t3 = setTimeout(() => {
+            setSlideState('idle');
+            cycle();
+          }, 30);
+          timeoutsRef.current.push(t3);
+        }, SLIDE_DURATION_MS);
+        timeoutsRef.current.push(t2);
+      }, VISIBLE_DURATION_MS);
+      timeoutsRef.current.push(t1);
+    };
+
+    cycle();
+    return () => {
+      timeoutsRef.current.forEach(clearTimeout);
+      timeoutsRef.current = [];
+    };
+  }, [promos.length]);
+
   // Nothing to show yet, or nothing active — render nothing rather than
   // an empty gold bar.
   if (loading || promos.length === 0) return null;
 
-  // Repeat the base list so a single/few promo(s) still fill the strip,
-  // then triplicate for the seamless infinite-scroll loop
-  // (translateX(-33.333%) trick — needs exactly 3 identical copies).
-  const repeatFactor = Math.max(1, Math.ceil(MIN_VISIBLE_ITEMS / promos.length));
-  const filledPromos = Array.from({ length: repeatFactor }, () => promos).flat();
-  const displayPromos = [...filledPromos, ...filledPromos, ...filledPromos];
+  const promo = promos[activeIndex];
+  const rawValue = Math.abs(parseFloat(promo.discount_value));
+  const discountLabel =
+    promo.discount_type === 'percentage'
+      ? `${rawValue}% OFF`
+      : `Rs. ${rawValue.toLocaleString()} OFF`;
+
+  const slideClass =
+    slideState === 'entering'
+      ? 'opacity-0 translate-x-10'
+      : slideState === 'exiting'
+      ? 'opacity-0 -translate-x-10'
+      : 'opacity-100 translate-x-0';
 
   return (
-    <div className="w-full overflow-hidden bg-gradient-to-r from-[#3d2410] via-[#6b4423] to-[#3d2410] py-3.5 relative border-b border-[#f5c26b]/20 shadow-[0_2px_12px_rgba(0,0,0,0.25)]">
-      {/* Fade edges so items scroll in/out smoothly instead of clipping */}
-      <div className="absolute left-0 top-0 bottom-0 w-20 bg-gradient-to-r from-[#3d2410] to-transparent z-10 pointer-events-none" />
-      <div className="absolute right-0 top-0 bottom-0 w-20 bg-gradient-to-l from-[#3d2410] to-transparent z-10 pointer-events-none" />
-
+    <div className="w-full overflow-hidden bg-gradient-to-r from-[#3d2410] via-[#6b4423] to-[#3d2410] py-3 relative border-b border-[#f5c26b]/20 shadow-[0_2px_12px_rgba(0,0,0,0.25)]">
       <style>{`
-        @keyframes marquee {
-          0% { transform: translateX(0); }
-          100% { transform: translateX(-33.333%); }
-        }
-        .animate-marquee {
-          animation: marquee 35s linear infinite;
-        }
-        .animate-marquee:hover {
-          animation-play-state: paused;
-        }
         @keyframes shimmer {
           0% { background-position: -200% 0; }
           100% { background-position: 200% 0; }
@@ -95,54 +125,62 @@ export default function PromoMarquee() {
           color: transparent;
           animation: shimmer 3s linear infinite;
         }
+        .promo-slide {
+          transition: opacity ${SLIDE_DURATION_MS}ms ease, transform ${SLIDE_DURATION_MS}ms ease;
+        }
         @media (prefers-reduced-motion: reduce) {
-          .animate-marquee { animation: none; }
+          .promo-slide { transition: none; }
         }
       `}</style>
 
-      <div className="flex gap-4 animate-marquee w-max">
-        {displayPromos.map((promo, index) => {
-          const rawValue = Math.abs(parseFloat(promo.discount_value));
-          const discountLabel =
-            promo.discount_type === 'percentage'
-              ? `${rawValue}% OFF`
-              : `Rs. ${rawValue.toLocaleString()} OFF`;
+      {/* subtle edge fades so the sliding item doesn't clip harshly */}
+      <div className="absolute left-0 top-0 bottom-0 w-12 bg-gradient-to-r from-[#3d2410] to-transparent z-10 pointer-events-none" />
+      <div className="absolute right-0 top-0 bottom-0 w-12 bg-gradient-to-l from-[#3d2410] to-transparent z-10 pointer-events-none" />
 
-          return (
-            <div
-              key={`${promo.code}-${index}`}
-              className="flex-shrink-0 group flex items-center gap-3 bg-white/10 backdrop-blur-md border border-white/20 rounded-2xl pl-3 pr-4 py-2.5 hover:bg-white/20 hover:border-[#f5c26b]/50 hover:shadow-[0_0_16px_rgba(245,194,107,0.35)] transition-all duration-300 cursor-default"
-            >
-              <span className="flex items-center justify-center w-7 h-7 rounded-full bg-[#f5c26b]/15 shrink-0">
-                <Sparkles className="w-3.5 h-3.5 text-[#f5c26b] animate-pulse" />
+      <div className="flex items-center justify-center gap-3 px-4 overflow-hidden">
+        {/* Static label — always visible regardless of which promo is active */}
+        <span className="hidden sm:flex items-center gap-1.5 text-white/80 text-sm font-medium shrink-0">
+          <Sparkles className="w-4 h-4 text-[#f5c26b]" />
+          Use this promo
+        </span>
+
+        <span className="hidden sm:inline text-white/25 shrink-0">•</span>
+
+        {/* Ticker viewport — fixed width area where the sliding promo lives */}
+        <div className="relative flex items-center justify-center min-w-0">
+          <div className={`promo-slide flex items-center gap-3 ${slideClass}`}>
+            <span className="flex items-center gap-1.5 text-white text-sm shrink-0">
+              <Tag className="w-3.5 h-3.5 text-white/60 shrink-0" />
+              <span className="font-mono font-bold tracking-wider promo-shimmer">
+                {promo.code}
               </span>
+            </span>
 
-              <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-3">
-                <span className="flex items-center gap-1.5 text-white text-sm">
-                  <Tag className="w-3.5 h-3.5 text-white/60" />
-                  <span className="font-mono font-bold tracking-wider promo-shimmer">
-                    {promo.code}
-                  </span>
-                </span>
+            <span className="text-[#3d2410] bg-[#f5c26b] font-extrabold text-xs px-2 py-0.5 rounded-full w-fit tracking-wide shrink-0">
+              {discountLabel}
+            </span>
 
-                <span className="hidden sm:inline text-white/25">•</span>
+            {promo.description && (
+              <span className="text-white/70 text-xs italic hidden md:inline max-w-[220px] truncate">
+                {promo.description}
+              </span>
+            )}
+          </div>
+        </div>
 
-                <span className="text-[#3d2410] bg-[#f5c26b] font-extrabold text-xs px-2 py-0.5 rounded-full w-fit tracking-wide">
-                  {discountLabel}
-                </span>
-
-                {promo.description && (
-                  <>
-                    <span className="hidden sm:inline text-white/25">•</span>
-                    <span className="text-white/70 text-xs italic hidden md:inline max-w-[200px] truncate">
-                      {promo.description}
-                    </span>
-                  </>
-                )}
-              </div>
-            </div>
-          );
-        })}
+        {/* Dots showing position, only if more than one promo */}
+        {promos.length > 1 && (
+          <div className="hidden sm:flex items-center gap-1 ml-2 shrink-0">
+            {promos.map((_, i) => (
+              <span
+                key={i}
+                className={`w-1.5 h-1.5 rounded-full transition-all duration-300 ${
+                  i === activeIndex ? 'bg-[#f5c26b] w-3' : 'bg-white/25'
+                }`}
+              />
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );
