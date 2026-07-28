@@ -130,15 +130,15 @@ function GenerateConfirmDialog({
     </>
   );
 }
-const getGeneratedTableNumbers = (token: MenuToken | undefined): number[] => {
-  if (!token) return [];
-  const nums = new Set<number>();
-  for (const p of token.photos || []) {
-    const match = /table\s*#?\s*(\d+)/i.exec(p.alt || '');
-    if (match) nums.add(Number(match[1]));
-  }
-  return Array.from(nums).sort((a, b) => a - b);
-};
+// const getGeneratedTableNumbers = (token: MenuToken | undefined): number[] => {
+//   if (!token) return [];
+//   const nums = new Set<number>();
+//   for (const p of token.photos || []) {
+//     const match = /table\s*#?\s*(\d+)/i.exec(p.alt || '');
+//     if (match) nums.add(Number(match[1]));
+//   }
+//   return Array.from(nums).sort((a, b) => a - b);
+// };
 function ModeSelectionScreen({ onSelect }: { onSelect: (mode: 'table' | 'restaurant') => void }) {
   return (
     <Card className="border-accent">
@@ -212,6 +212,8 @@ export default function QRMenuPage() {
   const [generating, setGenerating] = useState(false);
   const [loading, setLoading] = useState(true);
   const [showConfirm, setShowConfirm] = useState(false);
+  const [restaurant, setRestaurant] = useState<{ id: number; table_count: number } | null>(null);
+
 
   // ── table-wise state (LOCAL, not backend tokens) ──
   const [activeTab, setActiveTab] = useState<TabKey>('restaurant');
@@ -229,6 +231,16 @@ export default function QRMenuPage() {
   useEffect(() => {
     if (profile?.restaurant) setRestaurantId(profile.restaurant);
   }, [profile]);
+const fetchRestaurant = async (id: number) => {
+  try {
+    const res = await apiFetch(`/api/v1/restaurant/${id}/`);
+    const data = await res.json();
+    setRestaurant(data);
+  } catch (err) {
+    console.error('Failed to fetch restaurant', err);
+  }
+};
+
 
  const fetchTokens = async () => {
   try {
@@ -261,23 +273,27 @@ export default function QRMenuPage() {
 };
 
 
-  useEffect(() => {
-    if (restaurantId !== null) {
-      fetchTokens();
-      const savedMode = localStorage.getItem(LOCAL_QR_MODE_KEY(restaurantId));
-      if (savedMode === 'table' || savedMode === 'restaurant') {
-        setQrMode(savedMode);
-        setActiveTab(savedMode);
-      }
-    } else {
-      setLoading(false);
+useEffect(() => {
+  if (restaurantId !== null) {
+    fetchTokens();
+    fetchRestaurant(restaurantId);   // ✅ नयाँ line थपियो
+    const savedMode = localStorage.getItem(LOCAL_QR_MODE_KEY(restaurantId));
+    if (savedMode === 'table' || savedMode === 'restaurant') {
+      setQrMode(savedMode);
+      setActiveTab(savedMode);
     }
-  }, [restaurantId]);
+  } else {
+    setLoading(false);
+  }
+}, [restaurantId]);
 
 // Restaurant token = euta matra base token (sabai table le reuse garने)
 const restaurantTokens = tokens; // sabai token nai restaurant-level ho, ahile euटै हुन्छ
 const baseToken = tokens[0]; // euта matra token
-const generatedTableNumbers = getGeneratedTableNumbers(baseToken);
+// const generatedTableNumbers = getGeneratedTableNumbers(baseToken);
+const generatedTableNumbers = restaurant?.table_count
+  ? Array.from({ length: restaurant.table_count }, (_, i) => i + 1)
+  : [];
   // const getMenuUrl = (tokenItem: MenuToken): string => {
   //   if (tokenItem.menu_url?.includes('/menu/')) return tokenItem.menu_url;
   //   if (tokenItem.raw_token) return `${window.location.origin}/menu/${restaurantId}?token=${tokenItem.raw_token}`;
@@ -399,27 +415,30 @@ const handleConfirmedTableGenerate = async () => {
   setShowTableConfirm(false);
   if (!restaurantId) return;
   const tableCount = Number(tableNumberInput);
+  const previousCount = restaurant?.table_count || 0; 
 
   setGeneratingTable(true);
   try {
     const base = await getOrCreateBaseToken();
     const baseMenuUrl = getMenuUrl(base);
 
-    // ✅ Backend photos बाट already-generated table numbers पत्ता लगाउने
-    const existingTableNumbers = new Set(getGeneratedTableNumbers(base));
+    // ✅ Backend मा table_count save गर्ने
+    await apiFetch(`/api/v1/restaurant/${restaurantId}/`, {
+      method: 'PATCH',
+      body: JSON.stringify({ table_count: tableCount }),
+    });
 
+    // ✅ Har table ko लागि छुट्टै photo (unique purpose सहित) save गर्ने
     for (let tableNum = 1; tableNum <= tableCount; tableNum++) {
-      if (existingTableNumbers.has(tableNum)) continue; // already cha, skip
-
       const menuUrl = `${baseMenuUrl}&table_number=${tableNum}`;
       await saveQRImageForToken(
         { ...base, menu_url: menuUrl },
         false,
-        `QR Table #${tableNum}`
+        `Table ${tableNum}`
       );
     }
 
-    await fetchTokens(); // backend बाट fresh photos list (नयाँ table numbers सहित) leraउने
+    await fetchRestaurant(restaurantId); // updated table_count leराउने
     setTableNumberInput('');
   } catch (err) {
     console.error(err);
@@ -480,7 +499,9 @@ const handleConfirmedTableGenerate = async () => {
             formData.append('object_id', String(token.id));
             formData.append('type', 'qr');
             formData.append('photo', blob, `qr-${token.id}-${altText || 'main'}.png`);
-            formData.append('purpose', 'qr');
+            formData.append('purpose', altText ? `qr-${altText.replace(/[^a-zA-Z0-9]/g, '-').toLowerCase()}` : 'qr');
+
+            // formData.append('purpose', 'qr');
             formData.append('alt', altText || `QR Token #${token.id}`);
             formData.append('id', String(token.id));
             await apiFetch('/api/v1/photo/', { method: 'POST', body: formData });
