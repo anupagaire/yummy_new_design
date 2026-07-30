@@ -74,8 +74,6 @@ function resolvePhoto(url?: string | null): string | null {
   return `${BASE_URL}${url.startsWith('/') ? '' : '/'}${url}`
 }
 
-
-
 const TicketNotches = () => (
   <>
     <span className="absolute -left-3 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-[#FDF8F0]" />
@@ -83,7 +81,7 @@ const TicketNotches = () => (
   </>
 )
 
-//v ──
+// ── Skeleton Components ──
 const SkeletonText = ({ className = '' }: { className?: string }) => (
   <div className={`animate-pulse bg-primary/5 rounded ${className}`} />
 )
@@ -91,37 +89,37 @@ const SkeletonText = ({ className = '' }: { className?: string }) => (
 const SkeletonImage = () => (
   <div className="relative w-full aspect-[4/5] max-h-[580px] rounded-[2rem] overflow-hidden bg-primary/5 animate-pulse">
     <div className="absolute inset-0 flex items-center justify-center">
-      <div className="w-20 h-20 rounded-full bg-primary/10" />
+      <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-primary/10" />
     </div>
   </div>
 )
 
 const SkeletonBadge = () => (
-  <div className="animate-pulse bg-primary/5 rounded-full px-4 py-2.5 w-48 h-10" />
+  <div className="animate-pulse bg-primary/5 rounded-full px-3 sm:px-4 py-2 sm:py-2.5 w-36 sm:w-48 h-8 sm:h-10" />
 )
 
 const SkeletonStats = () => (
   <div className="flex items-center gap-0 pt-2">
     {[1, 2, 3].map((i) => (
       <div key={i} className="flex items-center">
-        <div className={`${i > 0 ? 'pl-6 lg:pl-8' : ''} ${i < 3 ? 'pr-6 lg:pr-8' : ''}`}>
-          <div className="animate-pulse bg-primary/5 rounded h-8 w-16" />
-          <div className="animate-pulse bg-primary/5 rounded h-3 w-12 mt-0.5" />
+        <div className={`${i > 0 ? 'pl-4 sm:pl-6 lg:pl-8' : ''} ${i < 3 ? 'pr-4 sm:pr-6 lg:pr-8' : ''}`}>
+          <div className="animate-pulse bg-primary/5 rounded h-6 sm:h-8 w-12 sm:w-16" />
+          <div className="animate-pulse bg-primary/5 rounded h-2.5 sm:h-3 w-10 sm:w-12 mt-0.5" />
         </div>
-        {i < 3 && <div className="h-10 w-px bg-primary/10" />}
+        {i < 3 && <div className="h-8 sm:h-10 w-px bg-primary/10" />}
       </div>
     ))}
   </div>
 )
 
 const SkeletonPillars = () => (
-  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
     {[1, 2, 3, 4].map((i) => (
-      <div key={i} className="rounded-2xl p-6 border border-primary/8 bg-white animate-pulse">
-        <div className="w-10 h-10 rounded-xl bg-primary/5" />
-        <div className="mt-4 space-y-2">
-          <div className="h-4 bg-primary/5 rounded w-3/4" />
-          <div className="h-3 bg-primary/5 rounded w-full" />
+      <div key={i} className="rounded-2xl p-4 sm:p-6 border border-primary/8 bg-white animate-pulse">
+        <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-primary/5" />
+        <div className="mt-3 sm:mt-4 space-y-2">
+          <div className="h-3.5 sm:h-4 bg-primary/5 rounded w-3/4" />
+          <div className="h-2.5 sm:h-3 bg-primary/5 rounded w-full" />
         </div>
       </div>
     ))}
@@ -130,18 +128,18 @@ const SkeletonPillars = () => (
 
 const SkeletonGallery = () => (
   <div className="rounded-3xl overflow-hidden border border-primary/8 animate-pulse">
-    <div className="h-100 bg-primary/5" />
+    <div className="h-64 sm:h-80 lg:h-100 bg-primary/5" />
   </div>
 )
 
 const SkeletonCTA = () => (
-  <div className="relative rounded-3xl overflow-hidden p-14 lg:p-20 bg-primary/5 animate-pulse">
-    <div className="max-w-4xl mx-auto text-center space-y-6">
-      <div className="h-4 bg-primary/10 rounded w-48 mx-auto" />
-      <div className="h-12 bg-primary/10 rounded w-96 mx-auto" />
-      <div className="h-6 bg-primary/10 rounded w-64 mx-auto" />
-      <div className="flex justify-center gap-4">
-        <div className="h-12 bg-primary/10 rounded-full w-40" />
+  <div className="relative rounded-3xl overflow-hidden p-8 sm:p-14 lg:p-20 bg-primary/5 animate-pulse">
+    <div className="max-w-4xl mx-auto text-center space-y-4 sm:space-y-6">
+      <div className="h-3 sm:h-4 bg-primary/10 rounded w-32 sm:w-48 mx-auto" />
+      <div className="h-8 sm:h-10 lg:h-12 bg-primary/10 rounded w-64 sm:w-80 lg:w-96 mx-auto" />
+      <div className="h-4 sm:h-5 lg:h-6 bg-primary/10 rounded w-48 sm:w-64 mx-auto" />
+      <div className="flex justify-center gap-3 sm:gap-4">
+        <div className="h-10 sm:h-12 bg-primary/10 rounded-full w-32 sm:w-40" />
       </div>
     </div>
   </div>
@@ -157,12 +155,11 @@ export default function RestaurantAbout({ restaurant }: RestaurantAboutProps) {
   const imageUrl = resolvePhoto(galleryPhotos[0]?.photo_url)
 
   useEffect(() => {
-    // Simulate loading for skeleton demo
     const timer = setTimeout(() => setIsLoading(false), 1000)
     return () => clearTimeout(timer)
   }, [])
 
-  // ── STATIC PILLARS — shown as kitchen order tickets ──
+  // ── STATIC PILLARS ──
   const pillars = [
     {
       icon: Star,
@@ -221,7 +218,7 @@ export default function RestaurantAbout({ restaurant }: RestaurantAboutProps) {
     { value: '5★', label: 'Rated', icon: Star },
   ]
 
-  // ── STATIC AMENITIES — shown as a printed menu list ──
+  // ── STATIC AMENITIES ──
   const amenities = [
     'Free WiFi',
     'Parking Available',
@@ -234,7 +231,7 @@ export default function RestaurantAbout({ restaurant }: RestaurantAboutProps) {
   return (
     <div className="overflow-hidden bg-[#FDF8F0] text-primary">
       {/* ── SECTION 1: HERO ABOUT ── */}
-      <section className="relative px-5 sm:px-10 lg:px-2 py-6 lg:py-4 overflow-hidden">
+      <section className="relative px-4 sm:px-6 lg:px-8 py-4 sm:py-6 lg:py-4 overflow-hidden">
         {/* Background decorations */}
         <div className="absolute inset-0 pointer-events-none">
           <div className="absolute top-0 right-0 w-1/2 h-full bg-gradient-to-l from-accent/[0.06] to-transparent" />
@@ -246,34 +243,29 @@ export default function RestaurantAbout({ restaurant }: RestaurantAboutProps) {
         </div>
 
         <div className="relative max-w-7xl mx-auto">
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 lg:gap-16 items-center">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 sm:gap-12 lg:gap-16 items-center">
             {/* LEFT — Text */}
-            <div className="flex flex-col gap-7">
+            <div className="flex flex-col gap-5 sm:gap-7">
               {isLoading ? (
                 <>
-                  <div className="space-y-3">
-                    <SkeletonText className="h-8 w-32" />
-                    <SkeletonText className="h-16 w-64" />
+                  <div className="space-y-2 sm:space-y-3">
+                    <SkeletonText className="h-6 sm:h-8 w-24 sm:w-32" />
+                    <SkeletonText className="h-12 sm:h-16 w-48 sm:w-64" />
                   </div>
-                  <SkeletonText className="h-20 w-full max-w-lg" />
+                  <SkeletonText className="h-16 sm:h-20 w-full max-w-lg" />
                   <SkeletonBadge />
                   <SkeletonStats />
-                  <SkeletonText className="h-12 w-40 rounded-full" />
+                  <SkeletonText className="h-10 sm:h-12 w-32 sm:w-40 rounded-full" />
                 </>
               ) : (
                 <>
                   <div>
-                    
-                    
-<h2 className="text-4xl sm:text-5xl lg:text-6xl font-bold text-gray-900 mb-4">
-              Welcome To{' '}
-              <span className="text-red-500 italic relative">
-                {restaurant.name}
-               
-              </span>
-            </h2>
-         
-                                     
+                    <h2 className="text-2xl sm:text-4xl lg:text-5xl xl:text-6xl font-bold text-gray-900 mb-2 sm:mb-4">
+                      Welcome To{' '}
+                      <span className="text-red-500 italic relative">
+                        {restaurant.name}
+                      </span>
+                    </h2>
                   </div>
 
                   <motion.div
@@ -282,10 +274,10 @@ export default function RestaurantAbout({ restaurant }: RestaurantAboutProps) {
                     whileInView="show"
                     viewport={{ once: true }}
                     custom={3}
-                    className="relative pl-7"
+                    className="relative pl-5 sm:pl-7"
                   >
-                    <Quote className="absolute -left-0 top-0 w-5 h-5 text-accent fill-accent/20" />
-                    <p className="text-base sm:text-lg font-light leading-relaxed text-primary/70 max-w-lg italic">
+                    <Quote className="absolute -left-0 top-0 w-4 h-4 sm:w-5 sm:h-5 text-accent fill-accent/20" />
+                    <p className="text-sm sm:text-base lg:text-lg font-light leading-relaxed text-primary/70 max-w-lg italic">
                       {restaurant.description ||
                         `Experience authentic flavors and warm hospitality in the heart of ${restaurant.city}. We're passionate about serving delicious food made with fresh, quality ingredients.`}
                     </p>
@@ -299,10 +291,10 @@ export default function RestaurantAbout({ restaurant }: RestaurantAboutProps) {
                       whileInView="show"
                       viewport={{ once: true }}
                       custom={4}
-                      className="inline-flex items-center gap-3 self-start px-4 py-2.5 rounded-full bg-white border border-primary/10 hover:border-accent/50 transition-all duration-300 shadow-sm"
+                      className="inline-flex items-center gap-2 sm:gap-3 self-start px-3 sm:px-4 py-2 sm:py-2.5 rounded-full bg-white border border-primary/10 hover:border-accent/50 transition-all duration-300 shadow-sm"
                     >
-                      <MapPin className="w-4 h-4 text-secondary shrink-0" />
-                      <span className="text-sm text-primary/70">{locationParts.join(', ')}</span>
+                      <MapPin className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-secondary shrink-0" />
+                      <span className="text-xs sm:text-sm text-primary/70">{locationParts.join(', ')}</span>
                     </motion.div>
                   )}
 
@@ -313,24 +305,24 @@ export default function RestaurantAbout({ restaurant }: RestaurantAboutProps) {
                     whileInView="show"
                     viewport={{ once: true }}
                     custom={5}
-                    className="flex items-center gap-0 pt-2"
+                    className="flex items-center gap-0 pt-1 sm:pt-2"
                   >
                     {stats.map((stat, i) => {
                       const Icon = stat.icon
                       return (
                         <div key={i} className="flex items-center group">
-                          <div className={`${i > 0 ? 'pl-6 lg:pl-8' : ''} ${i < stats.length - 1 ? 'pr-6 lg:pr-8' : ''}`}>
-                            <div className="flex items-center gap-2">
-                              <Icon className="w-4 h-4 text-accent" />
-                              <div className="text-2xl sm:text-3xl font-bold text-primary font-serif">
+                          <div className={`${i > 0 ? 'pl-4 sm:pl-6 lg:pl-8' : ''} ${i < stats.length - 1 ? 'pr-4 sm:pr-6 lg:pr-8' : ''}`}>
+                            <div className="flex items-center gap-1.5 sm:gap-2">
+                              <Icon className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-accent" />
+                              <div className="text-xl sm:text-2xl lg:text-3xl font-bold text-primary font-serif">
                                 {stat.value}
                               </div>
                             </div>
-                            <div className="text-[10px] font-bold tracking-widest uppercase text-primary/35 mt-0.5">
+                            <div className="text-[8px] sm:text-[10px] font-bold tracking-widest uppercase text-primary/35 mt-0.5">
                               {stat.label}
                             </div>
                           </div>
-                          {i < stats.length - 1 && <div className="h-10 w-px bg-primary/10" />}
+                          {i < stats.length - 1 && <div className="h-8 sm:h-10 w-px bg-primary/10" />}
                         </div>
                       )
                     })}
@@ -343,15 +335,15 @@ export default function RestaurantAbout({ restaurant }: RestaurantAboutProps) {
                     whileInView="show"
                     viewport={{ once: true }}
                     custom={6}
-                    className="flex flex-wrap gap-3 pt-1"
+                    className="flex flex-wrap gap-2 sm:gap-3 pt-0.5 sm:pt-1"
                   >
                     <Link
                       href={`/restaurants/${slug}/menu`}
-                      className="group relative inline-flex items-center gap-2 px-8 py-3.5 rounded-full text-sm font-semibold text-primary bg-accent transition-all duration-300 hover:scale-[1.03] hover:shadow-lg hover:shadow-accent/30"
+                      className="group relative inline-flex items-center gap-1.5 sm:gap-2 px-5 sm:px-8 py-2.5 sm:py-3.5 rounded-full text-xs sm:text-sm font-semibold text-primary bg-accent transition-all duration-300 hover:scale-[1.03] hover:shadow-lg hover:shadow-accent/30"
                     >
-                      <Utensils className="w-4 h-4" />
+                      <Utensils className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                       Explore Our Menu
-                      <ChevronRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+                      <ChevronRight className="w-3.5 h-3.5 sm:w-4 sm:h-4 group-hover:translate-x-1 transition-transform" />
                     </Link>
                   </motion.div>
                 </>
@@ -369,7 +361,7 @@ export default function RestaurantAbout({ restaurant }: RestaurantAboutProps) {
               {isLoading ? (
                 <SkeletonImage />
               ) : (
-                <div className="relative w-full aspect-[4/5] max-h-145 rounded-[2rem] overflow-hidden border-4 border-white shadow-2xl shadow-primary/10 group">
+                <div className="relative w-full aspect-[4/5] max-h-[580px] rounded-[2rem] overflow-hidden border-4 border-white shadow-2xl shadow-primary/10 group">
                   {imageUrl ? (
                     <Image
                       src={imageUrl}
@@ -380,21 +372,20 @@ export default function RestaurantAbout({ restaurant }: RestaurantAboutProps) {
                     />
                   ) : (
                     <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-primary to-primary/80">
-                      <span className="text-8xl opacity-30">🍽️</span>
+                      <span className="text-6xl sm:text-8xl opacity-30">🍽️</span>
                     </div>
                   )}
 
                   {/* Gradient overlay */}
                   <div className="absolute inset-0 bg-gradient-to-t from-primary/60 via-transparent to-transparent" />
-
-                 
                 </div>
               )}
             </motion.div>
           </div>
         </div>
       </section>
-<section className="px-5 sm:px-10 lg:px-2 py-4 lg:py-10">
+
+      <section className="px-4 sm:px-6 lg:px-8 py-4 lg:py-10">
         <div className="max-w-7xl mx-auto">
           <TopRatedSectionClient 
             restaurantId={restaurant.id} 
@@ -404,103 +395,96 @@ export default function RestaurantAbout({ restaurant }: RestaurantAboutProps) {
         </div>
       </section>
     
-<section className="px-5 sm:px-10 lg:px-14 py-14 lg:py-14">
-  <div className="max-w-7xl mx-auto">
+      <section className="px-4 sm:px-6 lg:px-8 py-10 sm:py-14 lg:py-14">
+        <div className="max-w-7xl mx-auto">
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6 }}
+            className="text-center mb-10 sm:mb-16"
+          >
+            <h2 className="text-2xl sm:text-4xl lg:text-5xl xl:text-6xl font-bold text-gray-900">
+              What Makes Us{' '}
+              <span className="italic" style={{ color: '#e11d48' }}>
+                Special
+              </span>
+            </h2>
+          </motion.div>
  
-    <motion.div
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.6 }}
-      className="text-center mb-16"
-    >
-      
-      <h2 className="text-4xl sm:text-5xl lg:text-6xl font-bold text-gray-900">
-        What Makes Us{' '}
-        <span className="italic" style={{ color: '#e11d48' }}>
-          Special
-        </span>
-      </h2>
-    </motion.div>
- 
-    {isLoading ? (
-      <SkeletonPillars />
-    ) : (
-      <motion.div
-        variants={fadeIn}
-        initial="hidden"
-        whileInView="show"
-        viewport={{ once: true }}
-        className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8 pt-2"
-      >
-        {pillars.map((p, i) => {
-          const Icon = p.icon;
-          const ticketNo = String(i + 1).padStart(2, '0');
-          return (
+          {isLoading ? (
+            <SkeletonPillars />
+          ) : (
             <motion.div
-              key={i}
-              variants={fadeUp}
+              variants={fadeIn}
               initial="hidden"
               whileInView="show"
               viewport={{ once: true }}
-              custom={i + 1}
-              className="group relative"
+              className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6 lg:gap-8 pt-2"
             >
-              <div
-                className="relative rounded-lg px-5 pt-8 pb-6 border border-primary/8 shadow-sm transition-all duration-300 group-hover:shadow-xl group-hover:-translate-y-1.5 group-hover:rotate-[-0.6deg]"
-                style={{ background: '#fffdf9' }}
-              >
-                <div
-                  className="absolute top-0 left-0 right-0 h-1.5 rounded-t-lg"
-                  style={{ background: 'linear-gradient(90deg, #e11d48, rgba(225,29,72,0.3))' }}
-                />
+              {pillars.map((p, i) => {
+                const Icon = p.icon;
+                const ticketNo = String(i + 1).padStart(2, '0');
+                return (
+                  <motion.div
+                    key={i}
+                    variants={fadeUp}
+                    initial="hidden"
+                    whileInView="show"
+                    viewport={{ once: true }}
+                    custom={i + 1}
+                    className="group relative"
+                  >
+                    <div
+                      className="relative rounded-lg px-4 sm:px-5 pt-6 sm:pt-8 pb-5 sm:pb-6 border border-primary/8 shadow-sm transition-all duration-300 group-hover:shadow-xl group-hover:-translate-y-1.5 group-hover:rotate-[-0.6deg]"
+                      style={{ background: '#fffdf9' }}
+                    >
+                      <div
+                        className="absolute top-0 left-0 right-0 h-1.5 rounded-t-lg"
+                        style={{ background: 'linear-gradient(90deg, #e11d48, rgba(225,29,72,0.3))' }}
+                      />
  
-                <TicketNotches />
+                      <TicketNotches />
  
-                <span
-                  className="absolute top-3.5 right-4 text-[10px] font-bold tracking-widest"
-                  style={{ color: 'rgba(17,24,39,0.28)', fontFamily: "'Courier New', monospace" }}
-                >
-                  NO.{ticketNo}
-                </span>
+                      <span
+                        className="absolute top-3 right-3 sm:top-3.5 sm:right-4 text-[8px] sm:text-[10px] font-bold tracking-widest"
+                        style={{ color: 'rgba(17,24,39,0.28)', fontFamily: "'Courier New', monospace" }}
+                      >
+                        NO.{ticketNo}
+                      </span>
  
-                <div
-                  className="w-11 h-11 rounded-full flex items-center justify-center mb-4 transition-transform duration-300 group-hover:rotate-[8deg]"
-                  style={{
-                    background: 'rgba(225,29,72,0.08)',
-                    border: '1.5px dashed rgba(225,29,72,0.35)',
-                  }}
-                >
-                  <Icon className="w-4.5 h-4.5" style={{ color: '#e11d48' }} strokeWidth={1.75} />
-                </div>
+                      <div
+                        className="w-9 h-9 sm:w-11 sm:h-11 rounded-full flex items-center justify-center mb-3 sm:mb-4 transition-transform duration-300 group-hover:rotate-[8deg]"
+                        style={{
+                          background: 'rgba(225,29,72,0.08)',
+                          border: '1.5px dashed rgba(225,29,72,0.35)',
+                        }}
+                      >
+                        <Icon className="w-4 h-4 sm:w-4.5 sm:h-4.5" style={{ color: '#e11d48' }} strokeWidth={1.75} />
+                      </div>
  
-               
-                <div
-                  className="border-b border-dashed mb-4"
-                  style={{ borderColor: 'rgba(17,24,39,0.15)' }}
-                />
+                      <div
+                        className="border-b border-dashed mb-3 sm:mb-4"
+                        style={{ borderColor: 'rgba(17,24,39,0.15)' }}
+                      />
  
-                <div className="text-base font-semibold text-primary mb-1.5 font-serif">
-                  {p.label}
-                </div>
-                <div className="text-sm font-light text-primary leading-relaxed">
-                  {p.desc}
-                </div>
-              </div>
+                      <div className="text-sm sm:text-base font-semibold text-primary mb-1 sm:mb-1.5 font-serif">
+                        {p.label}
+                      </div>
+                      <div className="text-xs sm:text-sm font-light text-primary leading-relaxed">
+                        {p.desc}
+                      </div>
+                    </div>
+                  </motion.div>
+                );
+              })}
             </motion.div>
-          );
-        })}
-      </motion.div>
-    )}
-  </div>
-</section>
- 
-
-   
-
+          )}
+        </div>
+      </section>
 
       {/* ── SECTION 4: GALLERY ── */}
       {galleryPhotos.length > 0 && (
-        <section className="px-5 sm:px-10 lg:px-20 py-10 lg:py-14">
+        <section className="px-4 sm:px-6 lg:px-8 py-8 sm:py-10 lg:py-14">
           <div className="max-w-7xl mx-auto">
             <motion.div
               variants={fadeUp}
@@ -508,27 +492,21 @@ export default function RestaurantAbout({ restaurant }: RestaurantAboutProps) {
               whileInView="show"
               viewport={{ once: true }}
               custom={0}
-              className="text-center mb-16"
+              className="text-center mb-8 sm:mb-16"
             >
-              
-
-            <h2 className="text-4xl sm:text-5xl lg:text-6xl font-bold text-gray-900 mb-4">
-           Inside Our{' '}
-              <span className="text-red-500 italic relative">
-             Visual Journey
-               
-              </span>
-            </h2>
-            
-     
-
+              <h2 className="text-2xl sm:text-4xl lg:text-5xl xl:text-6xl font-bold text-gray-900 mb-3 sm:mb-4">
+                Inside Our{' '}
+                <span className="text-red-500 italic relative">
+                  Visual Journey
+                </span>
+              </h2>
 
               <Link
                 href={`/restaurants/${slug}/gallery`}
-                className="hidden sm:inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-sm font-medium text-primary transition-all duration-300 hover:bg-accent/15 group border border-primary/15 hover:border-accent/50"
+                className="hidden sm:inline-flex items-center gap-2 px-4 sm:px-5 py-2 sm:py-2.5 rounded-full text-xs sm:text-sm font-medium text-primary transition-all duration-300 hover:bg-accent/15 group border border-primary/15 hover:border-accent/50"
               >
                 View All ({galleryPhotos.length})
-                <ChevronRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
+                <ChevronRight className="w-3.5 h-3.5 sm:w-4 sm:h-4 group-hover:translate-x-0.5 transition-transform" />
               </Link>
             </motion.div>
 
@@ -549,155 +527,141 @@ export default function RestaurantAbout({ restaurant }: RestaurantAboutProps) {
 
             <Link
               href={`/restaurants/${slug}/gallery`}
-              className="sm:hidden mt-4 flex items-center justify-center gap-2 w-full px-5 py-3 rounded-full text-sm font-medium text-primary transition-all hover:bg-accent/15 border border-primary/15"
+              className="sm:hidden mt-4 flex items-center justify-center gap-2 w-full px-4 sm:px-5 py-2.5 sm:py-3 rounded-full text-xs sm:text-sm font-medium text-primary transition-all hover:bg-accent/15 border border-primary/15"
             >
               View All Photos ({galleryPhotos.length})
-              <ChevronRight className="w-4 h-4" />
+              <ChevronRight className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             </Link>
           </div>
         </section>
       )}
 
-    
-<section className="px-5 sm:px-10 lg:px-20 py-16 lg:py-4">
-  <div className="max-w-5xl mx-auto">
- 
-    <motion.div
-      initial={{ opacity: 0, y: 20 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true }}
-      transition={{ duration: 0.6 }}
-      className="text-center mb-14"
-    >
-     
-      <h2
-        className="text-4xl sm:text-5xl lg:text-6xl font-bold text-gray-900 mb-5"
-      >
-        Everything You{' '}
-        <span className="italic" style={{ color: '#e11d48' }}>
-          Need
-        </span>
-      </h2>
-    </motion.div>
- 
-    <motion.div
-      variants={fadeIn}
-      initial="hidden"
-      whileInView="show"
-      viewport={{ once: true }}
-      className="bg-white rounded-3xl border border-gray-100 px-6 sm:px-14 py-10 sm:py-14"
-      style={{ boxShadow: '0 12px 48px rgba(0,0,0,0.05)' }}
-    >
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-14 gap-y-1">
-        {amenities.map((amenity, i) => (
+      <section className="px-4 sm:px-6 lg:px-8 py-12 sm:py-16 lg:py-4">
+        <div className="max-w-5xl mx-auto">
           <motion.div
-            key={i}
-            variants={fadeUp}
-            custom={i}
-            initial="hidden"
-            whileInView="show"
+            initial={{ opacity: 0, y: 20 }}
+            whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
-            className="group flex items-baseline gap-2 py-3.5"
+            transition={{ duration: 0.6 }}
+            className="text-center mb-8 sm:mb-14"
           >
-            <span className="text-[15px] text-gray-800 font-medium whitespace-nowrap">
-              {amenity}
-            </span>
- 
-          
-            <span
-              className="flex-1 border-b border-dotted transition-colors duration-300"
-              style={{
-                borderColor: 'rgba(17,24,39,0.18)',
-                transform: 'translateY(-4px)',
-              }}
-            />
- 
-            <span
-              className="w-5 h-5 rounded-full flex items-center justify-center shrink-0 transition-transform duration-300 group-hover:scale-110"
-              style={{ background: 'rgba(225,29,72,0.1)' }}
-            >
-              <Check className="w-3 h-3" style={{ color: '#e11d48' }} strokeWidth={3} />
-            </span>
+            <h2 className="text-2xl sm:text-4xl lg:text-5xl xl:text-6xl font-bold text-gray-900 mb-3 sm:mb-5">
+              Everything You{' '}
+              <span className="italic" style={{ color: '#e11d48' }}>
+                Need
+              </span>
+            </h2>
           </motion.div>
-        ))}
-      </div>
-    </motion.div>
  
-  </div>
-</section>
-
-     
-<section className="px-5 sm:px-10 lg:px-10 py-10 lg:py-1">
-  <div className="max-w-7xl mx-auto">
-    <motion.div
-      variants={fadeIn}
-      initial="hidden"
-      whileInView="show"
-      viewport={{ once: true }}
-      className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-10 pt-4"
-    >
-      {valueProps.map((prop, i) => {
-        const Icon = prop.icon;
-        return (
           <motion.div
-            key={i}
-            variants={fadeUp}
+            variants={fadeIn}
             initial="hidden"
             whileInView="show"
             viewport={{ once: true }}
-            custom={i + 1}
-            className="group relative pt-4"
+            className="bg-white rounded-3xl border border-gray-100 px-4 sm:px-8 lg:px-14 py-8 sm:py-10 lg:py-14"
+            style={{ boxShadow: '0 12px 48px rgba(0,0,0,0.05)' }}
           >
-         
-            <svg
-              width="14"
-              height="18"
-              viewBox="0 0 14 18"
-              className="absolute -top-1 left-6 transition-transform duration-300 origin-top group-hover:rotate-[10deg]"
-              style={{ overflow: 'visible' }}
-            >
-              <path
-                d="M7 18 C 7 10, 1 10, 1 2"
-                stroke="rgba(17,24,39,0.28)"
-                strokeWidth="1.2"
-                fill="none"
-                strokeDasharray="2 2"
-              />
-              <circle cx="1" cy="2" r="2" fill="none" stroke="rgba(17,24,39,0.35)" strokeWidth="1.2" />
-            </svg>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 sm:gap-x-14 gap-y-1">
+              {amenities.map((amenity, i) => (
+                <motion.div
+                  key={i}
+                  variants={fadeUp}
+                  custom={i}
+                  initial="hidden"
+                  whileInView="show"
+                  viewport={{ once: true }}
+                  className="group flex items-baseline gap-2 py-3 sm:py-3.5"
+                >
+                  <span className="text-sm sm:text-[15px] text-gray-800 font-medium whitespace-nowrap">
+                    {amenity}
+                  </span>
  
-         
-            <div
-              className="relative bg-white border border-primary/10 p-5 pl-6 transition-all duration-300 group-hover:-translate-y-1 group-hover:shadow-lg group-hover:rotate-[-1deg]"
-              style={{
-                clipPath: 'polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 0 100%)',
-                borderRadius: '2px 14px 10px 10px',
-              }}
-            >
-              <span
-                className="absolute top-4 left-3 w-2.5 h-2.5 rounded-full bg-[#faf8f5]"
-                style={{ border: '1.5px solid rgba(17,24,39,0.3)' }}
-              />
+                  <span
+                    className="flex-1 border-b border-dotted transition-colors duration-300"
+                    style={{
+                      borderColor: 'rgba(17,24,39,0.18)',
+                      transform: 'translateY(-4px)',
+                    }}
+                  />
  
-              {/* Stamped icon mark */}
-              <div className="w-10 h-10 rounded-full flex items-center justify-center shrink-0 bg-primary group-hover:bg-secondary transition-colors duration-300 mb-3 ml-1">
-                <Icon className="w-4 h-4 text-accent group-hover:text-white transition-colors" />
-              </div>
- 
-              <h4 className="text-sm font-semibold text-primary mb-1 ml-1">{prop.label}</h4>
-              <p className="text-xs text-primary leading-relaxed ml-1">{prop.desc}</p>
+                  <span
+                    className="w-4 h-4 sm:w-5 sm:h-5 rounded-full flex items-center justify-center shrink-0 transition-transform duration-300 group-hover:scale-110"
+                    style={{ background: 'rgba(225,29,72,0.1)' }}
+                  >
+                    <Check className="w-2.5 h-2.5 sm:w-3 sm:h-3" style={{ color: '#e11d48' }} strokeWidth={3} />
+                  </span>
+                </motion.div>
+              ))}
             </div>
           </motion.div>
-        );
-      })}
-    </motion.div>
-  </div>
-</section>
+        </div>
+      </section>
+
+      <section className="px-4 sm:px-6 lg:px-8 py-8 sm:py-10 lg:py-1">
+        <div className="max-w-7xl mx-auto">
+          <motion.div
+            variants={fadeIn}
+            initial="hidden"
+            whileInView="show"
+            viewport={{ once: true }}
+            className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-4 sm:gap-x-6 gap-y-6 sm:gap-y-10 pt-2 sm:pt-4"
+          >
+            {valueProps.map((prop, i) => {
+              const Icon = prop.icon;
+              return (
+                <motion.div
+                  key={i}
+                  variants={fadeUp}
+                  initial="hidden"
+                  whileInView="show"
+                  viewport={{ once: true }}
+                  custom={i + 1}
+                  className="group relative pt-3 sm:pt-4"
+                >
+                  <svg
+                    width="12"
+                    height="16"
+                    viewBox="0 0 14 18"
+                    className="absolute -top-0.5 left-4 sm:left-6 transition-transform duration-300 origin-top group-hover:rotate-[10deg]"
+                    style={{ overflow: 'visible' }}
+                  >
+                    <path
+                      d="M7 18 C 7 10, 1 10, 1 2"
+                      stroke="rgba(17,24,39,0.28)"
+                      strokeWidth="1.2"
+                      fill="none"
+                      strokeDasharray="2 2"
+                    />
+                    <circle cx="1" cy="2" r="2" fill="none" stroke="rgba(17,24,39,0.35)" strokeWidth="1.2" />
+                  </svg>
  
+                  <div
+                    className="relative bg-white border border-primary/10 p-4 sm:p-5 pl-5 sm:pl-6 transition-all duration-300 group-hover:-translate-y-1 group-hover:shadow-lg group-hover:rotate-[-1deg]"
+                    style={{
+                      clipPath: 'polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 0 100%)',
+                      borderRadius: '2px 12px 10px 10px',
+                    }}
+                  >
+                    <span
+                      className="absolute top-3 sm:top-4 left-2.5 sm:left-3 w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-[#faf8f5]"
+                      style={{ border: '1.5px solid rgba(17,24,39,0.3)' }}
+                    />
+ 
+                    <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-full flex items-center justify-center shrink-0 bg-primary group-hover:bg-secondary transition-colors duration-300 mb-2 sm:mb-3 ml-0.5 sm:ml-1">
+                      <Icon className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-accent group-hover:text-white transition-colors" />
+                    </div>
+ 
+                    <h4 className="text-xs sm:text-sm font-semibold text-primary mb-0.5 sm:mb-1 ml-0.5 sm:ml-1">{prop.label}</h4>
+                    <p className="text-[10px] sm:text-xs text-primary leading-relaxed ml-0.5 sm:ml-1">{prop.desc}</p>
+                  </div>
+                </motion.div>
+              );
+            })}
+          </motion.div>
+        </div>
+      </section>
 
-
-
-      <section className="px-5 sm:px-10 lg:px-20 pb-14 lg:pb-20 pt-4">
+      <section className="px-4 sm:px-6 lg:px-8 pb-10 sm:pb-14 lg:pb-20 pt-2 sm:pt-4">
         <div className="max-w-6xl mx-auto">
           {isLoading ? (
             <SkeletonCTA />
@@ -715,17 +679,17 @@ export default function RestaurantAbout({ restaurant }: RestaurantAboutProps) {
               <div className="absolute -bottom-24 -left-24 w-72 h-72 bg-secondary/10 rounded-full blur-3xl pointer-events-none" />
 
               {/* LEFT — info */}
-              <div className="relative px-8 sm:px-12 py-4 flex flex-col justify-center">
-                <div className="inline-flex items-center gap-2 mb-5">
-                  <Ticket className="w-4 h-4 text-accent" />
-                  <span className="text-white/60 text-[10px] tracking-[0.4em] uppercase">Table Reservation</span>
+              <div className="relative px-6 sm:px-8 lg:px-12 py-8 sm:py-10 lg:py-14 flex flex-col justify-center">
+                <div className="inline-flex items-center gap-1.5 sm:gap-2 mb-3 sm:mb-5">
+                  <Ticket className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-accent" />
+                  <span className="text-white/60 text-[8px] sm:text-[10px] tracking-[0.3em] sm:tracking-[0.4em] uppercase">Table Reservation</span>
                 </div>
-                <h3 className="font-serif text-3xl sm:text-4xl lg:text-5xl font-light text-white leading-tight mb-4">
+                <h3 className="font-serif text-2xl sm:text-3xl lg:text-4xl xl:text-5xl font-light text-white leading-tight mb-3 sm:mb-4">
                   Ready to Dine <span className="text-accent">With Us?</span>
                 </h3>
-                <p className="text-white text-base font-light leading-relaxed max-w-md">
-                 Explore our carefully curated menu, made with fresh ingredients and bold flavors {' '}
-                  <span className="text-white ">{restaurant.city}</span>.
+                <p className="text-white text-sm sm:text-base font-light leading-relaxed max-w-md">
+                  Explore our carefully curated menu, made with fresh ingredients and bold flavors{' '}
+                  <span className="text-white">{restaurant.city}</span>.
                 </p>
               </div>
 
@@ -735,23 +699,23 @@ export default function RestaurantAbout({ restaurant }: RestaurantAboutProps) {
                 <div className="flex-1 border-l-2 border-dashed border-white/15" />
                 <span className="w-4 h-4 rounded-full bg-[#FDF8F0] -mb-2" />
               </div>
-              <div className="relative lg:hidden flex items-center px-8">
-                <span className="w-3 h-3 rounded-full bg-[#FDF8F0] -ml-[38px]" />
+              <div className="relative lg:hidden flex items-center px-6 sm:px-8">
+                <span className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-[#FDF8F0] -ml-[30px] sm:-ml-[38px]" />
                 <div className="flex-1 border-t-2 border-dashed border-white/15" />
-                <span className="w-3 h-3 rounded-full bg-[#FDF8F0] -mr-[38px]" />
+                <span className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-[#FDF8F0] -mr-[30px] sm:-mr-[38px]" />
               </div>
 
               {/* RIGHT — stub / action */}
-              <div className="relative px-8 sm:px-12 py-14 flex flex-col justify-center items-start lg:items-center text-left lg:text-center gap-5">
-                <CalendarCheck className="w-8 h-8 text-accent" />
-                <p className="text-white/50 text-sm max-w-[220px]">
+              <div className="relative px-6 sm:px-8 lg:px-12 py-8 sm:py-10 lg:py-14 flex flex-col justify-center items-start lg:items-center text-left lg:text-center gap-3 sm:gap-5">
+                <CalendarCheck className="w-6 h-6 sm:w-8 sm:h-8 text-accent" />
+                <p className="text-white/50 text-xs sm:text-sm max-w-[220px]">
                   Tear off and reserve — seats fill quickly on weekends.
                 </p>
                 <Link
                   href={`/restaurants/${slug}/menu`}
-                  className="group relative inline-flex items-center justify-center gap-2 px-9 py-3.5 rounded-full text-sm font-semibold text-primary bg-accent transition-all duration-300 hover:scale-[1.04] hover:shadow-lg hover:shadow-accent/30"
+                  className="group relative inline-flex items-center justify-center gap-1.5 sm:gap-2 px-6 sm:px-9 py-2.5 sm:py-3.5 rounded-full text-xs sm:text-sm font-semibold text-primary bg-accent transition-all duration-300 hover:scale-[1.04] hover:shadow-lg hover:shadow-accent/30"
                 >
-                  <Crown className="w-4 h-4" />
+                  <Crown className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                   Find Your Next Bite
                 </Link>
               </div>

@@ -260,10 +260,11 @@ export default function FeaturedRestaurants() {
   }, []);
 
   return (
-    <section className="relative py-8 overflow-hidden bg-[#FDF8F0]">
+<section className="relative py-8 overflow-hidden bg-[#FDF8F0]">
       <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-accent/40 to-transparent" />
 
-      <div className="relative z-10 max-w-7xl mx-auto px-6 sm:px-12 lg:px-16">
+      <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-12 lg:px-16">
+
         <SectionHeader
                badge="DISCOVER THE BEST • ›"
           title="Featured"
@@ -274,7 +275,7 @@ export default function FeaturedRestaurants() {
         {loading ? (
           <>
             {/* Mobile Skeleton - Horizontal Cards */}
-            <div className="sm:hidden flex flex-col gap-3 mt-8">
+<div className="sm:hidden flex flex-col gap-2.5 mt-6">
               {[...Array(4)].map((_, i) => <SkeletonCardMobile key={i} />)}
             </div>
             <div className="hidden sm:grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 md:gap-6 mt-8">
@@ -302,7 +303,7 @@ export default function FeaturedRestaurants() {
                       className="group flex rounded-2xl overflow-hidden border border-primary/10 hover:border-accent/50 bg-white shadow-sm hover:shadow-md transition-all duration-300"
                     >
                       {/* Image Section */}
-                      <div className="relative w-32 h-32 shrink-0 overflow-hidden bg-primary/5">
+<div className="relative w-28 h-28 shrink-0 overflow-hidden bg-primary/5">
                         {photo ? (
                           <Image
                             src={photo}
@@ -328,12 +329,12 @@ export default function FeaturedRestaurants() {
                       </div>
 
                       {/* Content Section */}
-                      <div className="flex flex-col flex-1 p-3 gap-1.5">
-                        <h3 className="font-semibold text-primary text-sm leading-tight line-clamp-1 group-hover:text-secondary transition-colors">
+<div className="flex flex-col flex-1 p-2.5 gap-1">
+<h3 className="font-semibold text-primary text-xs leading-tight line-clamp-1 group-hover:text-secondary transition-colors">
                           {restaurant.name}
                         </h3>
                         <div className="flex items-center gap-1">
-                          <MapPin className="w-3 h-3 shrink-0 text-accent" />
+<MapPin className="w-2.5 h-2.5 shrink-0 text-accent" />
                           <p className="text-[10px] font-medium text-primary/60 truncate">{restaurant.city}</p>
                         </div>
                         <div className="flex-1" />

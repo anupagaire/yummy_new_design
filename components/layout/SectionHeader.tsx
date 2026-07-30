@@ -42,7 +42,7 @@ interface SectionHeaderProps {
 function SectionHeaderSkeleton() {
   return (
     <div className="mb-14 md:mb-18 animate-pulse">
-      <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
+<div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-2 sm:gap-4">
         <div className="space-y-3">
         
           <div className="h-5 w-24 bg-accent/20 rounded-full" />
@@ -106,16 +106,14 @@ export default function SectionHeader({
   }
 
   const content = (
-    <div className={`mb-4 md:mb-4 ${className}`}>
+<div className={`mb-4 md:mb-4 ${className}`}>
       <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
         <div>
           {badge && (
-            <span className={`inline-block ${badgeBgColor} ${badgeTextColor} text-xs font-bold tracking-widest uppercase px-3 py-1 rounded-full mb-3 ${badgeClassName}`}>
-              {badge}
+<span className={`inline-block ${badgeBgColor} ${badgeTextColor} text-[10px] sm:text-xs font-bold tracking-widest uppercase px-2 sm:px-3 py-0.5 sm:py-1 rounded-full mb-2 sm:mb-3 ${badgeClassName}`}>              {badge}
             </span>
           )}
-          <h2 className={`text-4xl sm:text-5xl lg:text-6xl font-bold ${titleColor} mb-4 ${titleClassName}`}>
-            {title}{' '}
+<h2 className={`text-2xl sm:text-4xl lg:text-5xl xl:text-6xl font-bold ${titleColor} mb-4 ${titleClassName}`}>            {title}{' '}
             {highlight && (
               <span className={`italic  text-red-500 relative${highlightColor}`}>
                 {highlight}
@@ -125,7 +123,7 @@ export default function SectionHeader({
           </h2>
           
           {subtitle && (
-            <p className={`mt-3 text-sm ${subtitleColor} max-w-lg ${subtitleClassName}`}>
+<p className={`mt-2 sm:mt-3 text-xs sm:text-sm ${subtitleColor} max-w-lg ${subtitleClassName}`}>
               {subtitle}
             </p>
           )}
@@ -134,12 +132,10 @@ export default function SectionHeader({
         {linkText && linkHref && (
           <Link
             href={linkHref}
-            className={`inline-flex items-center gap-2 text-sm font-semibold border border-secondary rounded-xl px-4 py-2 transition-all ${linkBgColor} ${linkTextColor} ${linkHoverBgColor} ${linkHoverTextColor} ${linkClassName}`}
-          >
+className={`inline-flex items-center gap-1.5 sm:gap-2 text-xs sm:text-sm font-semibold border border-secondary rounded-xl px-3 sm:px-4 py-1.5 sm:py-2 transition-all ${linkBgColor} ${linkTextColor} ${linkHoverBgColor} ${linkHoverTextColor} ${linkClassName}`}          >
             {linkText}
-            <svg 
-              className="w-4 h-4 transition-transform duration-300 group-hover:translate-x-1" 
-              fill="none" 
+        
+<svg className="w-3 h-3 sm:w-4 sm:h-4 transition-transform duration-300 group-hover:translate-x-1"              fill="none" 
               stroke="currentColor" 
               strokeWidth={1.5} 
               viewBox="0 0 24 24" 
@@ -151,7 +147,7 @@ export default function SectionHeader({
         )}
       </div>
       {withDivider && (
-        <div className={`mt-8 w-full h-px ${dividerColor} ${dividerClassName}`} />
+<div className={`mt-4 sm:mt-8 w-full h-px ${dividerColor} ${dividerClassName}`} />
       )}
     </div>
   );

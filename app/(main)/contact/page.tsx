@@ -117,12 +117,12 @@ const Contact = () => {
           font-family: 'Inter', system-ui, sans-serif;
         }
 
-        .hero {
-          position: relative;
-          height: 52vh;
-          min-height: 340px;
-          overflow: hidden;
-        }
+       .hero {
+  position: relative;
+  height: 40vh;
+  min-height: 280px;
+  overflow: hidden;
+}
         .hero-img {
           position: absolute;
           inset: 0;
@@ -133,77 +133,77 @@ const Contact = () => {
           filter: brightness(0.55) saturate(0.85);
         }
         
-        .hero-content {
-          position: relative;
-          height: 100%;
-          display: flex;
-          flex-direction: column;
-          align-items: center;
-          justify-content: flex-end;
-          padding-bottom: 64px;
-          text-align: center;
-          padding-left: 1rem;
-          padding-right: 1rem;
-        }
+       .hero-content {
+  position: relative;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  padding-bottom: 40px;
+  text-align: center;
+  padding-left: 1rem;
+  padding-right: 1rem;
+}
         
-        .hero-title {
-          font-size: clamp(2.4rem, 5vw, 3.6rem);
-          font-weight: 800;
-          color: #fff;
-          line-height: 1.1;
-          letter-spacing: -0.02em;
-          margin-bottom: 14px;
-        }
+       .hero-title {
+  font-size: clamp(1.8rem, 4vw, 3.6rem);
+  font-weight: 800;
+  color: #fff;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  margin-bottom: 10px;
+}
         .hero-title span {
           color: var(--accent);
         }
         .hero-sub {
-          font-size: 1rem;
-          max-width: 480px;
-          line-height: 1.6;
-        }
+  font-size: 0.875rem;
+  max-width: 480px;
+  line-height: 1.6;
+}
 
-        .info-strip {
-          max-width: 1200px;
-          margin: -36px auto 0;
-          padding: 0 1.5rem;
-          position: relative;
-          z-index: 10;
-        }
+       .info-strip {
+  max-width: 1200px;
+  margin: -28px auto 0;
+  padding: 0 1rem;
+  position: relative;
+  z-index: 10;
+}
         .info-grid {
-          display: grid;
-          grid-template-columns: repeat(4, 1fr);
-          gap: 12px;
-        }
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
         @media (max-width: 900px) { .info-grid { grid-template-columns: repeat(1, 1fr); } }
         @media (max-width: 480px) { .info-grid { grid-template-columns: 1fr 1fr; gap: 8px; } }
 
         .info-card {
-          background: var(--white);
-          border: 1px solid var(--border);
-          border-radius: 16px;
-          padding: 18px 16px;
-          box-shadow: 0 4px 24px rgba(92,45,10,0.08);
-          display: flex;
-          flex-direction: column;
-          gap: 6px;
-          transition: transform 0.2s, box-shadow 0.2s;
-        }
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px 12px;
+  box-shadow: 0 4px 24px rgba(92,45,10,0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  transition: transform 0.2s, box-shadow 0.2s;
+}
         .info-card:hover {
           transform: translateY(-2px);
           box-shadow: 0 8px 32px rgba(92,45,10,0.13);
         }
         .info-card-icon {
-          width: 36px;
-          height: 36px;
-          background: var(--accent);
-          border-radius: 10px;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          color: var(--primary);
-          margin-bottom: 4px;
-        }
+  width: 28px;
+  height: 28px;
+  background: var(--accent);
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--primary);
+  margin-bottom: 2px;
+}
         .info-card-label {
           font-size: 9px;
           font-weight: 700;
@@ -211,41 +211,41 @@ const Contact = () => {
           text-transform: uppercase;
           color: var(--text-muted);
         }
-        .info-card-value {
-          font-size: 13px;
-          font-weight: 700;
-          color: var(--text);
-          line-height: 1.3;
-        }
+       .info-card-value {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text);
+  line-height: 1.3;
+}
         .info-card-sub {
-          font-size: 11px;
-          color: var(--text-muted);
-        }
+  font-size: 9px;
+  color: var(--text-muted);
+}
 
         .main-section {
-          max-width: 1200px;
-          margin: 0 auto;
-          padding: 56px 1.5rem 80px;
-          display: grid;
-          grid-template-columns: 1fr 1fr;
-          gap: 28px;
-          align-items: start;
-        }
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 32px 1rem 60px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+  align-items: start;
+}
         @media (max-width: 900px) { .main-section { grid-template-columns: 1fr; } }
 
        
         .form-card {
-          background: var(--white);
-          border: 1px solid var(--border);
-          border-radius: 24px;
-          padding: 40px 36px;
-          box-shadow: 0 8px 40px rgba(92,45,10,0.08);
-        }
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 24px 20px;
+  box-shadow: 0 8px 40px rgba(92,45,10,0.08);
+}
         @media (max-width: 600px) { .form-card { padding: 28px 20px; } }
 
-        .form-header {
-          margin-bottom: 32px;
-        }
+   .form-header {
+  margin-bottom: 20px;
+}
         .form-eyebrow {
           font-size: 10px;
           font-weight: 700;
@@ -254,26 +254,26 @@ const Contact = () => {
           color: var(--accent);
           margin-bottom: 8px;
         }
-        .form-title {
-          font-size: 1.75rem;
-          font-weight: 800;
-          color: var(--text);
-          letter-spacing: -0.02em;
-          line-height: 1.2;
-          margin-bottom: 8px;
-        }
+   .form-title {
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: var(--text);
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  margin-bottom: 6px;
+}
         .form-sub {
-          font-size: 13.5px;
-          color: var(--text-muted);
-          line-height: 1.6;
-        }
+  font-size: 12px;
+  color: var(--text-muted);
+  line-height: 1.6;
+}
 
-        .form-row {
-          display: grid;
-          grid-template-columns: 1fr 1fr;
-          gap: 14px;
-          margin-bottom: 14px;
-        }
+       .form-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 10px;
+}
         @media (max-width: 520px) { .form-row { grid-template-columns: 1fr; } }
 
         .field {
@@ -298,19 +298,20 @@ const Contact = () => {
           position: relative;
         }
         .field input,
-        .field textarea {
-          width: 100%;
-          padding: 13px 16px;
-          font-size: 14px;
-          border: 1.5px solid var(--border);
-          border-radius: 12px;
-          background: var(--cream);
-          color: var(--text);
-          outline: none;
-          transition: border-color 0.2s, background 0.2s, box-shadow 0.2s;
-          box-sizing: border-box;
-          font-family: inherit;
-        }
+.field textarea {
+  width: 100%;
+  padding: 10px 12px;
+  font-size: 13px;
+  border: 1.5px solid var(--border);
+  border-radius: 10px;
+  background: var(--cream);
+  color: var(--text);
+  outline: none;
+  transition: border-color 0.2s, background 0.2s, box-shadow 0.2s;
+  box-sizing: border-box;
+  font-family: inherit;
+}
+
         .field input::placeholder,
         .field textarea::placeholder {
           color: #C4AB9A;
@@ -350,22 +351,22 @@ const Contact = () => {
         }
 
         .submit-btn {
-          width: 100%;
-          padding: 15px 24px;
-          background: var(--primary);
-          border: none;
-          border-radius: 12px;
-          font-size: 14px;
-          font-weight: 700;
-          letter-spacing: 0.04em;
-          cursor: pointer;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          gap: 8px;
-          transition: background 0.2s, transform 0.15s, box-shadow 0.2s;
-          box-shadow: 0 4px 16px rgba(139,58,15,0.3);
-        }
+  width: 100%;
+  padding: 12px 20px;
+  background: var(--primary);
+  border: none;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: background 0.2s, transform 0.15s, box-shadow 0.2s;
+  box-shadow: 0 4px 16px rgba(139,58,15,0.3);
+}
         .submit-btn:hover:not(:disabled) {
           transform: translateY(-1px);
           box-shadow: 0 8px 24px rgba(139,58,15,0.35);
@@ -446,68 +447,68 @@ const Contact = () => {
           gap: 20px;
         }
 
-        .img-card {
-          position: relative;
-          border-radius: 24px;
-          overflow: hidden;
-          height: 440px;
-          box-shadow: 0 8px 40px rgba(92,45,10,0.12);
-        }
+       .img-card {
+  position: relative;
+  border-radius: 20px;
+  overflow: hidden;
+  height: 300px;
+  box-shadow: 0 8px 40px rgba(92,45,10,0.12);
+}
        
 
-        .cta-card {
-          background: var(--secondary);
-          border-radius: 20px;
-          padding: 28px;
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          gap: 16px;
-          box-shadow: 0 8px 32px rgba(92,45,10,0.2);
-        }
+     .cta-card {
+  background: var(--secondary);
+  border-radius: 16px;
+  padding: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  box-shadow: 0 8px 32px rgba(92,45,10,0.2);
+}
         
        
-        .cta-btn {
-          flex-shrink: 0;
-          display: flex;
-          align-items: center;
-          padding: 12px 20px;
-        
-          border-radius: 12px;
-          font-weight: 700;
-          text-decoration: none;
-          white-space: nowrap;
-          transition: background 0.2s, transform 0.15s;
-        }
+      .cta-btn {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  padding: 8px 14px;
+  border-radius: 10px;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+  font-size: 12px;
+  transition: background 0.2s, transform 0.15s;
+}
         .cta-btn:hover {
           transform: translateY(-1px);
         }
 
         /* quick stat strip inside right col */
         .stat-strip {
-          display: grid;
-          grid-template-columns: repeat(3, 1fr);
-          gap: 12px;
-        }
-        .stat-item {
-          background: var(--white);
-          border: 1px solid var(--border);
-          border-radius: 16px;
-          padding: 18px 14px;
-          text-align: center;
-        }
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+       .stat-item {
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px 10px;
+  text-align: center;
+}
         .stat-number {
-          font-size: 1.4rem;
-          font-weight: 800;
-          color: var(--primary);
-          line-height: 1;
-          margin-bottom: 4px;
-        }
+  font-size: 1.1rem;
+  font-weight: 800;
+  color: var(--primary);
+  line-height: 1;
+  margin-bottom: 2px;
+}
         .stat-label {
-          font-size: 11px;
-          color: var(--text-muted);
-          line-height: 1.3;
-        }
+  font-size: 9px;
+  color: var(--text-muted);
+  line-height: 1.3;
+}
       `}</style>
 
       <div className="contact-page">
@@ -669,8 +670,8 @@ const Contact = () => {
 
             <div className="cta-card">
               <div >
-                <h4 className="text-primary font-bold">Register your restaurant</h4>
-                <p>Set up your digital menu in minutes. No technical skills needed.</p>
+          <h4 className="text-primary font-bold text-sm">Register your restaurant</h4>
+<p className="text-xs">Set up your digital menu in minutes. No technical skills needed.</p>
               </div>
               <a href="/register-restaurant" className=" bg-secondary text-white cta-btn">
                 Get started <ArrowRight size={14} />

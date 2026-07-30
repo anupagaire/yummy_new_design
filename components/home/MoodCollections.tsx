@@ -192,7 +192,7 @@ function RatingStars({ rating }: { rating: number }) {
 
 function SkeletonMoodCard() {
   return (
-    <div className="relative flex-1 min-h-80 sm:min-h-100 h-[50vh] sm:h-[60vh] max-h-150 rounded-3xl overflow-hidden bg-gray-300 border border-white/5 animate-pulse shadow-xl">
+<div className="relative flex-1 min-h-[200px] sm:min-h-80 md:min-h-100 h-[40vh] sm:h-[60vh] max-h-150 rounded-3xl overflow-hidden shadow-2xl group border border-white/5">
       <div className="relative h-full flex flex-col justify-between p-6 sm:p-8 lg:p-10">
         <div className="flex items-start justify-between">
           <div className="w-14 h-14 rounded-2xl bg-white/10" />
@@ -273,13 +273,13 @@ function MoodCard({ mood, index }: { mood: MoodCardData; index: number }) {
         <div className="absolute inset-0 bg-gradient-to-t from-primary via-primary/70 to-transparent" />
       </div>
 
-      <div className="relative h-full flex flex-col justify-between p-5 sm:p-8 lg:p-10">
+<div className="relative h-full flex flex-col justify-between p-4 sm:p-8 lg:p-10">
         {/* Top section */}
         <div className="flex items-start justify-between">
           {/* Mood icon */}
           <div className="relative">
             <div className="absolute inset-0 bg-accent/20 blur-2xl rounded-2xl group-hover:bg-accent/40 transition-colors duration-500" />
-            <div className="relative w-11 h-11 sm:w-14 sm:h-14 rounded-2xl bg-primary/60 backdrop-blur-md border border-accent/30 flex items-center justify-center text-accent shadow-lg">
+<div className="relative w-9 h-9 sm:w-14 sm:h-14 rounded-2xl bg-primary/60 backdrop-blur-md border border-accent/30 flex items-center justify-center text-accent shadow-lg">
               {mood.icon}
             </div>
           </div>
@@ -379,24 +379,24 @@ export default function MoodCollections() {
   }, []);
 
   return (
-    <section className="py-4 sm:py-6 lg:py-6 bg-[#FDF8F0] overflow-hidden relative">
+<section className="py-4 sm:py-6 lg:py-6 bg-[#FDF8F0] overflow-hidden relative">
       <div className="absolute bottom-0 left-0 w-80 sm:w-100 lg:w-125 h-80 sm:h-100 lg:h-125 bg-secondary/15 rounded-full blur-[120px] translate-y-1/2 -translate-x-1/4" />
       <div className="absolute top-1/2 left-1/2 w-60 sm:w-80 lg:w-100 h-60 sm:h-80 lg:h-100 bg-primary/5 rounded-full blur-[100px] -translate-x-1/2 -translate-y-1/2" />
 
-      <div className="relative z-10 max-w-7xl mx-auto px-6 sm:px-8 lg:px-10">
-        <div className="mb-10 sm:mb-12 grid grid-cols-1 lg:grid-cols-[1fr_auto] items-center gap-6">
+<div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-8 lg:px-10">
+<div className="mb-6 sm:mb-12 grid grid-cols-1 lg:grid-cols-[1fr_auto] items-center gap-4 sm:gap-6">
           <div>
-            <span className="inline-flex items-center gap-1.5 text-secondary text-xs font-bold tracking-[0.2em] uppercase mb-4">
+<span className="inline-flex items-center gap-1 text-secondary text-[10px] sm:text-xs font-bold tracking-[0.2em] uppercase mb-2 sm:mb-4">
               Discover the Best
               <Sparkles size={13} className="text-accent" />
             </span>
 
-            <h2 className="text-4xl sm:text-5xl lg:text-6xl font-bold text-gray-900 mb-2">
+<h2 className="text-2xl sm:text-4xl lg:text-5xl xl:text-6xl font-bold text-gray-900 mb-1 sm:mb-2">
               Find the Right Place,{' '}
               <span className="text-red-500 italic relative">Right Now</span>
             </h2>
 
-            <p className="text-sm sm:text-base font-light text-primary/60 max-w-md">
+<p className="text-xs sm:text-sm lg:text-base font-light text-primary/60 max-w-md">
               Discover curated collections of the best dining experiences
             </p>
           </div>
@@ -412,7 +412,7 @@ export default function MoodCollections() {
         </div>
 
      
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 sm:gap-6 lg:gap-8">
+<div className="grid grid-cols-1 lg:grid-cols-2 gap-3 sm:gap-6 lg:gap-8">
           {loading ? (
             <>
               <SkeletonMoodCard />

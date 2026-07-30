@@ -202,7 +202,7 @@ const images = Array.from({ length: 4 }, (_, i) =>
 
   return (
     <>
-      <section className="relative bg-[#FDF8F0] overflow-hidden py-4 lg:py-2">
+<section className="relative bg-[#FDF8F0] overflow-hidden py-2 lg:py-2">
         <div className="absolute top-0 left-0 w-96 h-96 bg-accent/10 rounded-full blur-3xl -translate-x-1/2 -translate-y-1/2 pointer-events-none" />
         <div className="absolute bottom-0 right-0 w-96 h-96 bg-secondary/5 rounded-full blur-3xl translate-x-1/2 translate-y-1/2 pointer-events-none" />
 
@@ -214,8 +214,8 @@ const images = Array.from({ length: 4 }, (_, i) =>
           <Leaf className="absolute top-1/4 left-8 w-16 rotate-[-15deg] opacity-40 z-20" />
         </div>
 
-        <div className="relative z-10 max-w-7xl mx-auto px-6 lg:px-12">
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-20 items-center">            
+<div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-12">
+<div className="grid grid-cols-1 lg:grid-cols-2 gap-6 sm:gap-10 lg:gap-20 items-center">
             <div className="min-w-0 order-2 lg:order-1 lg:pl-8">
               <motion.div
                 initial={{ opacity: 0, y: 40 }}
@@ -224,12 +224,12 @@ const images = Array.from({ length: 4 }, (_, i) =>
                 transition={{ duration: 0.8, ease: 'easeOut' }}
                 className="mb-6"
               >
-            <h2 className="text-4xl sm:text-5xl lg:text-6xl font-bold text-gray-900 mb-4 leading-tight wrap-break-word">
+<h2 className="text-2xl sm:text-4xl lg:text-5xl xl:text-6xl font-bold text-gray-900 mb-2 sm:mb-4 leading-tight wrap-break-word">
                   {c.title}
                   <br />
                   <span className="italic font-serif text-secondary">{c.highlight_text}</span>
                 </h2>
-                <span className="block h-1 w-14 bg-accent rounded-full mt-4" />
+<span className="block h-1 w-10 sm:w-14 bg-accent rounded-full mt-2 sm:mt-4" />
               </motion.div>
 
               <motion.div
@@ -303,7 +303,7 @@ const images = Array.from({ length: 4 }, (_, i) =>
             <div className="relative flex justify-end pr-4 -mb-2">
               <Leaf className="w-30 sm:w-24 lg:w-30 rotate-10" />
             </div>
-            <div className="flex gap-6 px-1 overflow-x-auto scrollbar-hide pb-4">
+<div className="flex gap-4 sm:gap-6 px-1 overflow-x-auto scrollbar-hide pb-3 sm:pb-4">
               {images.map((img, i) => (
                 <motion.div
                   key={i}
@@ -377,9 +377,9 @@ const images = Array.from({ length: 4 }, (_, i) =>
       </section>
 
       {/* ============ WHY CHOOSE US ============ */}
- <section className="relative overflow-hidden py-6 lg:py-4 bg-[#FDF8F0]">
+<section className="relative overflow-hidden py-3 sm:py-6 lg:py-4 bg-[#FDF8F0]">
       <div className="relative z-10 max-w-7xl mx-auto px-6 lg:px-12">
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-10 mb-4 lg:mb-6 items-center">
+<div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-8 lg:gap-10 mb-3 sm:mb-4 lg:mb-6 items-center">
           <motion.div
   className="relative order-first lg:order-2 w-full max-w-sm mx-auto lg:max-w-none h-75 lg:h-80"
 >
@@ -407,8 +407,7 @@ const images = Array.from({ length: 4 }, (_, i) =>
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
                 transition={{ duration: 0.8 }}
-                className="text-4xl sm:text-5xl font-bold text-primary tracking-tight leading-tight wrap-break-word mb-4"
-              >
+className="text-2xl sm:text-4xl lg:text-5xl font-bold text-primary tracking-tight leading-tight wrap-break-word mb-2 sm:mb-4"              >
                 {w.title}
               </motion.h2>
               <span className="block h-1 w-14 bg-accent rounded-full mb-2" />
@@ -417,13 +416,12 @@ const images = Array.from({ length: 4 }, (_, i) =>
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
                 transition={{ duration: 0.8, delay: 0.2 }}
-                className="text-base text-primary/70 font-light leading-relaxed ql-content wrap-break-word"
-                dangerouslySetInnerHTML={{ __html: w.description }}
+className="text-sm sm:text-base text-primary/70 font-light leading-relaxed ql-content wrap-break-word"                dangerouslySetInnerHTML={{ __html: w.description }}
               />
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+<div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-4 gap-2 sm:gap-4">
             {w.benefits.map((benefit, index) => {
               const isGlobe = benefit.icon === 'globe';
               const Icon = iconMap[benefit.icon] ?? Star;
@@ -435,14 +433,15 @@ const images = Array.from({ length: 4 }, (_, i) =>
                   whileInView={{ opacity: 1, y: 0 }}
                   viewport={{ once: true }}
                   transition={{ duration: 0.6, delay: index * 0.1 }}
-                  className="group relative p-5 lg:p-6 bg-white rounded-2xl border border-primary/5 hover:border-accent/50 hover:shadow-2xl hover:shadow-accent/10 transition-all duration-500 overflow-hidden"
+                 className="group relative p-3 sm:p-5 lg:p-6 bg-white rounded-2xl border border-primary/5 hover:border-accent/50 hover:shadow-2xl hover:shadow-accent/10 transition-all duration-500 overflow-hidden"
                 >
                   <div className="relative z-10">
                     <div className="w-12 h-12 rounded-full bg-[#FFF4DC] border border-accent/30 flex items-center justify-center mb-5 overflow-hidden group-hover:bg-secondary group-hover:border-secondary transition-all duration-300 group-hover:scale-110">
                       <Icon className="w-6 h-6 text-secondary group-hover:text-white transition-colors duration-300" />
                     </div>
 
-                    <p className="text-primary font-light text-base lg:text-lg leading-relaxed wrap-break-word">
+               
+                      <p className="text-primary font-light text-xs sm:text-base lg:text-lg leading-relaxed wrap-break-word">
                       {benefit.text}
                     </p>
 
@@ -470,14 +469,14 @@ const images = Array.from({ length: 4 }, (_, i) =>
             transition={{ duration: 0.8, delay: 0.4 }}
             className="relative mt-10 lg:mt-4 flex items-center gap-5 bg-white rounded-2xl border border-primary/10 px-6 py-6 lg:px-10 lg:py-8 overflow-hidden"
           >
-            <div className="shrink-0 w-11 h-11 rounded-full bg-secondary flex items-center justify-center z-10">
-              <Heart className="w-5 h-5 text-white" fill="white" />
+            <div className="shrink-0 w-8 h-8 sm:w-11 sm:h-11 rounded-full bg-secondary flex items-center justify-center z-10">
+<Heart className="w-3.5 h-3.5 sm:w-5 sm:h-5 text-white" fill="white" />
             </div>
             <div
-              className="min-w-0 z-10 text-sm sm:text-base font-light text-primary/70 leading-relaxed ql-content wrap-break-word [&_em]:text-secondary [&_em]:italic [&_em]:font-medium"
+               className="min-w-0 z-10 text-xs sm:text-sm lg:text-base font-light text-primary/70 leading-relaxed ql-content wrap-break-word [&_em]:text-secondary [&_em]:italic [&_em]:font-medium"
               dangerouslySetInnerHTML={{ __html: w.bottom_text }}
             />
-            <Leaf className="absolute -right-2 -bottom-3 w-14 sm:w-16 rotate-[-10deg] opacity-30" />
+            <Leaf className="absolute -right-2 -bottom-3 w-10 sm:w-14 lg:w-16 rotate-[-10deg] opacity-30" />
           </motion.div>
         </div>
       </section>

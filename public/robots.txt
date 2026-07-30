@@ -1,4 +1,9 @@
-User-agent: *
-Allow: /
+// app/robots.ts
+import { MetadataRoute } from "next";
 
-Sitemap: https://yummynepal.com/sitemap.xml
+export default function robots(): MetadataRoute.Robots {
+  return {
+    rules: { userAgent: "*", allow: "/" },
+    sitemap: "https://yummynepal.com/sitemap.xml",
+  };
+}

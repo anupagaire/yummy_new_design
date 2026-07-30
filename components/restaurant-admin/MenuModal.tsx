@@ -586,8 +586,13 @@ useEffect(() => {
             formData.image === item.photo_url ? 'border-accent' : 'border-primary/10'
           }`}
         >
-          <Image src={item.photo_url} alt={item.menu_name} className="w-full h-full object-cover" />
-        </button>
+<Image
+  src={item.photo_url}
+  alt={item.menu_name}
+  width={64}
+  height={64}
+  className="w-full h-full object-cover"
+/>        </button>
       ))}
     </div>
   </div>

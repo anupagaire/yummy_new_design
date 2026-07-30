@@ -1,24 +1,123 @@
 import { MetadataRoute } from "next";
+import { headers } from "next/headers";
 
-export default function sitemap(): MetadataRoute.Sitemap {
+const BASE_URL = "https://yummynepal.com";
+const API_URL = process.env.NEXT_PUBLIC_API_URL;
+
+const DEFAULT_LINKS = [
+  { name: "Home", url: "/" },
+  { name: "About Us", url: "/about" },
+  { name: "Venues", url: "/restaurants" },
+  { name: "Pricing", url: "/pricing" },
+  { name: "Contact", url: "/contact" },
+];
+
+function slugify(text: string): string {
+  return text
+    .toLowerCase()
+    .trim()
+    .replace(/[^\w\s-]/g, "")
+    .replace(/\s+/g, "-");
+}
+
+function buildSlugUrl(r: { id: number; name: string; city?: string }): string {
+  const slug = slugify(`${r.name} ${r.city ?? ""}`.trim());
+  return `${r.id}-${slug}`;
+}
+
+async function getRestaurants() {
+  const allResults: any[] = [];
+  let url: string | null = `${API_URL}/api/v1/restaurant/?status=true&page_size=100`;
+
+  try {
+    while (url) {
+      const res: Response = await fetch(url, { next: { revalidate: 3600 } });
+      if (!res.ok) throw new Error(`API returned ${res.status}`);
+      const data = await res.json();
+      allResults.push(...data.results);
+      url = data.next; // null when no more pages
+    }
+    return allResults;
+  } catch (error) {
+    console.error("Sitemap: failed to fetch restaurants", error);
+    return allResults; // return whatever was fetched before the failure
+  }
+}
+
+async function getEnterpriseByDomain(host: string) {
+  try {
+    const res = await fetch(
+      `${API_URL}/api/v1/restaurant/lookup/?host=${encodeURIComponent(host)}`,
+      { next: { revalidate: 3600 } }
+    );
+    if (!res.ok) return null;
+
+    const data = await res.json();
+
+    // Only serve a sitemap for active + verified custom domains
+    if (!data.status || !data.custom_domain_verified) return null;
+
+    return data;
+  } catch (error) {
+    console.error("Sitemap: failed to fetch enterprise by domain", error);
+    return null;
+  }
+}
+
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  const headersList = await headers(); // Next.js 16: headers() is async
+  const host = headersList.get("host") || "";
+
+  // --- Case 1: Custom domain (enterprise's own sitemap) ---
+  if (host !== "yummynepal.com" && host !== "www.yummynepal.com") {
+    const enterprise = await getEnterpriseByDomain(host);
+    if (!enterprise) return [];
+
+    const BASE = `https://${host}`;
+    const lastMod = enterprise.updated_on ? new Date(enterprise.updated_on) : new Date();
+
+    return [
+      { url: BASE, lastModified: lastMod, changeFrequency: "daily", priority: 1 },
+      { url: `${BASE}/gallery`, lastModified: lastMod, changeFrequency: "weekly", priority: 0.7 },
+      { url: `${BASE}/menu`, lastModified: lastMod, changeFrequency: "weekly", priority: 0.7 },
+      { url: `${BASE}/reviews`, lastModified: lastMod, changeFrequency: "weekly", priority: 0.6 },
+      { url: `${BASE}/services`, lastModified: lastMod, changeFrequency: "monthly", priority: 0.6 },
+    ];
+  }
+
+  // --- Case 2: Main yummynepal.com sitemap ---
+  const staticRoutes: MetadataRoute.Sitemap = DEFAULT_LINKS.map((link) => ({
+    url: `${BASE_URL}${link.url}`,
+    lastModified: new Date(),
+    changeFrequency: link.url === "/" ? "daily" : "monthly",
+    priority: link.url === "/" ? 1 : 0.6,
+  }));
+
+  const restaurants = await getRestaurants();
+
+  const buildRestaurantRoutes = (
+    subpath: string,
+    priority: number
+  ): MetadataRoute.Sitemap =>
+    restaurants.map((r: any) => ({
+      url: `${BASE_URL}/restaurants/${buildSlugUrl(r)}${subpath}`,
+      lastModified: r.updated_on ? new Date(r.updated_on) : new Date(),
+      changeFrequency: "weekly",
+      priority,
+    }));
+
+  const restaurantRoutes = buildRestaurantRoutes("", 0.7);
+  const menuRoutes = buildRestaurantRoutes("/menu", 0.6);
+  const reviewRoutes = buildRestaurantRoutes("/reviews", 0.5);
+  const galleryRoutes = buildRestaurantRoutes("/gallery", 0.5);
+  const aboutUsRoutes = buildRestaurantRoutes("/about-us", 0.4);
+
   return [
-    {
-      url: "https://restaurent-app-sepia.vercel.app",
-      lastModified: new Date(),
-      changeFrequency: "daily",
-      priority: 1,
-    },
-    {
-      url: "https://yummynepal.com/restaurants",
-      lastModified: new Date(),
-      changeFrequency: "daily",
-      priority: 0.9,
-    },
-    {
-      url: "https://yummynepal.com/about",
-      lastModified: new Date(),
-      changeFrequency: "monthly",
-      priority: 0.5,
-    },
+    ...staticRoutes,
+    ...restaurantRoutes,
+    ...menuRoutes,
+    ...reviewRoutes,
+    ...galleryRoutes,
+    ...aboutUsRoutes,
   ];
 }
