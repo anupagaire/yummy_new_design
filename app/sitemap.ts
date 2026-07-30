@@ -12,19 +12,12 @@ const DEFAULT_LINKS = [
   { name: "Contact", url: "/contact" },
 ];
 
-function slugify(text: string): string {
-  return text
-    .toLowerCase()
-    .trim()
-    .replace(/[^\w\s-]/g, "")
-    .replace(/\s+/g, "-");
+// Exact match of toSlug() used in RestaurantsPage.tsx / [slug]/page.tsx / [slug]/layout.tsx / search/page.tsx
+function toSlug(name: string) {
+  return name.toLowerCase().trim().replace(/\s+/g, "-").replace(/[^a-z0-9-]/g, "");
 }
 
-function buildSlugUrl(r: { id: number; name: string; city?: string }): string {
-  const slug = slugify(`${r.name} ${r.city ?? ""}`.trim());
-  return `${r.id}-${slug}`;
-}
-
+// Fetches every page from the paginated /api/v1/restaurant/ list
 async function getRestaurants() {
   const allResults: any[] = [];
   let url: string | null = `${API_URL}/api/v1/restaurant/?status=true&page_size=100`;
@@ -40,7 +33,7 @@ async function getRestaurants() {
     return allResults;
   } catch (error) {
     console.error("Sitemap: failed to fetch restaurants", error);
-    return allResults; // return whatever was fetched before the failure
+    return allResults;
   }
 }
 
@@ -100,7 +93,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: number
   ): MetadataRoute.Sitemap =>
     restaurants.map((r: any) => ({
-      url: `${BASE_URL}/restaurants/${buildSlugUrl(r)}${subpath}`,
+      url: `${BASE_URL}/restaurants/${toSlug(r.name)}${subpath}`,
       lastModified: r.updated_on ? new Date(r.updated_on) : new Date(),
       changeFrequency: "weekly",
       priority,
@@ -111,6 +104,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const reviewRoutes = buildRestaurantRoutes("/reviews", 0.5);
   const galleryRoutes = buildRestaurantRoutes("/gallery", 0.5);
   const aboutUsRoutes = buildRestaurantRoutes("/about-us", 0.4);
+  const servicesRoutes = buildRestaurantRoutes("/services", 0.4); // saw this route exists too (services/page.tsx)
 
   return [
     ...staticRoutes,
@@ -119,5 +113,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...reviewRoutes,
     ...galleryRoutes,
     ...aboutUsRoutes,
+    ...servicesRoutes,
   ];
 }
