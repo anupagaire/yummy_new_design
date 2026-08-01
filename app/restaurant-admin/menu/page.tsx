@@ -6,7 +6,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from '@/components/ui/table';
-import { Plus, Pencil, Trash2, Image as ImageIcon, RefreshCw,ScanLine, UtensilsCrossed, X, Search, ChevronLeft, ChevronRight } from 'lucide-react';
+
+import { Plus, Pencil, Trash2, Image as ImageIcon, RefreshCw, ScanLine, UtensilsCrossed, X, Search, ChevronLeft, ChevronRight, Loader2 } from 'lucide-react';
 import MenuModal from '@/components/restaurant-admin/MenuModal';
 import { apiFetch } from '@/lib/api';
 import { Badge } from '@/components/ui/badge';
@@ -61,7 +62,11 @@ export default function MenuPage() {
   const [restaurantId, setRestaurantId] = useState<number | null>(null);
   const [previewImage, setPreviewImage] = useState<string | null>(null);
 const [isOcrModalOpen, setIsOcrModalOpen] = useState(false);
-
+const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false);
+const [newCategoryName, setNewCategoryName] = useState('');
+const [categoryStatus, setCategoryStatus] = useState(true);
+const [creatingCategory, setCreatingCategory] = useState(false);
+const [categoryCreateError, setCategoryCreateError] = useState('');
   const [searchInput, setSearchInput] = useState('');       // raw input value
   const [searchQuery, setSearchQuery] = useState('');       // debounced value actually sent to API
   const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -86,7 +91,33 @@ const [isOcrModalOpen, setIsOcrModalOpen] = useState(false);
       fetchRestaurant(profile.restaurant);
     }
   }, [profile]);
-
+const handleCreateCategory = async () => {
+  if (!newCategoryName.trim() || !restaurantId) return;
+  setCreatingCategory(true);
+  setCategoryCreateError('');
+  try {
+    const res = await apiFetch('/api/v1/category/', {
+      method: 'POST',
+      body: JSON.stringify({
+        restaurant: restaurantId,
+        name: newCategoryName.trim(),
+        status: categoryStatus,
+      }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err?.detail || 'Failed to create category');
+    }
+    await fetchCategories();
+    setNewCategoryName('');
+    setCategoryStatus(true);
+    setIsCategoryModalOpen(false);
+  } catch (err: any) {
+    setCategoryCreateError(err.message || 'Something went wrong');
+  } finally {
+    setCreatingCategory(false);
+  }
+};
   const fetchRestaurant = async (id: number) => {
     try {
       const res = await apiFetch(`/api/v1/restaurant/${id}/`);
@@ -132,82 +163,92 @@ const [isOcrModalOpen, setIsOcrModalOpen] = useState(false);
     } catch (err) { console.error(err); }
   };
 
-  // Fetch a specific page of menu items, with optional search + category filter.
-  const fetchMenuItems = useCallback(async (
-    page: number = 1,
-    search: string = '',
-    categoryId: number | 'All' = 'All',
-  ) => {
-    if (!restaurantId) return;
-    setLoading(true);
-    try {
-      const params = new URLSearchParams();
+ const fetchMenuItems = useCallback(async (
+  page: number = 1,
+  search: string = '',
+  categoryId: number | 'All' = 'All',
+) => {
+  if (!restaurantId) return;
+  setLoading(true);
+  try {
+    const params = new URLSearchParams();
+    params.set('page', String(page));
+    params.set('page_size', String(PAGE_SIZE));
+    if (categoryId !== 'All') params.set('category', String(categoryId));
+
+    let url: string;
+
+    if (search) {
+      // Search mode — use search endpoint with restaurant filter
+      params.set('q', search);
       params.set('restaurant', String(restaurantId));
-      params.set('page', String(page));
-      params.set('page_size', String(PAGE_SIZE));
-      if (search) params.set('search', search);
-      
-      if (categoryId !== 'All') params.set('category', String(categoryId));
+      url = `/api/v1/menu/search/?${params.toString()}`;
+    } else {
+      // Normal listing — use list endpoint
+      params.set('restaurant', String(restaurantId));
+      url = `/api/v1/menu/?${params.toString()}`;
+    }
 
-      const res = await apiFetch(`/api/v1/menu/?${params.toString()}`);
-      console.log('SEARCH URL →', `/api/v1/menu/?${params.toString()}`);   // ADD THIS
+    const res = await apiFetch(url);
+    const data = await res.json();
 
+    if (Array.isArray(data)) {
+      setMenuItems(data);
+      setTotalCount(data.length);
+      setHasNext(false);
+      setHasPrevious(false);
+    } else {
+      setMenuItems(data.results || []);
+      setTotalCount(data.count ?? (data.results || []).length);
+      setHasNext(Boolean(data.next));
+      setHasPrevious(Boolean(data.previous));
+    }
+    setCurrentPage(page);
+  } catch (err) {
+    console.error(err);
+  } finally {
+    setLoading(false);
+  }
+}, [restaurantId]);
+ const fetchMenuPhotos = async () => {
+  if (!restaurantId) return;
+  try {
+    const photoMap: Record<number, MenuPhoto> = {};
+    let url: string | null = `/api/v1/menu/?restaurant=${restaurantId}&page_size=500`;
+    
+    while (url) {
+      const res = await apiFetch(url);
       const data = await res.json();
-
-      if (Array.isArray(data)) {
-        setMenuItems(data);
-        setTotalCount(data.length);
-        setHasNext(false);
-        setHasPrevious(false);
-      } else {
-        setMenuItems(data.results || []);
-        setTotalCount(data.count ?? (data.results || []).length);
-        setHasNext(Boolean(data.next));
-        setHasPrevious(Boolean(data.previous));
-      }
-      setCurrentPage(page);
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setLoading(false);
-    }
-  }, [restaurantId]);
-
-  const fetchMenuPhotos = async () => {
-    if (!restaurantId) return;
-    try {
-      // Loop through all pages so every photo is captured, not just the first 500.
-      let url: string | null = `/api/v1/photo/?type=menu&page_size=500`;
-      const photoMap: Record<number, MenuPhoto> = {};
-      while (url) {
-        const res = await apiFetch(url);
-        const data = await res.json();
-        const photos: MenuPhoto[] = data.results || [];
-        photos.forEach((photo) => {
-          if (photo.object_id && photo.photo_url) {
-            photoMap[photo.object_id] = photo;
-          }
-        });
-        // DRF's `next` is usually a FULL absolute URL (https://api.host/...),
-        // but apiFetch expects a relative path and prepends its own base URL.
-        // Passing the absolute URL straight through breaks the request, so
-        // strip it down to just the path + query string before looping again.
-        if (data.next) {
-          try {
-            const nextUrl = new URL(data.next);
-            url = nextUrl.pathname + nextUrl.search;
-          } catch {
-            url = data.next; // already relative, use as-is
-          }
-        } else {
-          url = null;
+      const items = data.results ?? [];
+      
+      items.forEach((item: any) => {
+        const photo = item.photos?.[0];
+        if (photo?.photo_url) {
+          photoMap[item.id] = {
+            id: photo.id,
+            object_id: item.id,
+            photo_url: photo.photo_url,
+          };
         }
+      });
+
+      if (data.next) {
+        try {
+          const nextUrl = new URL(data.next);
+          url = nextUrl.pathname + nextUrl.search;
+        } catch {
+          url = data.next;
+        }
+      } else {
+        url = null;
       }
-      setMenuPhotos(photoMap);
-    } catch (err) {
-      console.error('Failed to fetch menu photos', err);
     }
-  };
+
+    setMenuPhotos(photoMap);
+  } catch (err) {
+    console.error('Failed to fetch menu photos', err);
+  }
+};
 
   const fetchAll = async () => {
     if (!restaurantId) return;
@@ -398,40 +439,51 @@ const [isOcrModalOpen, setIsOcrModalOpen] = useState(false);
 
   return (
     <SubscriptionGuard>
-      <div className="px-4 sm:px-6 lg:px-8 py-6 space-y-6">
-        <div className="flex items-center justify-between">
-          <div>
-            <h2 className="text-3xl font-bold ">Menu Management</h2>
-            <p className="text-gray-600 mt-1">
-              Manage your restaurant menu items and categories
-              {restaurant?.table_count ? (
-                <span className="ml-2 inline-flex items-center gap-1 text-xs bg-green-100 text-green-700 px-2 py-0.5 rounded-full font-medium">
-                  <UtensilsCrossed className="w-3 h-3" />
-                  {restaurant.table_count} tables
-                </span>
-              ) : null}
-            </p>
-          </div>
+<div className="px-3 sm:px-6 lg:px-8 py-4 sm:py-6 space-y-4 sm:space-y-6">
+         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+  <div>
+    <h2 className="text-xl sm:text-3xl font-bold">Menu Management</h2>
+    <p className="text-gray-600 mt-1 text-sm">
+      Manage your restaurant menu items and categories
+      {restaurant?.table_count ? (
+        <span className="ml-2 inline-flex items-center gap-1 text-xs bg-green-100 text-green-700 px-2 py-0.5 rounded-full font-medium">
+          <UtensilsCrossed className="w-3 h-3" />
+          {restaurant.table_count} tables
+        </span>
+      ) : null}
+    </p>
+  </div>
 
-          <div className="flex gap-3">
-            <Button onClick={fetchAll} variant="outline">
-              <RefreshCw className="mr-2 h-4 w-4" />
-              Refresh
-            </Button>
-            <Button
-              onClick={() => { setEditingItem(null); setIsModalOpen(true); }}
-              className="bg-secondary hover:bg-[#3d2209]"
-            >
-              <Plus className="mr-2 h-4 w-4" />
-              Add New Item
-            </Button>
-            <Button onClick={() => setIsOcrModalOpen(true)} variant="outline">
-  <ScanLine className="mr-2 h-4 w-4" />
-  Scan Paper Menu
-</Button>
-          </div>
-        </div>
-
+  <div className="flex flex-wrap gap-2">
+    <Button onClick={fetchAll} variant="outline" size="sm">
+      <RefreshCw className="h-4 w-4 sm:mr-2" />
+      <span className="hidden sm:inline">Refresh</span>
+    </Button>
+    <Button
+      onClick={() => { setNewCategoryName(''); setCategoryCreateError(''); setIsCategoryModalOpen(true); }}
+      variant="outline"
+      size="sm"
+    >
+      <Plus className="h-4 w-4 sm:mr-2" />
+      <span className="hidden sm:inline">Add Category</span>
+      <span className="sm:hidden">Category</span>
+    </Button>
+    <Button
+      onClick={() => { setEditingItem(null); setIsModalOpen(true); }}
+      className="bg-secondary hover:bg-[#3d2209]"
+      size="sm"
+    >
+      <Plus className="h-4 w-4 sm:mr-2" />
+      <span className="hidden sm:inline">Add New Item</span>
+      <span className="sm:hidden">Add Item</span>
+    </Button>
+    <Button onClick={() => setIsOcrModalOpen(true)} variant="outline" size="sm">
+      <ScanLine className="h-4 w-4 sm:mr-2" />
+      <span className="hidden sm:inline">Scan Paper Menu</span>
+      <span className="sm:hidden">Scan</span>
+    </Button>
+  </div>
+</div>
         {/* Search */}
         <div className="relative max-w-sm">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
@@ -454,22 +506,26 @@ const [isOcrModalOpen, setIsOcrModalOpen] = useState(false);
         </div>
 
   
-        <div className="flex gap-2 flex-wrap">
-          <Button
-            variant={selectedCategoryId === 'All' ? 'default' : 'outline'}
-            onClick={() => setSelectedCategoryId('All')}
-          >
-            All
-          </Button>
-          {categories.map((cat) => (
-            <Button
-              key={cat.id}
-              variant={selectedCategoryId === cat.id ? 'default' : 'outline'}
-              onClick={() => setSelectedCategoryId(cat.id)}
-            >
-              {cat.name}
-            </Button>
-          ))}
+<div className="flex gap-2 overflow-x-auto pb-2 scrollbar-hide" style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}>
+             <Button
+  variant={selectedCategoryId === 'All' ? 'default' : 'outline'}
+  onClick={() => setSelectedCategoryId('All')}
+  className="shrink-0"
+  size="sm"
+>
+  All
+</Button>
+{categories.map((cat) => (
+  <Button
+    key={cat.id}
+    variant={selectedCategoryId === cat.id ? 'default' : 'outline'}
+    onClick={() => setSelectedCategoryId(cat.id)}
+    className="shrink-0"
+    size="sm"
+  >
+    {cat.name}
+  </Button>
+))}
         </div>
 
         <Card>
@@ -578,9 +634,10 @@ const [isOcrModalOpen, setIsOcrModalOpen] = useState(false);
                 </Table>
 
                 <div className="flex items-center justify-between mt-4 pt-4 border-t">
-                  <p className="text-sm text-gray-500">
-                    Page {currentPage} of {totalPages} &middot; {totalCount} total item{totalCount === 1 ? '' : 's'}
-                  </p>
+                  <p className="text-xs sm:text-sm text-gray-500">
+  <span className="hidden sm:inline">Page </span>{currentPage}/{totalPages}
+  <span className="hidden sm:inline"> &middot; {totalCount} total item{totalCount === 1 ? '' : 's'}</span>
+</p>
                   <div className="flex items-center gap-2">
                     <Button
                       variant="outline"
@@ -647,6 +704,74 @@ const [isOcrModalOpen, setIsOcrModalOpen] = useState(false);
           </div>
         </div>
       )}
+      {isCategoryModalOpen && (
+  <div
+    className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4"
+    onClick={() => setIsCategoryModalOpen(false)}
+  >
+    <div
+      className="bg-white rounded-2xl p-6 w-full max-w-sm shadow-xl"
+      onClick={(e) => e.stopPropagation()}
+    >
+      <h2 className="text-lg font-bold text-gray-800 mb-4">Add Category</h2>
+
+      <div className="space-y-4">
+        <div>
+          <label className="text-sm font-medium text-gray-700 block mb-1">
+            Category Name *
+          </label>
+          <Input
+            value={newCategoryName}
+            onChange={(e) => setNewCategoryName(e.target.value)}
+            placeholder="e.g. Starters, Main Course..."
+            onKeyDown={(e) => { if (e.key === 'Enter') handleCreateCategory(); }}
+          />
+        </div>
+
+        <div className="flex items-center justify-between">
+          <label className="text-sm font-medium text-gray-700">Active</label>
+          <button
+            type="button"
+            onClick={() => setCategoryStatus((s) => !s)}
+            className={`relative w-11 h-6 rounded-full transition-colors ${
+              categoryStatus ? 'bg-secondary' : 'bg-gray-200'
+            }`}
+          >
+            <span className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform ${
+              categoryStatus ? 'translate-x-5' : 'translate-x-0'
+            }`} />
+          </button>
+        </div>
+
+        {categoryCreateError && (
+          <p className="text-sm text-red-600 bg-red-50 border border-red-200 rounded p-2">
+            {categoryCreateError}
+          </p>
+        )}
+      </div>
+
+      <div className="flex gap-3 mt-6">
+        <Button
+          variant="outline"
+          className="flex-1"
+          onClick={() => setIsCategoryModalOpen(false)}
+          disabled={creatingCategory}
+        >
+          Cancel
+        </Button>
+        <Button
+          className="flex-1 bg-secondary hover:bg-[#3d2209]"
+          onClick={handleCreateCategory}
+          disabled={creatingCategory || !newCategoryName.trim()}
+        >
+          {creatingCategory ? (
+            <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Creating...</>
+          ) : 'Create Category'}
+        </Button>
+      </div>
+    </div>
+  </div>
+)}
     </SubscriptionGuard>
   );
 }

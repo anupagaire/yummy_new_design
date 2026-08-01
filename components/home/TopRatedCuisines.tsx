@@ -42,7 +42,7 @@ function toSlug(name: string) {
 async function fetchTopForCuisine(query: string): Promise<TopItem | null> {
   try {
     const res = await fetch(
-      `${BASE_URL}/api/v1/menu/search/?search=${encodeURIComponent(query)}&page_size=50`,
+      `${BASE_URL}/api/v1/menu/search/?q=${encodeURIComponent(query)}&page_size=50`,
       { cache: "no-store" }
     );
     if (!res.ok) return null;

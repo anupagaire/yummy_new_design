@@ -31,8 +31,6 @@ export default function CustomerHeader({ title, onMenuClick }: CustomerHeaderPro
   const fullName  = `${firstName} ${lastName}`.trim() || email || 'Guest';
   const initials  = loading ? '…' : getInitials(firstName, lastName, email || 'U');
 
-  // Same cleanup as CustomerSidebar's logout, kept identical so both entry
-  // points behave the same way regardless of which one the user clicks.
   const handleLogout = () => {
     localStorage.removeItem('access_token');
     localStorage.removeItem('refresh_token');
@@ -46,19 +44,19 @@ export default function CustomerHeader({ title, onMenuClick }: CustomerHeaderPro
 
   return (
     <header
-      className="sticky top-0 z-50 px-3 sm:px-4 md:px-6 py-3"
+      className="sticky top-0 z-50 px-2 sm:px-4 md:px-6 py-2 sm:py-3"
       style={{ background: '#fffdf8', borderBottom: `1px solid ${COLORS.accent}30` }}
     >
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex items-center justify-between gap-2 sm:gap-3">
 
         {/* LEFT */}
-        <div className="flex items-center gap-3 min-w-0">
+        <div className="flex items-center gap-2 sm:gap-3 min-w-0">
           {onMenuClick && (
             <button
               onClick={onMenuClick}
-              className="md:hidden p-2 rounded-lg hover:bg-black/5 shrink-0"
+              className="md:hidden p-1.5 sm:p-2 rounded-lg hover:bg-black/5 shrink-0"
             >
-              <Menu className="w-6 h-6" style={{ color: COLORS.primary }} />
+              <Menu className="w-5 h-5 sm:w-6 sm:h-6" style={{ color: COLORS.primary }} />
             </button>
           )}
           <div className="min-w-0">
@@ -66,7 +64,7 @@ export default function CustomerHeader({ title, onMenuClick }: CustomerHeaderPro
               {title}
             </p>
             {!loading && (
-              <p className="text-xs sm:text-sm truncate" style={{ color: COLORS.accent }}>
+              <p className="text-[10px] sm:text-xs md:text-sm truncate" style={{ color: COLORS.accent }}>
                 Welcome back, {firstName || fullName}
               </p>
             )}
@@ -74,55 +72,55 @@ export default function CustomerHeader({ title, onMenuClick }: CustomerHeaderPro
         </div>
 
         {/* RIGHT */}
-        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-2 md:gap-3 shrink-0">
           <NotificationBell />
 
           {/* Profile */}
           <div className="relative">
             <button
               onClick={() => setShowProfileMenu(p => !p)}
-              className="flex items-center gap-2 rounded-xl p-1.5 sm:pr-3 hover:bg-black/5 transition-colors"
+              className="flex items-center gap-1.5 sm:gap-2 rounded-xl p-1 sm:p-1.5 md:pr-3 hover:bg-black/5 transition-colors"
             >
               <div className="hidden md:block text-right max-w-[140px]">
                 <p className="text-sm font-semibold truncate" style={{ color: COLORS.primary }}>{fullName}</p>
                 <p className="text-xs truncate" style={{ color: COLORS.accent }}>{email}</p>
               </div>
               <div
-                className="w-9 h-9 rounded-full flex items-center justify-center text-sm font-bold border-2 border-white shadow-sm shrink-0"
+                className="w-8 h-8 sm:w-9 sm:h-9 rounded-full flex items-center justify-center text-xs sm:text-sm font-bold border-2 border-white shadow-sm shrink-0"
                 style={{ background: COLORS.primary, color: COLORS.secondary }}
               >
                 {initials}
               </div>
-              <ChevronDown className="hidden md:block w-4 h-4" style={{ color: COLORS.primary }} />
+              <ChevronDown className="hidden md:block w-3.5 h-3.5 sm:w-4 sm:h-4" style={{ color: COLORS.primary }} />
             </button>
 
             {showProfileMenu && (
               <>
                 <div className="fixed inset-0 z-40" onClick={() => setShowProfileMenu(false)} />
                 <div
-                  className="absolute right-0 mt-2 w-64 bg-white rounded-2xl shadow-xl py-2 z-50"
+                  className="absolute right-0 mt-2 w-56 sm:w-64 bg-white rounded-2xl shadow-xl py-2 z-50"
                   style={{ border: `1px solid ${COLORS.accent}30` }}
                 >
-                  <div className="px-4 py-3" style={{ borderBottom: `1px solid ${COLORS.accent}20` }}>
-                    <div className="flex items-center gap-3">
+                  <div className="px-4 py-2.5 sm:py-3" style={{ borderBottom: `1px solid ${COLORS.accent}20` }}>
+                    <div className="flex items-center gap-2.5 sm:gap-3">
                       <div
-                        className="w-10 h-10 rounded-full flex items-center justify-center text-sm font-bold shrink-0"
+                        className="w-9 h-9 sm:w-10 sm:h-10 rounded-full flex items-center justify-center text-xs sm:text-sm font-bold shrink-0"
                         style={{ background: COLORS.primary, color: COLORS.secondary }}
                       >
                         {initials}
                       </div>
                       <div className="min-w-0">
-                        <p className="font-semibold truncate" style={{ color: COLORS.primary }}>{fullName}</p>
-                        <p className="text-xs truncate" style={{ color: COLORS.accent }}>{email}</p>
+                        <p className="text-sm font-semibold truncate" style={{ color: COLORS.primary }}>{fullName}</p>
+                        <p className="text-[10px] sm:text-xs truncate" style={{ color: COLORS.accent }}>{email}</p>
                       </div>
                     </div>
                   </div>
                   <div className="py-1 px-2">
                     <button
                       onClick={() => { setShowProfileMenu(false); handleLogout(); }}
-                      className="w-full px-3 py-2.5 text-left text-sm rounded-xl hover:bg-red-50 flex items-center gap-3 text-red-600 transition-colors"
+                      className="w-full px-3 py-2 sm:py-2.5 text-left text-xs sm:text-sm rounded-xl hover:bg-red-50 flex items-center gap-2.5 sm:gap-3 text-red-600 transition-colors"
                     >
-                      <LogOut className="w-4 h-4" />
+                      <LogOut className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                       Logout
                     </button>
                   </div>

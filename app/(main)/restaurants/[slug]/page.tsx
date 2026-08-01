@@ -99,11 +99,20 @@ async function getRestaurantIdBySlug(slug: string): Promise<SlugResult | null> {
 
 async function getRestaurantDetail(id: number): Promise<ApiRestaurant | null> {
   try {
-    const res = await fetch(`${BASE_URL}/api/v1/restaurant/${id}/`, {
-      cache: 'no-store',
-    });
-    if (!res.ok) return null;
-    return await res.json();
+    const [restaurantRes, categoriesRes, menusRes] = await Promise.all([
+      fetch(`${BASE_URL}/api/v1/restaurant/${id}/`, { cache: 'no-store' }),
+      fetch(`${BASE_URL}/api/v1/category/?restaurant=${id}&page_size=100`, { cache: 'no-store' }),
+      fetch(`${BASE_URL}/api/v1/menu/?restaurant=${id}&page_size=200`, { cache: 'no-store' }),
+    ]);
+    if (!restaurantRes.ok) return null;
+    const restaurant = await restaurantRes.json();
+    const categoriesData = categoriesRes.ok ? await categoriesRes.json() : { results: [] };
+    const menusData = menusRes.ok ? await menusRes.json() : { results: [] };
+    return {
+      ...restaurant,
+      categories: categoriesData.results ?? [],
+      menus: menusData.results ?? [],
+    };
   } catch {
     return null;
   }

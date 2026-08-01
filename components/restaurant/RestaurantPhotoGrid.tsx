@@ -2,7 +2,6 @@
 
 import { useState, useRef, useEffect } from 'react';
 import Image from 'next/image';
-import Link from 'next/link';
 import { 
   ChevronLeft, 
   ChevronRight, 
@@ -14,8 +13,6 @@ import {
   Heart,
   Share2,
   Download,
-  Calendar,
-  Clock
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 
@@ -93,7 +90,7 @@ export default function RestaurantPhotoGrid({
 
   // Get random height for masonry layout
   const getRandomHeight = (index: number) => {
-    const heights = ['h-64', 'h-72', 'h-80', 'h-96', 'h-56', 'h-88'];
+    const heights = ['h-56 sm:h-64', 'h-64 sm:h-72', 'h-72 sm:h-80', 'h-80 sm:h-96', 'h-48 sm:h-56', 'h-72 sm:h-88'];
     return heights[index % heights.length];
   };
 
@@ -114,47 +111,47 @@ export default function RestaurantPhotoGrid({
   };
 
   return (
-    <div ref={gridRef} className="space-y-8">
+    <div ref={gridRef} className="space-y-4 sm:space-y-6 md:space-y-8">
       {/* Header with Controls */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-white/5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 pb-3 sm:pb-4 border-b border-white/5">
         <div>
-          <h3 className="text-xl font-light text-white">
+          <h3 className="text-base sm:text-xl font-light text-white">
             <span className="text-secondary font-serif">{restaurantName}</span>
-            <span className="text-white/40 ml-2">Gallery</span>
+            <span className="text-white/40 ml-1.5 sm:ml-2">Gallery</span>
           </h3>
-          <p className="text-sm text-white/30 mt-1">
+          <p className="text-[10px] sm:text-sm text-white/30 mt-0.5 sm:mt-1">
             {photos.length} beautiful moments captured
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2 sm:gap-3">
           {/* View Mode Toggle */}
-          <div className="flex bg-white/5 rounded-full p-1 border border-white/5">
+          <div className="flex bg-white/5 rounded-full p-0.5 sm:p-1 border border-white/5">
             <button
               onClick={() => setViewMode('grid')}
-              className={`p-2 rounded-full transition-all duration-300 ${
+              className={`p-1.5 sm:p-2 rounded-full transition-all duration-300 ${
                 viewMode === 'grid' 
                   ? 'bg-accent/20 text-accent' 
                   : 'text-white/30 hover:text-white/60'
               }`}
             >
-              <Grid className="w-4 h-4" />
+              <Grid className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             </button>
             <button
               onClick={() => setViewMode('masonry')}
-              className={`p-2 rounded-full transition-all duration-300 ${
+              className={`p-1.5 sm:p-2 rounded-full transition-all duration-300 ${
                 viewMode === 'masonry' 
                   ? 'bg-accent/20 text-accent' 
                   : 'text-white/30 hover:text-white/60'
               }`}
             >
-              <LayoutGrid className="w-4 h-4" />
+              <LayoutGrid className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             </button>
           </div>
 
           {/* Stats */}
           <div className="hidden sm:flex items-center gap-2 text-xs text-white/30">
-            <span className="px-3 py-1 bg-white/5 rounded-full">
+            <span className="px-2 sm:px-3 py-1 bg-white/5 rounded-full">
               {Math.ceil(photos.length / perPage)} pages
             </span>
           </div>
@@ -168,7 +165,7 @@ export default function RestaurantPhotoGrid({
           variants={containerVariants}
           initial="hidden"
           animate="show"
-          className={`grid gap-4 ${
+          className={`grid gap-2 sm:gap-3 md:gap-4 ${
             viewMode === 'grid' 
               ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4' 
               : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 auto-rows-auto'
@@ -192,7 +189,7 @@ export default function RestaurantPhotoGrid({
                 onMouseLeave={() => setHoveredIndex(null)}
                 onClick={() => openLightbox(photo)}
               >
-                <div className="relative w-full h-full rounded-2xl overflow-hidden">
+                <div className="relative w-full h-full rounded-xl sm:rounded-2xl overflow-hidden">
                   <Image
                     src={url}
                     alt={`${restaurantName} - Photo ${globalIndex + 1}`}
@@ -206,24 +203,24 @@ export default function RestaurantPhotoGrid({
 
                   {/* Hover info */}
                   <div className="absolute inset-0 flex flex-col items-center justify-center opacity-0 group-hover:opacity-100 transition-all duration-500">
-                    <div className="bg-black/50 backdrop-blur-xl rounded-full p-3 border border-white/10">
-                      <ZoomIn className="w-5 h-5 text-white" />
+                    <div className="bg-black/50 backdrop-blur-xl rounded-full p-2 sm:p-3 border border-white/10">
+                      <ZoomIn className="w-4 h-4 sm:w-5 sm:h-5 text-white" />
                     </div>
                     {photo.caption && (
-                      <p className="absolute bottom-4 left-4 right-4 text-white/80 text-sm font-light truncate">
+                      <p className="absolute bottom-2 sm:bottom-3 md:bottom-4 left-2 sm:left-3 md:left-4 right-2 sm:right-3 md:right-4 text-white/80 text-[10px] sm:text-sm font-light truncate">
                         {photo.caption}
                       </p>
                     )}
                   </div>
 
                   {/* Photo number badge */}
-                  <div className="absolute top-3 right-3 bg-black/40 backdrop-blur-sm px-2 py-1 rounded-lg text-[10px] text-white/60">
+                  <div className="absolute top-2 sm:top-3 right-2 sm:right-3 bg-black/40 backdrop-blur-sm px-1.5 sm:px-2 py-0.5 sm:py-1 rounded-lg text-[8px] sm:text-[10px] text-white/60">
                     #{globalIndex + 1}
                   </div>
 
                   {/* Corner accents */}
-                  <div className="absolute top-3 left-3 w-6 h-6 border-t-2 border-l-2 border-white/0 group-hover:border-white/20 transition-all duration-300" />
-                  <div className="absolute bottom-3 right-3 w-6 h-6 border-b-2 border-r-2 border-white/0 group-hover:border-white/20 transition-all duration-300" />
+                  <div className="absolute top-2 sm:top-3 left-2 sm:left-3 w-4 sm:w-6 h-4 sm:h-6 border-t-2 border-l-2 border-white/0 group-hover:border-white/20 transition-all duration-300" />
+                  <div className="absolute bottom-2 sm:bottom-3 right-2 sm:right-3 w-4 sm:w-6 h-4 sm:h-6 border-b-2 border-r-2 border-white/0 group-hover:border-white/20 transition-all duration-300" />
                 </div>
               </motion.div>
             );
@@ -233,31 +230,31 @@ export default function RestaurantPhotoGrid({
 
       {/* Empty State */}
       {photos.length === 0 && (
-        <div className="text-center py-20">
-          <div className="w-20 h-20 rounded-full bg-white/5 flex items-center justify-center mx-auto mb-4">
-            <ImageIcon className="w-8 h-8 text-white/20" />
+        <div className="text-center py-12 sm:py-20">
+          <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-white/5 flex items-center justify-center mx-auto mb-3 sm:mb-4">
+            <ImageIcon className="w-6 h-6 sm:w-8 sm:h-8 text-white/20" />
           </div>
-          <p className="text-white/40">No photos available yet</p>
+          <p className="text-white/40 text-sm sm:text-base">No photos available yet</p>
         </div>
       )}
 
       {/* Pagination */}
       {totalPages > 1 && (
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-6 border-t border-white/5">
-          <div className="text-sm text-white/30">
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-3 sm:gap-4 pt-4 sm:pt-6 border-t border-white/5">
+          <div className="text-[10px] sm:text-sm text-white/30">
             Showing {startIndex + 1} - {Math.min(startIndex + perPage, photos.length)} of {photos.length}
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2">
             <button
               onClick={() => goToPage(currentPage - 1)}
               disabled={currentPage === 1}
-              className="p-2 rounded-lg border border-white/10 hover:border-accent/30 disabled:opacity-30 disabled:cursor-not-allowed transition-all duration-300 hover:bg-accent/5"
+              className="p-1.5 sm:p-2 rounded-lg border border-white/10 hover:border-accent/30 disabled:opacity-30 disabled:cursor-not-allowed transition-all duration-300 hover:bg-accent/5"
             >
-              <ChevronLeft className="w-4 h-4" />
+              <ChevronLeft className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             </button>
 
-            <div className="flex gap-1">
+            <div className="flex gap-0.5 sm:gap-1">
               {Array.from({ length: Math.min(totalPages, 7) }, (_, i) => {
                 let pageNum: number;
                 if (totalPages <= 7) {
@@ -277,7 +274,7 @@ export default function RestaurantPhotoGrid({
 
                 if (isEllipsis && totalPages > 7) {
                   return (
-                    <span key={`ellipsis-${i}`} className="px-2 text-white/20">…</span>
+                    <span key={`ellipsis-${i}`} className="px-1.5 sm:px-2 text-white/20 text-xs sm:text-sm">…</span>
                   );
                 }
 
@@ -285,7 +282,7 @@ export default function RestaurantPhotoGrid({
                   <button
                     key={pageNum}
                     onClick={() => goToPage(pageNum)}
-                    className={`min-w-[36px] h-9 px-3 rounded-lg text-sm font-medium transition-all duration-300 ${
+                    className={`min-w-[28px] sm:min-w-[36px] h-7 sm:h-9 px-2 sm:px-3 rounded-lg text-[10px] sm:text-sm font-medium transition-all duration-300 ${
                       isActive
                         ? 'bg-accent text-white shadow-lg shadow-accent/20'
                         : 'text-white/40 hover:text-white hover:bg-white/5'
@@ -300,9 +297,9 @@ export default function RestaurantPhotoGrid({
             <button
               onClick={() => goToPage(currentPage + 1)}
               disabled={currentPage === totalPages}
-              className="p-2 rounded-lg border border-white/10 hover:border-accent/30 disabled:opacity-30 disabled:cursor-not-allowed transition-all duration-300 hover:bg-accent/5"
+              className="p-1.5 sm:p-2 rounded-lg border border-white/10 hover:border-accent/30 disabled:opacity-30 disabled:cursor-not-allowed transition-all duration-300 hover:bg-accent/5"
             >
-              <ChevronRight className="w-4 h-4" />
+              <ChevronRight className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             </button>
           </div>
         </div>
@@ -315,30 +312,30 @@ export default function RestaurantPhotoGrid({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 bg-black/95 backdrop-blur-xl flex items-center justify-center"
+            className="fixed inset-0 z-50 bg-black/95 backdrop-blur-xl flex items-center justify-center p-2 sm:p-4"
             onClick={closeLightbox}
           >
             {/* Close button */}
             <button
               onClick={closeLightbox}
-              className="absolute top-6 right-6 p-2 rounded-full bg-white/10 hover:bg-white/20 transition-all duration-300"
+              className="absolute top-3 sm:top-4 md:top-6 right-3 sm:right-4 md:right-6 p-1.5 sm:p-2 rounded-full bg-white/10 hover:bg-white/20 transition-all duration-300"
             >
-              <X className="w-6 h-6 text-white" />
+              <X className="w-5 h-5 sm:w-6 sm:h-6 text-white" />
             </button>
 
             {/* Navigation */}
             <button
               onClick={(e) => { e.stopPropagation(); navigateLightbox('prev'); }}
-              className="absolute left-4 sm:left-8 p-3 rounded-full bg-white/10 hover:bg-white/20 transition-all duration-300"
+              className="absolute left-2 sm:left-4 md:left-8 p-2 sm:p-3 rounded-full bg-white/10 hover:bg-white/20 transition-all duration-300"
             >
-              <ChevronLeft className="w-6 h-6 text-white" />
+              <ChevronLeft className="w-5 h-5 sm:w-6 sm:h-6 text-white" />
             </button>
 
             <button
               onClick={(e) => { e.stopPropagation(); navigateLightbox('next'); }}
-              className="absolute right-4 sm:right-8 p-3 rounded-full bg-white/10 hover:bg-white/20 transition-all duration-300"
+              className="absolute right-2 sm:right-4 md:right-8 p-2 sm:p-3 rounded-full bg-white/10 hover:bg-white/20 transition-all duration-300"
             >
-              <ChevronRight className="w-6 h-6 text-white" />
+              <ChevronRight className="w-5 h-5 sm:w-6 sm:h-6 text-white" />
             </button>
 
             {/* Image */}
@@ -346,7 +343,7 @@ export default function RestaurantPhotoGrid({
               initial={{ scale: 0.9, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.9, opacity: 0 }}
-              className="relative w-[90vw] h-[80vh] max-w-6xl"
+              className="relative w-[95vw] sm:w-[90vw] h-[70vh] sm:h-[80vh] max-w-6xl"
               onClick={(e) => e.stopPropagation()}
             >
               <Image
@@ -355,28 +352,29 @@ export default function RestaurantPhotoGrid({
                 fill
                 className="object-contain"
                 priority
+                sizes="(max-width: 768px) 95vw, 90vw"
               />
 
               {/* Lightbox info */}
-              <div className="absolute bottom-0 left-0 right-0 p-6 bg-gradient-to-t from-black/80 to-transparent">
-                <div className="flex flex-wrap items-center justify-between gap-4">
-                  <div>
+              <div className="absolute bottom-0 left-0 right-0 p-4 sm:p-6 bg-gradient-to-t from-black/80 to-transparent">
+                <div className="flex flex-wrap items-center justify-between gap-3 sm:gap-4">
+                  <div className="min-w-0 flex-1">
                     {selectedPhoto.caption && (
-                      <p className="text-white/80 text-lg font-light">{selectedPhoto.caption}</p>
+                      <p className="text-white/80 text-sm sm:text-lg font-light truncate">{selectedPhoto.caption}</p>
                     )}
-                    <p className="text-white/30 text-sm mt-1">
+                    <p className="text-white/30 text-[10px] sm:text-sm mt-0.5 sm:mt-1">
                       {restaurantName} • {photos.findIndex(p => p.id === selectedPhoto.id) + 1} of {photos.length}
                     </p>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <button className="p-2 rounded-full bg-white/10 hover:bg-white/20 transition-all duration-300">
-                      <Heart className="w-4 h-4 text-white" />
+                  <div className="flex items-center gap-1 sm:gap-2 shrink-0">
+                    <button className="p-1.5 sm:p-2 rounded-full bg-white/10 hover:bg-white/20 transition-all duration-300">
+                      <Heart className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-white" />
                     </button>
-                    <button className="p-2 rounded-full bg-white/10 hover:bg-white/20 transition-all duration-300">
-                      <Share2 className="w-4 h-4 text-white" />
+                    <button className="p-1.5 sm:p-2 rounded-full bg-white/10 hover:bg-white/20 transition-all duration-300">
+                      <Share2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-white" />
                     </button>
-                    <button className="p-2 rounded-full bg-white/10 hover:bg-white/20 transition-all duration-300">
-                      <Download className="w-4 h-4 text-white" />
+                    <button className="p-1.5 sm:p-2 rounded-full bg-white/10 hover:bg-white/20 transition-all duration-300">
+                      <Download className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-white" />
                     </button>
                   </div>
                 </div>
@@ -384,7 +382,7 @@ export default function RestaurantPhotoGrid({
             </motion.div>
 
             {/* Counter */}
-            <div className="absolute top-6 left-6 text-white/40 text-sm">
+            <div className="absolute top-3 sm:top-4 md:top-6 left-3 sm:left-4 md:left-6 text-white/40 text-[10px] sm:text-sm">
               {photos.findIndex(p => p.id === selectedPhoto.id) + 1} / {photos.length}
             </div>
           </motion.div>

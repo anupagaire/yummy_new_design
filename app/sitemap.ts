@@ -104,7 +104,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const reviewRoutes = buildRestaurantRoutes("/reviews", 0.5);
   const galleryRoutes = buildRestaurantRoutes("/gallery", 0.5);
   const aboutUsRoutes = buildRestaurantRoutes("/about-us", 0.4);
-  const servicesRoutes = buildRestaurantRoutes("/services", 0.4); // saw this route exists too (services/page.tsx)
+  const servicesRoutes = buildRestaurantRoutes("/services", 0.4); 
 
   return [
     ...staticRoutes,

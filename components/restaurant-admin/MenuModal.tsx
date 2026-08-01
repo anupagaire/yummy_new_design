@@ -195,8 +195,9 @@ export default function MenuModal({
   const [uploadError, setUploadError] = useState('');
   const [isCompressing, setIsCompressing] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [copyPhotosFrom, setCopyPhotosFrom] = useState<number | null>(null);
 const [suggestedImages, setSuggestedImages] = useState<
-  { photo_url: string; menu_name: string }[]
+  { photo_url: string; menu_name: string; menu_id: number }[]
 >([]);
 const [loadingSuggestions, setLoadingSuggestions] = useState(false);
 
@@ -210,22 +211,23 @@ useEffect(() => {
   setLoadingSuggestions(true);
   try {
     const res = await apiFetch(
-      `/api/v1/menu/?search=${encodeURIComponent(formData.name)}&page_size=20`
+      `/api/v1/menu/search/?q=${encodeURIComponent(formData.name)}&page_size=20`
     );
     const data = await res.json();
 
     const query = formData.name.trim().toLowerCase();
     const seen = new Set<string>();
-    const unique: { photo_url: string; menu_name: string }[] = [];
-
+    const unique: { photo_url: string; menu_name: string; menu_id: number }[] = [];
     for (const item of data.results ?? []) {
-      // Sirf name field ma matra match vayeko item matra lin
       if (!item.name?.toLowerCase().includes(query)) continue;
 
       for (const photo of item.photos ?? []) {
         if (photo.photo_url && !seen.has(photo.photo_url)) {
           seen.add(photo.photo_url);
-          unique.push({ photo_url: photo.photo_url, menu_name: item.name });
+          unique.push({ photo_url: photo.photo_url, menu_name: item.name, menu_id: item.id });
+
+
+          
         }
         if (unique.length >= 5) break;
       }
@@ -258,6 +260,7 @@ useEffect(() => {
 
     setUploadError('');
     setIsCompressing(true);
+    setCopyPhotosFrom(null);
 
     try {
       const processedFile = await compressImage(file, 300);
@@ -309,6 +312,7 @@ useEffect(() => {
     setShowAddCategory(false);
     setCategoryError('');
     setUploadError('');
+    setCopyPhotosFrom(null);
   }, [editingItem, categories, isOpen]);
 
   const handleCreateCategory = async () => {
@@ -360,15 +364,16 @@ useEffect(() => {
     setIsSubmitting(true);
     setUploadError('');
 
-    const payload = {
-      restaurant: restaurantId,
-      category: formData.category,
-      name: formData.name.trim(),
-      description: formData.description.trim() || null,
-      price: formData.price.toString(),
-      status: formData.isAvailable,
-      image: selectedFile ? null : formData.image || null,
-    };
+  const payload = {
+  restaurant: restaurantId,
+  category: formData.category,
+  name: formData.name.trim(),
+  description: formData.description.trim() || null,
+  price: formData.price.toString(),
+  status: formData.isAvailable,
+  image: selectedFile ? null : formData.image || null,
+  ...(copyPhotosFrom && !selectedFile ? { copy_photos_from: copyPhotosFrom } : {}),
+};
 
     try {
       await onSubmit(payload, selectedFile);
@@ -577,11 +582,12 @@ useEffect(() => {
         <button
           key={idx}
           type="button"
-          onClick={() => {
-            setFormData((prev) => ({ ...prev, image: item.photo_url }));
-            setPreviewUrl(item.photo_url);
-            setSelectedFile(null);
-          }}
+         onClick={() => {
+  setFormData((prev) => ({ ...prev, image: item.photo_url }));
+  setPreviewUrl(item.photo_url);
+  setSelectedFile(null);
+  setCopyPhotosFrom(item.menu_id);
+}}
           className={`shrink-0 w-16 h-16 rounded-lg overflow-hidden border-2 ${
             formData.image === item.photo_url ? 'border-accent' : 'border-primary/10'
           }`}

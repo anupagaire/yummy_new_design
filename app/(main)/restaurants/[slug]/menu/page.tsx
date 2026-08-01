@@ -65,33 +65,8 @@ export default async function MenuPage({ params }: PageProps) {
   );
 
   const activeMenus = (restaurant.menus ?? []).filter((item: any) => item.status);
+
  
-  let photoMap: Record<number, string> = {};
-  const hasPhotos = activeMenus.length > 0 && activeMenus[0].photos && activeMenus[0].photos.length > 0;
-
-  if (!hasPhotos) {
-    try {
-      console.log('🔄 Fetching menu photos separately because backend returned empty photos array...');
-      const photoRes = await fetch(`${BASE_URL}/api/v1/photo/?type=menu`, {
-        cache: 'no-store',
-      });
-      if (photoRes.ok) {
-        const photoData = await photoRes.json();
-        const photos = photoData.results || photoData || [];
-        
-        // Map photo_url to the menu item's ID (which is stored as object_id)
-        photos.forEach((p: any) => {
-          if (p.object_id && p.photo_url) {
-            photoMap[p.object_id] = p.photo_url;
-          }
-        });
-        console.log(`✅ Successfully mapped ${Object.keys(photoMap).length} photos!`);
-      }
-    } catch (e) {
-      console.error('Failed to fetch menu photos separately:', e);
-    }
-  }
-
   const menuItems: {
     id: number;
     name: string;
@@ -110,9 +85,7 @@ export default async function MenuPage({ params }: PageProps) {
       rawPhotoUrl = item.photo_url;
     } else if (item.image) {
       rawPhotoUrl = item.image;
-    } else if (photoMap[item.id]) {
-      rawPhotoUrl = photoMap[item.id]; 
-    }
+     }
 
     return {
       id: item.id,

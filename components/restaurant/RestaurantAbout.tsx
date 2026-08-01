@@ -395,7 +395,7 @@ export default function RestaurantAbout({ restaurant }: RestaurantAboutProps) {
         </div>
       </section>
     
-      <section className="px-4 sm:px-6 lg:px-8 py-10 sm:py-14 lg:py-14">
+      <section className="px-4 sm:px-6 lg:px-8 py-2 sm:py-14 lg:py-14">
         <div className="max-w-7xl mx-auto">
           <motion.div
             initial={{ opacity: 0, y: 20 }}
@@ -484,7 +484,7 @@ export default function RestaurantAbout({ restaurant }: RestaurantAboutProps) {
 
       {/* ── SECTION 4: GALLERY ── */}
       {galleryPhotos.length > 0 && (
-        <section className="px-4 sm:px-6 lg:px-8 py-8 sm:py-10 lg:py-14">
+        <section className="px-4 sm:px-6 lg:px-8 py-2 sm:py-10 lg:py-14">
           <div className="max-w-7xl mx-auto">
             <motion.div
               variants={fadeUp}
@@ -536,7 +536,7 @@ export default function RestaurantAbout({ restaurant }: RestaurantAboutProps) {
         </section>
       )}
 
-      <section className="px-4 sm:px-6 lg:px-8 py-12 sm:py-16 lg:py-4">
+      <section className="px-4 sm:px-6 lg:px-8 py-2 sm:py-16 lg:py-4">
         <div className="max-w-5xl mx-auto">
           <motion.div
             initial={{ opacity: 0, y: 20 }}
@@ -597,7 +597,7 @@ export default function RestaurantAbout({ restaurant }: RestaurantAboutProps) {
         </div>
       </section>
 
-      <section className="px-4 sm:px-6 lg:px-8 py-8 sm:py-10 lg:py-1">
+      <section className="px-4 sm:px-6 lg:px-8 py-2 lg:py-1">
         <div className="max-w-7xl mx-auto">
           <motion.div
             variants={fadeIn}
