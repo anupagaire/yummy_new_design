@@ -58,12 +58,14 @@ export default function HeroSection() {
     <section className="relative min-h-screen overflow-x-hidden flex flex-col font-sans">
       {/* ── Background image ── */}
       <div className="absolute inset-0 z-0">
-        <Image
+       <Image
   src="/homebg.jpeg"
-   width={200}
-            height={200}
+  fill
+  priority
+  quality={90}
   alt="Best Restaurants in Nepal"
-  className="absolute inset-0 w-full h-full object-cover object-[center_60%]"
+  className="object-cover object-[center_60%]"
+  sizes="100vw"
 />
         <div className="absolute inset-0 bg-gradient-to-b from-black/40 via-black/55 to-black/80" />
         <div

@@ -373,12 +373,12 @@ export default function RestaurantAdminDashboard() {
         {canManageMenu && (
           <Card>
             <CardHeader>
-              <CardTitle>Table QR Code</CardTitle>
+              <CardTitle>{restaurant?.venue_type === 'hotel' ? 'Room QR Code' : 'Table QR Code'}</CardTitle>
             </CardHeader>
             <CardContent className="flex flex-col items-center justify-center py-10 text-center">
               <QrCode className="w-16 h-16 text-secondary mb-4" />
               <p className="text-gray-600 mb-6">
-                Generate QR code for your tables so customers can easily view the menu.
+                Generate QR code for your {restaurant?.venue_type === 'hotel' ? 'rooms' : 'tables'} so customers can easily view the menu.
               </p>
               <Button asChild className="w-full max-w-xs">
                 <Link href="/restaurant-admin/menu/qr">Open QR Generator</Link>

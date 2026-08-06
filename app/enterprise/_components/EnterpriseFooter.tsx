@@ -12,7 +12,9 @@ interface Restaurant {
   zip?: string
   amenities?: string
   availability?: string
+  venue_type?: 'restaurant' | 'hotel'
   table_count?: number
+  room_count?: number
   menus?: { id: number; name: string; status: boolean }[]
   photos?: { id: number; photo_url: string; purpose: string }[]
 }
@@ -128,12 +130,21 @@ export default function EnterpriseFooter({ restaurant }: { restaurant: Restauran
                 </p>
               </div>
 
-              {restaurant.table_count && restaurant.table_count > 0 ? (
-                <div className="flex items-center gap-3">
-                  <span className="text-base shrink-0">🪑</span>
-                  <p className="text-sm text-white/70">{restaurant.table_count} tables available</p>
-                </div>
-              ) : null}
+            {restaurant.venue_type === 'hotel' ? (
+                restaurant.room_count && restaurant.room_count > 0 ? (
+                  <div className="flex items-center gap-3">
+                    <span className="text-base shrink-0">🛏️</span>
+                    <p className="text-sm text-white/70">{restaurant.room_count} rooms available</p>
+                  </div>
+                ) : null
+              ) : (
+                restaurant.table_count && restaurant.table_count > 0 ? (
+                  <div className="flex items-center gap-3">
+                    <span className="text-base shrink-0">🪑</span>
+                    <p className="text-sm text-white/70">{restaurant.table_count} tables available</p>
+                  </div>
+                ) : null
+              )}
             </div>
           </div>
         </div>

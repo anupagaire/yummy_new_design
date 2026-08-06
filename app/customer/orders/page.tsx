@@ -36,6 +36,9 @@ interface Order {
   restaurant?: number;
   restaurant_name?: string;
   table_number: number | null;
+  room_number: string | null;        // 🆕 ADD
+  venue_type: 'restaurant' | 'hotel'; // 🆕 ADD
+  location_type: 'table' | 'room';    // 🆕 ADD
   status: string;
   status_display: string;
   total_price: string;
@@ -84,8 +87,9 @@ function OrderCard({ order }: { order: Order }) {
   const [expanded, setExpanded] = useState(false);
   const s = STATUS_CONFIG[order.status?.toLowerCase()] ?? { bg: '#f3f4f6', color: '#6b7280', icon: '📋', label: order.status };
 
-  const isTableOrder = !!order.table_number;
-
+const isTableOrder = !!order.table_number && order.venue_type !== 'hotel';
+const isRoomOrder = order.venue_type === 'hotel' && !!order.room_number;
+const isDelivery = !isTableOrder && !isRoomOrder;
   const lines           = (order.notes || '').split('\n');
   const addressLine     = lines.find(l => l.toLowerCase().startsWith('delivery address:'));
   const deliveryAddress = addressLine?.replace(/delivery address:\s*/i, '').trim();
@@ -118,18 +122,25 @@ function OrderCard({ order }: { order: Order }) {
                 <Clock size={10} />
                 {formatTime(order.created_on)}
               </div>
-              {isTableOrder && (
-                <span className="text-xs px-2 py-0.5 rounded-full font-medium"
-                  style={{ background: '#fef3e2', color: '#b45309' }}>
-                  🍽️ Table {order.table_number}
-                </span>
-              )}
-              {!isTableOrder && (
-                <span className="text-xs px-2 py-0.5 rounded-full font-medium"
-                  style={{ background: '#f0faf4', color: '#16a34a' }}>
-                  🚚 Delivery
-                </span>
-              )}
+             {isTableOrder && (
+  <span className="text-xs px-2 py-0.5 rounded-full font-medium"
+    style={{ background: '#fef3e2', color: '#b45309' }}>
+    🍽️ Table {order.table_number}
+  </span>
+)}
+{isRoomOrder && ( // 🆕 ADD this block
+  <span className="text-xs px-2 py-0.5 rounded-full font-medium"
+    style={{ background: '#ede9fe', color: '#7c3aed' }}>
+    🏨 Room {order.room_number}
+  </span>
+)}
+{isDelivery && ( // 🆕 Change condition
+  <span className="text-xs px-2 py-0.5 rounded-full font-medium"
+    style={{ background: '#f0faf4', color: '#16a34a' }}>
+    🚚 Delivery
+  </span>
+)}
+              
             </div>
           </div>
         </div>
@@ -192,9 +203,9 @@ function OrderCard({ order }: { order: Order }) {
 
             {/* Info */}
             <div>
-              <p className="text-xs font-bold uppercase tracking-widest mb-3" style={{ color: '#b8936a' }}>
-                {isTableOrder ? 'Table Info' : 'Delivery Info'}
-              </p>
+             <p className="text-xs font-bold uppercase tracking-widest mb-3" style={{ color: '#b8936a' }}>
+  {isTableOrder ? 'Table Info' : isRoomOrder ? 'Room Info' : 'Delivery Info'}
+</p>
               <div className="space-y-2.5">
                 {order.customer_name && (
                   <div className="flex items-center gap-2 text-sm text-gray-600">
@@ -221,13 +232,19 @@ function OrderCard({ order }: { order: Order }) {
                     Dine-in · Table {order.table_number}
                   </div>
                 )}
-                {!isTableOrder && deliveryAddress && (
-                  <div className="flex items-start gap-2 text-sm px-3 py-2 rounded-xl"
-                    style={{ background: '#f0faf4', color: '#16a34a' }}>
-                    <Truck size={13} className="shrink-0 mt-0.5" />
-                    {deliveryAddress}
-                  </div>
-                )}
+                {isRoomOrder && ( // 🆕 ADD this block
+  <div className="flex items-center gap-2 text-sm px-3 py-2 rounded-xl font-medium"
+    style={{ background: '#ede9fe', color: '#7c3aed' }}>
+    🏨 Room {order.room_number}
+  </div>
+)}
+{isDelivery && deliveryAddress && ( // 🆕 Change condition
+  <div className="flex items-start gap-2 text-sm px-3 py-2 rounded-xl"
+    style={{ background: '#f0faf4', color: '#16a34a' }}>
+    <Truck size={13} className="shrink-0 mt-0.5" />
+    {deliveryAddress}
+  </div>
+)}
                 {otherNotes && (
                   <div className="flex items-start gap-2 text-sm text-secondary">
                     <FileText size={13} className="text-secondary shrink-0 mt-0.5" />

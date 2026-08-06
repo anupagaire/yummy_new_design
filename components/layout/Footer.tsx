@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { Phone, Mail, MapPin, Facebook, Instagram, Twitter } from 'lucide-react';
+import { Phone, Mail, MapPin, Facebook, Instagram, Twitter, Linkedin } from 'lucide-react';
 import Image from 'next/image';
 
 interface Brand {
@@ -44,12 +44,14 @@ interface FooterProps {
   loading?: boolean;
 }
 
+// icon lai chai yaha add garne, arko social aaye pani yehi thau ho
 function SocialIcon({ icon }: { icon: string }) {
   const cls = 'w-3.5 h-3.5 sm:w-4 sm:h-4';
   switch (icon.toLowerCase()) {
     case 'facebook':  return <Facebook className={cls} />;
     case 'instagram': return <Instagram className={cls} />;
     case 'twitter':   return <Twitter className={cls} />;
+    case 'linkedin':  return <Linkedin className={cls} />;
     default:          return null;
   }
 }
@@ -58,16 +60,15 @@ function SocialIcon({ icon }: { icon: string }) {
 function SkeletonBrandSection() {
   return (
     <div className="text-center sm:text-left animate-pulse">
-      <div className="flex items-center justify-center sm:justify-start gap-2 sm:gap-3 mb-3 sm:mb-4">
-        <div className="relative w-24 h-16 sm:w-32 sm:h-20 lg:w-40 lg:h-24 shrink-0 bg-primary/10 rounded-lg" />
-        <div className="h-6 sm:h-8 w-24 sm:w-32 bg-primary/10 rounded-full" />
+      <div className="flex items-center justify-center sm:justify-start gap-2 mb-2 sm:mb-3">
+        <div className="relative w-20 h-14 sm:w-28 sm:h-16 lg:w-32 lg:h-20 shrink-0 bg-primary/10 rounded-lg" />
+        <div className="h-5 sm:h-7 w-20 sm:w-28 bg-primary/10 rounded-full" />
       </div>
-      <div className="space-y-1.5 sm:space-y-2">
-        <div className="h-2.5 sm:h-3 w-full bg-primary/5 rounded-full" />
-        <div className="h-2.5 sm:h-3 w-5/6 bg-primary/5 rounded-full" />
-        <div className="h-2.5 sm:h-3 w-4/6 bg-primary/5 rounded-full" />
+      <div className="space-y-1.5">
+        <div className="h-2.5 w-full bg-primary/5 rounded-full" />
+        <div className="h-2.5 w-5/6 bg-primary/5 rounded-full" />
       </div>
-      <div className="h-2.5 sm:h-3 w-24 sm:w-32 bg-accent/20 rounded-full mt-2 sm:mt-3" />
+      <div className="h-2.5 w-24 bg-accent/20 rounded-full mt-2" />
     </div>
   );
 }
@@ -75,10 +76,11 @@ function SkeletonBrandSection() {
 function SkeletonLinksColumn() {
   return (
     <div className="text-center sm:text-left animate-pulse">
-      <div className="h-4 sm:h-5 w-20 sm:w-24 bg-accent/30 rounded-full mb-3 sm:mb-4" />
-      <div className="space-y-2 sm:space-y-3">
+      <div className="h-4 sm:h-5 w-20 sm:w-24 bg-accent/30 rounded-full mb-2 sm:mb-3" />
+      <div className="h-0.5 w-8 bg-accent/20 rounded-full mb-3 mx-auto sm:mx-0" />
+      <div className="space-y-2">
         {[...Array(5)].map((_, i) => (
-          <div key={i} className="h-2.5 sm:h-3 w-full bg-primary/10 rounded-full" />
+          <div key={i} className="h-2.5 w-full bg-primary/10 rounded-full" />
         ))}
       </div>
     </div>
@@ -88,22 +90,23 @@ function SkeletonLinksColumn() {
 function SkeletonContactColumn() {
   return (
     <div className="text-center sm:text-left animate-pulse">
-      <div className="h-4 sm:h-5 w-24 sm:w-28 bg-accent/30 rounded-full mb-3 sm:mb-4" />
-      <div className="space-y-3 sm:space-y-4 flex flex-col items-center sm:items-start">
+      <div className="h-4 sm:h-5 w-24 sm:w-28 bg-accent/30 rounded-full mb-2 sm:mb-3" />
+      <div className="h-0.5 w-8 bg-accent/20 rounded-full mb-3 mx-auto sm:mx-0" />
+      <div className="space-y-3 flex flex-col items-center sm:items-start">
         <div className="flex items-start gap-2 sm:gap-3">
           <div className="w-4 h-4 sm:w-5 sm:h-5 rounded-full bg-secondary/20 shrink-0 mt-0.5" />
-          <div className="space-y-1.5 sm:space-y-2">
-            <div className="h-2.5 sm:h-3 w-32 sm:w-40 bg-primary/10 rounded-full" />
-            <div className="h-2.5 sm:h-3 w-28 sm:w-32 bg-primary/10 rounded-full" />
+          <div className="space-y-1.5">
+            <div className="h-2.5 w-28 sm:w-32 bg-primary/10 rounded-full" />
+            <div className="h-2.5 w-24 sm:w-28 bg-primary/10 rounded-full" />
           </div>
         </div>
         <div className="flex items-center gap-2 sm:gap-3">
           <div className="w-4 h-4 sm:w-5 sm:h-5 rounded-full bg-secondary/20 shrink-0" />
-          <div className="h-2.5 sm:h-3 w-24 sm:w-28 bg-primary/10 rounded-full" />
+          <div className="h-2.5 w-24 bg-primary/10 rounded-full" />
         </div>
         <div className="flex items-center gap-2 sm:gap-3">
           <div className="w-4 h-4 sm:w-5 sm:h-5 rounded-full bg-secondary/20 shrink-0" />
-          <div className="h-2.5 sm:h-3 w-32 sm:w-36 bg-primary/10 rounded-full" />
+          <div className="h-2.5 w-28 bg-primary/10 rounded-full" />
         </div>
       </div>
     </div>
@@ -116,9 +119,9 @@ function SkeletonSocialIcon() {
 
 function SkeletonFooter() {
   return (
-    <footer className="bg-primary/[0.03] text-primary">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10 lg:py-16">
-        <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-8 lg:gap-10">
+<footer className="py-6 sm:py-10">
+        <div className="max-w-7xl mx-auto rounded-3xl bg-primary/[0.03] px-5 sm:px-8 lg:px-10 py-6 sm:py-8 lg:py-10">
+        <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6 lg:gap-8">
           <div className="col-span-2 sm:col-span-2 lg:col-span-1">
             <SkeletonBrandSection />
           </div>
@@ -127,8 +130,8 @@ function SkeletonFooter() {
           <SkeletonContactColumn />
         </div>
 
-        <div className="border-t border-primary/10 mt-6 sm:mt-10 lg:mt-12 pt-4 sm:pt-6 flex flex-col sm:flex-row items-center justify-between gap-3 sm:gap-4 text-[10px] sm:text-xs lg:text-sm">
-          <div className="h-2.5 sm:h-3 w-36 sm:w-48 bg-primary/10 rounded-full animate-pulse" />
+        <div className="border-t border-primary/10 mt-5 sm:mt-8 pt-3 sm:pt-5 flex flex-col sm:flex-row items-center justify-between gap-3 text-[10px] sm:text-xs">
+          <div className="h-2.5 w-36 sm:w-48 bg-primary/10 rounded-full animate-pulse" />
           <div className="flex items-center gap-2 sm:gap-3">
             {[...Array(3)].map((_, i) => (
               <SkeletonSocialIcon key={i} />
@@ -141,35 +144,42 @@ function SkeletonFooter() {
 }
 
 // ── Real Components ─────────────────────────────────────────
+function SectionHeading({ title }: { title: string }) {
+  return (
+    <div className="mb-3 sm:mb-4">
+      <h3 className="font-bold text-sm sm:text-base lg:text-lg text-primary">{title}</h3>
+      <span className="block w-8 h-[3px] mt-1.5 bg-secondary rounded-full mx-auto sm:mx-0" />
+    </div>
+  );
+}
+
 function BrandSection({ brand }: { brand: Brand }) {
   return (
     <div className="text-center sm:text-left">
       <Link
         href="/"
-        className="flex items-center justify-center sm:justify-start gap-2 sm:gap-3 mb-3 sm:mb-4 hover:opacity-80 transition-opacity group"
+        className="flex items-center justify-center sm:justify-start gap-2 mb-2 sm:mb-3 hover:opacity-80 transition-opacity group"
       >
         {brand.logo ? (
-          <div className="relative w-24 h-16 sm:w-32 sm:h-20 lg:w-40 lg:h-24 shrink-0">
+          <div className="relative w-20 h-14 sm:w-28 sm:h-16 lg:w-32 lg:h-20 shrink-0">
             <Image
               src={brand.logo}
               alt={brand.name}
               fill
-              sizes="(max-width: 640px) 96px, (max-width: 1024px) 128px, 160px"
+              sizes="(max-width: 640px) 80px, (max-width: 1024px) 112px, 128px"
               className="object-contain transition-transform group-hover:scale-105"
             />
           </div>
         ) : null}
 
-        <h2 className="text-xl sm:text-2xl lg:text-3xl font-bold text-primary group-hover:text-accent transition-colors">
-          {brand.name}
-        </h2>
+      
       </Link>
 
       <div
-        className="text-primary/60 text-xs sm:text-sm leading-relaxed"
+        className="text-primary text-xs sm:text-sm leading-relaxed"
         dangerouslySetInnerHTML={{ __html: brand.description }}
       />
-      <p className="text-primary/60 text-xs sm:text-sm mt-1.5 sm:mt-2">{brand.tagline}</p>
+      <p className="text-primary/60 text-xs sm:text-sm mt-1">{brand.tagline}</p>
     </div>
   );
 }
@@ -178,13 +188,13 @@ function LinksColumn({ column }: { column: Column }) {
   const items = column.items as LinkItem[];
   return (
     <div className="text-center sm:text-left">
-      <h3 className="font-bold mb-2 sm:mb-4 text-sm sm:text-base lg:text-lg text-primary">{column.title}</h3>
-      <div className="space-y-2 sm:space-y-2.5 lg:space-y-3 text-primary/60">
+      <SectionHeading title={column.title} />
+      <div className="space-y-1.5 sm:space-y-2 text-primary">
         {items.map((item) => (
           <Link
             key={item.href}
             href={item.href}
-            className="block text-xs sm:text-sm hover:text-secondary transition-colors"
+            className="block text-xs sm:text-sm hover:text-secondary "
           >
             {item.label}
           </Link>
@@ -198,10 +208,10 @@ function ContactColumn({ column }: { column: Column }) {
   const contact = column.items as ContactItems;
   return (
     <div className="text-center sm:text-left">
-      <h3 className="font-bold mb-2 sm:mb-4 text-sm sm:text-base lg:text-lg text-primary">{column.title}</h3>
-      <div className="space-y-2.5 sm:space-y-3 lg:space-y-4 text-primary/60 flex flex-col items-center sm:items-start">
-        <div className="flex items-start gap-2 sm:gap-3 text-xs sm:text-sm">
-          <MapPin className="mt-0.5 w-3.5 h-3.5 sm:w-4 sm:h-4 lg:w-5 lg:h-5 shrink-0 text-secondary" />
+      <SectionHeading title={column.title} />
+      <div className="space-y-2 sm:space-y-2.5 text-primary flex flex-col items-center sm:items-start">
+        <div className="flex items-start gap-2 text-xs sm:text-sm">
+          <MapPin className="mt-0.5 w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 text-secondary" />
           <div className="text-left">
             {contact.addressLine1}
             <br />
@@ -209,14 +219,14 @@ function ContactColumn({ column }: { column: Column }) {
           </div>
         </div>
 
-        <div className="flex items-center gap-2 sm:gap-3 text-xs sm:text-sm">
-          <Phone className="w-3.5 h-3.5 sm:w-4 sm:h-4 lg:w-5 lg:h-5 shrink-0 text-secondary" />
+        <div className="flex items-center gap-2 text-xs sm:text-sm">
+          <Phone className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 text-secondary" />
           <a href={`tel:${contact.phone}`} className="hover:text-primary transition-colors">
             {contact.phone}
           </a>
         </div>
-        <div className="flex items-center gap-2 sm:gap-3 text-xs sm:text-sm">
-          <Mail className="w-3.5 h-3.5 sm:w-4 sm:h-4 lg:w-5 lg:h-5 shrink-0 text-secondary" />
+        <div className="flex items-center gap-2 text-xs sm:text-sm">
+          <Mail className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 text-secondary" />
           <a href={`mailto:${contact.email}`} className="hover:text-primary transition-colors break-all">
             {contact.email}
           </a>
@@ -232,43 +242,52 @@ export default function Footer({ data, loading = false }: FooterProps) {
   if (!data) return null;
 
   return (
-    <footer className="bg-primary/3 text-primary relative overflow-hidden">
-      {/* Subtle background blobs */}
-      <div className="absolute top-0 left-0 w-75 h-75 bg-accent/5 rounded-full blur-[100px] -translate-y-1/2 -translate-x-1/4" />
-      <div className="absolute bottom-0 right-0 w-75 h-75 bg-secondary/5 rounded-full blur-[100px] translate-y-1/2 translate-x-1/4" />
+    <footer >
+<div className="relative overflow-hidden bg-gradient-to-br from-secondary/[0.06] via-primary/[0.02] to-accent/[0.05]">    
+   <div className="pointer-events-none absolute bottom-0 left-0   h-40 sm:h-56 lg:h-64 w-full  opacity-[0.60]">
+  <Image
+    src="/himal.png"
+    alt=""
+    fill
+    sizes="(max-width: 740px) 55vw, (max-width: 1224px) 55vw, 55vw"
+    className="object-contain object-bottom-left "
+    aria-hidden="true"
+  />
+</div>
 
-      <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10 lg:py-16">
-        <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-8 lg:gap-10">
-          <div className="col-span-2 sm:col-span-2 lg:col-span-1">
-            <BrandSection brand={data.brand} />
-          </div>
-          {data.columns.map((col) =>
-            col.type === 'contact' ? (
-              <ContactColumn key={col.title} column={col} />
-            ) : (
-              <LinksColumn key={col.title} column={col} />
-            )
-          )}
-        </div>
-
-        <div className="border-t border-primary/10 mt-6 sm:mt-10 lg:mt-12 pt-4 sm:pt-6 flex flex-col sm:flex-row items-center justify-between gap-3 sm:gap-4 text-[10px] sm:text-xs lg:text-sm text-primary/50 text-center sm:text-left">
-          <span>© {new Date().getFullYear()} Yummy Nepal. All rights reserved.</span>
-          {data.socials.length > 0 && (
-            <div className="flex items-center gap-2 sm:gap-3">
-              {data.socials.map((s) => (
-                <a
-                  key={s.href}
-                  href={s.href}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label={s.name}
-                  className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-primary/5 flex items-center justify-center text-primary/80 hover:bg-secondary hover:text-white transition-all duration-300"
-                >
-                  <SocialIcon icon={s.icon} />
-                </a>
-              ))}
+        <div className="relative z-10 px-5 sm:px-8 lg:px-10 py-6 sm:py-8 lg:py-10">
+          <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6 lg:gap-8">
+            <div className="col-span-2 sm:col-span-2 lg:col-span-1">
+              <BrandSection brand={data.brand} />
             </div>
-          )}
+            {data.columns.map((col) =>
+              col.type === 'contact' ? (
+                <ContactColumn key={col.title} column={col} />
+              ) : (
+                <LinksColumn key={col.title} column={col} />
+              )
+            )}
+          </div>
+
+          <div className="border-t border-primary/10 mt-5 sm:mt-8 pt-3 sm:pt-5 flex flex-col sm:flex-row items-center justify-between gap-3 text-[10px] sm:text-xs text-primary text-center sm:text-left">
+            <span>© {new Date().getFullYear()} Yummy Nepal. All rights reserved.</span>
+            {data.socials.length > 0 && (
+              <div className="flex items-center gap-2 sm:gap-3">
+                {data.socials.map((s) => (
+                  <a
+                    key={s.href}
+                    href={s.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={s.name}
+                    className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white flex items-center justify-center text-primary shadow-sm hover:bg-secondary hover:text-white transition-all duration-300"
+                  >
+                    <SocialIcon icon={s.icon} />
+                  </a>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       </div>
     </footer>

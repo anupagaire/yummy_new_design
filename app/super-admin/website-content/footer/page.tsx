@@ -27,8 +27,11 @@ const DEFAULT_FOOTER_DATA: FooterData = {
   socials: [],
 };
 
+const EMPTY_CONTACT: ContactItems = { email: '', phone: '', addressLine1: '', addressLine2: '' };
+
 export default function FooterContentPage() {
   const [data, setData] = useState<FooterData>(DEFAULT_FOOTER_DATA);
+  const [loading, setLoading] = useState(true); // ✅ separate loading flag (was: !data.brand, which was always false)
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
   const [uploading, setUploading] = useState(false);
@@ -45,7 +48,7 @@ export default function FooterContentPage() {
         });
         if (!res.ok) throw new Error('Failed to fetch footer data');
         const json = await res.json();
-        
+
         setData({
           brand: { ...DEFAULT_FOOTER_DATA.brand, ...(json.brand || {}) },
           columns: Array.isArray(json.columns) ? json.columns : DEFAULT_FOOTER_DATA.columns,
@@ -54,10 +57,13 @@ export default function FooterContentPage() {
       } catch (error) {
         console.error('Error fetching footer:', error);
         setMessage('✗ Failed to load footer data.');
+      } finally {
+        setLoading(false); // ✅ always stop loading, success or fail
       }
     };
-    
+
     if (token) fetchFooter();
+    else setLoading(false); // no token yet — don't hang on skeleton forever
   }, [token]);
 
   // ✅ IMAGE UPLOAD HANDLER - Using Photo API
@@ -66,13 +72,13 @@ export default function FooterContentPage() {
     if (!file || !token) return;
 
     setUploading(true);
-    
+
     const formData = new FormData();
     formData.append('photo', file);
     formData.append('purpose', 'logo');
     formData.append('type', 'footer_content');
     formData.append('alt', data.brand.name || 'Footer Logo');
-    // formData.append('object_id', '0'); // Removed to avoid 400 error
+    formData.append('object_id', '0'); // ✅ swagger schema marks this required — send a placeholder if you don't have a real linked object id yet
 
     try {
       const res = await fetch(`${BASE_URL}/api/v1/photo/`, {
@@ -82,13 +88,14 @@ export default function FooterContentPage() {
       });
 
       const responseData = await res.json();
-      
+
       if (res.ok) {
         const imageUrl = responseData.photo_url;
         setData(prev => ({ ...prev, brand: { ...prev.brand, logo: imageUrl } }));
+        setMessage('✓ Logo uploaded — remember to Save Changes.');
       } else {
         console.error('Upload failed:', responseData);
-        setMessage(`✗ Upload failed: ${JSON.stringify(responseData.errors || responseData.message)}`);
+        setMessage(`✗ Upload failed: ${JSON.stringify(responseData.errors || responseData.message || responseData)}`);
       }
     } catch (error) {
       console.error('Upload error:', error);
@@ -100,6 +107,34 @@ export default function FooterContentPage() {
 
   const updateBrand = (field: keyof typeof DEFAULT_FOOTER_DATA.brand, value: string) =>
     setData(prev => ({ ...prev, brand: { ...prev.brand, [field]: value } }));
+
+  // ---------- COLUMN LEVEL ----------
+
+  const addColumn = (type: 'links' | 'contact') =>
+    setData(prev => ({
+      ...prev,
+      columns: [
+        ...prev.columns,
+        type === 'links'
+          ? { type: 'links', title: 'Quick Links', items: [] }
+          : { type: 'contact', title: 'Contact', items: { ...EMPTY_CONTACT } },
+      ],
+    }));
+
+  const removeColumn = (colIdx: number) =>
+    setData(prev => ({
+      ...prev,
+      columns: prev.columns.filter((_, i) => i !== colIdx),
+    }));
+
+  const updateColumnTitle = (colIdx: number, title: string) =>
+    setData(prev => {
+      const columns = [...prev.columns];
+      columns[colIdx] = { ...columns[colIdx], title };
+      return { ...prev, columns };
+    });
+
+  // ---------- LINK ITEMS ----------
 
   const updateLinkItem = (colIdx: number, itemIdx: number, field: 'href' | 'label', value: string) =>
     setData(prev => {
@@ -129,12 +164,14 @@ export default function FooterContentPage() {
   const updateContact = (colIdx: number, field: keyof ContactItems, value: string) =>
     setData(prev => {
       const columns = [...prev.columns];
-      columns[colIdx] = { 
-        ...columns[colIdx], 
-        items: { ...(columns[colIdx].items as ContactItems), [field]: value } 
+      columns[colIdx] = {
+        ...columns[colIdx],
+        items: { ...(columns[colIdx].items as ContactItems), [field]: value }
       };
       return { ...prev, columns };
     });
+
+  // ---------- SOCIALS ----------
 
   const updateSocial = (idx: number, field: keyof Social, value: string) =>
     setData(prev => {
@@ -148,6 +185,8 @@ export default function FooterContentPage() {
 
   const removeSocial = (idx: number) =>
     setData(prev => ({ ...prev, socials: prev.socials.filter((_, i) => i !== idx) }));
+
+  // ---------- SAVE ----------
 
   const handleSave = async () => {
     setSaving(true);
@@ -171,52 +210,63 @@ export default function FooterContentPage() {
     }
   };
 
-if (!data || !data.brand) {
-  return (
-    <div className="max-w-2xl mx-auto p-6 space-y-8">
-      {/* Back Button Skeleton */}
-      <Skeleton className="h-5 w-20 bg-gray-200" />
-      
-      {/* Header Skeleton */}
-      <Skeleton className="h-8 w-48 bg-gray-200" />
+  if (loading) {
+    return (
+      <div className="max-w-2xl mx-auto p-6 space-y-8">
+        <Skeleton className="h-5 w-20 bg-gray-200" />
+        <Skeleton className="h-8 w-48 bg-gray-200" />
 
-      {/* Brand Card Skeleton */}
-      <section className="border border-gray-200 rounded-xl p-5">
-        <Skeleton className="h-6 w-24 bg-gray-200 mb-4" />
-        <div className="space-y-4">
-          <div>
-            <Skeleton className="h-4 w-16 mb-1 bg-gray-200" />
-            <div className="flex items-start gap-4">
-              <Skeleton className="w-20 h-20 rounded-lg bg-gray-200" />
-              <div className="flex-1 space-y-2">
-                <Skeleton className="h-9 w-32 bg-gray-200" />
-                <Skeleton className="h-3 w-48 bg-gray-200" />
-                <Skeleton className="h-10 w-full bg-gray-200" />
+        <section className="border border-gray-200 rounded-xl p-5">
+          <Skeleton className="h-6 w-24 bg-gray-200 mb-4" />
+          <div className="space-y-4">
+            <div>
+              <Skeleton className="h-4 w-16 mb-1 bg-gray-200" />
+              <div className="flex items-start gap-4">
+                <Skeleton className="w-20 h-20 rounded-lg bg-gray-200" />
+                <div className="flex-1 space-y-2">
+                  <Skeleton className="h-9 w-32 bg-gray-200" />
+                  <Skeleton className="h-3 w-48 bg-gray-200" />
+                  <Skeleton className="h-10 w-full bg-gray-200" />
+                </div>
               </div>
             </div>
+            <div>
+              <Skeleton className="h-4 w-16 mb-1 bg-gray-200" />
+              <Skeleton className="h-10 w-full bg-gray-200" />
+            </div>
+            <div>
+              <Skeleton className="h-4 w-20 mb-1 bg-gray-200" />
+              <Skeleton className="h-10 w-full bg-gray-200" />
+            </div>
+            <div>
+              <Skeleton className="h-4 w-24 mb-1 bg-gray-200" />
+              <Skeleton className="h-32 w-full bg-gray-200" />
+            </div>
           </div>
-          <div>
-            <Skeleton className="h-4 w-16 mb-1 bg-gray-200" />
-            <Skeleton className="h-10 w-full bg-gray-200" />
-          </div>
-          <div>
-            <Skeleton className="h-4 w-20 mb-1 bg-gray-200" />
-            <Skeleton className="h-10 w-full bg-gray-200" />
-          </div>
-          <div>
-            <Skeleton className="h-4 w-24 mb-1 bg-gray-200" />
-            <Skeleton className="h-32 w-full bg-gray-200" />
-          </div>
-        </div>
-      </section>
+        </section>
 
-      {/* Columns Card Skeleton */}
-      {[...Array(2)].map((_, i) => (
-        <section key={i} className="border border-gray-200 rounded-xl p-5">
+        {[...Array(2)].map((_, i) => (
+          <section key={i} className="border border-gray-200 rounded-xl p-5">
+            <Skeleton className="h-6 w-32 bg-gray-200 mb-4" />
+            <div className="space-y-3">
+              {[...Array(3)].map((_, j) => (
+                <div key={j} className="flex gap-2 items-center">
+                  <Skeleton className="flex-1 h-10 bg-gray-200" />
+                  <Skeleton className="flex-1 h-10 bg-gray-200" />
+                  <Skeleton className="h-10 w-10 bg-gray-200" />
+                </div>
+              ))}
+              <Skeleton className="h-9 w-28 bg-gray-200" />
+            </div>
+          </section>
+        ))}
+
+        <section className="border border-gray-200 rounded-xl p-5">
           <Skeleton className="h-6 w-32 bg-gray-200 mb-4" />
           <div className="space-y-3">
-            {[...Array(3)].map((_, j) => (
-              <div key={j} className="flex gap-2 items-center">
+            {[...Array(3)].map((_, i) => (
+              <div key={i} className="flex gap-2 items-center">
+                <Skeleton className="w-24 h-10 bg-gray-200" />
                 <Skeleton className="flex-1 h-10 bg-gray-200" />
                 <Skeleton className="flex-1 h-10 bg-gray-200" />
                 <Skeleton className="h-10 w-10 bg-gray-200" />
@@ -225,31 +275,14 @@ if (!data || !data.brand) {
             <Skeleton className="h-9 w-28 bg-gray-200" />
           </div>
         </section>
-      ))}
 
-      {/* Socials Card Skeleton */}
-      <section className="border border-gray-200 rounded-xl p-5">
-        <Skeleton className="h-6 w-32 bg-gray-200 mb-4" />
-        <div className="space-y-3">
-          {[...Array(3)].map((_, i) => (
-            <div key={i} className="flex gap-2 items-center">
-              <Skeleton className="w-24 h-10 bg-gray-200" />
-              <Skeleton className="flex-1 h-10 bg-gray-200" />
-              <Skeleton className="flex-1 h-10 bg-gray-200" />
-              <Skeleton className="h-10 w-10 bg-gray-200" />
-            </div>
-          ))}
-          <Skeleton className="h-9 w-28 bg-gray-200" />
+        <div className="flex items-center gap-4">
+          <Skeleton className="h-10 w-32 bg-gray-200" />
         </div>
-      </section>
-
-      {/* Save Button Skeleton */}
-      <div className="flex items-center gap-4">
-        <Skeleton className="h-10 w-32 bg-gray-200" />
       </div>
-    </div>
-  );
-}
+    );
+  }
+
   return (
     <div className="max-w-2xl mx-auto p-6 space-y-8">
       <button onClick={() => router.back()} className="flex items-center gap-1 text-sm text-secondary hover:text-secondary mb-2">
@@ -261,26 +294,25 @@ if (!data || !data.brand) {
       <section className="border border-gray-200 rounded-xl p-5">
         <h2 className="font-semibold text-lg mb-4">Brand</h2>
         <div className="space-y-4">
-          
+
           {/* 🖼️ LOGO UPLOAD SECTION */}
           <div>
             <label className="block text-sm font-medium capitalize mb-1">Logo</label>
             <div className="flex items-start gap-4">
-              {/* Image Preview */}
               <div className="w-20 h-20 border-2 border-dashed border-gray-300 rounded-lg overflow-hidden bg-gray-50 flex items-center justify-center shrink-0 relative">
                 {data.brand.logo ? (
-                  <Image 
-                    src={data.brand.logo} 
-                    alt="Logo Preview" 
-                    fill 
-                    className="object-contain p-2" 
+                  <Image
+                    src={data.brand.logo}
+                    alt="Logo Preview"
+                    fill
+                    sizes="80px"
+                    className="object-contain p-2"
                   />
                 ) : (
                   <span className="text-2xl text-gray-300">🖼️</span>
                 )}
               </div>
-              
-              {/* Upload Controls */}
+
               <div className="flex-1 space-y-2">
                 <label className="cursor-pointer flex items-center gap-2 text-sm bg-gray-100 hover:bg-gray-200 text-gray-700 px-4 py-2 rounded-lg transition inline-flex">
                   {uploading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
@@ -294,8 +326,7 @@ if (!data || !data.brand) {
                   />
                 </label>
                 <p className="text-xs text-secondary">Supports: JPG, PNG, SVG, WebP</p>
-                
-                {/* Fallback URL input */}
+
                 <input
                   className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-secondary/30"
                   placeholder="Or paste image URL here..."
@@ -306,7 +337,6 @@ if (!data || !data.brand) {
             </div>
           </div>
 
-          {/* Other Brand Fields */}
           <div>
             <label className="block text-sm font-medium capitalize mb-1">Name</label>
             <input
@@ -325,7 +355,6 @@ if (!data || !data.brand) {
             />
           </div>
 
-          {/* ✅ Description with React Quill */}
           <div>
             <label className="block text-sm font-medium capitalize mb-1">Description</label>
             <ReactQuill
@@ -342,7 +371,22 @@ if (!data || !data.brand) {
       {/* COLUMNS */}
       {data.columns.map((col, colIdx) => (
         <section key={colIdx} className="border border-gray-200 rounded-xl p-5">
-          <h2 className="font-semibold text-lg mb-4">{col.title || 'Column'}</h2>
+          <div className="flex items-center justify-between gap-2 mb-4">
+            <input
+              className="font-semibold text-lg border-b border-transparent hover:border-gray-300 focus:border-secondary focus:outline-none flex-1"
+              value={col.title ?? ''}
+              placeholder="Column Title"
+              onChange={e => updateColumnTitle(colIdx, e.target.value)}
+            />
+            <button
+              onClick={() => removeColumn(colIdx)}
+              className="p-2 text-red-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition shrink-0"
+              title="Remove column"
+            >
+              <Trash2 className="w-4 h-4" />
+            </button>
+          </div>
+
           {col.type === 'links' ? (
             <div className="space-y-3">
               {(col.items as LinkItem[]).map((item, itemIdx) => (
@@ -385,6 +429,22 @@ if (!data || !data.brand) {
         </section>
       ))}
 
+      {/* ✅ ADD COLUMN — this was completely missing before */}
+      <div className="flex gap-3">
+        <button
+          onClick={() => addColumn('links')}
+          className="flex items-center gap-2 text-sm text-secondary border border-secondary/30 hover:bg-secondary/5 px-4 py-2 rounded-lg transition"
+        >
+          <Plus className="w-4 h-4" /> Add Links Column
+        </button>
+        <button
+          onClick={() => addColumn('contact')}
+          className="flex items-center gap-2 text-sm text-secondary border border-secondary/30 hover:bg-secondary/5 px-4 py-2 rounded-lg transition"
+        >
+          <Plus className="w-4 h-4" /> Add Contact Column
+        </button>
+      </div>
+
       {/* SOCIALS */}
       <section className="border border-gray-200 rounded-xl p-5">
         <h2 className="font-semibold text-lg mb-4">Social Links</h2>
@@ -416,7 +476,7 @@ if (!data || !data.brand) {
           ))}
           <button onClick={addSocial} className="flex items-center gap-2 text-sm text-secondary hover:bg-secondary/5 px-3 py-2 rounded-lg transition">
             <Plus className="w-4 h-4" /> Add Social
-            </button>
+          </button>
         </div>
       </section>
 

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback,useRef } from 'react';
 import {
   Plus, Pencil, Trash2, RefreshCw, Tag, CheckCircle2,
   XCircle, Loader2, X, Save, Calendar, Users,
@@ -94,6 +94,7 @@ function PromoFormModal({
 
   const [saving, setSaving] = useState(false);
   const [error,  setError]  = useState('');
+const inputRef = useRef<HTMLInputElement>(null);
 
   const set = (k: keyof PromoFormData) =>
     (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
@@ -168,8 +169,16 @@ function PromoFormModal({
               <input
                 type="text"
                 value={form.code}
-                onChange={e => setForm(f => ({ ...f, code: e.target.value.toUpperCase() }))}
-                placeholder="e.g. SAVE30"
+onChange={(e) => {
+    const cursorPos = inputRef.current?.selectionStart || 0;
+    setForm(f => ({ ...f, code: e.target.value.toUpperCase() }));
+    // Restore cursor
+    setTimeout(() => {
+      if (inputRef.current) {
+        inputRef.current.setSelectionRange(cursorPos, cursorPos);
+      }
+    }, 0);
+  }}                placeholder="e.g. SAVE30"
                 className={`${inputCls} font-mono uppercase`}
               />
             </Field>

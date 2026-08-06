@@ -42,7 +42,7 @@ export default function Navbar({ logo, links, loginBtn, registerBtn, darkBg = fa
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const { currentUser, isAuthenticated, isLoading: isAuthLoading } = useAuth(); 
   const [scrolled, setScrolled] = useState(false);
-const [isLogoLoaded, setIsLogoLoaded] = useState(false);
+  const [isLogoLoaded, setIsLogoLoaded] = useState(false);
   useEffect(() => {
     const handleScroll = () => setScrolled(window.scrollY > 50);
     window.addEventListener('scroll', handleScroll);
@@ -54,7 +54,8 @@ const [isLogoLoaded, setIsLogoLoaded] = useState(false);
 
   // Use props or fallback
   const resolvedLogo = {
-    image: logo?.image?.trim() || '/horizontal.svg',
+    image: logo?.image?.trim() || '/logo/horizontals.svg',
+    
     alt: logo?.alt || 'Logo',
   };
 

@@ -40,7 +40,9 @@ interface RestaurantSubscriptionDetail {
   name: string;
   city: string;
   status: boolean; // restaurant's own active/inactive flag
+  venue_type?: 'restaurant' | 'hotel';
   table_count: number;
+  room_count?: number;
   current_subscription: SubscriptionInfo | string | null;
   latest_subscription: SubscriptionInfo | string | null;
   subscription_state: string | { is_active?: boolean; message?: string | null } | null;
@@ -198,9 +200,13 @@ function SubscriptionRow({ detail }: { detail: RestaurantSubscriptionDetail }) {
                 <p className="text-xs font-bold uppercase tracking-widest mb-1 text-secondary">Restaurant status</p>
                 <p className="text-gray-600 text-xs">{detail.status ? 'Active business' : 'Inactive business'}</p>
               </div>
-              <div>
-                <p className="text-xs font-bold uppercase tracking-widest mb-1 text-secondary">Tables</p>
-                <p className="text-gray-600 text-xs">{detail.table_count ?? '—'}</p>
+             <div>
+                <p className="text-xs font-bold uppercase tracking-widest mb-1 text-secondary">
+                  {detail.venue_type === 'hotel' ? 'Rooms' : 'Tables'}
+                </p>
+                <p className="text-gray-600 text-xs">
+                  {(detail.venue_type === 'hotel' ? detail.room_count : detail.table_count) ?? '—'}
+                </p>
               </div>
               <div>
                 <p className="text-xs font-bold uppercase tracking-widest mb-1 text-secondary">Latest subscription plan</p>
@@ -267,12 +273,14 @@ export default function SuperAdminSubscriptionsPage() {
         console.log('restaurant-subscriptions sample response:', fetched[0]);
       }
 
-      const merged = restaurants.map((r, i) => fetched[i] ?? {
+ const merged = restaurants.map((r, i) => fetched[i] ?? {
         id: r.id,
         name: r.name,
         city: r.city ?? '',
         status: true,
+        venue_type: 'restaurant' as const,
         table_count: 0,
+        room_count: 0,
         current_subscription: null,
         latest_subscription: null,
         subscription_state: 'unknown',

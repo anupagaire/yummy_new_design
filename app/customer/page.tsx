@@ -12,6 +12,8 @@ interface Order {
   status: string;
   total_price: string;
   created_on: string;
+  table_number?: number | null;
+  room_number?: string | null;
   items?: { menu_name: string; quantity: number }[];
 }
 
@@ -214,9 +216,14 @@ export default function CustomerDashboard() {
                     <p className="font-semibold text-sm truncate" style={{ color: 'secondary' }}>
                       {order.restaurant_name || `Order #${order.id}`}
                     </p>
-                    <div className="flex items-center gap-1 text-xs mt-0.5 text-secondary">
+                   <div className="flex items-center gap-1 text-xs mt-0.5 text-secondary">
                       <Clock size={10} />
                       {formatTime(order.created_on)}
+                      {(order.table_number || order.room_number) && (
+                        <span className="ml-1">
+                          · {order.room_number ? `Room ${order.room_number}` : `Table ${order.table_number}`}
+                        </span>
+                      )}
                     </div>
                   </div>
                   <div className="flex flex-col items-end gap-1.5 shrink-0">

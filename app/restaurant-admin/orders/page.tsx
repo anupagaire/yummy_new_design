@@ -84,7 +84,7 @@ async function fetchQRToken(): Promise<string> {
 }
 
 function isOnlineOrder(order: Order): boolean {
-  return !order.table_number || order.table_number === 0;
+  return !order.table_number && !order.room_number;
 }
 
 function dedupeOrders(orders: Order[]): Order[] {
@@ -183,6 +183,7 @@ function StatusChanger({
   );
 }
 
+// LINE ~150 — OrderTypeBadge component:
 function OrderTypeBadge({ order }: { order: Order }) {
   if (isOnlineOrder(order)) {
     return (
@@ -191,6 +192,17 @@ function OrderTypeBadge({ order }: { order: Order }) {
         style={{ background: "#f0faf4", color: "#16a34a", border: "1px solid rgba(34,197,94,0.3)" }}
       >
         <Truck size={10} /> Online
+      </span>
+    );
+  }
+  
+  if (order.venue_type === 'hotel' && order.room_number) {
+    return (
+      <span
+        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold"
+        style={{ background: "#fef3e2", color: "#7c3aed", border: "1px solid rgba(124,58,237,0.25)" }}
+      >
+        🏨 Room {order.room_number}
       </span>
     );
   }
@@ -277,24 +289,34 @@ function OrderRow({
           </div>
         </td>
 
-        <td className="py-4 px-4">
-          {online ? (
-            <div className="text-sm" style={{ color: "#16a34a" }}>
-              <p className="font-medium">🚚 Delivery</p>
-              {deliveryAddress && (
-                <p className="text-xs text-secondary truncate max-w-40">{deliveryAddress}</p>
-              )}
-            </div>
-          ) : (
-            <div
-              className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl text-sm font-bold"
-              style={{ background: "#fef3e2", color: "#b45309" }}
-            >
-              <UtensilsCrossed size={12} />
-              Table {order.table_number}
-            </div>
-          )}
-        </td>
+       // LINE ~200 — OrderRow component ma location display update:
+
+// Inside OrderRow, replace the "Location" column (td)
+<td className="py-4 px-4">
+  {isOnlineOrder(order) ? (
+    <div className="text-sm" style={{ color: "#16a34a" }}>
+      <p className="font-medium">🚚 Delivery</p>
+      {deliveryAddress && (
+        <p className="text-xs text-secondary truncate max-w-40">{deliveryAddress}</p>
+      )}
+    </div>
+  ) : order.venue_type === 'hotel' ? ( // 🆕 Hotel room
+    <div
+      className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl text-sm font-bold"
+      style={{ background: "#ede9fe", color: "#7c3aed" }}
+    >
+      🏨 Room {order.room_number}
+    </div>
+  ) : (
+    <div
+      className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl text-sm font-bold"
+      style={{ background: "#fef3e2", color: "#b45309" }}
+    >
+      <UtensilsCrossed size={12} />
+      Table {order.table_number}
+    </div>
+  )}
+</td>
 
         <td className="py-4 px-4">
           <StatusBadge status={order.status} />
@@ -371,11 +393,11 @@ function OrderRow({
                 <StatusChanger order={order} onStatusChanged={onStatusChanged} />
               </div>
 
-              {/* Customer / delivery info */}
-              <div className="space-y-3">
-                <p className="text-xs font-bold uppercase tracking-widest mb-1" style={{ color: "#b8936a" }}>
-                  {online ? "Delivery Info" : "Table Info"}
-                </p>
+             <div className="space-y-3">
+  <p className="text-xs font-bold uppercase tracking-widest mb-1" style={{ color: "#b8936a" }}>
+    {isOnlineOrder(order) ? "Delivery Info" : order.venue_type === 'hotel' ? "Room Info" : "Table Info"}
+  </p>
+
                 {order.customer_name && (
                   <div className="flex items-center gap-2 text-sm text-gray-600">
                     <User size={13} className="shrink-0 text-secondary" />
@@ -403,15 +425,24 @@ function OrderRow({
                     <span>{deliveryAddress}</span>
                   </div>
                 )}
-                {!online && (
-                  <div
-                    className="flex items-center gap-2 text-sm px-3 py-2 rounded-xl font-bold"
-                    style={{ background: "#fef3e2", color: "#b45309" }}
-                  >
-                    <UtensilsCrossed size={13} />
-                    Dine-in · Table {order.table_number}
-                  </div>
-                )}
+                {!isOnlineOrder(order) && order.venue_type === 'hotel' && order.room_number && (
+    <div
+      className="flex items-center gap-2 text-sm px-3 py-2 rounded-xl font-bold"
+      style={{ background: "#ede9fe", color: "#7c3aed" }}
+    >
+      🏨 Room {order.room_number}
+    </div>
+  )}
+  
+  {!isOnlineOrder(order) && order.venue_type !== 'hotel' && (
+    <div
+      className="flex items-center gap-2 text-sm px-3 py-2 rounded-xl font-bold"
+      style={{ background: "#fef3e2", color: "#b45309" }}
+    >
+      <UtensilsCrossed size={13} />
+      Dine-in · Table {order.table_number}
+    </div>
+  )}
                 {otherNotes && (
                   <div className="flex items-start gap-2 text-sm text-secondary">
                     <FileText size={13} className="shrink-0 mt-0.5 text-secondary" />

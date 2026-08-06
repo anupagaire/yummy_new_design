@@ -46,7 +46,9 @@ interface Restaurant {
   address?: string
   amenities?: string
   availability?: string
+  venue_type?: 'restaurant' | 'hotel'
   table_count?: number
+  room_count?: number
   menus_count?: number
   cover_photo?: Record<string, string>
   photos?: { id: number; photo_url: string; purpose?: string }[] 
@@ -113,12 +115,14 @@ const pillars = [
   ]
 
 
+const isHotel = restaurant.venue_type === 'hotel'
+  const locationCount = isHotel ? restaurant.room_count : restaurant.table_count
+
   const stats = [
     { icon: '🏆', value: '5+', label: 'Years Open', color: '#f97316' },
     { icon: '🍽️', value: `${restaurant.menus_count ?? '50'}+`, label: 'Menu Items', color: '#f97316' },
-    { icon: '🪑', value: `${restaurant.table_count ?? '20'}+`, label: 'Tables', color: '#f97316' },
+    { icon: isHotel ? '🛏️' : '🪑', value: `${locationCount ?? (isHotel ? '10' : '20')}+`, label: isHotel ? 'Rooms' : 'Tables', color: '#f97316' },
   ]
-
   return (
     <section className="w-full bg-white py-10 px-4 sm:px-8 lg:px-12 font-sans overflow-hidden">
       <div className="relative w-full flex flex-col lg:flex-row items-stretch justify-between min-h-115 gap-6 lg:gap-0 max-w-6xl mx-auto">

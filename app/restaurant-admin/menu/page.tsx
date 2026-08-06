@@ -46,7 +46,9 @@ interface MenuPhoto {
 interface Restaurant {
   id: number;
   name: string;
-  table_count: number;
+  venue_type: 'restaurant' | 'hotel';
+  table_count: number | null;
+  room_count: number | null;
 }
 
 const PAGE_SIZE = 10;
@@ -84,7 +86,9 @@ const [categoryCreateError, setCategoryCreateError] = useState('');
 
   const { profile } = useAuth();
   useRequirePermission(null);
-
+  const isHotel = restaurant?.venue_type === 'hotel';
+  const locationLabel = isHotel ? 'rooms' : 'tables';
+  const locationLabelSingular = isHotel ? 'room' : 'table';
   useEffect(() => {
     if (profile?.restaurant) {
       setRestaurantId(profile.restaurant);
@@ -267,26 +271,27 @@ const handleCreateCategory = async () => {
     }
   };
 
-  const handleSaveTableCount = async () => {
+ const handleSaveTableCount = async () => {
     if (!restaurantId) return;
     const count = parseInt(tableCountInput, 10);
     if (!count || count < 1) {
-      setTableCountError('Please enter a valid number of tables (minimum 1).');
+      setTableCountError(`Please enter a valid number of ${locationLabel} (minimum 1).`);
       return;
     }
+    const field = isHotel ? 'room_count' : 'table_count';
     setSavingTableCount(true);
     setTableCountError(null);
     try {
       const res = await apiFetch(`/api/v1/restaurant/${restaurantId}/`, {
         method: 'PATCH',
-        body: JSON.stringify({ table_count: count }),
+        body: JSON.stringify({ [field]: count }),
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        const fieldError = err?.errors?.table_count?.[0]
+        const fieldError = err?.errors?.[field]?.[0]
           || err?.errors?.non_field_errors?.[0]
           || err?.detail
-          || 'Failed to update table count';
+          || `Failed to update ${locationLabelSingular} count`;
         throw new Error(fieldError);
       }
       await fetchRestaurant(restaurantId);
@@ -372,9 +377,15 @@ const handleCreateCategory = async () => {
     fetchMenuItems(page, searchQuery, selectedCategoryId);
   };
 
-  const hasNoTables = restaurant && (!restaurant.table_count || restaurant.table_count < 1);
 
-  if (!loading && hasNoTables) {
+
+  const hasNoLocations = restaurant && (
+    isHotel
+      ? (!restaurant.room_count || restaurant.room_count < 1)
+      : (!restaurant.table_count || restaurant.table_count < 1)
+  );
+
+  if (!loading && hasNoLocations) {
     return (
       <div className="px-4 sm:px-6 lg:px-8 py-6">
         <div className="mb-6">
@@ -390,24 +401,25 @@ const handleCreateCategory = async () => {
 
             <div>
               <h3 className="text-xl font-bold text-secondary mb-2">
-                Set Up Tables First
+                Set Up {isHotel ? 'Rooms' : 'Tables'} First
               </h3>
               <p className="text-secondary text-sm leading-relaxed">
-                You need to add tables to your restaurant before managing menu items.
-                Tables let customers choose their seat while ordering.
+                {isHotel
+                  ? 'You need to add rooms to your hotel before managing menu items. Rooms let guests choose their location while ordering.'
+                  : 'You need to add tables to your restaurant before managing menu items. Tables let customers choose their seat while ordering.'}
               </p>
             </div>
 
             <div className="w-full space-y-3">
-              <Label htmlFor="table_count" className="text-left block text-sm font-medium">
-                How many tables does your restaurant have?
+              <Label htmlFor="location_count" className="text-left block text-sm font-medium">
+                How many {locationLabel} does your {isHotel ? 'hotel' : 'restaurant'} have?
               </Label>
               <div className="flex gap-2">
                 <Input
-                  id="table_count"
+                  id="location_count"
                   type="number"
                   min={1}
-                  placeholder="e.g. 10"
+                  placeholder={isHotel ? 'e.g. 50' : 'e.g. 10'}
                   value={tableCountInput}
                   onChange={(e) => {
                     setTableCountInput(e.target.value);
@@ -444,14 +456,21 @@ const handleCreateCategory = async () => {
   <div>
     <h2 className="text-xl sm:text-3xl font-bold">Menu Management</h2>
     <p className="text-gray-600 mt-1 text-sm">
-      Manage your restaurant menu items and categories
-      {restaurant?.table_count ? (
+  Manage your restaurant menu items and categories
+  {isHotel
+    ? (restaurant?.room_count ? (
+        <span className="ml-2 inline-flex items-center gap-1 text-xs bg-green-100 text-green-700 px-2 py-0.5 rounded-full font-medium">
+          <UtensilsCrossed className="w-3 h-3" />
+          {restaurant.room_count} rooms
+        </span>
+      ) : null)
+    : (restaurant?.table_count ? (
         <span className="ml-2 inline-flex items-center gap-1 text-xs bg-green-100 text-green-700 px-2 py-0.5 rounded-full font-medium">
           <UtensilsCrossed className="w-3 h-3" />
           {restaurant.table_count} tables
         </span>
-      ) : null}
-    </p>
+      ) : null)}
+</p>
   </div>
 
   <div className="flex flex-wrap gap-2">

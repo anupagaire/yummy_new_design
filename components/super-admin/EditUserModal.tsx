@@ -145,6 +145,16 @@ export default function EditUserModal({
         const u = d.data ?? d;
         const currentRole = u.roles?.[0];
         if (currentRole?.id) setSelectedRoleId(currentRole.id);
+        
+
+    if (!currentRole?.id) {
+      const adminRole = roles.find(r => 
+        r.name.toLowerCase().includes('admin') || 
+        r.name.toLowerCase().includes('super admin')
+      );
+      if (adminRole) setSelectedRoleId(adminRole.id);
+    }
+  
       })
       .catch(() => {});
   }, [isOpen, user]);

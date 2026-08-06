@@ -12,7 +12,7 @@ import {
   XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
 } from 'recharts';
 
-// ── Types (matches OrdersPage.tsx shape exactly) ──────────────────────────────
+// ── Types ──────────────────────────────────────────────
 
 interface OrderItem {
   id: number;
@@ -27,12 +27,98 @@ interface Order {
   total_price: string;
   items: OrderItem[];
   table_number: number | null;
+  room_number: string | null;        // 🆕
+  venue_type: 'restaurant' | 'hotel'; // 🆕
+  location_type: 'table' | 'room';    // 🆕
   created_on: string;
 }
 
 function isOnlineOrder(order: Order): boolean {
-  return !order.table_number || order.table_number === 0;
+  return !order.table_number && !order.room_number;
 }
+
+// ── Export Button Component ────────────────────────────
+
+function ExportButton({ orders }: { orders: Order[] }) {
+  const [exporting, setExporting] = useState(false);
+  const [error, setError] = useState('');
+
+  const handleExport = async () => {
+    setExporting(true);
+    setError('');
+    
+    try {
+      const res = await apiFetch('/api/v1/analytics/export/?days=30');
+      
+      if (!res.ok) {
+        throw new Error(`Export failed (${res.status})`);
+      }
+      
+      const csvText = await res.text();
+      
+      // Parse CSV with headers
+      const rows = csvText.split('\n');
+      const headers = rows[0].split(',').map(h => h.trim());
+      
+      // 🆕 Find new column indices dynamically
+      const tableIdx = headers.indexOf('Table Number');
+      const roomIdx = headers.indexOf('Room Number');
+      const venueIdx = headers.indexOf('Venue Type');
+      
+      console.log('CSV Headers:', headers);
+      console.log('✅ Table Number column:', tableIdx);
+      console.log('✅ Room Number column:', roomIdx);
+      console.log('✅ Venue Type column:', venueIdx);
+      
+      // Download file
+      const blob = new Blob([csvText], { type: 'text/csv;charset=utf-8' });
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `analytics_${new Date().toISOString().split('T')[0]}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      window.URL.revokeObjectURL(url);
+      
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Export failed');
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  return (
+    <div>
+      <button
+        onClick={handleExport}
+        disabled={exporting}
+        className="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-all"
+        style={{
+          background: exporting ? '#94a3b8' : '#513012',
+          color: '#fff',
+          border: 'none',
+          cursor: exporting ? 'not-allowed' : 'pointer',
+        }}
+      >
+        {exporting ? (
+          <>
+            <span className="animate-spin">⏳</span> Exporting...
+          </>
+        ) : (
+          <>
+            📊 Export CSV
+          </>
+        )}
+      </button>
+      {error && (
+        <p className="text-xs text-red-500 mt-1">{error}</p>
+      )}
+    </div>
+  );
+}
+
+// ── Subscription hook ───────────────────────────────────
 
 interface SubscriptionResponse {
   is_active: boolean;
@@ -48,8 +134,6 @@ interface SubscriptionResponse {
     status: string;
   } | null;
 }
-
-// ── Hook: subscription / analytics access ────────────────────────────────────
 
 function useAnalyticsAccess() {
   const [loading, setLoading] = useState(true);
@@ -77,7 +161,7 @@ function useAnalyticsAccess() {
   return { loading, analyticsEnabled, planName };
 }
 
-// ── Data shaping helpers ──────────────────────────────────────────────────────
+// ── Data shaping helpers ───────────────────────────────
 
 function shapeRevenueTrend(orders: Order[], days = 14) {
   const today = new Date();
@@ -123,7 +207,6 @@ function shapePeakHours(orders: Order[]) {
     const h = new Date(o.created_on).getHours();
     hours[h].count += 1;
   });
-  // Trim to active hours only (e.g. 8am - 11pm) for a cleaner chart
   return hours.slice(7, 23);
 }
 
@@ -179,7 +262,7 @@ const STATUS_COLORS: Record<string, string> = {
   unknown: '#94a3b8',
 };
 
-// ── Metric card ────────────────────────────────────────────────────────────
+// ── Metric card ─────────────────────────────────────────
 
 function MetricCard({
   label,
@@ -215,7 +298,7 @@ function MetricCard({
   );
 }
 
-// ── Locked state (free / monthly plan) ────────────────────────────────────────
+// ── Locked state ────────────────────────────────────────
 
 function AnalyticsLocked({ planName }: { planName: string }) {
   return (
@@ -264,7 +347,7 @@ function AnalyticsLocked({ planName }: { planName: string }) {
   );
 }
 
-// ── Main component ────────────────────────────────────────────────────────────
+// ── Main component ──────────────────────────────────────
 
 export default function RestaurantAnalytics({ orders }: { orders: Order[] }) {
   const { loading, analyticsEnabled, planName } = useAnalyticsAccess();
@@ -308,6 +391,20 @@ export default function RestaurantAnalytics({ orders }: { orders: Order[] }) {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+      
+      {/* 🆕 Header with Export */}
+      <div style={{ 
+        display: 'flex', 
+        justifyContent: 'space-between', 
+        alignItems: 'center',
+        marginBottom: 4,
+      }}>
+        <h2 style={{ fontSize: 18, fontWeight: 600, color: '#0f172a', margin: 0 }}>
+          📊 Analytics Dashboard
+        </h2>
+        <ExportButton orders={orders} />
+      </div>
+
       {/* Top metrics */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 10 }}>
         <MetricCard label="Total revenue" value={`Rs ${totalRevenue.toFixed(0)}`} />
@@ -385,14 +482,7 @@ export default function RestaurantAnalytics({ orders }: { orders: Order[] }) {
                   <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
                   <XAxis dataKey="label" tick={{ fontSize: 10 }} interval={2} />
                   <YAxis tick={{ fontSize: 10 }} width={40} />
-
-
-                    <Tooltip
-  formatter={(value) => [
-    `Rs ${Number(value).toFixed(0)}`,
-    "Revenue",
-  ]}
-/>
+                  <Tooltip formatter={(value) => [`Rs ${Number(value).toFixed(0)}`, "Revenue"]} />
                   <Line type="monotone" dataKey="revenue" stroke="#2a78d6" strokeWidth={2} dot={false} />
                 </LineChart>
               </ResponsiveContainer>
@@ -420,7 +510,7 @@ export default function RestaurantAnalytics({ orders }: { orders: Order[] }) {
         </Card>
       </div>
 
-      {/* Status breakdown — full width */}
+      {/* Status breakdown */}
       <Card>
         <CardHeader>
           <CardTitle className="text-sm">Order status breakdown</CardTitle>
