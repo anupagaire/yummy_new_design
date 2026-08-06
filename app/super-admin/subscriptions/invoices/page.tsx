@@ -383,7 +383,7 @@ function SendInvoiceModal({ payment, restaurant, onClose }: {
           </div>
         ) : (
           <>
-            <h2 className="font-bold text-xl mb-2" style={{ color: 'secondary', fontFamily: 'Georgia, serif' }}>
+            <h2 className="font-bold text-xl mb-2" style={{ color: '#E63946', fontFamily: 'Georgia, serif' }}>
               Download Invoice
             </h2>
             <p className="text-sm text-secondary mb-6">

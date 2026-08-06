@@ -133,7 +133,7 @@ const handleSubmit = async () => {
           maxHeight: '90vh', boxShadow: '0 24px 64px rgba(0,0,0,0.15)' }}>
         <div className="p-6">
           <div className="flex items-center justify-between mb-5">
-            <h2 className="font-bold text-xl" style={{ color: 'secondary', fontFamily: 'Georgia, serif' }}>
+            <h2 className="font-bold text-xl" style={{ color: '#E63946', fontFamily: 'Georgia, serif' }}>
               {isApprove ? '✅ Approve Payment' : '❌ Reject Payment'}
             </h2>
             <button onClick={onClose}><X size={20} className="text-secondary" /></button>
@@ -292,7 +292,7 @@ function ManualActivateModal({ plans, restaurants, onClose, onDone }: {
           maxHeight: '90vh', boxShadow: '0 24px 64px rgba(0,0,0,0.15)' }}>
         <div className="p-6">
           <div className="flex items-center justify-between mb-5">
-            <h2 className="font-bold text-xl" style={{ color: 'secondary', fontFamily: 'Georgia, serif' }}>
+            <h2 className="font-bold text-xl" style={{ color: '#E63946', fontFamily: 'Georgia, serif' }}>
               Manual Activation
             </h2>
             <button onClick={onClose}><X size={20} className="text-secondary" /></button>

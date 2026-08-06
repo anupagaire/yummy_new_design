@@ -268,7 +268,7 @@ if (res.status === 403) {
         <div className="px-5 pb-10 max-w-2xl mx-auto">
           
           <div className="flex items-center justify-between py-4">
-            <h2 className="font-bold text-xl" style={{ color: 'secondary', fontFamily: 'Playfair Display, serif' }}>
+            <h2 className="font-bold text-xl" style={{ color: '#513012', fontFamily: 'Playfair Display, serif' }}>
               Your Order
             </h2>
             <button onClick={onClose} style={{ color: '#9a7458', fontSize: 22 }}>✕</button>
@@ -283,7 +283,7 @@ if (res.status === 403) {
                 style={{ borderBottom: '1px dashed rgba(184,147,106,0.28)' }}
               >
                 <div className="flex-1">
-                  <p className="font-semibold text-sm" style={{ color: 'secondary' }}>{c.menuItem.name}</p>
+                  <p className="font-semibold text-sm" style={{ color: '#513012' }}>{c.menuItem.name}</p>
                   <p className="text-xs" style={{ color: '#9a7458' }}>{c.categoryName}</p>
                 </div>
                 <div className="flex items-center gap-2">
@@ -292,7 +292,7 @@ if (res.status === 403) {
                     className="w-7 h-7 rounded-full flex items-center justify-center font-bold"
                     style={{ background: '#f0e6d3', color: '#513012', border: 'none', cursor: 'pointer' }}
                   >−</button>
-                  <span className="w-5 text-center font-bold text-sm" style={{ color: 'secondary' }}>{c.quantity}</span>
+                  <span className="w-5 text-center font-bold text-sm" style={{ color: '#513012' }}>{c.quantity}</span>
                   <button
                     onClick={() => onUpdateQty(c.menuItem.id, 1)}
                     className="w-7 h-7 rounded-full flex items-center justify-center font-bold"
@@ -307,7 +307,7 @@ if (res.status === 403) {
           </div>
 
           <div className="flex justify-between items-center py-4 mt-2">
-            <span className="font-bold" style={{ color: 'secondary', fontFamily: 'Playfair Display, serif' }}>Total</span>
+            <span className="font-bold" style={{ color: '#513012', fontFamily: 'Playfair Display, serif' }}>Total</span>
             <span className="font-bold text-xl" style={{ color: '#513012' }}>Rs. {totalPrice.toFixed(0)}</span>
           </div>
           <OrnamentDivider />
@@ -519,7 +519,7 @@ function MenuItemCard({ item, categoryName, qty, onAdd, onUpdate }: {
       </div>
 
       <div className="menu-row-body">
-        <h4 className="menu-serif font-semibold leading-snug" style={{ fontSize: 14.5, color: 'secondary' }}>
+        <h4 className="menu-serif font-semibold leading-snug" style={{ fontSize: 14.5, color: '#513012' }}>
           {item.name}
         </h4>
         {item.description && (
@@ -544,7 +544,7 @@ function MenuItemCard({ item, categoryName, qty, onAdd, onUpdate }: {
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
             <button onClick={() => onUpdate(1)} className="qty-btn add-btn">+</button>
-            <span style={{ fontWeight: 700, fontSize: 13, color: 'secondary' }}>{qty}</span>
+            <span style={{ fontWeight: 700, fontSize: 13, color: '#513012' }}>{qty}</span>
             <button onClick={() => onUpdate(-1)} className="qty-btn sub-btn">−</button>
           </div>
         )}
@@ -660,7 +660,14 @@ const [tableNumber, setTableNumber] = useState<number | null>(tableNumberFromQR 
 
   if (loading) return (
     <>
-      <style>{`@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700&family=Lato:wght@300;400;700&display=swap');`}</style>
+      <link rel="preconnect" href="https://fonts.googleapis.com" />
+      <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+      <link
+        rel="stylesheet"
+        href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400&family=Lato:wght@300;400;700&display=swap"
+        media="print"
+        onLoad={(e) => { (e.currentTarget as HTMLLinkElement).media = 'all'; }}
+      />
       <div className="min-h-screen flex flex-col items-center justify-center gap-4" style={{ background: '#fdf6ec' }}>
         <div className="w-12 h-12 rounded-full border-4 animate-spin" style={{ borderColor: '#b8936a', borderTopColor: 'transparent' }} />
         <p style={{ color: '#8a6040', fontSize: 15, fontFamily: 'Lato, sans-serif' }}>Loading menu...</p>
@@ -670,7 +677,14 @@ const [tableNumber, setTableNumber] = useState<number | null>(tableNumberFromQR 
 
   if (error || !restaurant) return (
     <>
-      <style>{`@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700&family=Lato:wght@300;400;700&display=swap');`}</style>
+      <link rel="preconnect" href="https://fonts.googleapis.com" />
+      <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+      <link
+        rel="stylesheet"
+        href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400&family=Lato:wght@300;400;700&display=swap"
+        media="print"
+        onLoad={(e) => { (e.currentTarget as HTMLLinkElement).media = 'all'; }}
+      />
       <div className="min-h-screen flex flex-col items-center justify-center text-center px-6" style={{ background: '#fdf6ec' }}>
         <div className="text-6xl mb-6">😕</div>
         <h1 className="font-bold text-3xl mb-3" style={{ color: '#513012', fontFamily: 'Playfair Display, serif' }}>Menu Unavailable</h1>
@@ -682,7 +696,14 @@ const [tableNumber, setTableNumber] = useState<number | null>(tableNumberFromQR 
 
   if (orderSuccess) return (
     <>
-      <style>{`@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700&family=Lato:wght@300;400;700&display=swap');`}</style>
+      <link rel="preconnect" href="https://fonts.googleapis.com" />
+      <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+      <link
+        rel="stylesheet"
+        href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400&family=Lato:wght@300;400;700&display=swap"
+        media="print"
+        onLoad={(e) => { (e.currentTarget as HTMLLinkElement).media = 'all'; }}
+      />
       <OrderSuccess
         restaurantName={restaurant.name}
         tableNumber={orderedTable}
@@ -733,8 +754,15 @@ const [tableNumber, setTableNumber] = useState<number | null>(tableNumberFromQR 
 
   return (
     <>
+      <link rel="preconnect" href="https://fonts.googleapis.com" />
+      <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+      <link
+        rel="stylesheet"
+        href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400&family=Lato:wght@300;400;700&display=swap"
+        media="print"
+        onLoad={(e) => { (e.currentTarget as HTMLLinkElement).media = 'all'; }}
+      />
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400&family=Lato:wght@300;400;700&display=swap');
         .menu-serif { font-family: 'Playfair Display', Georgia, serif; }
         .menu-sans  { font-family: 'Lato', sans-serif; }
         .paper-bg {
@@ -813,7 +841,7 @@ const [tableNumber, setTableNumber] = useState<number | null>(tableNumberFromQR 
             >
               <span className="text-2xl font-bold text-white menu-serif">{restaurant.name?.[0] || '?'}</span>
             </div>
-            <h1 className="menu-serif font-bold leading-tight" style={{ fontSize: 'clamp(22px, 6vw, 32px)', color: 'secondary' }}>
+            <h1 className="menu-serif font-bold leading-tight" style={{ fontSize: 'clamp(22px, 6vw, 32px)', color: '#513012' }}>
               {restaurant.name}
             </h1>
             {(restaurant.address || restaurant.city) && (
@@ -896,7 +924,7 @@ const [tableNumber, setTableNumber] = useState<number | null>(tableNumberFromQR 
             <div key={category.id} id={`cat-${category.id}`} style={{ scrollMarginTop: 100 }}>
               <div className="text-center mb-2">
                 <OrnamentDivider />
-                <h2 className="menu-serif font-bold mt-2 mb-1" style={{ fontSize: 19, color: 'secondary' }}>
+                <h2 className="menu-serif font-bold mt-2 mb-1" style={{ fontSize: 19, color: '#513012' }}>
                   {category.name}
                 </h2>
                 <OrnamentDivider />

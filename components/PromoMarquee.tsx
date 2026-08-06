@@ -2,64 +2,17 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { Sparkles, Tag } from 'lucide-react';
-import { promosApi, PromoCode } from '@/lib/promo-api';
-
-function isExpired(d: string) {
-  return new Date(d) < new Date();
-}
+import type { PromoData } from '@/lib/homeData';
 
 const VISIBLE_DURATION_MS = 3500; // how long a promo sits still in the center
 const SLIDE_DURATION_MS = 500; // must match the CSS transition duration below
 
 type SlideState = 'entering' | 'idle' | 'exiting';
 
-export default function PromoMarquee() {
-  const [promos, setPromos] = useState<PromoCode[]>([]);
-  const [loading, setLoading] = useState(true);
+export default function PromoMarquee({ promos }: { promos: PromoData[] }) {
   const [activeIndex, setActiveIndex] = useState(0);
   const [slideState, setSlideState] = useState<SlideState>('idle');
   const timeoutsRef = useRef<ReturnType<typeof setTimeout>[]>([]);
-
-  useEffect(() => {
-    let cancelled = false;
-
-    const fetchPromos = async () => {
-      try {
-        // Hits: {NEXT_PUBLIC_API_URL}/api/v1/subscription/promos/available/?page_size=50
-        const res = await promosApi.getAvailable('page_size=50');
-
-        // Be defensive about the response shape: normally this is a
-        // paginated DRF response ({ results: [...] }), but handle a
-        // plain array too in case the endpoint isn't paginated.
-        const rawResults: PromoCode[] = Array.isArray(res)
-          ? res
-          : Array.isArray(res?.results)
-          ? res.results
-          : [];
-
-        if (rawResults.length === 0) {
-          console.warn(
-            '[PromoMarquee] No results array found in API response — check the console log above for the actual shape.'
-          );
-        }
-
-        // /available/ already filters server-side, but we double-check
-        // client-side in case of clock drift or caching.
-        const activePromos = rawResults.filter((p) => !isExpired(p.valid_until));
-
-        if (!cancelled) setPromos(activePromos);
-      } catch (error) {
-        console.error('Failed to fetch promos for marquee', error);
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    };
-
-    fetchPromos();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
 
   // Ticker cycle: slide in -> sit idle -> slide out -> swap -> repeat.
   useEffect(() => {
@@ -92,9 +45,7 @@ export default function PromoMarquee() {
     };
   }, [promos.length]);
 
-  // Nothing to show yet, or nothing active — render nothing rather than
-  // an empty gold bar.
-  if (loading || promos.length === 0) return null;
+  if (promos.length === 0) return null;
 
   const promo = promos[activeIndex];
   const rawValue = Math.abs(parseFloat(promo.discount_value));

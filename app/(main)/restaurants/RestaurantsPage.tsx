@@ -20,7 +20,6 @@ interface Restaurant {
   view_count: number;
   coverPhotoUrl?: string | null;
   distance_km?: number;
-  photos?: { id: number; photo_url: string; purpose: string }[];
 }
 
 function toSlug(name: string) {
@@ -31,37 +30,6 @@ function resolvePhoto(url: string | null | undefined): string | null {
   if (!url) return null;
   if (url.startsWith('http://') || url.startsWith('https://')) return url;
   return `${BASE_URL}${url.startsWith('/') ? '' : '/'}${url}`;
-}
-
-async function fetchCoverPhoto(restaurantId: number): Promise<string | null> {
-  try {
-    const res = await fetch(
-      `${BASE_URL}/api/v1/photo/?type=restaurant&object_id=${restaurantId}&purpose=cover`,
-      { cache: 'no-store' }
-    );
-    if (!res.ok) return null;
-    const data = await res.json();
-    const photos = data.results ?? data.data ?? data ?? [];
-    const coverPhoto = Array.isArray(photos) ? photos[0] : null;
-    return coverPhoto?.photo_url ?? null;
-  } catch {
-    return null;
-  }
-}
-
-async function fetchAllPhotos(restaurantId: number): Promise<{ id: number; photo_url: string; purpose: string }[]> {
-  try {
-    const res = await fetch(
-      `${BASE_URL}/api/v1/photo/?type=restaurant&object_id=${restaurantId}`,
-      { cache: 'no-store' }
-    );
-    if (!res.ok) return [];
-    const data = await res.json();
-    const photos = data.results ?? data.data ?? data ?? [];
-    return Array.isArray(photos) ? photos : [];
-  } catch {
-    return [];
-  }
 }
 
 async function fetchAvgRating(restaurantId: number): Promise<{ avg: number; count: number }> {
@@ -131,17 +99,19 @@ async function postRating(restaurantId: number, rating: number): Promise<boolean
   }
 }
 
-function InlineStarRating({ restaurantId }: { restaurantId: number }) {
+function InlineStarRating({ restaurantId, initialRating }: { restaurantId: number; initialRating?: { avg: number; count: number } }) {
   const [myRating, setMyRating] = useState(0);
   const [hover, setHover] = useState(0);
   const [submitted, setSubmitted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [avg, setAvg] = useState(0);
-  const [count, setCount] = useState(0);
+  const [avg, setAvg] = useState(initialRating?.avg ?? 0);
+  const [count, setCount] = useState(initialRating?.count ?? 0);
 
+  // Use the rating cached by the parent when available; otherwise fetch once.
   const loadAvg = useCallback(() => {
+    if (initialRating) { setAvg(initialRating.avg); setCount(initialRating.count); return; }
     fetchAvgRating(restaurantId).then(({ avg, count }) => { setAvg(avg); setCount(count); });
-  }, [restaurantId]);
+  }, [restaurantId, initialRating]);
 
   useEffect(() => {
     const saved = localStorage.getItem(`rated_${restaurantId}`);
@@ -168,7 +138,7 @@ function InlineStarRating({ restaurantId }: { restaurantId: number }) {
           <span className="text-xs font-bold text-primary">{avg.toFixed(1)}</span>
           <div className="flex gap-0.5">
             {[1, 2, 3, 4, 5].map((s) => (
-              <span key={s} className="text-xs" style={{ color: s <= Math.round(avg) ? 'accent' : '#e5e7eb' }}>★</span>
+              <span key={s} className="text-xs" style={{ color: s <= Math.round(avg) ? '#FFB703' : '#e5e7eb' }}>★</span>
             ))}
           </div>
           <span className="text-[10px] text-primary/50">({count})</span>
@@ -185,7 +155,7 @@ function InlineStarRating({ restaurantId }: { restaurantId: number }) {
               onClick={() => handleRate(star)}
               className="text-base leading-none focus:outline-none transition-transform hover:scale-110 disabled:cursor-default"
             >
-              <span style={{ color: star <= displayRating ? 'accent' : '#e5e7eb' }}>★</span>
+              <span style={{ color: star <= displayRating ? '#FFB703' : '#e5e7eb' }}>★</span>
             </button>
           ))}
         </div>
@@ -256,7 +226,7 @@ function FloatingRateWidget({ restaurants }: { restaurants: Restaurant[] }) {
                     <div className="text-4xl mb-2">🎉</div>
                     <p className="text-primary font-semibold">You rated {selectedRestaurant.name}</p>
                     <div className="flex justify-center gap-1 mt-2 text-2xl">
-                      {[1, 2, 3, 4, 5].map((s) => <span key={s} style={{ color: s <= rating ? 'accent' : '#e5e7eb' }}>★</span>)}
+                      {[1, 2, 3, 4, 5].map((s) => <span key={s} style={{ color: s <= rating ? '#FFB703' : '#e5e7eb' }}>★</span>)}
                     </div>
                     <button onClick={() => { setSubmitted(false); setRating(0); }} className="mt-3 text-xs text-secondary underline">Rate again</button>
                   </div>
@@ -270,7 +240,7 @@ function FloatingRateWidget({ restaurants }: { restaurants: Restaurant[] }) {
                           onClick={() => setRating(star)}
                           className="text-3xl leading-none focus:outline-none transition-transform hover:scale-110"
                         >
-                          <span style={{ color: star <= (hover || rating) ? 'accent' : '#e5e7eb' }}>★</span>
+                          <span style={{ color: star <= (hover || rating) ? '#FFB703' : '#e5e7eb' }}>★</span>
                         </button>
                       ))}
                     </div>
@@ -304,6 +274,7 @@ export default function RestaurantsPage() {
   const [totalCount, setTotalCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [allRestaurants, setAllRestaurants] = useState<Restaurant[]>([]);
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [selectedCity, setSelectedCity] = useState('');
   const [sortBy, setSortBy] = useState<'default' | 'most_viewed' | 'most_rated'>('default');
   const [ratingsMap, setRatingsMap] = useState<Record<number, { avg: number; count: number }>>({});
@@ -346,7 +317,7 @@ export default function RestaurantsPage() {
         status: 'true',
         page: String(currentPage),
         page_size: String(ITEMS_PER_PAGE),
-        ...(search && { search }),
+        ...(debouncedSearch && { search: debouncedSearch }),
         ...(selectedCity && !userLat && { city: selectedCity }),
         ...(userLat != null && userLng != null && {
           lat: String(userLat),
@@ -358,26 +329,13 @@ export default function RestaurantsPage() {
       if (!res.ok) { setRestaurants([]); setTotalCount(0); return; }
       const data = await res.json();
 
-      const results: Restaurant[] = data.results ?? [];
+      // The list API already returns cover_photo — no per-card photo fetches needed
+      const results: Restaurant[] = (data.results ?? []).map((r: any) => ({
+        ...r,
+        coverPhotoUrl: r.cover_photo?.photo_url ?? null,
+      }));
 
-      const resultsWithPhotos = await Promise.all(
-        results.map(async (r) => {
-          let coverPhotoUrl = await fetchCoverPhoto(r.id);
-          if (!coverPhotoUrl) {
-            const allPhotos = await fetchAllPhotos(r.id);
-            if (allPhotos.length > 0) {
-              const cover = allPhotos.find(p => p.purpose === 'cover');
-              const logo = allPhotos.find(p => p.purpose === 'logo');
-              const firstPhoto = allPhotos[0];
-              const selectedPhoto = cover || logo || firstPhoto;
-              coverPhotoUrl = selectedPhoto?.photo_url ?? null;
-            }
-          }
-          return { ...r, coverPhotoUrl };
-        })
-      );
-      
-      setRestaurants(resultsWithPhotos);
+      setRestaurants(results);
       setTotalCount(data.count ?? 0);
     } catch (err) {
       console.error(err);
@@ -386,11 +344,16 @@ export default function RestaurantsPage() {
     } finally {
       setLoading(false);
     }
-  }, [currentPage, search, selectedCity, userLat, userLng, radius]);
+  }, [currentPage, debouncedSearch, selectedCity, userLat, userLng, radius]);
 
+  // Fetch ratings only for restaurants we haven't already fetched (avoids refetch on every page turn)
+  const fetchedRatingsRef = useRef<Set<number>>(new Set());
   useEffect(() => {
     if (restaurants.length === 0) return;
-    restaurants.forEach((r) => {
+    const missing = restaurants.filter((r) => !fetchedRatingsRef.current.has(r.id));
+    if (missing.length === 0) return;
+    missing.forEach((r) => {
+      fetchedRatingsRef.current.add(r.id);
       fetchAvgRating(r.id).then((data) => {
         setRatingsMap((prev) => ({ ...prev, [r.id]: data }));
       });
@@ -401,21 +364,32 @@ export default function RestaurantsPage() {
     if (fetchedRef.current) return;
     fetchedRef.current = true;
 
+    // Paginate through the full list (backend clamps page_size to 100)
     const fetchAll = async () => {
+      const all: Restaurant[] = [];
+      let next: string | null = `${BASE_URL}/api/v1/restaurant/?status=true&page_size=100`;
+      let pages = 0;
       try {
-        const res = await fetch(`${BASE_URL}/api/v1/restaurant/?status=true&page_size=200`, { cache: 'no-store' });
-        if (!res.ok) return;
-        const data = await res.json();
-        setAllRestaurants(data.results ?? []);
+        while (next && pages < 20) {
+          const res: Response = await fetch(next, { cache: 'no-store' });
+          if (!res.ok) break;
+          const data: any = await res.json();
+          all.push(...(data.results ?? []));
+          next = data.next ?? null;
+          pages += 1;
+        }
       } catch { }
+      setAllRestaurants(all);
     };
     fetchAll();
   }, []);
 
   useEffect(() => { fetchRestaurants(); }, [fetchRestaurants]);
 
+  // Debounce search so we don't hammer the API on every keystroke
   useEffect(() => {
     const timer = setTimeout(() => {
+      setDebouncedSearch(search);
       setCurrentPage(1);
     }, 400);
     return () => clearTimeout(timer);
@@ -568,7 +542,7 @@ export default function RestaurantsPage() {
                       {restaurant.name}
                     </h3>
                     <p className="text-primary/60 text-xs mt-1">📍 {restaurant.city}</p>
-                    <InlineStarRating restaurantId={restaurant.id} />
+                    <InlineStarRating restaurantId={restaurant.id} initialRating={ratingsMap[restaurant.id]} />
                   </div>
                 </Link>
               );

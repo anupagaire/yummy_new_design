@@ -1,34 +1,12 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useState, useEffect, useCallback } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import type { AdBannerData } from "@/lib/homeData";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "";
-
-export default function AdBanner() {
-  const [ads, setAds] = useState<any[]>([]);
+export default function AdBanner({ ads }: { ads: AdBannerData[] }) {
   const [current, setCurrent] = useState(0);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    const fetchAds = async () => {
-      try {
-        const res = await fetch(`${API_URL}/api/v1/illustration/?page_size=1000`);
-        if (!res.ok) throw new Error("Failed to fetch");
-        const data = await res.json();
-        const allAds = data.results || data;
-
-        
-        setAds(allAds);
-      } catch (err) {
-        console.error("Failed to fetch ads:", err);
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchAds();
-  }, []);
 
   const next = useCallback(() => {
     setCurrent((prev) => (prev + 1) % ads.length);
@@ -43,19 +21,6 @@ export default function AdBanner() {
     const timer = setInterval(next, 4000);
     return () => clearInterval(timer);
   }, [ads.length, next]);
-  if (loading) {
-    return (
-      <div className="relative w-full max-w-7xl mx-auto bg-[#FDF8F0] rounded-lg overflow-hidden">
-        <div className="w-full h-32 md:h-44 lg:h-160 bg-primary/5 animate-pulse" />
-        {/* Fake dot indicators for skeleton */}
-        <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex gap-2">
-          <div className="w-2 h-2 rounded-full bg-primary/10 animate-pulse" />
-          <div className="w-2 h-2 rounded-full bg-primary/10 animate-pulse" />
-          <div className="w-2 h-2 rounded-full bg-primary/10 animate-pulse" />
-        </div>
-      </div>
-    );
-  }
 
   if (!ads.length) return null;
 

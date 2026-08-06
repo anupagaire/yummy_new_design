@@ -1,31 +1,7 @@
 
 import { notFound } from 'next/navigation';
 import RestaurantNavbar from '@/components/restaurant/RestaurantNavbar';
-
-const BASE_URL = process.env.NEXT_PUBLIC_API_URL;
-
-function toSlug(name: string) {
-  return name.toLowerCase().trim().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
-}
-
-async function getRestaurantBySlug(slug: string) {
-  try {
-    const res = await fetch(`${BASE_URL}/api/v1/restaurant/?status=true&page_size=1000`, {
-      cache: 'no-store',
-    });
-    const data = await res.json();
-    const list = data.results ?? [];
-    const found = list.find((r: any) => toSlug(r.name) === slug);
-    if (!found) return null;
-
-    const detail = await fetch(`${BASE_URL}/api/v1/restaurant/${found.id}/`, {
-      cache: 'no-store',
-    });
-    return await detail.json();
-  } catch {
-    return null;
-  }
-}
+import { getRestaurantBySlug, getRestaurantDetail } from '@/lib/restaurant';
 
 export default async function RestaurantSlugLayout({
   children,
@@ -35,7 +11,10 @@ export default async function RestaurantSlugLayout({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const restaurant = await getRestaurantBySlug(slug);
+  const result = await getRestaurantBySlug(slug);
+  if (!result) return notFound();
+
+  const restaurant = await getRestaurantDetail(result.id);
   if (!restaurant) return notFound();
 
   return (

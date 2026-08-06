@@ -1,3 +1,4 @@
+import { getRestaurantBySlug, getRestaurantDetail } from '@/lib/restaurant';
 import RestaurantTabs from '@/components/home/RestaurantTabs';
 import type { Metadata } from 'next';
 import RestaurantAbout from '@/components/restaurant/RestaurantAbout';
@@ -26,6 +27,8 @@ interface ApiMenu {
   category: number;
   category_name?: string;
   status: boolean;
+  rating_average?: string | number | null;
+  rating_count?: number | null;
   photos?: ApiPhoto[];
 }
 
@@ -57,17 +60,7 @@ interface ApiRestaurant {
   };
 }
 
-interface SlugResult {
-  id: number;
-  custom_domain?: string | null;
-  custom_domain_verified?: boolean;
-}
-
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL;
-
-function toSlug(name: string) {
-  return name.toLowerCase().trim().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
-}
 
 function resolveUrl(url?: string | null): string | null {
   if (!url) return null;
@@ -75,56 +68,13 @@ function resolveUrl(url?: string | null): string | null {
   return `${BASE_URL}${url.startsWith('/') ? '' : '/'}${url}`;
 }
 
-// Returns id + custom_domain from list API (list API has custom_domain field)
-async function getRestaurantIdBySlug(slug: string): Promise<SlugResult | null> {
-  try {
-    const res = await fetch(`${BASE_URL}/api/v1/restaurant/?status=true&page_size=1000`,
-       {
-       next: { revalidate: 3600 },
-    });
-    if (!res.ok) return null;
-    const data = await res.json();
-    const list = Array.isArray(data) ? data : data.results ?? [];
-    const found = list.find((r: any) => toSlug(r.name) === slug);
-    if (!found) return null;
-    return {
-      id: found.id,
-      custom_domain: found.custom_domain ?? null,
-      custom_domain_verified: found.custom_domain_verified ?? false,
-    };
-  } catch {
-    return null;
-  }
-}
-
-async function getRestaurantDetail(id: number): Promise<ApiRestaurant | null> {
-  try {
-    const [restaurantRes, categoriesRes, menusRes] = await Promise.all([
-      fetch(`${BASE_URL}/api/v1/restaurant/${id}/`, { cache: 'no-store' }),
-      fetch(`${BASE_URL}/api/v1/category/?restaurant=${id}&page_size=100`, { cache: 'no-store' }),
-      fetch(`${BASE_URL}/api/v1/menu/?restaurant=${id}&page_size=200`, { cache: 'no-store' }),
-    ]);
-    if (!restaurantRes.ok) return null;
-    const restaurant = await restaurantRes.json();
-    const categoriesData = categoriesRes.ok ? await categoriesRes.json() : { results: [] };
-    const menusData = menusRes.ok ? await menusRes.json() : { results: [] };
-    return {
-      ...restaurant,
-      categories: categoriesData.results ?? [],
-      menus: menusData.results ?? [],
-    };
-  } catch {
-    return null;
-  }
-}
-
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { slug } = await params;
 
-  const result = await getRestaurantIdBySlug(slug);
+  const result = await getRestaurantBySlug(slug);
   if (!result) return { title: 'Restaurant Not Found' };
 
-  const restaurant = await getRestaurantDetail(result.id);
+  const restaurant = (await getRestaurantDetail(result.id)) as ApiRestaurant | null;
   if (!restaurant) return { title: 'Restaurant Not Found' };
 
   const seo = restaurant.seo;
@@ -163,14 +113,14 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 export default async function RestaurantPage({ params }: PageProps) {
   const { slug } = await params;
 
-  const result = await getRestaurantIdBySlug(slug);
+  const result = await getRestaurantBySlug(slug);
   if (!result) return notFound();
 
   if (result.custom_domain && result.custom_domain_verified === true) {
     redirect(`https://${result.custom_domain}`);
   }
 
-  const restaurant = await getRestaurantDetail(result.id);
+  const restaurant = (await getRestaurantDetail(result.id)) as ApiRestaurant | null;
   if (!restaurant) return notFound();
 
   const coverPhoto = restaurant.photos?.find(p => p.purpose === 'cover');
@@ -186,7 +136,7 @@ export default async function RestaurantPage({ params }: PageProps) {
 
   const activeMenus = (restaurant.menus ?? []).filter((item) => item.status);
 
-  const menuItems = activeMenus.map((item) => {
+  const menuItems = activeMenus.map((item: any) => {
     const nestedPhotoUrl = item.photos?.[0]?.photo_url ?? null;
     return {
       id: item.id,
@@ -195,6 +145,10 @@ export default async function RestaurantPage({ params }: PageProps) {
       price: parseFloat(item.price),
       image: resolveUrl(nestedPhotoUrl),
       category: item.category_name || categoryMap[item.category] || 'Other',
+      rating: {
+        avg: Number(item.rating_average ?? 0) || 0,
+        count: Number(item.rating_count ?? 0) || 0,
+      },
     };
   });
 

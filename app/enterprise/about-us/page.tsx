@@ -89,7 +89,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function EnterpriseAboutPage() {
   const headersList = await headers()
-  const restaurantId = Number(headersList.get('x-restaurant-id') ?? '8') // ← Number() fix
+  const restaurantId = Number(headersList.get('x-restaurant-id'))
 
   if (!restaurantId) return notFound()
 

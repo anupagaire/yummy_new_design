@@ -1,9 +1,11 @@
+import type { Metadata } from 'next';
 import Hero from '../components/home/Hero';
 import CTASection from '@/components/home/CTASection';
 import Testimonials from '../components/home/Testimonials';
 import WhyMultiCusine from '../components/home/WhyMultiCuisine';
 import HowItWorks from '@/components/home/HowItWorks';
 import { getWebsiteContent } from '@/lib/websiteContent';
+import { getAllHomeData } from '@/lib/homeData';
 import NewArrivals from '@/components/home/NewArrivals';
 import CTA from '@/components/home/CTA';
 import TopRatedCuisines from "@/components/home/TopRatedCuisines";
@@ -12,24 +14,34 @@ import AdBanner from "@/components/home/AdBanner";
 import PromoMarquee from '@/components/PromoMarquee'; 
 
 import FeaturedRestaurants from '@/components/home/FeaturedRestaurants';
+
+export const metadata: Metadata = {
+  alternates: {
+    canonical: '/',
+  },
+};
+
 export default async function HomePage() {
-    const content = await getWebsiteContent();
+    const [content, homeData] = await Promise.all([
+      getWebsiteContent(),
+      getAllHomeData(),
+    ]);
 
   return (
     <>
   <div className="bg-background">
     
       <Hero  />
-       <FeaturedRestaurants />
-        <PromoMarquee />
-       <MoodCollections /> 
-       <AdBanner />
-       <TopRatedCuisines />
+       <FeaturedRestaurants restaurants={homeData.featured} />
+        <PromoMarquee promos={homeData.promos} />
+       <MoodCollections moods={homeData.moods} /> 
+       <AdBanner ads={homeData.ads} />
+       <TopRatedCuisines items={homeData.topCuisines} />
         <WhyMultiCusine />
-        <PromoMarquee />
-            <HowItWorks />  
+        <PromoMarquee promos={homeData.promos} />
+            <HowItWorks data={homeData.howItWorks} />  
          <CTA />
-            <NewArrivals/>
+            <NewArrivals restaurants={homeData.newArrivals} />
                         <Testimonials data={content?.testimonials_section ?? null} />
                      
       <CTASection />

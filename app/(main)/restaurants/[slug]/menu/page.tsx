@@ -6,11 +6,10 @@ import MenuListClient from '@/components/menu/MenuListClient';
 import {
   getRestaurantDetail,
   getRestaurantIdBySlug,
-  getMenuItemRatings,
 } from '@/lib/restaurant';
 import { resolveUrl } from '@/lib/utils';
 
-const BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'https://restaurant.devrajsah.com.np';
+
 
 interface PageProps {
   params: Promise<{ slug: string }>;
@@ -29,7 +28,6 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const pageUrl = seo?.canonical_url ?? '';
 
   return {
-    metadataBase: new URL(BASE_URL), // ✅ Moved inside generateMetadata to fix the error
     title: seo?.title ?? restaurant.name,
     description: seo?.meta_description ?? `Explore the menu of ${restaurant.name}`,
     keywords: seo?.keywords ?? [],
@@ -74,6 +72,7 @@ export default async function MenuPage({ params }: PageProps) {
     price: number;
     image: string; 
     category: string;
+    rating: { avg: number; count: number };
   }[] = activeMenus.map((item: any) => {
     let rawPhotoUrl: string | null = null;
 
@@ -94,16 +93,17 @@ export default async function MenuPage({ params }: PageProps) {
       price: parseFloat(item.price) || 0,
       image: resolveUrl(rawPhotoUrl) ?? '',
       category: item.category_name || categoryMap[item.category] || 'Other',
+      rating: {
+        avg: Number(item.rating_average ?? 0) || 0,
+        count: Number(item.rating_count ?? 0) || 0,
+      },
     };
   });
 
-  const sampleForTopRated = menuItems.slice(0, 50);
-  const ratings = await getMenuItemRatings(sampleForTopRated.map((m) => m.id));
-  const ratingsById = Object.fromEntries(ratings.map((r) => [r.id, r]));
-
-  const topRated = [...sampleForTopRated]
-    .filter((m) => (ratingsById[m.id]?.count ?? 0) > 0)
-    .sort((a, b) => (ratingsById[b.id]?.avg ?? 0) - (ratingsById[a.id]?.avg ?? 0))
+  // Ratings come straight from the menu list API (rating_average/rating_count)
+  const topRated = [...menuItems]
+    .filter((m) => m.rating.count > 0)
+    .sort((a, b) => b.rating.avg - a.rating.avg)
     .slice(0, 3);
 
   const totalItems = activeMenus.length;
@@ -149,7 +149,7 @@ export default async function MenuPage({ params }: PageProps) {
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               {topRated.map((item, index) => {
-                const rating = ratingsById[item.id];
+                const rating = item.rating;
                 const medals = ['🥇', '🥈', '🥉'];
                 return (
                   <div
@@ -186,7 +186,7 @@ export default async function MenuPage({ params }: PageProps) {
                         <span className="text-sm font-bold text-primary">
                           Rs. {item.price.toLocaleString()}
                         </span>
-                        {rating && (
+                        {rating.count > 0 && (
                           <div className="flex items-center gap-1 bg-secondary px-2 py-0.5 rounded-full">
                             <span className="text-white text-xs">★</span>
                             <span className="text-xs font-bold text-white">{rating.avg.toFixed(1)}</span>
