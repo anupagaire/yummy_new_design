@@ -3,7 +3,7 @@ import Link from 'next/link'
 import RestaurantPhotoSlider from './RestaurantPhotoSlider'
 import {
   MapPin,Utensils,  ChevronRight,
-  Star,  Users,  Leaf,  Award,  Coffee,  Heart,
+  Star,  Users,  Leaf,  Award,  Coffee, BedDouble,  Heart,
   Crown,  Shield,  ChefHat,  Truck,  Ticket,  Quote,  Check,  CalendarCheck,
 } from 'lucide-react'
 import Image from 'next/image'
@@ -59,7 +59,9 @@ interface RestaurantAboutProps {
     availability?: string | null
     description?: string | null
     amenities?: string | null
+    venue_type?: 'restaurant' | 'hotel'
     table_count?: number
+    room_count?: number
     photos?: { id: number; photo_url: string; purpose?: string }[]
   }
 }
@@ -211,9 +213,11 @@ export default function RestaurantAbout({ restaurant }: RestaurantAboutProps) {
     },
   ]
 
-  // ── STATS ──
+ // ── STATS ──
+  const isHotel = restaurant.venue_type === 'hotel'
+  const locationCount = isHotel ? restaurant.room_count : restaurant.table_count
   const stats = [
-    { value: `${restaurant.table_count ?? '20'}+`, label: 'Tables', icon: Coffee },
+    { value: `${locationCount ?? (isHotel ? '10' : '20')}+`, label: isHotel ? 'Rooms' : 'Tables', icon: isHotel ? BedDouble : Coffee },
     { value: '100%', label: 'Fresh Daily', icon: Leaf },
     { value: '5★', label: 'Rated', icon: Star },
   ]
@@ -682,7 +686,7 @@ export default function RestaurantAbout({ restaurant }: RestaurantAboutProps) {
               <div className="relative px-6 sm:px-8 lg:px-12 py-8 sm:py-10 lg:py-14 flex flex-col justify-center">
                 <div className="inline-flex items-center gap-1.5 sm:gap-2 mb-3 sm:mb-5">
                   <Ticket className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-accent" />
-                  <span className="text-white/60 text-[8px] sm:text-[10px] tracking-[0.3em] sm:tracking-[0.4em] uppercase">Table Reservation</span>
+                  <span className="text-white/60 text-[8px] sm:text-[10px] tracking-[0.3em] sm:tracking-[0.4em] uppercase">{isHotel ? 'Room Reservation' : 'Table Reservation'}</span>
                 </div>
                 <h3 className="font-serif text-2xl sm:text-3xl lg:text-4xl xl:text-5xl font-light text-white leading-tight mb-3 sm:mb-4">
                   Ready to Dine <span className="text-accent">With Us?</span>

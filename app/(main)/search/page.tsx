@@ -17,6 +17,7 @@ interface Restaurant {
   city: string;
   status: boolean;
   view_count: number;
+  venue_type?: 'restaurant' | 'hotel';   // ← optional add
   photos: { id: number; photo_url: string }[];
   distance_km?: number;
 }
@@ -100,10 +101,15 @@ function RestaurantCard({ restaurant, rating }: { restaurant: Restaurant; rating
             {restaurant.view_count >= 1000 ? `${(restaurant.view_count / 1000).toFixed(1)}k` : restaurant.view_count}
           </span>
         )}
-        {restaurant.distance_km != null && (
+      {restaurant.distance_km != null && (
           <span className="absolute top-2 left-2 bg-secondary text-white text-[10px] font-semibold px-2 py-0.5 rounded-full flex items-center gap-1 shadow-lg">
             <MapPin size={10} />
             {restaurant.distance_km.toFixed(1)} km
+          </span>
+        )}
+        {restaurant.venue_type === 'hotel' && (
+          <span className="absolute bottom-2 left-2 bg-white/90 backdrop-blur-sm text-primary text-[10px] font-bold px-2 py-0.5 rounded-full">
+            🏨 Hotel
           </span>
         )}
       </div>

@@ -62,6 +62,28 @@ const EMPTY_FORM: PromoFormData = {
   applicable_restaurants: [],
 };
 
+// Moved OUTSIDE PromoFormModal so it isn't re-created (and thus
+// unmounted/remounted) on every keystroke. This is what was causing
+// every input in the form to lose focus/cursor position while typing.
+function Field({
+  label,
+  children,
+  required,
+}: {
+  label: string;
+  children: React.ReactNode;
+  required?: boolean;
+}) {
+  return (
+    <div>
+      <label className="text-xs font-semibold mb-1 block" style={{ color: '#9a7458' }}>
+        {label} {required && <span style={{ color: '#dc2626' }}>*</span>}
+      </label>
+      {children}
+    </div>
+  );
+}
+
 function PromoFormModal({
   initial,
   plans,
@@ -132,15 +154,6 @@ function PromoFormModal({
     }
   };
 
-  const Field = ({ label, children, required }: { label: string; children: React.ReactNode; required?: boolean }) => (
-    <div>
-      <label className="text-xs font-semibold mb-1 block" style={{ color: '#9a7458' }}>
-        {label} {required && <span style={{ color: '#dc2626' }}>*</span>}
-      </label>
-      {children}
-    </div>
-  );
-
   const inputCls = "w-full px-3 py-2.5 rounded-xl text-sm outline-none border border-gray-200 bg-white focus:border-secondary";
 
   return (
@@ -168,7 +181,7 @@ function PromoFormModal({
               <input
                 type="text"
                 value={form.code}
-                onChange={e => setForm(f => ({ ...f, code: e.target.value.toUpperCase() }))}
+                onChange={(e) => setForm(f => ({ ...f, code: e.target.value.toUpperCase() }))}
                 placeholder="e.g. SAVE30"
                 className={`${inputCls} font-mono uppercase`}
               />

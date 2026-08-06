@@ -18,6 +18,7 @@ interface Restaurant {
   city: string;
   status: boolean;
   view_count: number;
+  venue_type?: 'restaurant' | 'hotel';   // ← optional add
   coverPhotoUrl?: string | null;
   distance_km?: number;
 }
@@ -531,9 +532,14 @@ export default function RestaurantsPage() {
                           : restaurant.view_count}
                       </span>
                     )}
-                    {restaurant.distance_km != null && (
+                   {restaurant.distance_km != null && (
                       <span className="absolute top-2 left-2 bg-secondary text-white text-[11px] font-semibold px-2 py-0.5 rounded-full flex items-center gap-1">
                         📍 {restaurant.distance_km.toFixed(1)} km
+                      </span>
+                    )}
+                    {restaurant.venue_type === 'hotel' && (
+                      <span className="absolute bottom-2 left-2 bg-white/90 backdrop-blur-sm text-primary text-[10px] font-bold px-2 py-0.5 rounded-full">
+                        🏨 Hotel
                       </span>
                     )}
                   </div>

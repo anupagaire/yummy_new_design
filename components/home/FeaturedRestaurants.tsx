@@ -10,9 +10,19 @@ import SectionHeader from '@/components/layout/SectionHeader';
 import { getCaptchaToken, clearCaptchaSession } from "@/lib/captcha";
 import type { FeaturedRestaurant } from '@/lib/homeData';
 
-// Theme palette (matches app/globals.css)
+const BASE_URL = process.env.NEXT_PUBLIC_API_URL;
 const ACCENT = '#FFB703';
-const MUTED_STAR = '#d1d5db';
+const MUTED_STAR = '#E0D5C7';
+interface Restaurant {
+  id: number;
+  name: string;
+  city: string;
+  status: boolean;
+  availability: string;
+  venue_type?: 'restaurant' | 'hotel';   // ← optional add
+  view_count: number;
+  coverPhotoUrl?: string | null;
+}
 
 function toSlug(name: string) {
   return name.toLowerCase().trim().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
@@ -166,13 +176,18 @@ export default function FeaturedRestaurants({ restaurants }: { restaurants: Feat
                             <span className="text-3xl opacity-30">🍽️</span>
                           </div>
                         )}
-
-                        {restaurant.view_count > 0 && (
-                          <span className="absolute top-2 right-2 bg-secondary text-white text-[9px] font-medium px-1.5 py-0.5 rounded-full flex items-center gap-0.5 z-10">
+                        
+                      {restaurant.view_count > 0 && (
+                          <span className="absolute top-3 right-3 bg-secondary text-white text-[10px] font-medium px-2 py-0.5 rounded-full flex items-center gap-1 z-10 shadow-sm">
                             <Eye className="w-2.5 h-2.5" />
                             {restaurant.view_count >= 1000
                               ? `${(restaurant.view_count / 1000).toFixed(1)}k`
                               : restaurant.view_count}
+                          </span>
+                        )}
+                        {restaurant.venue_type === 'hotel' && (
+                          <span className="absolute bottom-3 left-3 bg-white/90 backdrop-blur-sm text-primary text-[9px] font-bold px-2 py-0.5 rounded-full z-10 shadow-sm">
+                            🏨 Hotel
                           </span>
                         )}
                       </div>
@@ -235,12 +250,17 @@ export default function FeaturedRestaurants({ restaurants }: { restaurants: Feat
                           </span>
                         )}
 
-                        {restaurant.view_count > 0 && (
+                       {restaurant.view_count > 0 && (
                           <span className="absolute top-3 right-3 bg-secondary text-white text-[10px] font-medium px-2 py-0.5 rounded-full flex items-center gap-1 z-10 shadow-sm">
                             <Eye className="w-3 h-3" />
                             {restaurant.view_count >= 1000
                               ? `${(restaurant.view_count / 1000).toFixed(1)}k`
                               : restaurant.view_count}
+                          </span>
+                        )}
+                        {restaurant.venue_type === 'hotel' && (
+                          <span className="absolute bottom-3 left-3 bg-white/90 backdrop-blur-sm text-primary text-[9px] font-bold px-2 py-0.5 rounded-full z-10 shadow-sm">
+                            🏨 Hotel
                           </span>
                         )}
                       </div>
@@ -260,14 +280,14 @@ export default function FeaturedRestaurants({ restaurants }: { restaurants: Feat
                 );
               })}
             </motion.div>
-            <div className="flex justify-center mt-8">
-              <Link
-                href="/restaurants"
-                className="inline-flex items-center gap-2 text-sm font-semibold border rounded-xl px-4 py-2 transition-all hover:bg-secondary text-red-600 border-secondary duration-300 shadow-lg hover:shadow-xl"
-              >
-                View All Restaurants
-              </Link>
-            </div>
+        <div className="flex justify-center mt-8">
+          <Link
+            href="/restaurants"
+            className="inline-flex items-center gap-2 text-sm font-semibold border rounded-xl px-4 py-2 transition-all  text-red-600 border-secondary duration-300 shadow-lg hover:shadow-xl"
+          >
+            View All Restaurants
+          </Link>
+        </div>
           </>
         )}
       </div>

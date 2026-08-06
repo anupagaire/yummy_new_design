@@ -28,7 +28,9 @@ interface Restaurant {
   name: string;
   address: string;
   city: string;
+  venue_type?: 'restaurant' | 'hotel';
   table_count: number;
+  room_count?: number;
   photos?: { id: number; photo_url: string }[];
   categories?: Category[];
   menus?: MenuItem[];
@@ -117,15 +119,15 @@ function CartBar({ cart, onOpen }: { cart: CartItem[]; onOpen: () => void }) {
   );
 }
 
-function TablePicker({ tableCount, selected, onSelect }: {
-  tableCount: number;
+function LocationPicker({ count, selected, onSelect }: {
+  count: number;
   selected: number | null;
   onSelect: (n: number) => void;
 }) {
-  const tables = Array.from({ length: tableCount }, (_, i) => i + 1);
+  const items = Array.from({ length: count }, (_, i) => i + 1);
   return (
     <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(52px, 1fr))' }}>
-      {tables.map((n) => (
+      {items.map((n) => (
         <button
           key={n}
           onClick={() => onSelect(n)}
@@ -150,24 +152,20 @@ function TablePicker({ tableCount, selected, onSelect }: {
 
 
 function OrderDrawer({
-  cart,
-  restaurant,
-  token,
-  onClose,
-  onUpdateQty,
-  onSuccess,
-  presetTableNumber,
+  cart, restaurant, token, onClose, onUpdateQty, onSuccess, presetTableNumber, isHotel,
 }: {
   cart: CartItem[];
   restaurant: Restaurant;
   token: string;
   onClose: () => void;
   onUpdateQty: (itemId: number, delta: number) => void;
-  onSuccess: (tableNumber: number) => void;
-  presetTableNumber?: number | null;  
+  onSuccess: (tableNumber: string | number) => void;
+ presetTableNumber?: string | number | null;  
+  isHotel: boolean;
 }) {
-    const [tableNumber, setTableNumber] = useState<number | null>(presetTableNumber ?? null);  // ✅ CHANGED
-
+    const [tableNumber, setTableNumber] = useState<string | number | null>(presetTableNumber ?? null);
+    const locationLabel = isHotel ? 'Room' : 'Table';
+    const locationCount = isHotel ? (restaurant.room_count ?? 0) : (restaurant.table_count ?? 0);
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
@@ -181,11 +179,14 @@ function OrderDrawer({
   const handleSubmit = async () => {
     if (cart.length === 0) return;
 
-    if (!tableNumber) {
-      setError('Please select your table number before placing the order.');
+  if (!tableNumber) {
+      setError(`Please select your ${locationLabel.toLowerCase()} number before placing the order.`);
       return;
     }
-
+ if (!phone.trim() && !email.trim()) {
+      setError('Please provide your phone number or email so we can reach you.');
+      return;
+    }
     setSubmitting(true);
     setError('');
 
@@ -194,9 +195,9 @@ function OrderDrawer({
       if (!restaurant?.id) throw new Error('Restaurant not found.');
       const captchaToken = await getCaptchaToken('order');  
 
-      const payload = {
+    const payload = {
         restaurant: restaurant.id,
-        table_number: tableNumber,
+        [isHotel ? 'room_number' : 'table_number']: tableNumber,
         customer_name: name.trim() || 'Guest',
         customer_phone: phone.trim() || null,
         customer_email: email.trim() || null,
@@ -314,38 +315,48 @@ if (res.status === 403) {
 
           <div className="mt-5">
             <div className="flex items-center justify-between mb-3">
-
 <p className="text-xs font-bold uppercase tracking-widest" style={{ color: '#b8936a' }}>
-      {presetTableNumber ? 'Your Table' : 'Select Your Table *'}
+      {presetTableNumber ? `Your ${locationLabel}` : `Select Your ${locationLabel} *`}
     </p>
     {tableNumber && (
       <span
         className="text-xs font-bold px-3 py-1 rounded-full"
         style={{ background: '#513012', color: '#fdf6ec' }}
       >
-        Table {tableNumber} selected ✓
+        {locationLabel} {tableNumber} selected ✓
       </span>
     )}
-
  </div>
-
 {presetTableNumber ? (
-    // ✅ QR ma table number thiyo — picker dekhाउनु पर्दैन, seedhai confirm text
     <p className="text-sm text-center py-2" style={{ color: '#9a7458' }}>
-      You&apos;re ordering from <strong style={{ color: '#513012' }}>Table {presetTableNumber}</strong>.
+      You&apos;re ordering from <strong style={{ color: '#513012' }}>{locationLabel} {presetTableNumber}</strong>.
     </p>
-  ) : restaurant.table_count > 0 ? (
-    <TablePicker
-      tableCount={restaurant.table_count}
-      selected={tableNumber}
+  ) : isHotel ? (
+    <input
+      type="text"
+      maxLength={30}
+      value={tableNumber ?? ''}
+      onChange={(e) => setTableNumber(e.target.value)}
+      placeholder="e.g. 100A, 1001"
+      className="w-full px-4 py-3 rounded-xl text-sm outline-none"
+      style={{
+        background: '#fdf6ec',
+        border: '1px solid rgba(184,147,106,0.35)',
+        color: '#513012',
+        fontFamily: 'Lato, sans-serif',
+      }}
+    />
+  ) : locationCount > 0 ? (
+    <LocationPicker
+      count={locationCount}
+      selected={typeof tableNumber === 'number' ? tableNumber : null}
       onSelect={setTableNumber}
     />
   ) : (
     <p className="text-sm text-center py-3" style={{ color: '#9a7458' }}>
-      No tables configured. Please ask staff for help.
+      No {locationLabel.toLowerCase()}s configured. Please ask staff for help.
     </p>
-  )}
-            </div>
+  )}            </div>
 
           <OrnamentDivider />
 <div className="mt-5 space-y-3">
@@ -443,11 +454,11 @@ if (res.status === 403) {
               opacity: !tableNumber ? 0.75 : 1,
             }}
           >
-            {submitting
+         {submitting
               ? 'Placing Order...'
               : !tableNumber
-              ? 'Select a table to continue'
-              : `Place Order · Table ${tableNumber} · Rs. ${totalPrice.toFixed(0)}`}
+              ? `Select a ${locationLabel.toLowerCase()} to continue`
+              : `Place Order · ${locationLabel} ${tableNumber} · Rs. ${totalPrice.toFixed(0)}`}
           </button>
         </div>
       </div>
@@ -456,14 +467,14 @@ if (res.status === 403) {
 }
 
 function OrderSuccess({
-  restaurantName,
-  tableNumber,
-  onBack,
+  restaurantName, tableNumber, isHotel, onBack,
 }: {
   restaurantName: string;
-  tableNumber: number;
+  tableNumber: string | number;
+  isHotel: boolean;
   onBack: () => void;
 }) {
+  const locationLabel = isHotel ? 'Room' : 'Table';
   return (
     <div
       className="fixed inset-0 z-50 flex flex-col items-center justify-center text-center px-8"
@@ -473,10 +484,10 @@ function OrderSuccess({
       <h2 className="font-bold text-3xl mb-1" style={{ color: '#513012', fontFamily: 'Playfair Display, serif' }}>
         Order Placed!
       </h2>
-      <p className="text-base font-bold mb-3" style={{ color: '#b8936a' }}>Table {tableNumber}</p>
+      <p className="text-base font-bold mb-3" style={{ color: '#b8936a' }}>{locationLabel} {tableNumber}</p>
       <OrnamentDivider />
       <p className="text-sm mt-4 mb-8" style={{ color: '#9a7458' }}>
-        Your order has been sent to {restaurantName}. Staff will serve you at Table {tableNumber} shortly.
+        Your order has been sent to {restaurantName}. Staff will serve you at {locationLabel} {tableNumber} shortly.
       </p>
       <button
         onClick={onBack}
@@ -556,27 +567,30 @@ function MenuItemCard({ item, categoryName, qty, onAdd, onUpdate }: {
 export default function PublicMenuPage() {
   const { slug } = useParams<{ slug: string }>();
   const searchParams = useSearchParams();
-  const token = searchParams.get('token') || '';
-
-
-const tableFromUrl = searchParams.get('table_number');
-const tableNumberFromQR = tableFromUrl ? Number(tableFromUrl) : null;
-
+ const token = searchParams.get('token') || '';
 
   const [restaurant, setRestaurant] = useState<Restaurant | null>(null);
+  const isHotel = restaurant?.venue_type === 'hotel';
+
+// REPLACE with:
+const tableFromUrl = searchParams.get('table_number');
+const roomFromUrl = searchParams.get('room_number');
+const locationFromQR: string | number | null = tableFromUrl 
+  ? Number(tableFromUrl) 
+  : roomFromUrl ?? null;
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [activeCategory, setActiveCategory] = useState('');
   const [cart, setCart] = useState<CartItem[]>([]);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [orderSuccess, setOrderSuccess] = useState(false);
-  const [orderedTable, setOrderedTable] = useState<number>(1);
+const [orderedTable, setOrderedTable] = useState<string | number>(1);
   const [visibleCount, setVisibleCount] = useState(50); // pagination — how many items to show at once
   const [searchQuery, setSearchQuery] = useState(''); 
+  
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
-const [tableNumber, setTableNumber] = useState<number | null>(tableNumberFromQR ?? null);
-
-
+// const [tableNumber, setTableNumber] = useState<string | number | null>(tableNumberFromQR ?? null);
+const [tableNumber, setTableNumber] = useState<string | number | null>(locationFromQR ?? null);
   const API = process.env.NEXT_PUBLIC_API_URL;
 
   const isBadSlug = !slug || slug === '_enterprise' || slug.startsWith('_');
@@ -700,6 +714,7 @@ const [tableNumber, setTableNumber] = useState<number | null>(tableNumberFromQR 
       <OrderSuccess
         restaurantName={restaurant.name}
         tableNumber={orderedTable}
+        isHotel={restaurant.venue_type === 'hotel'}
         onBack={() => { setOrderSuccess(false); setCart([]); }}
       />
     </>
@@ -971,14 +986,15 @@ const [tableNumber, setTableNumber] = useState<number | null>(tableNumberFromQR 
       <CartBar cart={cart} onOpen={() => setDrawerOpen(true)} />
 
       {drawerOpen && (
-        <OrderDrawer
+     <OrderDrawer
           cart={cart}
           restaurant={restaurant}
           token={token}
-          
           onClose={() => setDrawerOpen(false)}
           onUpdateQty={updateQty}
-          presetTableNumber={tableNumberFromQR} 
+          // presetTableNumber={tableNumberFromQR} 
+          presetTableNumber={locationFromQR}
+          isHotel={restaurant.venue_type === 'hotel'}
           onSuccess={(tableNum) => {
             setOrderedTable(tableNum);
             setDrawerOpen(false);
