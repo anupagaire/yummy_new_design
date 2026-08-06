@@ -1,8 +1,50 @@
 import { fetchRestaurantById } from '@/lib/restaurant'
 import { headers } from 'next/headers'
+import type { Metadata } from 'next'
 
 import EnterprisePhotoGallery from './../_components/EnterprisePhotoGallery'
 import Link from 'next/link'
+import { enterpriseCanonical } from '@/lib/seo'
+
+export async function generateMetadata(): Promise<Metadata> {
+  const headersList = await headers()
+  const restaurantId = headersList.get('x-restaurant-id')
+  if (!restaurantId) return { title: 'Gallery - Restaurant Not Found' }
+
+  const restaurant = await fetchRestaurantById(restaurantId)
+  const host = headersList.get('host') ?? ''
+  const name = restaurant?.name ?? 'Restaurant'
+  const pageUrl = enterpriseCanonical(host, '/gallery')
+  const coverPhoto =
+    restaurant?.seo?.open_graph?.['og:image'] ??
+    (restaurant?.photos?.[0]?.photo_url
+      ? (restaurant.photos[0].photo_url.startsWith('http')
+          ? restaurant.photos[0].photo_url
+          : `${process.env.NEXT_PUBLIC_API_URL ?? ''}${restaurant.photos[0].photo_url.startsWith('/') ? '' : '/'}${restaurant.photos[0].photo_url}`)
+      : null)
+
+  return {
+    title: `${name} - Gallery`,
+    description: `View all photos of ${name}`,
+    keywords: [name, 'gallery', 'restaurant photos', 'dining'].filter(Boolean),
+    openGraph: {
+      title: `${name} Gallery`,
+      description: `View all photos of ${name}`,
+      type: 'website',
+      url: pageUrl,
+      siteName: name,
+      ...(coverPhoto && { images: [{ url: coverPhoto, width: 1200, height: 630, alt: `${name} Gallery` }] }),
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title: `${name} Gallery`,
+      description: `View all photos of ${name}`,
+      ...(coverPhoto && { images: [coverPhoto] }),
+    },
+    alternates: { canonical: pageUrl },
+    robots: 'index,follow',
+  }
+}
 
 export default async function EnterpriseGalleryPage() {
     const headersList = await headers()

@@ -7,6 +7,7 @@ import {
   getRestaurantDetail,
   getRestaurantIdBySlug,
 } from '@/lib/restaurant';
+import { siteUrl } from '@/lib/seo';
 
 interface PageProps {
   params: { slug: string };
@@ -52,6 +53,7 @@ const { slug } = await params;
         seo?.meta_description ??
         `Read customer reviews and ratings for ${restaurant.name}`,
       type: 'website',
+      url: siteUrl(`/restaurants/${slug}/reviews`),
       siteName: restaurant.name,
     },
 
@@ -64,7 +66,7 @@ const { slug } = await params;
     },
 
     alternates: {
-      canonical: seo?.canonical_url ?? '',
+      canonical: siteUrl(`/restaurants/${slug}/reviews`),
     },
 
     robots: seo?.robots ?? 'index,follow',

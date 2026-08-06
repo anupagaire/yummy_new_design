@@ -16,6 +16,8 @@ import {
 } from 'lucide-react';
 
 import { getRestaurantIdBySlug } from '@/lib/restaurant';
+import { siteUrl } from '@/lib/seo';
+import { resolveUrl } from '@/lib/utils';
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL || '';
 
@@ -86,10 +88,34 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const restaurantId = await getRestaurantIdBySlug(slug);
   if (!restaurantId) return { title: 'Services - Restaurant Not Found' };
   const services = await getServicesPage(restaurantId);
-  if (!services || !services.is_published) return { title: 'Services - Not Available' };
+  if (!services || !services.is_published) return { title: 'Services - Not Available', robots: 'noindex, nofollow' };
+
+  const pageUrl = siteUrl(`/restaurants/${slug}/services`);
+  const title = services.meta_title || `${services.title} - Services`;
+  const description = services.meta_description || services.subtitle || `Explore the services offered by ${services.title}.`;
+  const heroPhoto = (services.photos || []).find((p) => p.photo_url);
+  const image = heroPhoto ? resolveUrl(heroPhoto.photo_url) : null;
+
   return {
-    title: services.meta_title || `${services.title} - Services`,
-    description: services.meta_description || services.subtitle,
+    title,
+    description,
+    keywords: [services.title, 'Restaurant Services', 'Dining'].filter(Boolean),
+    openGraph: {
+      title,
+      description,
+      type: 'website',
+      url: pageUrl,
+      siteName: 'Yummy Nepal',
+      ...(image && { images: [{ url: image, width: 1200, height: 630, alt: title }] }),
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title,
+      description,
+      ...(image && { images: [image] }),
+    },
+    alternates: { canonical: pageUrl },
+    robots: 'index,follow',
   };
 }
 

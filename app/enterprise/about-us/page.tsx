@@ -3,6 +3,8 @@ import Image from 'next/image'
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { headers } from 'next/headers'
+import { enterpriseCanonical } from '@/lib/seo'
+import { fetchRestaurantById } from '@/lib/restaurant'
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL || ''
 
@@ -79,11 +81,42 @@ async function getAboutPage(restaurantId: number): Promise<AboutData | null> {
 export async function generateMetadata(): Promise<Metadata> {
   const headersList = await headers()
   const restaurantId = Number(headersList.get('x-restaurant-id'))
+  const host = headersList.get('host') ?? ''
   const about = await getAboutPage(restaurantId)
-  if (!about) return { title: 'About Us' }
+  if (!about) return { title: 'About Us', robots: 'noindex, nofollow' }
+  if (!about.is_published) return { title: about.title || 'About Us', robots: 'noindex, nofollow' }
+
+  const restaurant = await fetchRestaurantById(String(restaurantId))
+  const name = restaurant?.name ?? about.title ?? 'Restaurant'
+  const pageUrl = enterpriseCanonical(host, '/about-us')
+  const title = about.meta_title || about.title || 'About Us'
+  const description = about.meta_description || about.subtitle || `Learn more about ${name}.`
+  const heroPhoto = (about.photos || []).find((p) => p.photo_url)
+  const coverPhoto =
+    heroPhoto?.photo_url ??
+    restaurant?.seo?.open_graph?.['og:image'] ??
+    resolvePhotoUrl(restaurant?.photos?.[0]?.photo_url)
+
   return {
-    title: about.meta_title || about.title || 'About Us',
-    description: about.meta_description || about.subtitle,
+    title,
+    description,
+    keywords: [name, about.title, 'About Us', 'Restaurant Story'].filter(Boolean),
+    openGraph: {
+      title,
+      description,
+      type: 'website',
+      url: pageUrl,
+      siteName: name,
+      ...(coverPhoto && { images: [{ url: coverPhoto, width: 1200, height: 630, alt: title }] }),
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title,
+      description,
+      ...(coverPhoto && { images: [coverPhoto] }),
+    },
+    alternates: { canonical: pageUrl },
+    robots: 'index,follow',
   }
 }
 

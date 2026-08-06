@@ -582,13 +582,7 @@ const [tableNumber, setTableNumber] = useState<number | null>(tableNumberFromQR 
   const isBadSlug = !slug || slug === '_enterprise' || slug.startsWith('_');
 
   useEffect(() => {
-    console.log('Slug from URL:', slug);
-    console.log('Token from URL:', token);
-  }, [slug, token]);
-
-  useEffect(() => {
     const fetchMenu = async () => {
-      console.log('QR Scan Debug:', { slug, token, tokenLength: token.length });
       if (isBadSlug) {
         setLoading(false);
         return;
@@ -606,16 +600,12 @@ const [tableNumber, setTableNumber] = useState<number | null>(tableNumberFromQR 
           { cache: 'no-store' },
         );
 
-        console.log('Menu API Status:', res.status);
-
         if (!res.ok) {
           const errData = await res.json().catch(() => ({}));
-          console.error('Error from backend:', errData);
           throw new Error(errData.detail || `Invalid QR Code (${res.status})`);
         }
 
         const data = await res.json();
-        console.log('✅ Menu Loaded Successfully');
 
         const restaurantData: Restaurant = data.restaurant ?? data;
         setRestaurant(restaurantData);
@@ -660,6 +650,7 @@ const [tableNumber, setTableNumber] = useState<number | null>(tableNumberFromQR 
 
   if (loading) return (
     <>
+      <meta name="robots" content="noindex, nofollow" />
       <link rel="preconnect" href="https://fonts.googleapis.com" />
       <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
       <link
@@ -677,6 +668,7 @@ const [tableNumber, setTableNumber] = useState<number | null>(tableNumberFromQR 
 
   if (error || !restaurant) return (
     <>
+      <meta name="robots" content="noindex, nofollow" />
       <link rel="preconnect" href="https://fonts.googleapis.com" />
       <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
       <link
@@ -696,6 +688,7 @@ const [tableNumber, setTableNumber] = useState<number | null>(tableNumberFromQR 
 
   if (orderSuccess) return (
     <>
+      <meta name="robots" content="noindex, nofollow" />
       <link rel="preconnect" href="https://fonts.googleapis.com" />
       <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
       <link
@@ -754,6 +747,7 @@ const [tableNumber, setTableNumber] = useState<number | null>(tableNumberFromQR 
 
   return (
     <>
+      <meta name="robots" content="noindex, nofollow" />
       <link rel="preconnect" href="https://fonts.googleapis.com" />
       <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
       <link

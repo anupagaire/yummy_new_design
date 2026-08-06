@@ -1,23 +1,13 @@
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
-import { fetchRestaurantById } from '@/lib/restaurant'
 import { headers } from 'next/headers'
 import ReviewSection from '@/components/home/ReviewSection';
+import { getRestaurantDetail } from '@/lib/restaurant';
+import { enterpriseCanonical } from '@/lib/seo';
 
-import {
-  getRestaurantDetail,
-  getRestaurantIdBySlug,
-} from '@/lib/restaurant';
-
-interface PageProps {
-  params: { slug: string };
-}
-
-export async function generateMetadata({
-  params,
-}: PageProps): Promise<Metadata> {
-const { slug } = await params;
-  const restaurantId = await getRestaurantIdBySlug(slug);
+export async function generateMetadata(): Promise<Metadata> {
+  const headersList = await headers();
+  const restaurantId = Number(headersList.get('x-restaurant-id'));
 
   if (!restaurantId) {
     return {
@@ -32,6 +22,9 @@ const { slug } = await params;
       title: 'Restaurant Reviews Not Found',
     };
   }
+
+  const host = headersList.get('host') ?? '';
+  const pageUrl = enterpriseCanonical(host, '/reviews');
 
   const seo = restaurant.seo;
 
@@ -53,6 +46,7 @@ const { slug } = await params;
         seo?.meta_description ??
         `Read customer reviews and ratings for ${restaurant.name}`,
       type: 'website',
+      url: pageUrl,
       siteName: restaurant.name,
     },
 
@@ -65,16 +59,14 @@ const { slug } = await params;
     },
 
     alternates: {
-      canonical: seo?.canonical_url ?? '',
+      canonical: pageUrl,
     },
 
     robots: seo?.robots ?? 'index,follow',
   };
 }
 
-export default async function ReviewPage({
-  params,
-}: PageProps) {
+export default async function ReviewPage() {
    const headersList = await headers()
 const restaurantId = Number(headersList.get('x-restaurant-id') );
   if (!restaurantId) return notFound();

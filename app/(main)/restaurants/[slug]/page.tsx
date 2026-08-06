@@ -1,4 +1,5 @@
 import { getRestaurantBySlug, getRestaurantDetail } from '@/lib/restaurant';
+import { siteUrl, fixJsonLdUrl } from '@/lib/seo';
 import RestaurantTabs from '@/components/home/RestaurantTabs';
 import type { Metadata } from 'next';
 import RestaurantAbout from '@/components/restaurant/RestaurantAbout';
@@ -81,7 +82,9 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
   const coverPhoto = restaurant.photos?.find(p => p.purpose === 'cover');
   const coverPhotoUrl = seo?.open_graph?.['og:image'] ?? resolveUrl(coverPhoto?.photo_url) ?? resolveUrl(restaurant.photos?.[0]?.photo_url);
-  const pageUrl = seo?.canonical_url ?? '';
+  // Canonical must point at the real frontend page (backend seo.canonical_url
+  // is built from the API host and an obsolete URL format).
+  const pageUrl = siteUrl(`/restaurants/${slug}`);
 
   return {
     title: seo?.meta_title ?? seo?.title,
@@ -91,7 +94,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
       title: seo?.open_graph?.['og:title'],
       description: seo?.open_graph?.['og:description'],
       type: 'website',
-      url: seo?.open_graph?.['og:url'] ?? pageUrl,
+      url: pageUrl,
       siteName: seo?.open_graph?.['og:site_name'],
       ...(coverPhotoUrl && {
         images: [{ url: coverPhotoUrl, width: 1200, height: 630, alt: restaurant.name }],
@@ -158,7 +161,7 @@ export default async function RestaurantPage({ params }: PageProps) {
       {restaurant.seo?.json_ld && (
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(restaurant.seo.json_ld) }}
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(fixJsonLdUrl(restaurant.seo.json_ld, siteUrl(`/restaurants/${slug}`))) }}
         />
       )}
 

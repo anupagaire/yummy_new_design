@@ -7,6 +7,7 @@ import {
   getRestaurantDetail,
   buildRatingsById,
 } from '@/lib/restaurant';
+import { enterpriseCanonical } from '@/lib/seo';
 import { resolveUrl } from '@/lib/utils';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -17,9 +18,11 @@ export async function generateMetadata(): Promise<Metadata> {
   const restaurant = await getRestaurantDetail(restaurantId);
   if (!restaurant) return { title: 'Restaurant Not Found' };
 
+  const host = headersList.get('host') ?? '';
+  const pageUrl = enterpriseCanonical(host, '/menu');
+
   const seo = restaurant.seo;
   const coverPhoto = seo?.open_graph?.['og:image'] ?? resolveUrl(restaurant.photos?.[0]?.photo_url);
-  const pageUrl = seo?.canonical_url ?? '';
 
   return {
     title: seo?.title ?? restaurant.name,
@@ -29,7 +32,7 @@ export async function generateMetadata(): Promise<Metadata> {
       title: seo?.open_graph?.['og:title'] ?? restaurant.name,
       description: seo?.open_graph?.['og:description'] ?? seo?.meta_description,
       type: 'website',
-      url: seo?.open_graph?.['og:url'] ?? pageUrl,
+      url: pageUrl,
       siteName: seo?.open_graph?.['og:site_name'] ?? restaurant.name,
       ...(coverPhoto && { images: [{ url: coverPhoto, width: 1200, height: 630, alt: restaurant.name }] }),
     },

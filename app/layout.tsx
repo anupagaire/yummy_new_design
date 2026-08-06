@@ -23,7 +23,7 @@ export const metadata: Metadata = {
     description: "Discover, compare menus, rate restaurants & order food online in Nepal. Book tables, scan QR menus and read real reviews.",
     images: [
       {
-        url: "/og-image.jpg",
+        url: "/5.jpg",
         width: 1200,
         height: 630,
       },

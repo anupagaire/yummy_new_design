@@ -3,6 +3,8 @@ import Image from 'next/image';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { headers } from 'next/headers';
+import { enterpriseCanonical } from '@/lib/seo';
+import { fetchRestaurantById } from '@/lib/restaurant';
 import { CheckCircle, Utensils, Truck, Users, Clock, Star, Award, ChevronRight } from 'lucide-react';
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL || '';
@@ -46,11 +48,42 @@ export async function generateMetadata(): Promise<Metadata> {
   if (!restaurantId) return { title: 'Services - Restaurant Not Found' };
 
   const services = await getServicesPage(restaurantId);
-  if (!services || !services.is_published) return { title: 'Services - Not Available' };
+  if (!services || !services.is_published) return { title: 'Services - Not Available', robots: 'noindex, nofollow' };
+
+  const host = headersList.get('host') ?? '';
+  const restaurant = await fetchRestaurantById(String(restaurantId));
+  const name = restaurant?.name ?? services.title ?? 'Restaurant';
+  const pageUrl = enterpriseCanonical(host, '/services');
+  const title = services.meta_title || `${services.title} - Services`;
+  const description = services.meta_description || services.subtitle || `Explore the services offered by ${name}.`;
+  const coverPhoto =
+    restaurant?.seo?.open_graph?.['og:image'] ??
+    (restaurant?.photos?.[0]?.photo_url
+      ? (restaurant.photos[0].photo_url.startsWith('http')
+          ? restaurant.photos[0].photo_url
+          : `${process.env.NEXT_PUBLIC_API_URL ?? ''}${restaurant.photos[0].photo_url.startsWith('/') ? '' : '/'}${restaurant.photos[0].photo_url}`)
+      : null);
 
   return {
-    title: services.meta_title || `${services.title} - Services`,
-    description: services.meta_description || services.subtitle,
+    title,
+    description,
+    keywords: [name, services.title, 'Restaurant Services', 'Dining'].filter(Boolean),
+    openGraph: {
+      title,
+      description,
+      type: 'website',
+      url: pageUrl,
+      siteName: name,
+      ...(coverPhoto && { images: [{ url: coverPhoto, width: 1200, height: 630, alt: title }] }),
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title,
+      description,
+      ...(coverPhoto && { images: [coverPhoto] }),
+    },
+    alternates: { canonical: pageUrl },
+    robots: 'index,follow',
   };
 }
 

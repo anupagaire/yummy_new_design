@@ -7,6 +7,7 @@ import {
   getRestaurantDetail,
   getRestaurantIdBySlug,
 } from '@/lib/restaurant';
+import { siteUrl } from '@/lib/seo';
 import { resolveUrl } from '@/lib/utils';
 
 
@@ -25,7 +26,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
   const seo = restaurant.seo;
   const coverPhoto = seo?.open_graph?.['og:image'] ?? resolveUrl(restaurant.photos?.[0]?.photo_url);
-  const pageUrl = seo?.canonical_url ?? '';
+  const pageUrl = siteUrl(`/restaurants/${slug}/menu`);
 
   return {
     title: seo?.title ?? restaurant.name,
@@ -35,7 +36,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
       title: seo?.open_graph?.['og:title'] ?? restaurant.name,
       description: seo?.open_graph?.['og:description'] ?? seo?.meta_description,
       type: 'website',
-      url: seo?.open_graph?.['og:url'] ?? pageUrl,
+      url: pageUrl,
       siteName: seo?.open_graph?.['og:site_name'] ?? restaurant.name,
       ...(coverPhoto && { images: [{ url: coverPhoto, width: 1200, height: 630, alt: restaurant.name }] }),
     },

@@ -6,6 +6,7 @@ import {
   getRestaurantDetail,
   getRestaurantIdBySlug,
 } from '@/lib/restaurant';
+import { siteUrl } from '@/lib/seo';
 import { resolveUrl } from '@/lib/utils';
 import RestaurantPhotoGrid from '@/components/restaurant/RestaurantPhotoGrid';
 import RestaurantCTA from '@/components/home/CTAA';
@@ -63,7 +64,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const resolvedUrl = photoUrl ? resolveUrl(photoUrl) : null;
 
   const seo = (restaurant as any).seo;
-  const pageUrl = seo?.canonical_url ? `${seo.canonical_url}gallery/` : undefined;
+  const pageUrl = siteUrl(`/restaurants/${slug}/gallery`);
 
   return {
     title: `${restaurant.name} - Gallery`,

@@ -1,7 +1,7 @@
 import { MetadataRoute } from "next";
 import { headers } from "next/headers";
 
-const BASE_URL = "https://yummynepal.com";
+const BASE_URL = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://yummynepal.com").replace(/\/+$/, "");
 const API_URL = process.env.NEXT_PUBLIC_API_URL;
 
 const DEFAULT_LINKS = [
@@ -75,6 +75,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       { url: `${BASE}/menu`, lastModified: lastMod, changeFrequency: "weekly", priority: 0.7 },
       { url: `${BASE}/reviews`, lastModified: lastMod, changeFrequency: "weekly", priority: 0.6 },
       { url: `${BASE}/services`, lastModified: lastMod, changeFrequency: "monthly", priority: 0.6 },
+      { url: `${BASE}/about-us`, lastModified: lastMod, changeFrequency: "monthly", priority: 0.5 },
     ];
   }
 

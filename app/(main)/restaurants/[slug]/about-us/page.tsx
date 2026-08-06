@@ -4,6 +4,8 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 
 import { getRestaurantBySlug } from '@/lib/restaurant';
+import { siteUrl } from '@/lib/seo';
+import { resolveUrl } from '@/lib/utils';
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL || '';
 
@@ -83,11 +85,35 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   if (!restaurantInfo) return { title: 'Restaurant Not Found' };
 
   const about = await getAboutPage(restaurantInfo.id);
-  if (!about) return { title: 'About Us' };
+  if (!about) return { title: 'About Us', robots: 'noindex, nofollow' };
+  if (!about.is_published) return { title: about.title || 'About Us', robots: 'noindex, nofollow' };
+
+  const pageUrl = siteUrl(`/restaurants/${slug}/about-us`);
+  const title = about.meta_title || about.title || 'About Us';
+  const description = about.meta_description || about.subtitle || `Learn more about ${about.title || 'this restaurant'}.`;
+  const heroPhoto = (about.photos || []).find((p) => p.photo_url);
+  const image = heroPhoto ? resolveUrl(heroPhoto.photo_url) : null;
 
   return {
-    title: about.meta_title || about.title || 'About Us',
-    description: about.meta_description || about.subtitle,
+    title,
+    description,
+    keywords: [about.title, 'About Us', 'Restaurant Story'].filter(Boolean),
+    openGraph: {
+      title,
+      description,
+      type: 'website',
+      url: pageUrl,
+      siteName: 'Yummy Nepal',
+      ...(image && { images: [{ url: image, width: 1200, height: 630, alt: title }] }),
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title,
+      description,
+      ...(image && { images: [image] }),
+    },
+    alternates: { canonical: pageUrl },
+    robots: 'index,follow',
   };
 }
 
