@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback,useRef } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import {
   Plus, Pencil, Trash2, RefreshCw, Tag, CheckCircle2,
   XCircle, Loader2, X, Save, Calendar, Users,
@@ -62,6 +62,28 @@ const EMPTY_FORM: PromoFormData = {
   applicable_restaurants: [],
 };
 
+// Moved OUTSIDE PromoFormModal so it isn't re-created (and thus
+// unmounted/remounted) on every keystroke. This is what was causing
+// every input in the form to lose focus/cursor position while typing.
+function Field({
+  label,
+  children,
+  required,
+}: {
+  label: string;
+  children: React.ReactNode;
+  required?: boolean;
+}) {
+  return (
+    <div>
+      <label className="text-xs font-semibold mb-1 block" style={{ color: '#9a7458' }}>
+        {label} {required && <span style={{ color: '#dc2626' }}>*</span>}
+      </label>
+      {children}
+    </div>
+  );
+}
+
 function PromoFormModal({
   initial,
   plans,
@@ -94,7 +116,6 @@ function PromoFormModal({
 
   const [saving, setSaving] = useState(false);
   const [error,  setError]  = useState('');
-const inputRef = useRef<HTMLInputElement>(null);
 
   const set = (k: keyof PromoFormData) =>
     (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
@@ -133,15 +154,6 @@ const inputRef = useRef<HTMLInputElement>(null);
     }
   };
 
-  const Field = ({ label, children, required }: { label: string; children: React.ReactNode; required?: boolean }) => (
-    <div>
-      <label className="text-xs font-semibold mb-1 block" style={{ color: '#9a7458' }}>
-        {label} {required && <span style={{ color: '#dc2626' }}>*</span>}
-      </label>
-      {children}
-    </div>
-  );
-
   const inputCls = "w-full px-3 py-2.5 rounded-xl text-sm outline-none border border-gray-200 bg-white focus:border-secondary";
 
   return (
@@ -169,16 +181,8 @@ const inputRef = useRef<HTMLInputElement>(null);
               <input
                 type="text"
                 value={form.code}
-onChange={(e) => {
-    const cursorPos = inputRef.current?.selectionStart || 0;
-    setForm(f => ({ ...f, code: e.target.value.toUpperCase() }));
-    // Restore cursor
-    setTimeout(() => {
-      if (inputRef.current) {
-        inputRef.current.setSelectionRange(cursorPos, cursorPos);
-      }
-    }, 0);
-  }}                placeholder="e.g. SAVE30"
+                onChange={(e) => setForm(f => ({ ...f, code: e.target.value.toUpperCase() }))}
+                placeholder="e.g. SAVE30"
                 className={`${inputCls} font-mono uppercase`}
               />
             </Field>

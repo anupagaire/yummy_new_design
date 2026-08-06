@@ -33,7 +33,7 @@ export default function SubscriptionGuard({ children, showBlockedUI = true }: Pr
         >
           <AlertTriangle size={28} style={{ color: '#dc2626' }} />
         </div>
-        <h2 className="text-xl font-bold mb-2" style={{ color: 'secondary', fontFamily: 'Georgia, serif' }}>
+        <h2 className="text-xl font-bold mb-2" style={{ color: '#E63946', fontFamily: 'Georgia, serif' }}>
           Subscription Required
         </h2>
         <p className="text-sm text-secondary mb-6 max-w-sm">

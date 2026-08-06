@@ -21,6 +21,7 @@ interface MenuItem {
   price: number;
   image: string | null;
   category?: string;
+  rating?: { avg: number; count: number };
 }
 
 interface MenuSectionProps {

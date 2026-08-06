@@ -110,12 +110,12 @@ export default function CustomerDashboard() {
     <div className="space-y-6 pb-8">
       <div
         className="rounded-3xl px-6 py-8 relative overflow-hidden"
-        style={{ background: 'linear-gradient(135deg, secondary 0%, #513012 60%, #7a4a20 100%)' }}
+        style={{ background: 'linear-gradient(135deg, #E63946 0%, #513012 60%, #7a4a20 100%)' }}
       >
-        <div className="absolute -top-8 -right-8 w-40 h-40 rounded-full opacity-10" style={{ background: 'primary' }} />
-        <div className="absolute -bottom-6 right-4 w-24 h-24 rounded-full opacity-10" style={{ background: 'secondary' }} />
+        <div className="absolute -top-8 -right-8 w-40 h-40 rounded-full opacity-10" style={{ background: '#0D1B2A' }} />
+        <div className="absolute -bottom-6 right-4 w-24 h-24 rounded-full opacity-10" style={{ background: '#E63946' }} />
         <p className="text-sm font-medium mb-1" >{greeting()},</p>
-        <h1 className="text-2xl sm:text-3xl font-bold mb-1 capitalize" style={{ color: 'accent', fontFamily: 'Georgia, serif' }}>
+        <h1 className="text-2xl sm:text-3xl font-bold mb-1 capitalize" style={{ color: '#FFB703', fontFamily: 'Georgia, serif' }}>
           {firstName} 👋
         </h1>
         <p className="text-sm" style={{ color: 'rgba(253,246,236,0.6)' }}>
@@ -151,7 +151,7 @@ export default function CustomerDashboard() {
             <div className="w-10 h-10 rounded-xl flex items-center justify-center mb-3" style={{ background: bg }}>
               <Icon size={18} color={color} />
             </div>
-            <p className="font-bold text-sm" style={{ color: 'secondary' }}>{label}</p>
+            <p className="font-bold text-sm" style={{ color: '#E63946' }}>{label}</p>
             <p className="text-xs mt-0.5 text-secondary">{sub}</p>
             <ChevronRight size={13} className="mt-2 transition-transform group-hover:translate-x-1" style={{ color: '#b8936a' }} />
           </button>
@@ -161,7 +161,7 @@ export default function CustomerDashboard() {
       {/* Restaurants visited */}
       {restaurants.length > 0 && (
         <div>
-          <h2 className="font-bold text-base mb-3" style={{ color: 'secondary', fontFamily: 'Georgia, serif' }}>
+          <h2 className="font-bold text-base mb-3" style={{ color: '#E63946', fontFamily: 'Georgia, serif' }}>
             Restaurants You&apos;ve Visited
           </h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -171,7 +171,7 @@ export default function CustomerDashboard() {
                   <UtensilsCrossed size={18} color="#b8936a" />
                 </div>
                 <div className="flex-1 min-w-0">
-                  <p className="font-semibold text-sm truncate" style={{ color: 'secondary' }}>{r.name}</p>
+                  <p className="font-semibold text-sm truncate" style={{ color: '#E63946' }}>{r.name}</p>
                   <p className="text-xs text-secondary mt-0.5">
                     {r.orderCount} order{r.orderCount !== 1 ? 's' : ''} · Rs. {r.totalSpent.toFixed(0)} total
                   </p>
@@ -186,7 +186,7 @@ export default function CustomerDashboard() {
       {/* Recent orders */}
       <div>
         <div className="flex items-center justify-between mb-3">
-          <h2 className="font-bold text-base" style={{ color: 'secondary', fontFamily: 'Georgia, serif' }}>Recent Orders</h2>
+          <h2 className="font-bold text-base" style={{ color: '#E63946', fontFamily: 'Georgia, serif' }}>Recent Orders</h2>
           {allOrders.length > 4 && (
             <button onClick={() => router.push('/customer/orders')}
               className="text-xs font-semibold flex items-center gap-1" style={{ color: '#513012' }}>
@@ -213,7 +213,7 @@ export default function CustomerDashboard() {
                     <Truck size={16} color="#b8936a" />
                   </div>
                   <div className="flex-1 min-w-0">
-                    <p className="font-semibold text-sm truncate" style={{ color: 'secondary' }}>
+                    <p className="font-semibold text-sm truncate" style={{ color: '#E63946' }}>
                       {order.restaurant_name || `Order #${order.id}`}
                     </p>
                    <div className="flex items-center gap-1 text-xs mt-0.5 text-secondary">

@@ -1,25 +1,8 @@
 'use client';
-import { useEffect, useState } from 'react';
 import { QrCode, Menu, UtensilsCrossed, LucideIcon, ShieldCheck, Leaf, Heart, Sparkles } from 'lucide-react';
 import { motion } from 'framer-motion';
 import Image from "next/image"
-
-const BASE_URL = process.env.NEXT_PUBLIC_API_URL;
-
-interface Step {
-  id: number;
-  icon: string;
-  title: string;
-  description: string;
-}
-
-interface HowItWorksData {
-  how_it_works_section: {
-    title: string;
-    description: string;
-    steps: Step[];
-  };
-}
+import type { HowItWorksData } from '@/lib/homeData';
 
 const iconMap: Record<string, LucideIcon> = {
   qr_code: QrCode,
@@ -35,44 +18,8 @@ const highlights: { icon: LucideIcon; title: string; description: string }[] = [
   { icon: Sparkles, title: 'Made for You', description: 'Personalized & convenient' },
 ];
 
-function StepSkeleton() {
-  return (
-    <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6 md:gap-6 lg:gap-10 relative z-10">
-      {[0, 1, 2].map((i) => (
-        <div key={i} className="flex flex-col items-center text-center animate-pulse">
-          <div className="relative mb-3 sm:mb-5">
-            <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-gray-200 border border-gray-300" />
-            <div className="absolute -bottom-1.5 -right-1.5 w-7 h-7 sm:w-9 sm:h-9 rounded-full bg-gray-300 border border-gray-300" />
-          </div>
-          <div className="w-full bg-white rounded-xl border border-gray-200 p-3 sm:p-5">
-            <div className="h-3 sm:h-4 w-2/3 mx-auto bg-gray-200 rounded mb-2 sm:mb-3" />
-            <div className="h-2.5 sm:h-3 w-full bg-gray-200 rounded mb-1.5 sm:mb-2" />
-            <div className="h-2.5 sm:h-3 w-4/5 mx-auto bg-gray-200 rounded" />
-            <div className="mt-3 sm:mt-4 h-px w-6 sm:w-8 bg-gray-200 mx-auto" />
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-export default function HowItWorks() {
-  const [data, setData] = useState<HowItWorksData | null>(null);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    const fetchData = async () => {
-      try {
-        const res = await fetch(`${BASE_URL}/api/v1/website-content/how-it-works/`);
-        const json = await res.json();
-        setData(json);
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchData();
-  }, []);
-
+// Server component fetches how-it-works content (ISR-cached) and passes it in.
+export default function HowItWorks({ data }: { data: HowItWorksData | null }) {
   const steps = data?.how_it_works_section?.steps ?? [];
   const title = data?.how_it_works_section?.title;
   const description = data?.how_it_works_section?.description;
@@ -117,26 +64,16 @@ export default function HowItWorks() {
           className="mb-6 sm:mb-12 lg:mb-16 text-center max-w-2xl mx-auto"
         >
           <h2 className="text-2xl sm:text-4xl lg:text-5xl xl:text-6xl font-bold text-gray-900 mb-2 sm:mb-4">
-            {loading ? (
-              <span className="inline-block h-8 sm:h-10 w-40 sm:w-56 bg-gray-200 rounded animate-pulse align-middle" />
-            ) : (
-              'How It '
-            )}
+            {title || 'How It '}
             <span className="text-red-500 italic relative text-2xl sm:text-4xl lg:text-5xl xl:text-6xl">
               Works
             </span>
           </h2>
 
-          {loading ? (
-            <div className="flex flex-col items-center gap-2 mt-2 sm:mt-3">
-              <div className="h-2.5 sm:h-3 w-48 sm:w-64 bg-gray-200 rounded animate-pulse" />
-            </div>
-          ) : (
-            <div
-              className="text-xs sm:text-sm lg:text-base text-primary/60 font-light leading-relaxed ql-content"
-              dangerouslySetInnerHTML={{ __html: description || 'Just 3 simple steps to enjoy your meal' }}
-            />
-          )}
+          <div
+            className="text-xs sm:text-sm lg:text-base text-primary/60 font-light leading-relaxed ql-content"
+            dangerouslySetInnerHTML={{ __html: description || 'Just 3 simple steps to enjoy your meal' }}
+          />
 
           <div className="flex items-center justify-center gap-2 mt-3 sm:mt-5">
             <span className="h-px w-6 sm:w-8 bg-accent" />
@@ -146,9 +83,7 @@ export default function HowItWorks() {
         </motion.div>
 
         <div className="relative">
-          {loading ? (
-            <StepSkeleton />
-          ) : (
+          {steps.length > 0 && (
             <>
               <div
                 aria-hidden="true"

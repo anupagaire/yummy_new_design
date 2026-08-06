@@ -1,23 +1,17 @@
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import Image from 'next/image';
-import { fetchRestaurantById } from '@/lib/restaurant'
 import { headers } from 'next/headers'
 import MenuSection from '@/components/menu/MenuSection';
 import {
   getRestaurantDetail,
-  getRestaurantIdBySlug,
-  getMenuItemRatings,
+  buildRatingsById,
 } from '@/lib/restaurant';
 import { resolveUrl } from '@/lib/utils';
 
-interface PageProps {
-  params: Promise<{ slug: string }>;
-}
-
-export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
-  const { slug } = await params;
-  const restaurantId = await getRestaurantIdBySlug(slug);
+export async function generateMetadata(): Promise<Metadata> {
+  const headersList = await headers()
+  const restaurantId = Number(headersList.get('x-restaurant-id'));
   if (!restaurantId) return { title: 'Restaurant Not Found' };
 
   const restaurant = await getRestaurantDetail(restaurantId);
@@ -51,10 +45,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 }
 
 
-export default async function MenuPage({ params }: PageProps) {
-  const { slug } = await params;
-  // const restaurantId = await getRestaurantIdBySlug(slug);
- 
+export default async function MenuPage() {
   const headersList = await headers()
 const restaurantId = Number(headersList.get('x-restaurant-id'));
  if (!restaurantId) return notFound();
@@ -74,6 +65,7 @@ const menuItems: {
   price: number;
   image: string;
   category: string;
+  rating: { avg: number; count: number };
 }[] = activeMenus.map((item: any) => ({
       id: item.id,
     name: item.name,
@@ -81,14 +73,17 @@ const menuItems: {
     price: parseFloat(item.price),
     image: resolveUrl(item.photos?.[0]?.photo_url),
     category: item.category_name || categoryMap[item.category] || 'Other',
+    rating: {
+      avg: Number(item.rating_average ?? 0) || 0,
+      count: Number(item.rating_count ?? 0) || 0,
+    },
   }));
 
-  const ratings = await getMenuItemRatings(menuItems.map((m) => m.id));
-  const ratingsById = Object.fromEntries(ratings.map((r) => [r.id, r]));
+  const ratingsById = buildRatingsById(activeMenus);
 
   const topRated = [...menuItems]
-    .filter((m) => (ratingsById[m.id]?.count ?? 0) > 0)
-    .sort((a, b) => (ratingsById[b.id]?.avg ?? 0) - (ratingsById[a.id]?.avg ?? 0))
+    .filter((m) => m.rating.count > 0)
+    .sort((a, b) => b.rating.avg - a.rating.avg)
     .slice(0, 3);
 
   const totalItems = activeMenus.length;
@@ -151,7 +146,7 @@ const menuItems: {
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               {topRated.map((item, index) => {
-                const rating = ratingsById[item.id];
+                const rating = item.rating;
                 const medals = ['🥇', '🥈', '🥉'];
                 return (
                   <div
@@ -222,6 +217,7 @@ const menuItems: {
           menuItems={menuItems}
           restaurantId={restaurantId}
           acceptsOnlineOrders={true}
+          ratingsById={ratingsById}
         />
       </div>
     </div>

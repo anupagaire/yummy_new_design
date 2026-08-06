@@ -11,6 +11,7 @@ interface MenuItem {
   price: number;
   image: string | null;
   category?: string;
+  rating?: { avg: number; count: number };
 }
 
 interface Props {
@@ -27,6 +28,12 @@ export default function RestaurantTabs({ menuItems, restaurantId, reviewCount = 
 
   const visibleItems = menuItems.slice(0, visibleCount);
   const hasMore = visibleCount < menuItems.length;
+
+  const ratingsById = Object.fromEntries(
+    menuItems
+      .filter((item) => item.rating && item.rating.count > 0)
+      .map((item) => [item.id, item.rating!])
+  );
 
   return (
     <div>
@@ -72,6 +79,7 @@ export default function RestaurantTabs({ menuItems, restaurantId, reviewCount = 
               menuItems={visibleItems}
               restaurantId={restaurantId}
               acceptsOnlineOrders={true}
+              ratingsById={ratingsById}
             />
             {hasMore && (
               <div style={{ textAlign: 'center', marginTop: 20 }}>

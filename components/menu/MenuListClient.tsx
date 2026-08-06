@@ -1,7 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { getMenuItemRatings } from '@/lib/restaurant';
+import { useMemo, useState } from 'react';
 import MenuSection from '@/components/menu/MenuSection';
 
 interface MenuItem {
@@ -11,6 +10,7 @@ interface MenuItem {
   price: number;
   image: string;
   category: string;
+  rating?: { avg: number; count: number };
 }
 
 interface MenuListClientProps {
@@ -21,40 +21,34 @@ interface MenuListClientProps {
 export default function MenuListClient({ initialItems, restaurantId }: MenuListClientProps) {
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
-  const [visibleRatings, setVisibleRatings] = useState<Record<number, { avg: number; count: number }>>({});
   const PAGE_SIZE = 20;
 
   // 1. Filter items based on search (case-insensitive)
-  const filteredItems = initialItems.filter(item => 
-    item.name.toLowerCase().includes(search.toLowerCase()) ||
-    item.description.toLowerCase().includes(search.toLowerCase()) ||
-    item.category.toLowerCase().includes(search.toLowerCase())
+  const filteredItems = useMemo(
+    () =>
+      initialItems.filter(item =>
+        item.name.toLowerCase().includes(search.toLowerCase()) ||
+        item.description.toLowerCase().includes(search.toLowerCase()) ||
+        item.category.toLowerCase().includes(search.toLowerCase())
+      ),
+    [initialItems, search]
   );
 
   // 2. Slice items for pagination (Show More logic)
   const currentItems = filteredItems.slice(0, page * PAGE_SIZE);
   const hasMore = currentItems.length < filteredItems.length;
 
-  // 3. Fetch ratings ONLY for the currently visible items (Huge performance boost!)
-  useEffect(() => {
-    let isMounted = true;
-    const fetchRatings = async () => {
-      // Only fetch ratings for items we don't have in state yet
-      const itemsToFetch = currentItems.filter(item => !visibleRatings[item.id]);
-      if (itemsToFetch.length === 0) return;
-
-      const ratings = await getMenuItemRatings(itemsToFetch.map(m => m.id));
-      if (isMounted) {
-        const newRatings = Object.fromEntries(
-          ratings.map(r => [r.id, { avg: r.avg, count: r.count }])
-        );
-        setVisibleRatings(prev => ({ ...prev, ...newRatings }));
+  // 3. Ratings come from the menu list API (rating_average / rating_count),
+  //    so no per-item review requests are needed.
+  const ratingsById = useMemo(() => {
+    const map: Record<number, { avg: number; count: number }> = {};
+    for (const item of initialItems) {
+      if (item.rating && item.rating.count > 0) {
+        map[item.id] = item.rating;
       }
-    };
-    
-    fetchRatings();
-    return () => { isMounted = false; };
-  }, [currentItems]); // Re-runs when user searches or clicks "Show More"
+    }
+    return map;
+  }, [initialItems]);
 
   const handleShowMore = () => {
     setPage(prev => prev + 1);
@@ -86,7 +80,7 @@ export default function MenuListClient({ initialItems, restaurantId }: MenuListC
         menuItems={currentItems}
         restaurantId={restaurantId}
         acceptsOnlineOrders={true}
-        ratingsById={visibleRatings} // Pass the lazy-loaded ratings here
+        ratingsById={ratingsById} // Pass the ratings from the list API
       />
 
       {/* Show More Button */}

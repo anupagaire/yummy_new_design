@@ -221,7 +221,7 @@ function CurrentSubCard({ data, onRefresh }: { data: CurrentSub; onRefresh: () =
   return (
     <div className="rounded-2xl p-5 mb-6 bg-white" style={{ border: '1px solid secondary', boxShadow: '0 2px 12px rgba(0,0,0,0.05)' }}>
       <div className="flex items-center justify-between mb-4">
-        <h2 className="font-bold text-lg" style={{ color: 'secondary', fontFamily: 'Georgia, serif' }}>
+        <h2 className="font-bold text-lg" style={{ color: '#E63946', fontFamily: 'Georgia, serif' }}>
           Current Subscription
         </h2>
         <button onClick={onRefresh} className="p-1.5 rounded-lg hover:bg-gray-100">
@@ -407,7 +407,7 @@ function PaymentModal({ plan, onClose, onSuccess }: {
         <div className="p-6">
           <div className="flex items-center justify-between mb-5">
             <div>
-              <h2 className="font-bold text-xl" style={{ color: 'secondary', fontFamily: 'Georgia, serif' }}>
+              <h2 className="font-bold text-xl" style={{ color: '#E63946', fontFamily: 'Georgia, serif' }}>
                 {step === 'instructions' ? 'Payment Instructions' : step === 'upload' ? 'Upload Proof' : 'Activate Plan'}
               </h2>
               <p className="text-xs text-secondary mt-0.5">{plan.name} · {durationLabel(plan.duration_days)}</p>
@@ -462,7 +462,7 @@ function PaymentModal({ plan, onClose, onSuccess }: {
       style={{ 
         background: '#fdf6ec', 
         border: `1px solid ${!txRef.trim() && error ? '#dc2626' : 'rgba(184,147,106,0.35)'}`,
-        color: 'secondary' 
+        color: '#E63946' 
       }}
       required
     />
@@ -560,7 +560,7 @@ function PaymentModal({ plan, onClose, onSuccess }: {
         style={{ 
           background: '#fdf6ec', 
           border: `1px solid ${!txRef.trim() && error ? '#dc2626' : 'rgba(184,147,106,0.35)'}`,
-          color: 'secondary' 
+          color: '#E63946' 
         }}
         required
       />
@@ -573,7 +573,7 @@ function PaymentModal({ plan, onClose, onSuccess }: {
                 <textarea value={note} onChange={(e) => setNote(e.target.value)}
                   placeholder="Any info for our team…" rows={2}
                   className="w-full px-4 py-2.5 rounded-xl text-sm outline-none resize-none"
-                  style={{ background: '#fdf6ec', border: '1px solid rgba(184,147,106,0.35)', color: 'secondary' }} />
+                  style={{ background: '#fdf6ec', border: '1px solid rgba(184,147,106,0.35)', color: '#E63946' }} />
               </div>
               {error && <p className="mb-3 text-sm text-center text-red-600">{error}</p>}
               <button onClick={handleUploadProof} disabled={submitting || !proofFile}
@@ -700,7 +700,7 @@ export default function SubscriptionPage() {
           )}
 
           <div className="mb-5">
-            <h2 className="font-bold text-lg" style={{ color: 'secondary', fontFamily: 'Georgia, serif' }}>
+            <h2 className="font-bold text-lg" style={{ color: '#E63946', fontFamily: 'Georgia, serif' }}>
               {isRenewal ? 'Renew or Change Plan' : 'Choose a Plan'}
             </h2>
             <p className="text-sm text-secondary mt-0.5">Select a plan to get started</p>
@@ -742,7 +742,7 @@ export default function SubscriptionPage() {
                       <div className="flex items-end gap-1.5 mb-1">
                         {isFree
                           ? <span className="text-3xl font-bold" style={{ color: accent }}>Free</span>
-                          : <span className="text-3xl font-bold" style={{ color: 'secondary' }}>Rs. {price.toLocaleString()}</span>
+                          : <span className="text-3xl font-bold" style={{ color: '#E63946' }}>Rs. {price.toLocaleString()}</span>
                         }
                       </div>
                       <p className="text-xs text-secondary mb-4">

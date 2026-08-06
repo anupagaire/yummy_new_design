@@ -5,11 +5,9 @@ import { getWebsiteContent } from "@/lib/websiteContent";
 import ClientLayout from "./ClientLayout";
 
 export const metadata: Metadata = {
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? 'https://yummynepal.com'),
   title: "Best Restaurants in Nepal | Compare Menu, Order Online & Book Table",
   description: "Discover, compare menus, rate restaurants & order food online in Nepal. Book tables, scan QR menus and read real reviews.",
-  alternates: {
-    canonical: "https://yummynepal.com/", 
-  },
   keywords: [
     "restaurants in Nepal",
     "order food online",
@@ -60,15 +58,16 @@ const headersList = await headers()
     columns: content.columns,
     socials: content.socials,
   } : null;
+const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://yummynepal.com';
 const schemaData = {
     "@context": "https://schema.org",
     "@type": "WebSite",
     "name": "Best Restaurants in Nepal",
-    "url": "https://yourdomain.com",
+    "url": siteUrl,
     "description": "Discover, compare menus, rate restaurants and order food online in Nepal.",
     "potentialAction": {
       "@type": "SearchAction",
-      "target": "https://yourdomain.com/restaurants?q={search_term_string}",
+      "target": `${siteUrl}/restaurants?q={search_term_string}`,
       "query-input": "required name=search_term_string"
     }
   };

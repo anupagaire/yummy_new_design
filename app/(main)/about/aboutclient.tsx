@@ -11,6 +11,7 @@ import { Sparkles, Search, QrCode, ShoppingBag, Heart, Store,
   ClipboardList, BarChart3, Settings, Star, Headphones } from "lucide-react";
 import Link from "next/link";
 import PromoMarquee from '@/components/PromoMarquee'; 
+import type { PromoData, AdBannerData } from '@/lib/homeData';
 
 const fadeUp: Variants = {
   hidden: {
@@ -287,7 +288,7 @@ const stats = [
   { icon: Headphones, value: "24/7", label: "Customer Support", sublabel: "We're Always Here" },
 ];
 
-export default function About() {
+export default function About({ promos, ads }: { promos: PromoData[]; ads: AdBannerData[] }) {
   const [data, setData] = useState<AboutContent | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -317,9 +318,9 @@ export default function About() {
         <HeroSkeleton />
         <IntroSectionSkeleton />
         <VisionSectionSkeleton />
-        <PromoMarquee />
+        <PromoMarquee promos={promos} />
         <PlatformSectionSkeleton />
-        <AdBanner />
+        <AdBanner ads={ads} />
         <VibesSectionSkeleton />
         <FeaturesSectionSkeleton />
       </div>
@@ -630,7 +631,7 @@ export default function About() {
           </div>
         </section>
 
-        <AdBanner />
+        <AdBanner ads={ads} />
 
         {/* Vibes Section */}
         {vibes.images && vibes.images.length > 0 && (

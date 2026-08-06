@@ -56,7 +56,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function EnterpriseServicesPage() {
   const headersList = await headers();
-  const restaurantId = Number(headersList.get('x-restaurant-id') ?? '8'); // fallback jasto About page ma thyo
+  const restaurantId = Number(headersList.get('x-restaurant-id'));
 
   if (!restaurantId) return notFound();
 

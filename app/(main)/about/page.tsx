@@ -1,9 +1,10 @@
 import About from './aboutclient';
+import { getPromoData, getAdBanners } from '@/lib/homeData';
 
 export const metadata = {
   title: "About Us - Nepal's Best Restaurant Platform | QR Menu & Ordering",
-  description: "Discover Nepal's top restaurant platform. We help restaurants grow while letting diners scan QR menus, order online, book tables, and rate experiences.", 
-  
+  description: "Discover Nepal's top restaurant platform. We help restaurants grow while letting diners scan QR menus, order online, book tables, and rate experiences.",
+
   keywords: [
     "about restaurant platform Nepal",
     "QR menu Nepal",
@@ -20,7 +21,7 @@ export const metadata = {
   openGraph: {
     title: "About Us - Nepal's Restaurant Discovery Platform",
     description: "Discover Nepal's top restaurant platform. We help restaurants grow while letting diners scan QR menus, order online, book tables, and rate experiences.",
-    siteName: "Yummy Nepal", 
+    siteName: "Yummy Nepal",
     images: [
       {
         url: "/5.jpg",
@@ -34,6 +35,7 @@ export const metadata = {
   },
 };
 
-export default function Page() {
-  return <About />; 
+export default async function Page() {
+  const [promos, ads] = await Promise.all([getPromoData(), getAdBanners()]);
+  return <About promos={promos} ads={ads} />;
 }

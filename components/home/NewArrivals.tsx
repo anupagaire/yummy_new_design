@@ -1,27 +1,15 @@
-'use client';
-
-import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { motion } from 'framer-motion';
 import { MapPin, Sparkles } from 'lucide-react';
 import SectionHeader from '@/components/layout/SectionHeader';
+import type { NewArrival } from '@/lib/homeData';
+
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL;
 
-interface NewRestaurant {
-  id: number;
-  name: string;
-  city: string;
-  address: string;
-  created_on: string;
-  cover_photo: { photo_url: string; alt: string } | null;
-  menus_count: number;
-  categories_count: number;
-  seo: { slug: string };
-}
 function toSlug(name: string) {
   return name.toLowerCase().trim().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
 }
+
 function resolvePhoto(url: string | null | undefined): string | null {
   if (!url) return null;
   if (url.startsWith('http://') || url.startsWith('https://')) return url;
@@ -39,30 +27,11 @@ function daysAgo(dateStr: string): string {
   return `${Math.floor(days / 30)}mo ago`;
 }
 
-function Skeleton() {
-  return (
-    <div className="shrink-0 w-52 rounded-2xl overflow-hidden bg-gray-200 border border-gray-200 animate-pulse">
-      <div className="h-36 bg-gray-200" />
-      <div className="p-4 space-y-2">
-        <div className="h-3.5 bg-gray-200 rounded-full w-3/4" />
-        <div className="h-3 bg-gray-200 rounded-full w-1/2" />
-        <div className="h-3 bg-gray-200 rounded-full w-2/3" />
-      </div>
-    </div>
-  );
-}
-
-function ArrivalCard({ r, index }: { r: NewRestaurant; index: number }) {
+function ArrivalCard({ r }: { r: NewArrival }) {
   const photo = resolvePhoto(r.cover_photo?.photo_url);
-const slug = toSlug(r.name);
+  const slug = toSlug(r.name);
   return (
-    <motion.div
-      initial={{ opacity: 0, x: 24 }}
-      whileInView={{ opacity: 1, x: 0 }}
-      viewport={{ once: true }}
-      transition={{ duration: 0.45, delay: index * 0.07, ease: 'easeOut' }}
-      className="shrink-0 w-52"
-    >
+    <div className="shrink-0 w-52">
       <Link
         href={`/restaurants/${slug}`}
         className="group flex flex-col rounded-2xl overflow-hidden border border-gray-200 hover:border-accent/50 bg-gray-100 hover:bg-gray-200 transition-all duration-300 h-full"
@@ -90,7 +59,9 @@ const slug = toSlug(r.name);
             New
           </span>
 
-         
+          <span className="absolute bottom-2 right-2 bg-black/45 text-white text-[9px] font-medium px-1.5 py-0.5 rounded-full backdrop-blur-sm">
+            {daysAgo(r.created_on)}
+          </span>
         </div>
 
         {/* Body */}
@@ -102,73 +73,37 @@ const slug = toSlug(r.name);
             <MapPin size={10} className="shrink-0" />
             <p className="text-xs truncate">{r.city}</p>
           </div>
-
-          
         </div>
       </Link>
-    </motion.div>
+    </div>
   );
 }
 
-// ── Main Component ────────────────────────────────────────────────────────────
-export default function NewArrivals() {
-  const [restaurants, setRestaurants] = useState<NewRestaurant[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    const fetch30Days = async () => {
-      try {
-        const res = await fetch(
-          `${BASE_URL}/api/v1/restaurant/?status=true&ordering=-created_on&page_size=8`,
-          { cache: 'no-store' }
-        );
-        if (!res.ok) return;
-        const data = await res.json();
-        const all: NewRestaurant[] = data.results ?? [];
-
-        // Keep only restaurants joined in last 30 days
-        const cutoff = Date.now() - 30 * 24 * 60 * 60 * 1000;
-        const recent = all.filter(r => new Date(r.created_on).getTime() > cutoff);
-
-        // If fewer than 2 recent ones, show latest 4 regardless of date
-        setRestaurants(recent.length >= 2 ? recent : all.slice(0, 4));
-      } catch (err) {
-        console.error('NewArrivals fetch failed:', err);
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetch30Days();
-  }, []);
-
-  // Don't render section if no data
-  if (!loading && restaurants.length === 0) return null;
+// Server component — data is fetched on the server (ISR-cached) and passed in.
+export default function NewArrivals({ restaurants }: { restaurants: NewArrival[] }) {
+  if (restaurants.length === 0) return null;
 
   return (
     <section className="relative py-10 bg-[#FDF8F0] overflow-hidden">
-   
-
       <div className="relative z-10 max-w-7xl mx-auto px-6 sm:px-12 lg:px-16">
-<SectionHeader
-  badge="  Just Launched"
-  title="New"
-  highlight=" Arrivals"
-  subtitle=" Fresh additions to our platpriciform. Explore the latest restaurants that have joined our community in the past month."
-  linkText="  View all"
-  linkHref="/restaurants"
-  withDivider={false}
-/>
-       
+        <SectionHeader
+          badge="  Just Launched"
+          title="New"
+          highlight=" Arrivals"
+          subtitle=" Fresh additions to our platform. Explore the latest restaurants that have joined our community in the past month."
+          linkText="  View all"
+          linkHref="/restaurants"
+          withDivider={false}
+        />
+
         {/* Horizontal scroll strip */}
         <div
           className="flex gap-4 overflow-x-auto pb-3"
           style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
         >
-          {loading
-            ? [...Array(4)].map((_, i) => <Skeleton key={i} />)
-            : restaurants.map((r, i) => (
-                <ArrivalCard key={r.id} r={r} index={i} />
-              ))}
+          {restaurants.map((r) => (
+            <ArrivalCard key={r.id} r={r} />
+          ))}
         </div>
 
         {/* Mobile: view all link */}
