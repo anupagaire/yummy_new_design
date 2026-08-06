@@ -11,7 +11,8 @@ import { getCaptchaToken, clearCaptchaSession } from "@/lib/captcha";
 import type { FeaturedRestaurant } from '@/lib/homeData';
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL;
-
+const ACCENT = '#FFB703';
+const MUTED_STAR = '#E0D5C7';
 interface Restaurant {
   id: number;
   name: string;

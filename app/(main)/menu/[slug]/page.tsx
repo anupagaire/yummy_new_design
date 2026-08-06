@@ -587,9 +587,10 @@ const locationFromQR: string | number | null = tableFromUrl
 const [orderedTable, setOrderedTable] = useState<string | number>(1);
   const [visibleCount, setVisibleCount] = useState(50); // pagination — how many items to show at once
   const [searchQuery, setSearchQuery] = useState(''); 
+  
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
-const [tableNumber, setTableNumber] = useState<string | number | null>(tableNumberFromQR ?? null);
-
+// const [tableNumber, setTableNumber] = useState<string | number | null>(tableNumberFromQR ?? null);
+const [tableNumber, setTableNumber] = useState<string | number | null>(locationFromQR ?? null);
   const API = process.env.NEXT_PUBLIC_API_URL;
 
   const isBadSlug = !slug || slug === '_enterprise' || slug.startsWith('_');
@@ -990,7 +991,8 @@ const [tableNumber, setTableNumber] = useState<string | number | null>(tableNumb
           token={token}
           onClose={() => setDrawerOpen(false)}
           onUpdateQty={updateQty}
-          presetTableNumber={tableNumberFromQR} 
+          // presetTableNumber={tableNumberFromQR} 
+          presetTableNumber={locationFromQR}
           isHotel={restaurant.venue_type === 'hotel'}
           onSuccess={(tableNum) => {
             setOrderedTable(tableNum);

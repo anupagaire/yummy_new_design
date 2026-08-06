@@ -27,6 +27,8 @@ interface Order {
   total_price: string;
   items: OrderItem[];
   table_number: number | null;
+  room_number: string | null;
+  venue_type?: 'restaurant' | 'hotel';
   customer_name: string;
   customer_phone: string;
   customer_email: string;

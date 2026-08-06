@@ -1,9 +1,4 @@
-// lib/homeData.ts — Server-only data fetching for the homepage.
-//
-// All homepage sections used to fetch their own data from the browser
-// (`cache: 'no-store'` on every page load → ~33 requests + skeleton flash).
-// This module moves every fetch to the server, runs them in parallel, and
-// caches the results with ISR so repeat visits don't hit the backend at all.
+
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL || '';
 const REVALIDATE = 300; // 5 minutes
@@ -40,6 +35,8 @@ export interface FeaturedRestaurant {
   status: boolean;
   availability: string;
   view_count: number;
+    venue_type?: 'restaurant' | 'hotel';
+
   cover_photo?: { photo_url: string; alt: string } | null;
   coverPhotoUrl?: string | null;
 }
@@ -51,6 +48,7 @@ export async function getFeaturedRestaurants(): Promise<FeaturedRestaurant[]> {
     name: r.name,
     city: r.city ?? '',
     status: r.status,
+    venue_type:r.venue_type,
     availability: r.availability,
     view_count: r.view_count ?? 0,
     cover_photo: r.cover_photo ?? null,

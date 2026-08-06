@@ -837,8 +837,8 @@ const renderTableQRCard = (location: DineLocation) => {
         </div>
 
         {/* NEW: ask the admin which mode they want before showing any generation UI */}
-        {qrMode === null && <ModeSelectionScreen onSelect={handleSelectMode} />}
-
+        {/* {qrMode === null && <ModeSelectionScreen onSelect={handleSelectMode} />} */}
+{qrMode === null && <ModeSelectionScreen onSelect={handleSelectMode} isHotel={isHotel} />}
         {qrMode !== null && (
           <>
             <div className="flex items-center justify-between">
