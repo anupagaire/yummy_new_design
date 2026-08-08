@@ -1,7 +1,7 @@
 'use client';
 
 import { useParams, useSearchParams } from 'next/navigation';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, Suspense } from 'react';
 import Image from 'next/image';
 import { getCaptchaToken, clearCaptchaSession } from '@/lib/captcha';
 interface MenuItem {
@@ -565,6 +565,14 @@ function MenuItemCard({ item, categoryName, qty, onAdd, onUpdate }: {
 }
 
 export default function PublicMenuPage() {
+  return (
+    <Suspense fallback={<div className="min-h-screen" />}>
+      <PublicMenuPageContent />
+    </Suspense>
+  );
+}
+
+function PublicMenuPageContent() {
   const { slug } = useParams<{ slug: string }>();
   const searchParams = useSearchParams();
  const token = searchParams.get('token') || '';

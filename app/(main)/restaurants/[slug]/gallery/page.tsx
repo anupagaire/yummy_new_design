@@ -6,8 +6,9 @@ import {
   getRestaurantDetail,
   getRestaurantIdBySlug,
 } from '@/lib/restaurant';
-import { siteUrl } from '@/lib/seo';
+import { siteUrl, breadcrumbsJsonLd } from '@/lib/seo';
 import { resolveUrl } from '@/lib/utils';
+import JsonLd from '@/components/seo/JsonLd';
 import RestaurantPhotoGrid from '@/components/restaurant/RestaurantPhotoGrid';
 import RestaurantCTA from '@/components/home/CTAA';
 
@@ -108,6 +109,9 @@ export default async function RestaurantGalleryPage({ params }: PageProps) {
 
   return (
     <div className="min-h-screen bg-[#FAF9F6]">
+      <JsonLd
+        data={breadcrumbsJsonLd(restaurant.seo?.breadcrumbs, siteUrl(`/restaurants/${slug}/gallery`))}
+      />
       <Suspense fallback={<GallerySkeleton />}>
         <div className="relative w-full h-32 bg-gradient-to-br from-primary via-[#132842] to-primary py-24 md:py-29 overflow-hidden">
           {/* Background Blobs */}

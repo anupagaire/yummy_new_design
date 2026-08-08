@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { getRestaurantDetail, getMenuItemRatings } from '@/lib/restaurant';
+import { getRestaurantDetail, buildRatingsById } from '@/lib/restaurant';
 import { resolveUrl } from '@/lib/utils';
 
 interface TopRatedSectionClientProps {
@@ -37,10 +37,9 @@ export default function TopRatedSectionClient({ restaurantId, slug, limit = 3 }:
           category: item.category_name || categoryMap[item.category] || 'Other',
         }));
 
-        // 🚀 OPTIMIZATION: Only fetch ratings for the first 50 items to keep it blazing fast
-        const sampleForRatings = menuItems.slice(0, 50);
-        const ratings = await getMenuItemRatings(sampleForRatings.map((m: any) => m.id));
-        const ratingsMap = Object.fromEntries(ratings.map((r: any) => [r.id, r]));
+        // Ratings arrive pre-computed on each menu item from the list API
+        // (rating_average / rating_count) — no per-item review fetches needed.
+        const ratingsMap = buildRatingsById(activeMenus);
 
         const sorted = [...menuItems]
           .filter((m: any) => (ratingsMap[m.id]?.count ?? 0) > 0)

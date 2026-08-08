@@ -35,6 +35,7 @@ function LayoutInner({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-screen flex flex-col md:flex-row" style={{ background: '#faf8f5' }}>
+      <meta name="robots" content="noindex, nofollow" />
       <CustomerSidebar />
       <div className="flex-1 flex flex-col min-w-0">
         <CustomerHeader title={title} />

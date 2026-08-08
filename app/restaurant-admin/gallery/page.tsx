@@ -249,6 +249,8 @@ export default function GalleryAdminPage() {
                 <Image
                   src={photo.photo_url}
                   alt={photo.alt || 'Gallery'}
+                  width={400}
+                  height={240}
                   className="w-full h-36 object-cover"
                 />
                 {/* Delete button */}

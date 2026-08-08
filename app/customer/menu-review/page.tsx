@@ -18,9 +18,9 @@ interface MenuReview   {
   id: number; menu: number; restaurant: number; user: ReviewUser;
   parent: number | null; rating: number; review: string;
   is_published: boolean; photos: ReviewPhoto[]; created_on: string; updated_on: string;
+  menu_name?: string; menu_price?: string; menu_photo_url?: string | null;
+  restaurant_name?: string; restaurant_city?: string;
 }
-interface MenuDetail   { id: number; name: string; price: string; description: string; photos: ReviewPhoto[]; restaurant: number; }
-interface RestaurantDetail { id: number; name: string; city: string; address: string; photos: ReviewPhoto[]; }
 
 function Alert({ type, msg }: { type: 'success' | 'error'; msg: string }) {
   return (
@@ -52,10 +52,6 @@ function StarRating({ value, onChange, readonly = false }: { value: number; onCh
 
 function formatDate(iso: string) {
   return new Date(iso).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
-}
-
-function getFirstPhoto(photos: ReviewPhoto[]): string | null {
-  return photos?.find(p => p.photo_url)?.photo_url ?? null;
 }
 
 function EditReviewModal({ review, onClose, onSaved }: { review: MenuReview; onClose: () => void; onSaved: (u: MenuReview) => void }) {
@@ -138,15 +134,13 @@ function DeleteConfirmModal({ reviewId, onClose, onDeleted }: { reviewId: number
 }
 
 function ReviewCard({
-  review, menu, restaurant, onEdit, onDelete,
+  review, onEdit, onDelete,
 }: {
   review: MenuReview;
-  menu: MenuDetail | null;
-  restaurant: RestaurantDetail | null;
   onEdit: (r: MenuReview) => void;
   onDelete: (id: number) => void;
 }) {
-  const menuPhoto = menu ? getFirstPhoto(menu.photos) : null;
+  const menuPhoto = review.menu_photo_url ?? null;
 
   return (
     <div className="border border-gray-100 rounded-xl overflow-hidden hover:shadow-md transition-shadow bg-white">
@@ -154,7 +148,7 @@ function ReviewCard({
         <div className="w-24 h-24 sm:w-28 sm:h-28 shrink-0 bg-gray-100 relative overflow-hidden">
           {menuPhoto ? (
             <Image 
-            src={menuPhoto} alt={menu?.name ?? 'Menu item'}
+            src={menuPhoto} alt={review.menu_name ?? 'Menu item'}
              width={200}
             height={200}
              className="w-full h-full object-cover" />
@@ -167,18 +161,18 @@ function ReviewCard({
         <div className="flex-1 p-3 space-y-1 min-w-0">
           <div className="flex items-start justify-between gap-2">
             <h3 className="font-semibold text-gray-900 text-sm leading-tight truncate">
-              {menu?.name ?? `Menu #${review.menu}`}
+              {review.menu_name ?? `Menu #${review.menu}`}
             </h3>
-            {menu?.price && (
+            {review.menu_price && (
               <span className="text-xs font-medium text-secondary shrink-0 bg-accent px-1.5 py-0.5 rounded">
-                Rs. {parseFloat(menu.price).toLocaleString()}
+                Rs. {parseFloat(review.menu_price).toLocaleString()}
               </span>
             )}
           </div>
-          {restaurant && (
+          {review.restaurant_name && (
             <div className="flex items-center gap-1 text-xs text-secondary">
               <MapPin className="w-3 h-3 shrink-0" />
-              <span className="truncate">{restaurant.name}{restaurant.city ? ` • ${restaurant.city}` : ''}</span>
+              <span className="truncate">{review.restaurant_name}{review.restaurant_city ? ` • ${review.restaurant_city}` : ''}</span>
             </div>
           )}
           <div className="flex items-center gap-2 pt-0.5">
@@ -221,8 +215,6 @@ export default function CustomerReviewsPage() {
   const [reviews,       setReviews]       = useState<MenuReview[]>([]);
 
   // ← Enriched maps — built once from batch fetch, passed to cards
-  const [menuMap,       setMenuMap]       = useState<Record<number, MenuDetail>>({});
-  const [restaurantMap, setRestaurantMap] = useState<Record<number, RestaurantDetail>>({});
 
   const [count,         setCount]         = useState(0);
   const [page,          setPage]          = useState(1);
@@ -251,26 +243,6 @@ export default function CustomerReviewsPage() {
 
         setReviews(all);
         setCount(all.length);
-
-        const menuIds       = [...new Set(all.map(r => r.menu))];
-        const restaurantIds = [...new Set(all.map(r => r.restaurant).filter(Boolean))];
-
-        const [menuResults, restResults] = await Promise.all([
-          Promise.all(menuIds.map(id =>
-            apiFetch(`/api/v1/menu/${id}/`).then(r => r.json()).then(d => d.data ?? d).catch(() => null)
-          )),
-          Promise.all(restaurantIds.map(id =>
-            apiFetch(`/api/v1/restaurant/${id}/`).then(r => r.json()).then(d => d.data ?? d).catch(() => null)
-          )),
-        ]);
-
-        const mMap: Record<number, MenuDetail>         = {};
-        const rMap: Record<number, RestaurantDetail>   = {};
-        menuResults.forEach(m => { if (m?.id) mMap[m.id] = m; });
-        restResults.forEach(r => { if (r?.id) rMap[r.id] = r; });
-
-        setMenuMap(mMap);
-        setRestaurantMap(rMap);
 
       } catch (err: any) {
         setPageError(err.message || 'Failed to load reviews');
@@ -339,8 +311,6 @@ export default function CustomerReviewsPage() {
                   <ReviewCard
                     key={r.id}
                     review={r}
-                    menu={menuMap[r.menu] ?? null}
-                    restaurant={restaurantMap[r.restaurant] ?? null}
                     onEdit={setEditTarget}
                     onDelete={setDeleteTarget}
                   />

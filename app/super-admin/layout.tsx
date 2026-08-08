@@ -9,6 +9,7 @@ export default function SuperAdminLayout({ children }: { children: ReactNode }) 
 
   return (
     <div className="flex h-screen bg-gray-50 overflow-hidden">
+      <meta name="robots" content="noindex, nofollow" />
       <SuperAdminSidebar 
         isOpen={sidebarOpen} 
         onClose={() => setSidebarOpen(false)} 

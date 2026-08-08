@@ -20,7 +20,7 @@ function toSlug(name: string) {
 // Fetches every page from the paginated /api/v1/restaurant/ list
 async function getRestaurants() {
   const allResults: any[] = [];
-  let url: string | null = `${API_URL}/api/v1/restaurant/?status=true&page_size=100`;
+  let url: string | null = `${API_URL}/api/v1/restaurant/?status=true&fields=id,name,updated_on&page_size=100`;
 
   try {
     while (url) {

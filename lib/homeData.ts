@@ -10,11 +10,27 @@ interface Page<T> {
   results?: T[];
 }
 
-async function fetchJson<T>(path: string, revalidate = REVALIDATE): Promise<T | null> {
+async function fetchJson<T>(
+  path: string,
+  revalidate = REVALIDATE,
+  timeoutMs = 8000
+): Promise<T | null> {
   try {
-    const res = await fetch(`${BASE_URL}${path}`, { next: { revalidate } });
-    if (!res.ok) return null;
-    return (await res.json()) as T;
+    // Abort after `timeoutMs` so a congested backend never blocks the whole
+    // page for 30+ seconds — the section falls back to empty and the rest of
+    // the homepage still renders.
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const res = await fetch(`${BASE_URL}${path}`, {
+        next: { revalidate },
+        signal: controller.signal,
+      });
+      if (!res.ok) return null;
+      return (await res.json()) as T;
+    } finally {
+      clearTimeout(timer);
+    }
   } catch {
     return null;
   }
@@ -42,7 +58,7 @@ export interface FeaturedRestaurant {
 }
 
 export async function getFeaturedRestaurants(): Promise<FeaturedRestaurant[]> {
-  const data = await fetchJson<Page<any>>('/api/v1/restaurant/?status=true&page_size=10');
+  const data = await fetchJson<Page<any>>('/api/v1/restaurant/?status=true&fields=id,name,city,status,availability,view_count,venue_type,cover_photo&page_size=10');
   return (data?.results ?? []).map((r) => ({
     id: r.id,
     name: r.name,
@@ -70,7 +86,7 @@ export interface NewArrival {
 
 export async function getNewArrivals(): Promise<NewArrival[]> {
   const data = await fetchJson<Page<any>>(
-    '/api/v1/restaurant/?status=true&ordering=-created_on&page_size=8'
+    '/api/v1/restaurant/?status=true&fields=id,name,city,address,created_on,cover_photo,menus_count,categories_count&ordering=-created_on&page_size=8'
   );
   const all: NewArrival[] = (data?.results ?? []).map((r) => ({
     id: r.id,
@@ -110,7 +126,7 @@ function toSlug(name: string) {
 
 async function fetchTopForCuisine(query: string): Promise<TopCuisineItem | null> {
   const data = await fetchJson<Page<any>>(
-    `/api/v1/menu/search/?q=${encodeURIComponent(query)}&page_size=50`
+    `/api/v1/menu/search/?q=${encodeURIComponent(query)}&fields=id,name,price,status,rating_average,rating_count,restaurant,restaurant_name,restaurant_city,restaurant_cover_photo,photos&page_size=50`
   );
   if (!data) return null;
 
@@ -126,18 +142,12 @@ async function fetchTopForCuisine(query: string): Promise<TopCuisineItem | null>
     (a: any, b: any) => parseFloat(b.rating_average) - parseFloat(a.rating_average)
   )[0];
 
-  let restaurantName = `Restaurant #${top.restaurant}`;
-  let restaurantCity = '';
-  let restaurantSlug = '';
-  let coverPhoto: string | null = null;
-
-  const rData = await fetchJson<any>(`/api/v1/restaurant/${top.restaurant}/`);
-  if (rData) {
-    restaurantName = rData.name ?? restaurantName;
-    restaurantCity = rData.city ?? '';
-    restaurantSlug = toSlug(rData.name ?? '');
-    coverPhoto = resolvePhoto(rData.cover_photo?.photo_url);
-  }
+  // Restaurant name/city/cover arrive flattened on the search result —
+  // no separate detail fetch per cuisine (kills ~1 heavy request each on rebuild).
+  const restaurantName = top.restaurant_name || `Restaurant #${top.restaurant}`;
+  const restaurantCity = top.restaurant_city || '';
+  const restaurantSlug = top.restaurant_name ? toSlug(top.restaurant_name) : '';
+  const coverPhoto = resolvePhoto(top.restaurant_cover_photo?.photo_url ?? null);
 
   const menuPhoto = resolvePhoto(top.photos?.[0]?.photo_url);
 
@@ -175,7 +185,7 @@ async function fetchMoodData(query: string): Promise<MoodData> {
   const empty: MoodData = { query, photo: null, topRestaurant: '', city: '', count: 0, slug: '', avgRating: 0 };
 
   const data = await fetchJson<Page<any>>(
-    `/api/v1/menu/search/?q=${encodeURIComponent(query)}&page_size=50`
+    `/api/v1/menu/search/?q=${encodeURIComponent(query)}&fields=id,name,price,status,rating_average,rating_count,restaurant,restaurant_name,restaurant_city,restaurant_cover_photo,photos&page_size=50`
   );
   if (!data) return empty;
 
@@ -188,18 +198,10 @@ async function fetchMoodData(query: string): Promise<MoodData> {
     (a: any, b: any) => parseFloat(b.rating_average) - parseFloat(a.rating_average)
   )[0];
 
-  let name = '';
-  let city = '';
-  let slug = '';
-  let rPhoto: string | null = null;
-
-  const rData = await fetchJson<any>(`/api/v1/restaurant/${top.restaurant}/`);
-  if (rData) {
-    name = rData.name ?? '';
-    city = rData.city ?? '';
-    slug = rData.seo?.slug ?? toSlug(rData.name ?? '');
-    rPhoto = resolvePhoto(rData.cover_photo?.photo_url);
-  }
+  const name = top.restaurant_name || '';
+  const city = top.restaurant_city || '';
+  const slug = top.restaurant_name ? toSlug(top.restaurant_name) : '';
+  const rPhoto = resolvePhoto(top.restaurant_cover_photo?.photo_url ?? null);
 
   const menuPhoto = resolvePhoto(top.photos?.[0]?.photo_url);
   const uniqueRestaurants = new Set(items.map((i: any) => i.restaurant)).size;
@@ -230,7 +232,7 @@ export interface AdBannerData {
 
 export async function getAdBanners(): Promise<AdBannerData[]> {
   // Was page_size=1000 — capped to 100 (backend clamps anyway).
-  const data = await fetchJson<Page<any>>('/api/v1/illustration/?page_size=100');
+  const data = await fetchJson<Page<any>>('/api/v1/illustration/?fields=id,image,alt,external_link,updated_on&page_size=100');
   return (data?.results ?? []).map((a) => ({
     id: a.id,
     image: a.image,

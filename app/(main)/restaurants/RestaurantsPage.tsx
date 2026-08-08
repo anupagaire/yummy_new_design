@@ -21,6 +21,8 @@ interface Restaurant {
   venue_type?: 'restaurant' | 'hotel';   // ← optional add
   coverPhotoUrl?: string | null;
   distance_km?: number;
+  rating_average?: number;
+  rating_count?: number;
 }
 
 function toSlug(name: string) {
@@ -31,24 +33,6 @@ function resolvePhoto(url: string | null | undefined): string | null {
   if (!url) return null;
   if (url.startsWith('http://') || url.startsWith('https://')) return url;
   return `${BASE_URL}${url.startsWith('/') ? '' : '/'}${url}`;
-}
-
-async function fetchAvgRating(restaurantId: number): Promise<{ avg: number; count: number }> {
-  try {
-    const res = await fetch(
-      `${BASE_URL}/api/v1/restaurant-reviews/?restaurant=${restaurantId}&page_size=200`,
-      { cache: 'no-store' }
-    );
-    if (!res.ok) return { avg: 0, count: 0 };
-    const data = await res.json();
-    const reviews: { rating: number; parent: number | null }[] = data.results ?? [];
-    const topLevel = reviews.filter((r) => r.parent === null);
-    if (topLevel.length === 0) return { avg: 0, count: 0 };
-    const avg = topLevel.reduce((s, r) => s + r.rating, 0) / topLevel.length;
-    return { avg, count: topLevel.length };
-  } catch {
-    return { avg: 0, count: 0 };
-  }
 }
 
 // 👇 2. UPDATED: Added Captcha logic with 403 retry
@@ -110,9 +94,9 @@ function InlineStarRating({ restaurantId, initialRating }: { restaurantId: numbe
 
   // Use the rating cached by the parent when available; otherwise fetch once.
   const loadAvg = useCallback(() => {
-    if (initialRating) { setAvg(initialRating.avg); setCount(initialRating.count); return; }
-    fetchAvgRating(restaurantId).then(({ avg, count }) => { setAvg(avg); setCount(count); });
-  }, [restaurantId, initialRating]);
+    // Ratings arrive pre-computed on the restaurant object — no review fetches.
+    if (initialRating) { setAvg(initialRating.avg); setCount(initialRating.count); }
+  }, [initialRating]);
 
   useEffect(() => {
     const saved = localStorage.getItem(`rated_${restaurantId}`);
@@ -318,6 +302,7 @@ export default function RestaurantsPage() {
         status: 'true',
         page: String(currentPage),
         page_size: String(ITEMS_PER_PAGE),
+        fields: 'id,name,city,status,view_count,venue_type,cover_photo,distance_km,rating_average,rating_count',
         ...(debouncedSearch && { search: debouncedSearch }),
         ...(selectedCity && !userLat && { city: selectedCity }),
         ...(userLat != null && userLng != null && {
@@ -335,6 +320,13 @@ export default function RestaurantsPage() {
         ...r,
         coverPhotoUrl: r.cover_photo?.photo_url ?? null,
       }));
+      // Ratings come pre-computed on each row — build the map here so cards never
+      // mount without an initialRating (no per-restaurant review fetches).
+      const ratingMap: Record<number, { avg: number; count: number }> = {};
+      results.forEach((r) => {
+        ratingMap[r.id] = { avg: r.rating_average ?? 0, count: r.rating_count ?? 0 };
+      });
+      setRatingsMap((prev) => ({ ...prev, ...ratingMap }));
 
       setRestaurants(results);
       setTotalCount(data.count ?? 0);
@@ -347,20 +339,6 @@ export default function RestaurantsPage() {
     }
   }, [currentPage, debouncedSearch, selectedCity, userLat, userLng, radius]);
 
-  // Fetch ratings only for restaurants we haven't already fetched (avoids refetch on every page turn)
-  const fetchedRatingsRef = useRef<Set<number>>(new Set());
-  useEffect(() => {
-    if (restaurants.length === 0) return;
-    const missing = restaurants.filter((r) => !fetchedRatingsRef.current.has(r.id));
-    if (missing.length === 0) return;
-    missing.forEach((r) => {
-      fetchedRatingsRef.current.add(r.id);
-      fetchAvgRating(r.id).then((data) => {
-        setRatingsMap((prev) => ({ ...prev, [r.id]: data }));
-      });
-    });
-  }, [restaurants]);
-
   useEffect(() => {
     if (fetchedRef.current) return;
     fetchedRef.current = true;
@@ -368,7 +346,7 @@ export default function RestaurantsPage() {
     // Paginate through the full list (backend clamps page_size to 100)
     const fetchAll = async () => {
       const all: Restaurant[] = [];
-      let next: string | null = `${BASE_URL}/api/v1/restaurant/?status=true&page_size=100`;
+      let next: string | null = `${BASE_URL}/api/v1/restaurant/?status=true&fields=id,name,city&page_size=100`;
       let pages = 0;
       try {
         while (next && pages < 20) {
@@ -399,9 +377,7 @@ export default function RestaurantsPage() {
   const sortedRestaurants = [...restaurants].sort((a, b) => {
     if (sortBy === 'most_viewed') return b.view_count - a.view_count;
     if (sortBy === 'most_rated') {
-      const aRating = ratingsMap[a.id]?.avg ?? 0;
-      const bRating = ratingsMap[b.id]?.avg ?? 0;
-      return bRating - aRating;
+      return (b.rating_average ?? 0) - (a.rating_average ?? 0);
     }
     return 0;
   });

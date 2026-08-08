@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -13,7 +14,24 @@ import MenuModal from '@/components/restaurant-admin/MenuModal';
 import { apiFetch } from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
 import SubscriptionBanner from '@/components/restaurant-admin/SubscriptionBanner';
-import RestaurantAnalytics from '@/components/restaurant-admin/RestaurantAnalytics';
+const RestaurantAnalytics = dynamic(
+  () => import('@/components/restaurant-admin/RestaurantAnalytics'),
+  {
+    ssr: false,
+    loading: () => (
+      <Card className="mb-4">
+        <CardHeader>
+          <CardTitle className="text-sm">Analytics</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div style={{ padding: 40, textAlign: 'center', color: '#94a3b8', fontSize: 13 }}>
+            Loading analytics…
+          </div>
+        </CardContent>
+      </Card>
+    ),
+  }
+);
 import { Skeleton } from '@/components/ui/skeleton';
 
 import type { MenuItem, Category } from '@/types/menu';
@@ -55,10 +73,12 @@ export default function RestaurantAdminDashboard() {
     try {
       setLoading(true);
 
-      const [restRes, menuRes, catRes] = await Promise.all([
+      const [restRes, menuRes, catRes, ordersRes] = await Promise.all([
         apiFetch(`/api/v1/restaurant/${restaurantId}/`),
         apiFetch(`/api/v1/menu/?restaurant=${restaurantId}&limit=6`),
         apiFetch(`/api/v1/category/?restaurant=${restaurantId}`),
+        // Orders run in parallel and are optional (analytics fall back to empty).
+        apiFetch(`/api/v1/admin/orders/?page_size=100`).catch(() => null),
       ]);
 
       const restData = await restRes.json();
@@ -69,11 +89,10 @@ export default function RestaurantAdminDashboard() {
       setMenuItems(Array.isArray(menuData) ? menuData : menuData.results || []);
       setCategories(Array.isArray(catData) ? catData : catData.results || []);
 
-      try {
-        const ordersRes = await apiFetch(`/api/v1/admin/orders/?page_size=200`);
+      if (ordersRes) {
         const ordersData = await ordersRes.json();
         setOrders(Array.isArray(ordersData) ? ordersData : ordersData.results || []);
-      } catch {
+      } else {
         setOrders([]);
       }
 
