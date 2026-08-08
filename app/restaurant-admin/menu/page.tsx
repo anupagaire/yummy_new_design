@@ -84,11 +84,13 @@ const [categoryCreateError, setCategoryCreateError] = useState('');
   const [savingTableCount, setSavingTableCount] = useState(false);
   const [tableCountError, setTableCountError] = useState<string | null>(null);
 
-  const { profile } = useAuth();
+const { profile } = useAuth();
   useRequirePermission(null);
   const isHotel = restaurant?.venue_type === 'hotel';
   const locationLabel = isHotel ? 'rooms' : 'tables';
   const locationLabelSingular = isHotel ? 'room' : 'table';
+  const [savingVenueType, setSavingVenueType] = useState(false);
+  const [venueTypeError, setVenueTypeError] = useState<string | null>(null);
   useEffect(() => {
     if (profile?.restaurant) {
       setRestaurantId(profile.restaurant);
@@ -302,7 +304,26 @@ const handleCreateCategory = async () => {
       setSavingTableCount(false);
     }
   };
-
+const handleSetVenueType = async (type: 'restaurant' | 'hotel') => {
+    if (!restaurantId) return;
+    setSavingVenueType(true);
+    setVenueTypeError(null);
+    try {
+      const res = await apiFetch(`/api/v1/restaurant/${restaurantId}/`, {
+        method: 'PATCH',
+        body: JSON.stringify({ venue_type: type }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err?.detail || err?.errors?.venue_type?.[0] || 'Failed to set venue type');
+      }
+      await fetchRestaurant(restaurantId);
+    } catch (err: any) {
+      setVenueTypeError(err.message || 'Something went wrong');
+    } finally {
+      setSavingVenueType(false);
+    }
+  };
   const handleMenuSubmit = async (payload: any, selectedFile: File | null) => {
     if (!restaurantId) return;
     const isEditing = !!editingItem;
@@ -385,7 +406,7 @@ const handleCreateCategory = async () => {
       : (!restaurant.table_count || restaurant.table_count < 1)
   );
 
-  if (!loading && hasNoLocations) {
+ if (!loading && hasNoLocations) {
     return (
       <div className="px-4 sm:px-6 lg:px-8 py-6">
         <div className="mb-6">
@@ -398,6 +419,53 @@ const handleCreateCategory = async () => {
             <div className="bg-secondary/10 rounded-full p-5">
               <UtensilsCrossed className="w-10 h-10 text-secondary" />
             </div>
+
+            {/* ── STEP 1: Venue type selection ── */}
+            {!restaurant?.venue_type ? null : (
+              <div className="w-full">
+                <Label className="text-left block text-sm font-medium mb-2">
+                  What type of venue do you run?
+                </Label>
+                <div className="grid grid-cols-2 gap-3">
+                  <button
+                    type="button"
+                    onClick={() => handleSetVenueType('restaurant')}
+                    disabled={savingVenueType}
+                    className={`flex flex-col items-center gap-1.5 py-4 px-3 rounded-xl border-2 transition-all ${
+                      !isHotel
+                        ? 'border-secondary bg-secondary/5'
+                        : 'border-gray-200 hover:border-secondary/40'
+                    }`}
+                  >
+                    <span className="text-2xl">🍽️</span>
+                    <span className="text-sm font-semibold text-secondary">Restaurant</span>
+                    <span className="text-[11px] text-gray-500">Tables</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleSetVenueType('hotel')}
+                    disabled={savingVenueType}
+                    className={`flex flex-col items-center gap-1.5 py-4 px-3 rounded-xl border-2 transition-all ${
+                      isHotel
+                        ? 'border-secondary bg-secondary/5'
+                        : 'border-gray-200 hover:border-secondary/40'
+                    }`}
+                  >
+                    <span className="text-2xl">🏨</span>
+                    <span className="text-sm font-semibold text-secondary">Hotel</span>
+                    <span className="text-[11px] text-gray-500">Rooms</span>
+                  </button>
+                </div>
+                {savingVenueType && (
+                  <p className="text-xs text-secondary mt-2">Saving…</p>
+                )}
+                {venueTypeError && (
+                  <p className="text-sm text-red-600 bg-red-50 border border-red-200 rounded p-2 text-left mt-2">
+                    {venueTypeError}
+                  </p>
+                )}
+              </div>
+            )}
 
             <div>
               <h3 className="text-xl font-bold text-secondary mb-2">

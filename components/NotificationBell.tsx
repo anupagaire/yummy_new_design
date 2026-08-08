@@ -1,79 +1,22 @@
 'use client';
 
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Bell } from 'lucide-react';
-import { apiFetch } from '@/lib/api';
-const BASE_URL = process.env.NEXT_PUBLIC_API_URL;
-
-interface Notification {
-  id: number;
-  notification_type: string;
-  title: string;
-  body: string;
-  data: any;
-  is_read: boolean;
-  created_on: string;
-}
+import { useNotifications, Notification } from '@/context/NotificationContext';
 
 export default function NotificationBell() {
   const router = useRouter();
-  const [unreadCount, setUnreadCount] = useState(0);
-  const [notifications, setNotifications] = useState<Notification[]>([]);
+  const {
+    unreadCount,
+    notifications,
+    loading,
+    fetchNotifications,
+    markAsRead,
+    markAllAsRead,
+  } = useNotifications();
+
   const [showDropdown, setShowDropdown] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const eventSourceRef = useRef<EventSource | null>(null);
-
-  const fetchUnreadCount = useCallback(async () => {
-    try {
-      const res = await apiFetch('/api/v1/notifications/notifications/unread_count/');
-      if (res.ok) {
-        const data = await res.json();
-        setUnreadCount(data.count ?? 0);
-      }
-    } catch {
-      // fail silently
-    }
-  }, []);
-
-  const fetchNotifications = useCallback(async () => {
-    try {
-      setLoading(true);
-      const res = await apiFetch('/api/v1/notifications/notifications/?page_size=20');
-      if (res.ok) {
-        const data = await res.json();
-        setNotifications(data.results || []);
-      }
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  const markAsRead = async (id: number) => {
-    try {
-      await apiFetch(`/api/v1/notifications/notifications/${id}/mark_read/`, {
-        method: 'POST',
-      });
-      setNotifications(prev =>
-        prev.map(n => (n.id === id ? { ...n, is_read: true } : n))
-      );
-      setUnreadCount(prev => Math.max(0, prev - 1));
-    } catch {
-      // ignore
-    }
-  };
-
-  const markAllAsRead = async () => {
-    try {
-      await apiFetch('/api/v1/notifications/notifications/mark_all_read/', {
-        method: 'POST',
-      });
-      setNotifications(prev => prev.map(n => ({ ...n, is_read: true })));
-      setUnreadCount(0);
-    } catch {
-      // ignore
-    }
-  };
 
   // ── Notification type → route mapper ─────────────────────────────
   const getNotificationPath = (n: Notification): string | null => {
@@ -86,7 +29,7 @@ export default function NotificationBell() {
 
       case 'subscription_activated':
       case 'subscription_expired':
-      // NEW: grace-period related notifications route to the same
+      // grace-period related notifications route to the same
       // subscription management page as the existing subscription types.
       case 'grace_period_ending':
       case 'subscription_restricted':
@@ -106,12 +49,17 @@ export default function NotificationBell() {
       case 'new_review':
         return `/restaurant-admin/review?highlight=${d.review_id}`;
 
+      // customer-facing routes — add/adjust as your app needs
+      case 'order_ready':
+      case 'order_delivered':
+        return `/orders/${d.order_id}`;
+
       default:
         return null;
     }
   };
 
-  // NEW: grace-period related types get an accent color + (for
+  // grace-period related types get an accent color + (for
   // grace_period_ending) a prominent inline "Renew Now" action button,
   // instead of relying on the whole row being clickable.
   const GRACE_NOTIFICATION_STYLES: Record<string, { accent: string; bg: string }> = {
@@ -132,86 +80,6 @@ export default function NotificationBell() {
     }
   };
 
-  // Initial load
-  useEffect(() => {
-    fetchUnreadCount();
-  }, [fetchUnreadCount]);
-
-  // ── SSE connection with auto-reconnect every 10 min ─────────────
- useEffect(() => {
-  let sseInstance: EventSource | null = null;
-  let reconnectTimer: ReturnType<typeof setInterval> | null = null;
-  let retryTimeout: ReturnType<typeof setTimeout> | null = null;
-
-  const refreshAccessToken = async (): Promise<string | null> => {
-    try {
-      const refresh = localStorage.getItem('refresh_token');
-      if (!refresh) return null;
-
-      const res = await fetch(`${BASE_URL}/api/v1/token/refresh/`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ refresh }),
-      });
-
-      if (!res.ok) return null;
-
-      const data = await res.json();
-      localStorage.setItem('access_token', data.access);
-      return data.access;
-    } catch {
-      return null;
-    }
-  };
-
-  const connectSSE = async (forceRefresh = false) => {
-    if (sseInstance) {
-      sseInstance.close();
-    }
-
-    let token = localStorage.getItem('access_token');
-    if (forceRefresh || !token) {
-      const refreshed = await refreshAccessToken();
-      if (refreshed) token = refreshed;
-    }
-    if (!token) return;
-
-    const es = new EventSource(
-      `${BASE_URL}/api/v1/notifications/notifications/stream/?token=${token}`
-    );
-    sseInstance = es;
-    eventSourceRef.current = es;
-
-    es.addEventListener('notification', (event: MessageEvent) => {
-      const notif: Notification = JSON.parse(event.data);
-      setNotifications(prev => [notif, ...prev]);
-      setUnreadCount(prev => prev + 1);
-    });
-
-    es.addEventListener('heartbeat', (event: MessageEvent) => {
-      const { unread_count } = JSON.parse(event.data);
-      setUnreadCount(unread_count);
-    });
-
-    es.onerror = () => {
-      es.close();
-      // token expire भएर हो कि भनेर मानेर, फेरि जोड्दा token refresh गर्ने
-      retryTimeout = setTimeout(() => connectSSE(true), 3000);
-    };
-  };
-
-  connectSSE();
-
-  reconnectTimer = setInterval(() => {
-    connectSSE(true); // प्रत्येक 10 मिनेटमा token forcibly refresh गरेर जोड्ने
-  }, 10 * 60 * 1000);
-
-  return () => {
-    if (sseInstance) sseInstance.close();
-    if (reconnectTimer) clearInterval(reconnectTimer);
-    if (retryTimeout) clearTimeout(retryTimeout);
-  };
-}, []);
   const handleToggle = () => {
     setShowDropdown(prev => {
       const next = !prev;
@@ -301,7 +169,7 @@ export default function NotificationBell() {
                             {formatTime(n.created_on)}
                           </p>
 
-                          {/* NEW: prominent inline action for grace_period_ending */}
+                          {/* prominent inline action for grace_period_ending */}
                           {n.notification_type === 'grace_period_ending' && (
                             <button
                               onClick={(e) => {

@@ -1,7 +1,8 @@
 'use client';
 
-import { Menu, LogOut, ChevronDown } from 'lucide-react';
+import { Menu, LogOut, ChevronDown, User } from 'lucide-react';
 import { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
 import { apiFetch } from '@/lib/api';
 import NotificationBell from '@/components/NotificationBell';
@@ -12,6 +13,7 @@ interface TopHeaderProps {
 }
 
 export default function TopHeader({ title, onMenuClick }: TopHeaderProps) {
+  const router = useRouter();
   const { logout, profile, currentUser, refetchProfile } = useAuth(); 
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   const [restaurantName, setRestaurantName] = useState<string>('Loading...');
@@ -115,6 +117,16 @@ const [loading, setLoading] = useState(false);
                     </div>
                   </div>
                   <div className="py-1 px-2">
+                    <button
+                      onClick={() => {
+                        setShowProfileMenu(false);
+                        router.push('/restaurant-admin/profile');
+                      }}
+                      className="w-full px-3 py-2.5 text-left text-sm rounded-xl hover:bg-primary/5 flex items-center gap-3 text-primary transition-colors"
+                    >
+                      <User className="w-4 h-4" />
+                      Go to Profile
+                    </button>
                     <button
                       onClick={() => { setShowProfileMenu(false); logout(); }}
                       className="w-full px-3 py-2.5 text-left text-sm rounded-xl hover:bg-red-50 flex items-center gap-3 text-red-600 transition-colors"

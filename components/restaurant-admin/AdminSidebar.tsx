@@ -16,8 +16,7 @@ import {
   Star,
   Image,
   FileText,
-  Award,
-  ChevronDown
+
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useState } from 'react';
@@ -299,19 +298,22 @@ export default function AdminSidebar({ isOpen, onClose }: AdminSidebarProps) {
         {/* User Info & Logout - Enhanced */}
         <div className="p-4 border-t border-gray-200 bg-white/50 backdrop-blur-sm">
           {currentUser && (
-            <div className="flex items-center gap-3 px-4 py-2 rounded-xl bg-primary/5 mb-3">
-              <div className="w-9 h-9 rounded-full bg-gradient-to-br from-primary to-primary/70 flex items-center justify-center text-white font-bold text-sm">
-                {currentUser.name?.charAt(0)?.toUpperCase() || 'U'}
-              </div>
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-semibold text-primary truncate">
-                  {currentUser.name || 'User'}
-                </p>
-                <p className="text-xs text-primary/60 truncate">
-                  {currentUser.email || 'user@restaurant.com'}
-                </p>
-              </div>
-            </div>
+            <Link
+  href="/restaurant-admin/profile"
+  className="flex items-center gap-3 px-4 py-2 rounded-xl bg-primary/5 mb-3 cursor-pointer hover:bg-primary/10 transition-colors"
+>
+  <div className="w-9 h-9 rounded-full bg-gradient-to-br from-primary to-primary/70 flex items-center justify-center text-white font-bold text-sm">
+    {currentUser.name?.charAt(0)?.toUpperCase() || 'U'}
+  </div>
+  <div className="flex-1 min-w-0">
+    <p className="text-sm font-semibold text-primary truncate">
+      {currentUser.name || 'User'}
+    </p>
+    <p className="text-xs text-primary/60 truncate">
+      {currentUser.email || 'user@restaurant.com'}
+    </p>
+  </div>
+</Link>
           )}
           
           <button 

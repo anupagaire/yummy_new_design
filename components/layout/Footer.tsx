@@ -244,16 +244,17 @@ export default function Footer({ data, loading = false }: FooterProps) {
   return (
     <footer >
 <div className="relative overflow-hidden bg-gradient-to-br from-secondary/[0.06] via-primary/[0.02] to-accent/[0.05]">    
-   <div className="pointer-events-none absolute bottom-0 left-0   h-40 sm:h-56 lg:h-64 w-full  opacity-[0.60]">
-  <Image
-    src="/himal.png"
-    alt=""
-    fill
-    sizes="(max-width: 740px) 55vw, (max-width: 1224px) 55vw, 55vw"
-    className="object-contain object-bottom-left "
-    aria-hidden="true"
-  />
-</div>
+  <div className="pointer-events-none absolute inset-0 opacity-[0.60]">
+     <Image
+       src="/himal1.png"
+       alt=""
+       fill
+       sizes="100vw"
+       className="object-cover"
+       aria-hidden="true"
+       priority={false}
+     />
+   </div>
 
         <div className="relative z-10 px-5 sm:px-8 lg:px-10 py-6 sm:py-8 lg:py-10">
           <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6 lg:gap-8">
