@@ -157,83 +157,131 @@ export default function NotificationBell() {
     };
   }, [realtime]);
 
-  // ── SSE connection with auto-reconnect every 10 min ─────────────
- // Skipped when the admin layout's shared RealtimeProvider is present.
- useEffect(() => {
-  if (realtime) return;
-  let sseInstance: EventSource | null = null;
-  let reconnectTimer: ReturnType<typeof setInterval> | null = null;
-  let retryTimeout: ReturnType<typeof setTimeout> | null = null;
+  // ── SSE connection with auto-reconnect + tab-visibility handling ──
+  // Skipped when the admin layout's shared RealtimeProvider is present.
+  useEffect(() => {
+    if (realtime) return;
+    let sseInstance: EventSource | null = null;
+    let reconnectTimer: ReturnType<typeof setInterval> | null = null;
+    let retryTimeout: ReturnType<typeof setTimeout> | null = null;
+    let backoffDelay = 3000;
+    let disposed = false;
+    // Monotonic attempt counter: if two connectSSE() calls overlap (visibility
+    // event + error retry + 10-min interval), only the newest one may create
+    // the EventSource — otherwise a stale call leaks a second open stream.
+    let attempt = 0;
 
-  const refreshAccessToken = async (): Promise<string | null> => {
-    try {
-      const refresh = localStorage.getItem('refresh_token');
-      if (!refresh) return null;
+    const refreshAccessToken = async (): Promise<string | null> => {
+      try {
+        const refresh = localStorage.getItem('refresh_token');
+        if (!refresh) return null;
 
-      const res = await fetch(`${BASE_URL}/api/v1/token/refresh/`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ refresh }),
+        const res = await fetch(`${BASE_URL}/api/v1/token/refresh/`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ refresh }),
+        });
+
+        if (!res.ok) return null;
+
+        const data = await res.json();
+        localStorage.setItem('access_token', data.access);
+        return data.access;
+      } catch {
+        return null;
+      }
+    };
+
+    const closeSSE = () => {
+      if (sseInstance) {
+        sseInstance.close();
+        sseInstance = null;
+        eventSourceRef.current = null;
+      }
+      if (retryTimeout) clearTimeout(retryTimeout);
+      retryTimeout = null;
+    };
+
+    const connectSSE = async (forceRefresh = false) => {
+      const myAttempt = ++attempt;
+      if (disposed) return;
+      closeSSE();
+
+      let token = localStorage.getItem('access_token');
+      if (forceRefresh || !token) {
+        const refreshed = await refreshAccessToken();
+        if (refreshed) token = refreshed;
+      }
+      if (!token || disposed) return;
+      // A newer connectSSE() started while we were refreshing the token —
+      // abandon so only one EventSource is ever created.
+      if (myAttempt !== attempt) return;
+
+      const es = new EventSource(
+        `${BASE_URL}/api/v1/notifications/notifications/stream/?token=${token}`
+      );
+      sseInstance = es;
+      eventSourceRef.current = es;
+
+      es.addEventListener('notification', (event: MessageEvent) => {
+        const notif: Notification = JSON.parse(event.data);
+        setNotifications(prev => [notif, ...prev]);
+        setUnreadCount(prev => prev + 1);
       });
 
-      if (!res.ok) return null;
+      es.addEventListener('heartbeat', (event: MessageEvent) => {
+        const { unread_count } = JSON.parse(event.data);
+        setUnreadCount(unread_count);
+      });
 
-      const data = await res.json();
-      localStorage.setItem('access_token', data.access);
-      return data.access;
-    } catch {
-      return null;
-    }
-  };
+      es.onopen = () => {
+        backoffDelay = 3000; // healthy connection → reset backoff
+        // Re-sync the unread count after a reconnect so notifications missed
+        // during the gap still show up (Redis pub/sub is ephemeral).
+        fetchUnreadCount();
+      };
 
-  const connectSSE = async (forceRefresh = false) => {
-    if (sseInstance) {
-      sseInstance.close();
-    }
-
-    let token = localStorage.getItem('access_token');
-    if (forceRefresh || !token) {
-      const refreshed = await refreshAccessToken();
-      if (refreshed) token = refreshed;
-    }
-    if (!token) return;
-
-    const es = new EventSource(
-      `${BASE_URL}/api/v1/notifications/notifications/stream/?token=${token}`
-    );
-    sseInstance = es;
-    eventSourceRef.current = es;
-
-    es.addEventListener('notification', (event: MessageEvent) => {
-      const notif: Notification = JSON.parse(event.data);
-      setNotifications(prev => [notif, ...prev]);
-      setUnreadCount(prev => prev + 1);
-    });
-
-    es.addEventListener('heartbeat', (event: MessageEvent) => {
-      const { unread_count } = JSON.parse(event.data);
-      setUnreadCount(unread_count);
-    });
-
-    es.onerror = () => {
-      es.close();
-      // token expire भएर हो कि भनेर मानेर, फेरि जोड्दा token refresh गर्ने
-      retryTimeout = setTimeout(() => connectSSE(true), 3000);
+      es.onerror = () => {
+        es.close();
+        if (sseInstance === es) sseInstance = null;
+        if (disposed) return;
+        // Token expire भएर हो कि भनेर मानेर, फेरि जोड्दा token refresh गर्ने
+        // with exponential backoff (3s → 6s → 12s → … 30s max) so a flapping
+        // stream doesn't hammer the server with reconnect attempts.
+        retryTimeout = setTimeout(() => connectSSE(true), backoffDelay);
+        backoffDelay = Math.min(backoffDelay * 2, 30000);
+      };
     };
-  };
 
-  connectSSE();
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        // Reconnect when the tab regains focus (stream may have been closed).
+        if (!sseInstance) connectSSE(true);
+      } else if (document.visibilityState === 'hidden') {
+        // A hidden tab's stream still occupies a server thread — release it
+        // instead of letting it pin a gunicorn thread indefinitely.
+        closeSSE();
+      }
+    };
 
-  reconnectTimer = setInterval(() => {
-    connectSSE(true); // प्रत्येक 10 मिनेटमा token forcibly refresh गरेर जोड्ने
-  }, 10 * 60 * 1000);
+    document.addEventListener('visibilitychange', onVisibility);
+    connectSSE();
 
-  return () => {
-    if (sseInstance) sseInstance.close();
-    if (reconnectTimer) clearInterval(reconnectTimer);
-    if (retryTimeout) clearTimeout(retryTimeout);
-  };
-}, [realtime]);
+    reconnectTimer = setInterval(() => {
+      // Never open a stream in a hidden tab (would leak a background
+      // connection the visibility handler can't close).
+      if (document.hidden) return;
+      connectSSE(true); // प्रत्येक 10 मिनेटमा token forcibly refresh गरेर जोड्ने
+    }, 10 * 60 * 1000);
+
+    return () => {
+      disposed = true;
+      document.removeEventListener('visibilitychange', onVisibility);
+      if (sseInstance) sseInstance.close();
+      if (reconnectTimer) clearInterval(reconnectTimer);
+      if (retryTimeout) clearTimeout(retryTimeout);
+    };
+  }, [realtime]);
   const handleToggle = () => {
     setShowDropdown(prev => {
       const next = !prev;

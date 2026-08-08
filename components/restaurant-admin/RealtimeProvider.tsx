@@ -91,6 +91,11 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let disposed = false;
     let retryTimer: ReturnType<typeof setTimeout> | null = null;
+    let reconnectDelay = 3000;
+    // Monotonic attempt counter: if two connect() calls overlap (visibility
+    // event + error retry), only the newest one is allowed to create the
+    // EventSource — otherwise a stale connect leaks a second open stream.
+    let attempt = 0;
     // After an error we force a token refresh before reconnecting; otherwise an
     // expired-but-present access token 401s forever in a 3s reconnect loop.
     let forceRefresh = false;
@@ -116,15 +121,26 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
       }
     };
 
+    const closeEs = () => {
+      if (esRef.current) {
+        esRef.current.close();
+        esRef.current = null;
+      }
+    };
+
     const connect = async () => {
+      const myAttempt = ++attempt;
       if (disposed) return;
-      if (esRef.current) esRef.current.close();
+      closeEs();
       // A fresh EventSource must bind every listener again
       boundEventsRef.current.clear();
 
       let token = localStorage.getItem('access_token');
       if (forceRefresh || !token) token = (await refreshAccessToken()) ?? token;
       if (!token || disposed) return;
+      // A newer connect() started while we were refreshing the token — abandon
+      // so only one EventSource is ever created.
+      if (myAttempt !== attempt) return;
 
       const es = new EventSource(
         `${BASE_URL}/api/v1/notifications/notifications/stream/?token=${encodeURIComponent(token)}`
@@ -132,30 +148,57 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
       esRef.current = es;
 
       es.onopen = () => {
-        if (!disposed) setConnected(true);
+        if (!disposed) {
+          setConnected(true);
+          reconnectDelay = 3000; // healthy connection → reset backoff
+        }
       };
 
       es.onerror = () => {
-        es.close();
-        if (esRef.current === es) esRef.current = null;
+        closeEs();
         if (disposed) return;
         setConnected(false);
         if (retryTimer) clearTimeout(retryTimer);
         forceRefresh = true;
-        retryTimer = setTimeout(connect, 3000);
+        // Exponential backoff (3s → 6s → 12s → … 30s max) so a flapping
+        // stream doesn't hammer the server with reconnect attempts.
+        retryTimer = setTimeout(connect, reconnectDelay);
+        reconnectDelay = Math.min(reconnectDelay * 2, 30000);
       };
 
       // Bind every event name that is (or will be) subscribed
       handlersRef.current.forEach((_, name) => ensureBound(es, name));
     };
 
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        // Reconnect when the tab regains focus (stream may have been closed).
+        // Force a token refresh so an expired access token doesn't burn an
+        // extra 401→refresh cycle before the stream works again.
+        if (!esRef.current) {
+          if (retryTimer) clearTimeout(retryTimer);
+          retryTimer = null;
+          forceRefresh = true;
+          connect();
+        }
+      } else if (document.visibilityState === 'hidden') {
+        // A hidden tab's stream still occupies a server thread — release it
+        // instead of letting it pin a gunicorn thread indefinitely.
+        if (retryTimer) clearTimeout(retryTimer);
+        retryTimer = null;
+        closeEs();
+        setConnected(false);
+      }
+    };
+
+    document.addEventListener('visibilitychange', onVisibility);
     connect();
 
     return () => {
       disposed = true;
+      document.removeEventListener('visibilitychange', onVisibility);
       if (retryTimer) clearTimeout(retryTimer);
-      if (esRef.current) esRef.current.close();
-      esRef.current = null;
+      closeEs();
     };
   }, [ensureBound]);
 

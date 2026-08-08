@@ -10,11 +10,27 @@ interface Page<T> {
   results?: T[];
 }
 
-async function fetchJson<T>(path: string, revalidate = REVALIDATE): Promise<T | null> {
+async function fetchJson<T>(
+  path: string,
+  revalidate = REVALIDATE,
+  timeoutMs = 8000
+): Promise<T | null> {
   try {
-    const res = await fetch(`${BASE_URL}${path}`, { next: { revalidate } });
-    if (!res.ok) return null;
-    return (await res.json()) as T;
+    // Abort after `timeoutMs` so a congested backend never blocks the whole
+    // page for 30+ seconds — the section falls back to empty and the rest of
+    // the homepage still renders.
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const res = await fetch(`${BASE_URL}${path}`, {
+        next: { revalidate },
+        signal: controller.signal,
+      });
+      if (!res.ok) return null;
+      return (await res.json()) as T;
+    } finally {
+      clearTimeout(timer);
+    }
   } catch {
     return null;
   }
