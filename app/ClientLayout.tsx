@@ -4,6 +4,9 @@ import { usePathname } from 'next/navigation';
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import { AuthProvider } from "@/context/AuthContext";
+import { RealtimeProvider } from '@/components/restaurant-admin/RealtimeProvider';
+import { NotificationProvider } from '@/context/NotificationContext';
+import NotificationToastContainer from '@/components/restaurant-admin/NotificationToastContainer';
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://yummynepal.com';
 const schemaData = {
@@ -56,13 +59,18 @@ export default function ClientLayout({
 
   return (
     <AuthProvider>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(schemaData) }}
-      />
-      {!shouldHideNavbar && <Navbar {...navbarProps} darkBg={isHomePage} />}
-      {children}
-      {!shouldHideFooter && <Footer data={footerData} />}
+      <RealtimeProvider>
+        <NotificationProvider>
+          <script
+            type="application/ld+json"
+            dangerouslySetInnerHTML={{ __html: JSON.stringify(schemaData) }}
+          />
+          {!shouldHideNavbar && <Navbar {...navbarProps} darkBg={isHomePage} />}
+          {children}
+          {!shouldHideFooter && <Footer data={footerData} />}
+          <NotificationToastContainer />
+        </NotificationProvider>
+      </RealtimeProvider>
     </AuthProvider>
   );
 }

@@ -1,9 +1,8 @@
 'use client';
 
-import { createContext, useContext, useState, useRef, useCallback, useEffect, ReactNode } from 'react';
+import { createContext, useContext, useState, useCallback, useEffect, ReactNode } from 'react';
 import { apiFetch } from '@/lib/api';
-
-const BASE_URL = process.env.NEXT_PUBLIC_API_URL;
+import { useRealtimeStream } from '@/components/restaurant-admin/RealtimeProvider';
 
 export interface Notification {
   id: number;
@@ -43,7 +42,10 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [loading, setLoading] = useState(false);
-  const eventSourceRef = useRef<EventSource | null>(null);
+
+  // Shared SSE connection owned by RealtimeProvider (root layout).
+  // This context never opens its own EventSource — it only subscribes.
+  const realtime = useRealtimeStream();
 
   const fetchUnreadCount = useCallback(async () => {
     try {
@@ -95,76 +97,34 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
     setTimeout(() => dismissToast(toastId), 6000);
   };
 
+  // Initial load
   useEffect(() => {
     fetchUnreadCount();
   }, [fetchUnreadCount]);
 
+  // Subscribe to the shared RealtimeProvider stream instead of opening a
+  // second EventSource. If this context is mounted somewhere RealtimeProvider
+  // isn't (e.g. customer layout without the shared connection), `realtime`
+  // is null and live updates simply won't arrive until fetchNotifications()
+  // is called manually (dropdown open) — no crash, just no push updates.
   useEffect(() => {
-    let sseInstance: EventSource | null = null;
-    let reconnectTimer: ReturnType<typeof setInterval> | null = null;
-    let retryTimeout: ReturnType<typeof setTimeout> | null = null;
+    if (!realtime) return;
 
-    const refreshAccessToken = async (): Promise<string | null> => {
-      try {
-        const refresh = localStorage.getItem('refresh_token');
-        if (!refresh) return null;
-        const res = await fetch(`${BASE_URL}/api/v1/token/refresh/`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ refresh }),
-        });
-        if (!res.ok) return null;
-        const data = await res.json();
-        localStorage.setItem('access_token', data.access);
-        return data.access;
-      } catch {
-        return null;
-      }
-    };
+    const unNotif = realtime.subscribe<Notification>('notification', (notif) => {
+      setNotifications(prev => [notif, ...prev]);
+      setUnreadCount(prev => prev + 1);
+      pushToast(notif); // shows the green GitHub-style banner
+    });
 
-    const connectSSE = async (forceRefresh = false) => {
-      if (sseInstance) sseInstance.close();
-
-      let token = localStorage.getItem('access_token');
-      if (forceRefresh || !token) {
-        const refreshed = await refreshAccessToken();
-        if (refreshed) token = refreshed;
-      }
-      if (!token) return;
-
-      const es = new EventSource(
-        `${BASE_URL}/api/v1/notifications/notifications/stream/?token=${token}`
-      );
-      sseInstance = es;
-      eventSourceRef.current = es;
-
-      es.addEventListener('notification', (event: MessageEvent) => {
-        const notif: Notification = JSON.parse(event.data);
-        setNotifications(prev => [notif, ...prev]);
-        setUnreadCount(prev => prev + 1);
-        pushToast(notif); // <-- this is what makes it show up without clicking the bell
-      });
-
-      es.addEventListener('heartbeat', (event: MessageEvent) => {
-        const { unread_count } = JSON.parse(event.data);
-        setUnreadCount(unread_count);
-      });
-
-      es.onerror = () => {
-        es.close();
-        retryTimeout = setTimeout(() => connectSSE(true), 3000);
-      };
-    };
-
-    connectSSE();
-    reconnectTimer = setInterval(() => connectSSE(true), 10 * 60 * 1000);
+    const unHeart = realtime.subscribe<{ unread_count?: number }>('heartbeat', (ev) => {
+      if (typeof ev?.unread_count === 'number') setUnreadCount(ev.unread_count);
+    });
 
     return () => {
-      if (sseInstance) sseInstance.close();
-      if (reconnectTimer) clearInterval(reconnectTimer);
-      if (retryTimeout) clearTimeout(retryTimeout);
+      unNotif();
+      unHeart();
     };
-  }, []);
+  }, [realtime]);
 
   return (
     <NotificationContext.Provider
