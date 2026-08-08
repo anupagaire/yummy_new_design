@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import "./globals.css";
-import { headers } from 'next/headers';
 import { getWebsiteContent } from "@/lib/websiteContent";
 import ClientLayout from "./ClientLayout";
 
@@ -31,19 +30,12 @@ export const metadata: Metadata = {
   },
 };
 
+// NOTE: this layout must stay free of dynamic APIs (headers()/cookies()).
+// Reading `headers()` here used to force EVERY route into dynamic rendering,
+// which disabled ISR everywhere (the homepage took 4-7s per request because
+// the HTML was re-rendered on every visit). The enterprise custom-domain
+// shell is handled inside ClientLayout via the pathname instead.
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-
-const headersList = await headers()
-  const isEnterprise = headersList.get('x-is-enterprise')
-
-  if (isEnterprise) {
-    return (
-      <html lang="en">
-        <body>{children}</body>
-      </html>
-    )
-  }
-
   const content = await getWebsiteContent();
 
   const navbarProps = {
@@ -58,30 +50,12 @@ const headersList = await headers()
     columns: content.columns,
     socials: content.socials,
   } : null;
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://yummynepal.com';
-const schemaData = {
-    "@context": "https://schema.org",
-    "@type": "WebSite",
-    "name": "Best Restaurants in Nepal",
-    "url": siteUrl,
-    "description": "Discover, compare menus, rate restaurants and order food online in Nepal.",
-    "potentialAction": {
-      "@type": "SearchAction",
-      "target": `${siteUrl}/restaurants?q={search_term_string}`,
-      "query-input": "required name=search_term_string"
-    }
-  };
+
   return (
     <html lang="en">
-      <head>
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(schemaData) }}
-        />
-      </head>
       <body className="antialiased">
-        <ClientLayout 
-          navbarProps={navbarProps} 
+        <ClientLayout
+          navbarProps={navbarProps}
           footerData={footerData}
         >
           {children}

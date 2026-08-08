@@ -5,6 +5,20 @@ import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import { AuthProvider } from "@/context/AuthContext";
 
+const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://yummynepal.com';
+const schemaData = {
+  "@context": "https://schema.org",
+  "@type": "WebSite",
+  "name": "Best Restaurants in Nepal",
+  "url": siteUrl,
+  "description": "Discover, compare menus, rate restaurants and order food online in Nepal.",
+  "potentialAction": {
+    "@type": "SearchAction",
+    "target": `${siteUrl}/restaurants?q={search_term_string}`,
+    "query-input": "required name=search_term_string"
+  }
+};
+
 export default function ClientLayout({
   children,
   navbarProps,
@@ -15,7 +29,14 @@ export default function ClientLayout({
   footerData: any;
 }) {
   const pathname = usePathname();
-const isPublicMenuPage = /^\/menu\/[^/]+$/.test(pathname);
+
+  // Enterprise custom domains are rewritten to /enterprise/* by the middleware
+  // and render their own shell (EnterpriseNavbar/Footer in enterprise/layout.tsx),
+  // so the main-site chrome is skipped here entirely.
+  const isEnterprisePage = pathname.startsWith('/enterprise');
+  if (isEnterprisePage) return <>{children}</>;
+
+  const isPublicMenuPage = /^\/menu\/[^/]+$/.test(pathname);
   const shouldHideNavbar = 
     pathname.startsWith('/restaurant-admin') ||
     pathname.startsWith('/super-admin') ||
@@ -35,6 +56,10 @@ const isPublicMenuPage = /^\/menu\/[^/]+$/.test(pathname);
 
   return (
     <AuthProvider>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(schemaData) }}
+      />
       {!shouldHideNavbar && <Navbar {...navbarProps} darkBg={isHomePage} />}
       {children}
       {!shouldHideFooter && <Footer data={footerData} />}

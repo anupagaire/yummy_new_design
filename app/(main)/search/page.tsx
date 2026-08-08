@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import type { Metadata } from "next";
 import SearchClient from "./SearchClient";
 
@@ -9,5 +10,9 @@ export const metadata: Metadata = {
 };
 
 export default function SearchPage() {
-  return <SearchClient />;
+  return (
+    <Suspense fallback={<div className="min-h-screen" />}>
+      <SearchClient />
+    </Suspense>
+  );
 }

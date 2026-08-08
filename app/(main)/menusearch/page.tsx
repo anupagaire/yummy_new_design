@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import type { Metadata } from "next";
 import MenuSearchClient from "./MenuSearchClient";
 
@@ -9,5 +10,9 @@ export const metadata: Metadata = {
 };
 
 export default function MenuSearchPage() {
-  return <MenuSearchClient />;
+  return (
+    <Suspense fallback={<div className="min-h-screen" />}>
+      <MenuSearchClient />
+    </Suspense>
+  );
 }

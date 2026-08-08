@@ -1,5 +1,5 @@
 "use client";
-import { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -462,6 +462,14 @@ function OrderRow({
 }
 
 export default function OrdersPage() {
+  return (
+    <Suspense fallback={<div className="min-h-screen" />}>
+      <OrdersPageContent />
+    </Suspense>
+  );
+}
+
+function OrdersPageContent() {
   const searchParams = useSearchParams();
   const highlightId = searchParams.get("highlight");
 
