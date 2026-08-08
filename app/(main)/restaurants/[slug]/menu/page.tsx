@@ -7,8 +7,9 @@ import {
   getRestaurantDetail,
   getRestaurantIdBySlug,
 } from '@/lib/restaurant';
-import { siteUrl } from '@/lib/seo';
+import { siteUrl, breadcrumbsJsonLd } from '@/lib/seo';
 import { resolveUrl } from '@/lib/utils';
+import JsonLd from '@/components/seo/JsonLd';
 
 
 
@@ -111,6 +112,9 @@ export default async function MenuPage({ params }: PageProps) {
 
   return (
     <div className="min-h-screen bg-white">
+      <JsonLd
+        data={breadcrumbsJsonLd(restaurant.seo?.breadcrumbs, siteUrl(`/restaurants/${slug}/menu`))}
+      />
       <div className="relative w-full h-36 sm:h-32 bg-gradient-to-br from-primary via-[#132842] to-primary overflow-hidden">
         <div className="absolute bottom-0 left-0 right-0 px-6 pb-6">
           <div className="max-w-7xl mx-auto">

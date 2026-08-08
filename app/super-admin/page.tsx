@@ -19,14 +19,6 @@ interface Restaurant {
   users?: any[];
 }
 
-interface AdminSummary {
-  id: number;
-  fullName: string;
-  email: string;
-  restaurantName: string;
-  role: string;
-}
-
 interface SubscriptionInfo {
   id?: number;
   plan?: { name: string };
@@ -84,87 +76,60 @@ function fmtDate(d: string | null) {
   return new Date(d).toLocaleDateString('en-NP', { year: 'numeric', month: 'short', day: 'numeric' });
 }
 
-async function fetchWithConcurrency<T>(
-  items: number[],
-  worker: (id: number) => Promise<T | null>,
-  concurrency = 6
-): Promise<(T | null)[]> {
-  const results: (T | null)[] = new Array(items.length).fill(null);
-  let idx = 0;
-  async function next(): Promise<void> {
-    const current = idx++;
-    if (current >= items.length) return;
-    results[current] = await worker(items[current]).catch(() => null);
-    return next();
+async function fetchAllRestaurantSubscriptions(
+  maxPages = 20,
+  cache: RequestCache = 'default'
+): Promise<RestaurantSubscriptionDetail[]> {
+  const all: RestaurantSubscriptionDetail[] = [];
+  let nextPath: string | null =
+    '/api/v1/subscription/admin/restaurant-subscriptions/?page_size=100';
+  let pages = 0;
+
+  // The backend clamps page_size to 100, so follow the pagination links.
+  while (nextPath && pages < maxPages) {
+    const res = await apiFetch(nextPath, { cache });
+    if (!res.ok) break;
+    const data = await res.json();
+    const results: RestaurantSubscriptionDetail[] = Array.isArray(data)
+      ? data
+      : (data.results ?? []);
+    all.push(...results);
+    const next = data.next;
+    if (next && typeof next === 'string') {
+      try {
+        const u = new URL(next);
+        nextPath = u.pathname + u.search;
+      } catch {
+        nextPath = null;
+      }
+    } else {
+      nextPath = null;
+    }
+    pages += 1;
   }
-  await Promise.all(Array.from({ length: Math.min(concurrency, items.length) }, () => next()));
-  return results;
+  return all;
 }
 
 export default function SuperAdminDashboard() {
   const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
-  const [recentAdmins, setRecentAdmins] = useState<AdminSummary[]>([]);
   const [subscriptions, setSubscriptions] = useState<RestaurantSubscriptionDetail[]>([]);
   const [loading, setLoading] = useState(true);
 
-  const fetchDashboardData = async () => {
+  const fetchDashboardData = async (bypassCache = false) => {
     setLoading(true);
     try {
-      const res = await apiFetch('/api/v1/restaurant/');
-      const data = await res.json();
-      
-      const allRestaurants: Restaurant[] = Array.isArray(data) 
-        ? data 
-        : data.results || [];
+      // Single bulk endpoint replaces the old N+1 pattern (one request per
+      // restaurant), cutting dozens/hundreds of round-trips down to a few.
+      const subs = await fetchAllRestaurantSubscriptions(20, bypassCache ? 'no-store' : 'default');
 
-      setRestaurants(allRestaurants);
-
-      // Fetch subscription details for each restaurant
-      const fetchedSubs = await fetchWithConcurrency(
-        allRestaurants.map(r => r.id),
-        async (id) => {
-          try {
-            const subRes = await apiFetch(`/api/v1/subscription/admin/restaurant-subscriptions/${id}/`);
-            if (subRes.ok) {
-              return await subRes.json();
-            }
-            return null;
-          } catch {
-            return null;
-          }
-        }
+      setRestaurants(
+        subs.map((s) => ({
+          id: s.id,
+          name: s.name,
+          city: s.city ?? '',
+        }))
       );
-
-      const mergedSubs = allRestaurants.map((r, i) => fetchedSubs[i] ?? {
-        id: r.id,
-        name: r.name,
-        city: r.city ?? '',
-        status: true,
-        table_count: 0,
-        current_subscription: null,
-        latest_subscription: null,
-        subscription_state: 'unknown',
-      });
-      setSubscriptions(mergedSubs);
-
-      // Process admins
-      const admins: AdminSummary[] = [];
-      allRestaurants.forEach((r: any) => {
-        if (r.users && Array.isArray(r.users)) {
-          r.users.forEach((u: any) => {
-            admins.push({
-              id: u.id,
-              fullName: `${u.first_name || ''} ${u.last_name || ''}`.trim() || 'N/A',
-              email: u.email,
-              restaurantName: r.name,
-              role: u.role || 'admin',
-            });
-          });
-        }
-      });
-
-      setRecentAdmins(admins.slice(0, 5));
-
+      setSubscriptions(subs);
     } catch (err) {
       console.error('Failed to fetch dashboard data:', err);
     } finally {
@@ -265,7 +230,7 @@ export default function SuperAdminDashboard() {
         </Button>
 
         <Button 
-          onClick={fetchDashboardData} 
+          onClick={() => fetchDashboardData(true)} 
           variant="outline"
           disabled={loading}
         >

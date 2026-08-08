@@ -1,5 +1,6 @@
 import { getRestaurantBySlug, getRestaurantDetail } from '@/lib/restaurant';
-import { siteUrl, fixJsonLdUrl } from '@/lib/seo';
+import { siteUrl, fixJsonLdUrl, breadcrumbsJsonLd } from '@/lib/seo';
+import JsonLd from '@/components/seo/JsonLd';
 import RestaurantTabs from '@/components/home/RestaurantTabs';
 import type { Metadata } from 'next';
 import RestaurantAbout from '@/components/restaurant/RestaurantAbout';
@@ -55,6 +56,7 @@ interface ApiRestaurant {
     keywords?: string[];
     canonical_url?: string;
     robots?: string;
+    breadcrumbs?: { name: string; url: string }[];
     json_ld?: any;
     open_graph?: Record<string, string>;
     twitter?: Record<string, string>;
@@ -164,6 +166,9 @@ export default async function RestaurantPage({ params }: PageProps) {
           dangerouslySetInnerHTML={{ __html: JSON.stringify(fixJsonLdUrl(restaurant.seo.json_ld, siteUrl(`/restaurants/${slug}`))) }}
         />
       )}
+      <JsonLd
+        data={breadcrumbsJsonLd(restaurant.seo?.breadcrumbs, siteUrl(`/restaurants/${slug}`))}
+      />
 
       {/* Hero Section — client component, handles motion/parallax itself */}
       <RestaurantHero restaurant={restaurant} restaurantImage={restaurantImage} />

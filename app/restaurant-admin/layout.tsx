@@ -3,6 +3,7 @@
 import { ReactNode, useState } from 'react';
 import AdminSidebar from '@/components/restaurant-admin/AdminSidebar';
 import TopHeader from '@/components/restaurant-admin/TopHeader';
+import { RealtimeProvider } from '@/components/restaurant-admin/RealtimeProvider';
 
 export default function RestaurantAdminLayout({
   children,
@@ -12,6 +13,8 @@ export default function RestaurantAdminLayout({
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   return (
+    <RealtimeProvider>
+      <meta name="robots" content="noindex, nofollow" />
     <div className="flex h-screen bg-gray-50 overflow-hidden">
       <AdminSidebar 
         isOpen={sidebarOpen} 
@@ -29,5 +32,6 @@ export default function RestaurantAdminLayout({
         </main>
       </div>
     </div>
+    </RealtimeProvider>
   );
 }

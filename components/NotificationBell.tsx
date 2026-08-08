@@ -4,6 +4,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { Bell } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
+import { useRealtimeStream } from '@/components/restaurant-admin/RealtimeProvider';
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL;
 
 interface Notification {
@@ -23,6 +24,7 @@ export default function NotificationBell() {
   const [showDropdown, setShowDropdown] = useState(false);
   const [loading, setLoading] = useState(false);
   const eventSourceRef = useRef<EventSource | null>(null);
+  const realtime = useRealtimeStream();
 
   const fetchUnreadCount = useCallback(async () => {
     try {
@@ -137,8 +139,28 @@ export default function NotificationBell() {
     fetchUnreadCount();
   }, [fetchUnreadCount]);
 
+  // When rendered inside the admin layout, reuse the single shared SSE stream
+  // instead of opening a second connection.
+  useEffect(() => {
+    if (!realtime) return;
+    const unNotif = realtime.subscribe('notification', (notif: Notification) => {
+      setNotifications(prev => [notif, ...prev]);
+      setUnreadCount(prev => prev + 1);
+    });
+    const unHeart = realtime.subscribe('heartbeat', (ev: { unread_count?: number }) => {
+      const count = ev?.unread_count;
+      if (typeof count === 'number') setUnreadCount(count);
+    });
+    return () => {
+      unNotif();
+      unHeart();
+    };
+  }, [realtime]);
+
   // ── SSE connection with auto-reconnect every 10 min ─────────────
+ // Skipped when the admin layout's shared RealtimeProvider is present.
  useEffect(() => {
+  if (realtime) return;
   let sseInstance: EventSource | null = null;
   let reconnectTimer: ReturnType<typeof setInterval> | null = null;
   let retryTimeout: ReturnType<typeof setTimeout> | null = null;
@@ -211,7 +233,7 @@ export default function NotificationBell() {
     if (reconnectTimer) clearInterval(reconnectTimer);
     if (retryTimeout) clearTimeout(retryTimeout);
   };
-}, []);
+}, [realtime]);
   const handleToggle = () => {
     setShowDropdown(prev => {
       const next = !prev;

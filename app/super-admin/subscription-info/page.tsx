@@ -20,12 +20,6 @@ async function get<T>(path: string): Promise<T> {
   return data as T;
 }
 
-interface RestaurantBase {
-  id: number;
-  name: string;
-  city?: string;
-}
-
 interface SubscriptionInfo {
   id?: number;
   plan?: { name: string };
@@ -223,19 +217,6 @@ function SubscriptionRow({ detail }: { detail: RestaurantSubscriptionDetail }) {
 
 type FilterTab = 'expiring' | 'all' | 'active' | 'expired';
 
-async function fetchWithConcurrency<T>(items: number[], worker: (id: number) => Promise<T | null>, concurrency = 6): Promise<(T | null)[]> {
-  const results: (T | null)[] = new Array(items.length).fill(null);
-  let idx = 0;
-  async function next(): Promise<void> {
-    const current = idx++;
-    if (current >= items.length) return;
-    results[current] = await worker(items[current]).catch(() => null);
-    return next();
-  }
-  await Promise.all(Array.from({ length: Math.min(concurrency, items.length) }, () => next()));
-  return results;
-}
-
 export default function SuperAdminSubscriptionsPage() {
   const [details,    setDetails]    = useState<RestaurantSubscriptionDetail[]>([]);
   const [loading,    setLoading]    = useState(true);
@@ -256,38 +237,14 @@ export default function SuperAdminSubscriptionsPage() {
         page_size: String(PAGE_SIZE),
         ...(search ? { search } : {}),
       });
-      // Adjust this path/shape if your restaurant list endpoint differs.
-      const listData = await get<{ count: number; results: RestaurantBase[] } | RestaurantBase[]>(
-        `/api/v1/restaurant/?${params}`,
-      );
-      const restaurants = Array.isArray(listData) ? listData : listData.results ?? [];
-      const count = Array.isArray(listData) ? restaurants.length : listData.count ?? restaurants.length;
-
-      const fetched = await fetchWithConcurrency(
-        restaurants.map(r => r.id),
-        (id) => get<RestaurantSubscriptionDetail>(`/api/v1/subscription/admin/restaurant-subscriptions/${id}/`),
-      );
-
-      if (fetched[0]) {
-        // TEMP: check your browser console once, then remove this line.
-        console.log('restaurant-subscriptions sample response:', fetched[0]);
-      }
-
- const merged = restaurants.map((r, i) => fetched[i] ?? {
-        id: r.id,
-        name: r.name,
-        city: r.city ?? '',
-        status: true,
-        venue_type: 'restaurant' as const,
-        table_count: 0,
-        room_count: 0,
-        current_subscription: null,
-        latest_subscription: null,
-        subscription_state: 'unknown',
-      });
-
-      setDetails(merged);
-      setTotal(count);
+      // The bulk endpoint returns restaurant + subscription data in ONE call.
+      // (The old code fired one request per restaurant - an N+1.)
+      const data = await get<
+        { count: number; results: RestaurantSubscriptionDetail[] } | RestaurantSubscriptionDetail[]
+      >(`/api/v1/subscription/admin/restaurant-subscriptions/?${params}`);
+      const items = Array.isArray(data) ? data : data.results ?? [];
+      setDetails(items);
+      setTotal(Array.isArray(data) ? items.length : data.count ?? items.length);
       setError('');
     } catch (e: any) {
       setError(e.message || 'Failed to load subscriptions.');

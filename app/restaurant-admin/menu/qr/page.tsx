@@ -273,11 +273,24 @@ const fetchRestaurant = async (id: number) => {
 const fetchDineLocations = async () => {
   setLocationsLoading(true);
   try {
-    const res = await apiFetch('/api/v1/dine-locations/?page_size=200&ordering=label');
-    if (!res.ok) { setDineLocations([]); return; }
-    const data = await res.json();
-    const list: DineLocation[] = Array.isArray(data) ? data : data.results ?? [];
-    setDineLocations(list.filter(l => l.is_active));
+    const all: DineLocation[] = [];
+    let url: string | null = '/api/v1/dine-locations/?page_size=100&ordering=label';
+    let pages = 0;
+    while (url && pages < 20) {
+      const res = await apiFetch(url);
+      if (!res.ok) { setDineLocations([]); return; }
+      const data = await res.json();
+      all.push(...(Array.isArray(data) ? data : data.results ?? []));
+      if (!data || Array.isArray(data) || !data.next) break;
+      try {
+        const nextUrl = new URL(data.next);
+        url = nextUrl.pathname + nextUrl.search;
+      } catch {
+        url = null;
+      }
+      pages += 1;
+    }
+    setDineLocations(all.filter(l => l.is_active));
   } catch {
     setDineLocations([]);
   } finally {

@@ -218,7 +218,7 @@ const handleCreateCategory = async () => {
   if (!restaurantId) return;
   try {
     const photoMap: Record<number, MenuPhoto> = {};
-    let url: string | null = `/api/v1/menu/?restaurant=${restaurantId}&page_size=500`;
+    let url: string | null = `/api/v1/menu/?restaurant=${restaurantId}&page_size=100`;
     
     while (url) {
       const res = await apiFetch(url);

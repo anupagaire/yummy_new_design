@@ -8,6 +8,7 @@ import {
   Truck, UtensilsCrossed, ChevronDown, ChevronUp, Phone, Mail, FileText,
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
+import { useRealtimeStream } from "@/components/restaurant-admin/RealtimeProvider";
 import { useRequirePermission } from "@/hooks/usePermission";
 import SubscriptionGuard from '@/components/restaurant-admin/SubscriptionGuard';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -36,7 +37,7 @@ interface Order {
   created_on: string;
 }
 
-const REFRESH_INTERVAL = 30_000;
+const REFRESH_INTERVAL = 60_000;
 type TabType = "all" | "online" | "table";
 
 const STATUS_CONFIG: Record<string, { label: string; bg: string; color: string; border: string }> = {
@@ -590,56 +591,29 @@ export default function OrdersPage() {
   }, [highlightId, orders]);
 
 
-useEffect(() => {
-  let sseInstance: EventSource | null = null;
-  let reconnectTimer: ReturnType<typeof setInterval> | null = null;
-  let retryTimeout: ReturnType<typeof setTimeout> | null = null;
+  // Real-time order updates come from the admin layout's single shared SSE
+  // stream. The old per-page EventSource pointed at a wrong URL, so it 404'd
+  // and reconnected every 3 seconds forever (reconnect storm + double stream).
+  const realtime = useRealtimeStream();
 
-  const connectSSE = () => {
-    if (sseInstance) sseInstance.close();
-
-    const jwt = localStorage.getItem('access_token');
-    if (!jwt) return;
-
-    const es = new EventSource(
-      `${process.env.NEXT_PUBLIC_API_URL}/api/v1/notifications/stream/?token=${jwt}`
-    );
-    sseInstance = es;
-
-es.addEventListener('order_created', (event: MessageEvent) => {
-      const newOrder = JSON.parse(event.data);
+  useEffect(() => {
+    if (!realtime) return;
+    const unCreated = realtime.subscribe('order_created', (newOrder: Order) => {
       setOrders(prev => {
         if (prev.some(o => o.id === newOrder.id)) return prev; // avoid dupes
         return [{ ...newOrder, items: newOrder.items ?? [] }, ...prev];
       });
     });
-
-    es.addEventListener('order_updated', (event: MessageEvent) => {
-      const updated: Order = JSON.parse(event.data);
+    const unUpdated = realtime.subscribe('order_updated', (updated: Order) => {
       setOrders(prev =>
         prev.map(o => (o.id === updated.id ? { ...o, ...updated } : o))
       );
     });
-
-    es.onerror = () => {
-      es.close();
-      retryTimeout = setTimeout(connectSSE, 3000);
+    return () => {
+      unCreated();
+      unUpdated();
     };
-  };
-
-  connectSSE();
-
-  reconnectTimer = setInterval(() => {
-    const freshToken = localStorage.getItem('access_token');
-    if (freshToken) connectSSE();
-  }, 10 * 60 * 1000);
-
-  return () => {
-    if (sseInstance) sseInstance.close();
-    if (reconnectTimer) clearInterval(reconnectTimer);
-    if (retryTimeout) clearTimeout(retryTimeout);
-  };
-}, []);
+  }, [realtime]);
 
   const todayOrders = useMemo(() => {
     if (!showTodayOnly) return orders;

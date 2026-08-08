@@ -7,7 +7,8 @@ import {
   getRestaurantDetail,
   getRestaurantIdBySlug,
 } from '@/lib/restaurant';
-import { siteUrl } from '@/lib/seo';
+import { siteUrl, breadcrumbsJsonLd } from '@/lib/seo';
+import JsonLd from '@/components/seo/JsonLd';
 
 interface PageProps {
   params: { slug: string };
@@ -89,6 +90,9 @@ export default async function ReviewPage({
   return (
 
 <div className="min-h-screen ">
+     <JsonLd
+        data={breadcrumbsJsonLd(restaurant.seo?.breadcrumbs, siteUrl(`/restaurants/${slug}/reviews`))}
+      />
      <div className="relative w-full h-32   bg-gradient-to-br from-primary via-[#132842] to-primary py-24 md:py-32 overflow-hidden">
 
         <div className="absolute bottom-0 left-0 right-0 px-6 pb-8">

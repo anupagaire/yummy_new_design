@@ -1,9 +1,38 @@
 const API = process.env.NEXT_PUBLIC_API_URL;
 
 function buildUrl(path: string) {
-  const base = (API || '').replace(/\/+$/, '');   
+  const base = (API || '').replace(/\/+$/, '');
   const cleanPath = path.startsWith('/') ? path : `/${path}`; // ensure exactly one leading slash
   return `${base}${cleanPath}`;
+}
+
+// -- Lightweight GET cache: in-flight dedup + short TTL ---------------
+// Admin pages fire many identical GETs at the same time (e.g. the
+// subscription status is fetched by both the banner and the analytics
+// block, the restaurant name by both the header and the dashboard).
+// Deduping in-flight requests removes those duplicate round-trips, and
+// a short TTL (5s) lets rapid page navigation reuse data without ever
+// showing stale data for long. Non-GET calls invalidate the whole cache
+// so admin refetches after mutations always see fresh data.
+const GET_CACHE_TTL_MS = 5_000;
+const MAX_CACHE_ENTRIES = 100;
+const getCache = new Map<string, { promise: Promise<Response>; expiresAt: number }>();
+
+function getCacheKey(url: string, options: RequestInit): string {
+  const method = (options.method || 'GET').toUpperCase();
+  const token =
+    typeof localStorage !== 'undefined' ? localStorage.getItem('access_token') ?? '' : '';
+  return `${method} ${url} ${token}`;
+}
+
+// Drop expired entries when the cache grows, so it never holds onto
+// stale Response bodies indefinitely.
+function pruneCache() {
+  const now = Date.now();
+  if (getCache.size <= MAX_CACHE_ENTRIES) return;
+  for (const [key, entry] of getCache) {
+    if (entry.expiresAt <= now) getCache.delete(key);
+  }
 }
 
 let isRefreshing = false;
@@ -24,13 +53,59 @@ async function doRefresh(): Promise<string | null> {
 
     localStorage.setItem('access_token', data.access);
     document.cookie = `access_token=${data.access}; path=/; max-age=86400; SameSite=Lax`;
+    // A new token invalidates anything cached under the old one.
+    getCache.clear();
     return data.access;
   } catch {
     return null;
   }
 }
 
-export async function apiFetch(url: string, options: any = {}) {
+async function cachedFetch(
+  url: string,
+  options: RequestInit,
+  doFetch: () => Promise<Response>
+): Promise<Response> {
+  const method = (options.method || 'GET').toUpperCase();
+
+  // Mutations invalidate cached GETs so admin refetches see fresh data.
+  if (method !== 'GET') {
+    getCache.clear();
+    return doFetch();
+  }
+
+  const isCacheable = !options.body && options.cache !== 'no-store';
+  if (!isCacheable) return doFetch();
+
+  const key = getCacheKey(url, options);
+  const now = Date.now();
+  const hit = getCache.get(key);
+
+  if (hit && hit.expiresAt > now) {
+    try {
+      const res = await hit.promise;
+      if (res.ok) return res.clone();
+    } catch {
+      // Failed/cached promise rejected - fall through and refetch.
+    }
+  }
+
+  const promise = doFetch();
+  getCache.set(key, { promise, expiresAt: now + GET_CACHE_TTL_MS });
+  pruneCache();
+
+  // Drop failed responses so a later call can retry immediately.
+  promise
+    .then((res) => {
+      if (!res.ok) getCache.delete(key);
+    })
+    .catch(() => getCache.delete(key));
+
+  const res = await promise;
+  return res.clone();
+}
+
+async function rawFetch(url: string, options: RequestInit = {}): Promise<Response> {
   let token = localStorage.getItem("access_token");
 
   const isFormData = options.body instanceof FormData;
@@ -46,13 +121,13 @@ export async function apiFetch(url: string, options: any = {}) {
     headers,
   });
 
-  // ✅ Token expired → refresh and retry
+  // Token expired -> refresh and retry
   if (res.status === 401 && !url.includes('/auth/refresh/') && !url.includes('/token/refresh/')) {
-    console.log('🔄 401 detected, refreshing token...');
+    console.log('401 detected, refreshing token...');
 
     // Prevent multiple simultaneous refresh attempts
     if (isRefreshing && refreshPromise) {
-      console.log('⏳ Already refreshing, waiting...');
+      console.log('Already refreshing, waiting...');
       await refreshPromise;
     } else {
       isRefreshing = true;
@@ -63,7 +138,7 @@ export async function apiFetch(url: string, options: any = {}) {
       refreshPromise = null;
 
       if (!newToken) {
-        console.error('❌ Refresh failed, redirecting to login');
+        console.error('Refresh failed, redirecting to login');
         localStorage.clear();
         document.cookie = 'access_token=; path=/; max-age=0';
         document.cookie = 'role=; path=/; max-age=0';
@@ -74,7 +149,7 @@ export async function apiFetch(url: string, options: any = {}) {
       token = newToken;
     }
 
-    console.log('🔄 Retrying request with new token...');
+    console.log('Retrying request with new token...');
 
     const retryHeaders = {
       ...(isFormData ? {} : { "Content-Type": "application/json" }),
@@ -89,4 +164,8 @@ export async function apiFetch(url: string, options: any = {}) {
   }
 
   return res;
+}
+
+export async function apiFetch(url: string, options: RequestInit = {}) {
+  return cachedFetch(url, options, () => rawFetch(url, options));
 }

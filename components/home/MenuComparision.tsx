@@ -21,13 +21,9 @@ interface MenuSearchResult {
   rating_count: number;
   photos: { id: number; photo_url: string; alt: string }[];
   distance_km?: number;
-}
-
-interface RestaurantInfo {
-  id: number;
-  name: string;
-  city: string;
-  cover_photo: { photo_url: string; alt: string } | null;
+  restaurant_name?: string;
+  restaurant_city?: string;
+  restaurant_cover_photo?: { photo_url: string; alt: string } | null;
 }
 
 interface EnrichedResult extends MenuSearchResult {
@@ -61,27 +57,6 @@ function resolvePhoto(url?: string | null): string | null {
   return `${base}${url.startsWith('/') ? '' : '/'}${url}`;
 }
 
-
-const restaurantCache: Record<number, RestaurantInfo> = {};
-
-async function getRestaurantInfo(id: number): Promise<RestaurantInfo | null> {
-  if (restaurantCache[id]) return restaurantCache[id];
-  try {
-    const res = await fetch(`${BASE_URL}/api/v1/restaurant/${id}/`, { cache: 'no-store' });
-    if (!res.ok) return null;
-    const data = await res.json();
-    const info: RestaurantInfo = {
-      id: data.id,
-      name: data.name,
-      city: data.city,
-      cover_photo: data.cover_photo ?? null,
-    };
-    restaurantCache[id] = info;
-    return info;
-  } catch {
-    return null;
-  }
-}
 
 function StarRow({ rating, count }: { rating: number; count: number }) {
   return (
@@ -297,23 +272,21 @@ export default function MenuComparison({
 
       if (menus.length === 0) { setLoading(false); return; }
 
-      const uniqueIds = [...new Set(menus.map((m) => m.restaurant))];
-      const infos = await Promise.all(uniqueIds.map(getRestaurantInfo));
-      const restaurantMap: Record<number, RestaurantInfo> = {};
-      infos.forEach((info) => { if (info) restaurantMap[info.id] = info; });
-
+      // Restaurant name/city/cover arrive flattened on each search result —
+      // no per-restaurant detail fetches needed.
       const enriched: EnrichedResult[] = menus.map((m) => {
-        const rInfo = restaurantMap[m.restaurant];
+        const restaurantName = m.restaurant_name || `Restaurant #${m.restaurant}`;
+        const restaurantCity = m.restaurant_city || '';
         const ratingNum = parseFloat(m.rating_average) || 0;
         const priceNum = parseFloat(m.price) || 0;
         const menuPhoto = resolvePhoto(m.photos?.[0]?.photo_url);
-        const coverPhoto = resolvePhoto(rInfo?.cover_photo?.photo_url);
+        const coverPhoto = resolvePhoto(m.restaurant_cover_photo?.photo_url ?? null);
         return {
           ...m,
-          restaurantName: rInfo?.name ?? `Restaurant #${m.restaurant}`,
-          restaurantCity: rInfo?.city ?? '',
+          restaurantName,
+          restaurantCity,
           restaurantPhoto: menuPhoto ?? coverPhoto,
-          restaurantSlug: rInfo ? toSlug(rInfo.name) : '',
+          restaurantSlug: m.restaurant_name ? toSlug(m.restaurant_name) : '',
           ratingNum,
           priceNum,
         };

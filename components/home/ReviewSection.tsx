@@ -371,18 +371,12 @@ export default function ReviewSection({ restaurantId }: Props) {
       const res = await fetch(`${BASE_URL}/api/v1/restaurant-reviews/?restaurant=${restaurantId}&page_size=200`, { cache: 'no-store' });
       if (!res.ok) return;
       const data = await res.json();
+      // The list response already embeds nested replies (prefetched server-side),
+      // so no per-review detail fetches are needed — one request total.
       const topLevelReviews = data.results ?? [];
 
-      const detailed = await Promise.all(
-        topLevelReviews.map(async (r: Review) => {
-          const dr = await fetch(`${BASE_URL}/api/v1/restaurant-reviews/${r.id}/`, { cache: 'no-store' });
-          if (!dr.ok) return r;
-          return dr.json();
-        })
-      );
-
       const allReviews: Review[] = [];
-      detailed.forEach((r: Review & { replies?: Review[] }) => {
+      topLevelReviews.forEach((r: Review & { replies?: Review[] }) => {
         allReviews.push(r);
         if (r.replies?.length) r.replies.forEach(reply => allReviews.push(reply));
       });

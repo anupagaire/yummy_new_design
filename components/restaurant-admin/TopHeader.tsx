@@ -5,7 +5,6 @@ import { useState, useEffect } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { apiFetch } from '@/lib/api';
 import NotificationBell from '@/components/NotificationBell';
-import { getRestaurantDetail } from '@/lib/restaurant';
 interface TopHeaderProps {
   title: string;
   onMenuClick?: () => void;
@@ -27,9 +26,13 @@ const [loading, setLoading] = useState(false);
       }
 
       try {
-        const restaurant = await getRestaurantDetail(profile.restaurant);
-        if (restaurant) {
-          setRestaurantName(restaurant.name || `Restaurant #${profile.restaurant}`);
+        // Lightweight fetch: only the restaurant record (no full menu/category
+        // pagination like getRestaurantDetail did), so every admin page load
+        // saves several API round-trips.
+        const res = await apiFetch(`/api/v1/restaurant/${profile.restaurant}/`);
+        if (res.ok) {
+          const restaurant = await res.json();
+          setRestaurantName(restaurant?.name || `Restaurant #${profile.restaurant}`);
         } else {
           setRestaurantName(`Restaurant #${profile.restaurant}`);
         }
