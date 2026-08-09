@@ -8,26 +8,39 @@ import { Menu, X } from 'lucide-react';
 export default function RestaurantNavbar({
   restaurant,
   slug,
+  hasAbout = false,
+  hasServices = false,
 }: {
   restaurant: any;
   slug: string;
+  hasAbout?: boolean;
+  hasServices?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const base = `/restaurants/${slug}`;
 
   const logo = restaurant.photos?.find((p: any) => p.purpose === 'logo')?.photo_url;
 
+  // 🔽 Desktop links - About र Services conditional
+  const desktopLinks = [
+    { href: base, label: 'Home' },
+    ...(hasAbout ? [{ href: `${base}/about-us`, label: 'About Us' }] : []),
+    { href: `${base}/menu`, label: 'Menu' },
+    { href: `${base}/reviews`, label: 'Reviews' },
+    { href: `${base}/gallery`, label: 'Gallery' },
+    ...(hasServices ? [{ href: `${base}/services`, label: 'Services' }] : []),
+  ];
 
-  const links = [
-    { href: base,             label: 'Home' },
-        { href: `${base}/about-us`,label: 'About Us' },
-
-    { href: `${base}/menu`,   label: 'Menu' },
-    { href: `${base}/reviews`,label: 'Reviews' },
-    { href: `${base}/gallery`,label: 'Gallery' },
-    { href: `${base}/services`,label: 'Services' },
-    { href: `/register-restaurant`,   label: 'List Your Venue' },
-    { href: `/login`,   label: 'Login' },
+  // 🔽 Mobile links
+  const mobileLinks = [
+    { href: base, label: 'Home' },
+    ...(hasAbout ? [{ href: `${base}/about-us`, label: 'About Us' }] : []),
+    { href: `${base}/menu`, label: 'Menu' },
+    { href: `${base}/reviews`, label: 'Reviews' },
+    { href: `${base}/gallery`, label: 'Gallery' },
+    ...(hasServices ? [{ href: `${base}/services`, label: 'Services' }] : []),
+    { href: `/register-restaurant`, label: 'List Your Venue' },
+    { href: `/login`, label: 'Login' },
   ];
 
   return (
@@ -50,52 +63,20 @@ export default function RestaurantNavbar({
           </span>
         </Link>
 
+        {/* Desktop Menu */}
         <div className="hidden md:flex items-center gap-4">
-                    <Link
-            href={base}
-            className="text-base font-bold text-primary/70 hover:text-primary transition-colors"
-          >
-            Home
-          </Link>
- <Link
-            href={`${base}/about-us`}
-            className="text-base font-bold text-primary/70 hover:text-primary transition-colors"
-          >
-            About Us
-          </Link>
-          <Link
-            href={`${base}/menu`}
-            className="text-base font-bold text-primary/70 hover:text-primary transition-colors"
-          >
-            Menu
-          </Link>
-
-          <Link
-            href={`${base}/reviews`}
-            className="text-base font-bold text-primary/70 hover:text-primary transition-colors"
-          >
-            Reviews
-          </Link>
-
-         
-
-          <Link
-            href={`${base}/services`}
-            className="text-base font-bold text-primary/70 hover:text-primary transition-colors"
-          >
-            Services
-          </Link>
-
-          <Link
-            href={`${base}/gallery`}
-            className="text-base font-bold text-primary/70 hover:text-primary transition-colors"
-          >
-            Gallery
-          </Link>
+          {desktopLinks.map((link) => (
+            <Link
+              key={link.href}
+              href={link.href}
+              className="text-base font-bold text-primary/70 hover:text-primary transition-colors"
+            >
+              {link.label}
+            </Link>
+          ))}
 
           {/* CTA Buttons */}
           <div className="flex items-center gap-3 ml-2">
-            
             <Link
               href="/register-restaurant"
               className="px-4 py-2 rounded-full border-2 border-primary text-primary text-sm font-semibold hover:bg-primary hover:text-accent transition-all"
@@ -109,7 +90,6 @@ export default function RestaurantNavbar({
             >
               Login
             </Link>
-
           </div>
         </div>
 
@@ -125,7 +105,7 @@ export default function RestaurantNavbar({
       {/* Mobile menu */}
       {open && (
         <div className="md:hidden bg-white border-t border-primary/10 px-4 py-3 space-y-2">
-          {links.map(l => (
+          {mobileLinks.map(l => (
             <Link
               key={l.href}
               href={l.href}

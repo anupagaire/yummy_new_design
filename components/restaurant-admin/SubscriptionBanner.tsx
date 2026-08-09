@@ -109,9 +109,6 @@ export default function SubscriptionBanner() {
   useEffect(() => { load(); }, []);
 
   if (loading || dismissed) return null;
-
-  // ── Derive state ──────────────────────────────────────────────────────────
-
   const activeSub    = sub?.current_subscription;
   const latestPay    = payments[0] ?? null;
   const isPending    = latestPay?.status === 'pending';
@@ -123,7 +120,6 @@ export default function SubscriptionBanner() {
   const isSoftRestricted   = gracePeriod?.in_grace_period === false && gracePeriod?.restriction_level === 'soft';
   const isStaffLocked      = gracePeriod?.in_grace_period === false && gracePeriod?.restriction_level === 'staff_locked';
 
-  // ── Payment pending ───────────────────────────────────────────────────────
   if (isPending && latestPay) {
     return (
       <div className="rounded-2xl p-4 mb-6 flex items-start gap-3"

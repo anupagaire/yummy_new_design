@@ -169,3 +169,4 @@ async function rawFetch(url: string, options: RequestInit = {}): Promise<Respons
 export async function apiFetch(url: string, options: RequestInit = {}) {
   return cachedFetch(url, options, () => rawFetch(url, options));
 }
+export { doRefresh };

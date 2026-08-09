@@ -252,7 +252,29 @@ const [activeTab, setActiveTab] = useState<TabKey>('restaurant');
 
   // ── NEW: which QR mode the admin has chosen for this restaurant ──
   const [qrMode, setQrMode] = useState<'table' | 'restaurant' | null>(null);
+const [qrPhotoMap, setQrPhotoMap] = useState<Record<string, string>>({});
 
+// // Base token ko QR photo fetch
+// useEffect(() => {
+//   if (!baseToken?.id) return;
+//   fetchQrPhoto(baseToken.id, 'qr').then((url) => {
+//     if (url) setQrPhotoMap((prev) => ({ ...prev, [`base-${baseToken.id}`]: url }));
+//   });
+// }, [baseToken?.id]);
+
+// // Harek dine location ko QR photo fetch
+// useEffect(() => {
+//   if (!baseToken?.id || dineLocations.length === 0) return;
+//   (async () => {
+//     const entries: Record<string, string> = {};
+//     for (const loc of dineLocations) {
+//       const type = getQrType(`${locationLabelCap} ${loc.label}`);
+//       const url = await fetchQrPhoto(baseToken.id, type);
+//       if (url) entries[type] = url;
+//     }
+//     setQrPhotoMap((prev) => ({ ...prev, ...entries }));
+//   })();
+// }, [baseToken?.id, dineLocations]);
   const { profile } = useAuth();
 
   useRequirePermission('menuSettings');
@@ -525,7 +547,10 @@ const handleBulkAddLocations = async () => {
     setGeneratingTable(false);
   }
 };
-
+const getQrType = (altText?: string): string => {
+  if (!altText) return 'qr'; // base/restaurant-wide QR
+  return `qr-${altText.replace(/[^a-zA-Z0-9]/g, '-').toLowerCase()}`;
+};
 // Add a single label
 const handleAddSingleLocation = async () => {
   if (!restaurantId || !tableNumberInput.trim()) return;
@@ -607,16 +632,31 @@ const handleDeleteLocation = async (id: number) => {
         canvas.toBlob(async (blob) => {
           if (!blob) { resolve(); return; }
           try {
-            const formData = new FormData();
-            formData.append('object_id', String(token.id));
-            formData.append('type', 'qr');
-            formData.append('photo', blob, `qr-${token.id}-${altText || 'main'}.png`);
-            formData.append('purpose', altText ? `qr-${altText.replace(/[^a-zA-Z0-9]/g, '-').toLowerCase()}` : 'qr');
+              const formData = new FormData();
+formData.append('object_id', String(token.id));
+formData.append('type', getQrType(altText));   // ✅ ab unique: qr, qr-room-100a, qr-room-101, ...
+formData.append('photo', blob, `qr-${token.id}-${altText || 'main'}.png`);
+formData.append('purpose', getQrType(altText));
+formData.append('alt', altText || `QR Token #${token.id}`);
+formData.append('id', String(token.id));
+await apiFetch('/api/v1/photo/', { method: 'POST', body: formData });
 
-            // formData.append('purpose', 'qr');
-            formData.append('alt', altText || `QR Token #${token.id}`);
-            formData.append('id', String(token.id));
-            await apiFetch('/api/v1/photo/', { method: 'POST', body: formData });
+
+
+
+
+
+
+            // const formData = new FormData();
+            // formData.append('object_id', String(token.id));
+            // formData.append('type', 'qr');
+            // formData.append('photo', blob, `qr-${token.id}-${altText || 'main'}.png`);
+            // formData.append('purpose', altText ? `qr-${altText.replace(/[^a-zA-Z0-9]/g, '-').toLowerCase()}` : 'qr');
+
+            // // formData.append('purpose', 'qr');
+            // formData.append('alt', altText || `QR Token #${token.id}`);
+            // formData.append('id', String(token.id));
+            // await apiFetch('/api/v1/photo/', { method: 'POST', body: formData });
           } catch (e) {
             console.warn('QR photo upload error:', e);
           }
@@ -633,8 +673,55 @@ const handleDeleteLocation = async (id: number) => {
   });
 };
 
+const fetchQrPhoto = async (tokenId: number, type: string): Promise<string | null> => {
+  try {
+    const res = await apiFetch(`/api/v1/photo/?type=${encodeURIComponent(type)}&object_id=${tokenId}`);
+    if (!res.ok) return null;
+    const data = await res.json();
+    const list = Array.isArray(data) ? data : data.results ?? [];
+    return list[0]?.photo_url ?? null;
+  } catch {
+    return null;
+  }
+};
+// ✅ Yaha ab safe cha — baseToken, getQrType sabai maathi already declare vaisakeko cha
+useEffect(() => {
+  if (!baseToken?.id) return;
+  fetchQrPhoto(baseToken.id, 'qr').then((url) => {
+    if (url) setQrPhotoMap((prev) => ({ ...prev, [`base-${baseToken.id}`]: url }));
+  });
+}, [baseToken?.id]);
 
- 
+useEffect(() => {
+  if (!baseToken?.id || dineLocations.length === 0) return;
+  (async () => {
+    const entries: Record<string, string> = {};
+    for (const loc of dineLocations) {
+      const type = getQrType(`${locationLabelCap} ${loc.label}`);
+      const url = await fetchQrPhoto(baseToken.id, type);
+      if (url) entries[type] = url;
+    }
+    setQrPhotoMap((prev) => ({ ...prev, ...entries }));
+  })();
+}, [baseToken?.id, dineLocations]);
+ const downloadImage = async (url: string, filename: string) => {
+  try {
+    const res = await fetch(url);
+    const blob = await res.blob();
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(link.href);
+  } catch (err) {
+    console.error('Failed to download saved QR image:', err);
+    alert('Failed to download QR image. Please try again.');
+  }
+};
+
+
 const downloadQR = (svgElementId: string, filename: string, tableNumber?: string | number) => {        const svgEl = document.getElementById(svgElementId) as SVGSVGElement | null;
     if (!svgEl) return;
 
@@ -783,12 +870,54 @@ const downloadQR = (svgElementId: string, filename: string, tableNumber?: string
     );
   };
 
+
+//             onClick={() => handleDeleteLocation(location.id)}
+//             className="text-xs px-2 py-0.5 rounded-full font-medium bg-red-400/80 text-white hover:bg-red-500 transition-colors"
+//           >
+//             Remove
+//           </button>
+//         </div>
+//         <div className="flex justify-center items-center p-6 bg-white">
+//           <div className="p-3 rounded-xl" style={{ border: '2px solid rgba(184,147,106,0.25)', background: 'white' }}>
+//             <QRCode id={svgId} value={menuUrl} size={180} bgColor="#ffffff" fgColor="secondary" />
+//           </div>
+//         </div>
+//         <div className="px-4 pb-2">
+//           <p className="text-xs text-center text-secondary italic">Secure QR — {locationLabelCap} {label} orders</p>
+//         </div>
+//         <div className="px-4 pb-4 pt-2">
+//           <Button
+//             onClick={() => downloadQR(svgId, `QR-${locationLabelCap}-${label}.png`, label)}
+//             className="w-full"
+//             variant="outline"
+//             style={{ borderColor: '#513012', color: '#513012' }}
+//           >
+//             <Download className="mr-2 h-4 w-4" />
+//             Download for Printing
+//           </Button>
+//         </div>
+//       </div>
+//     </SubscriptionGuard>
+//   );
+// };
 const renderTableQRCard = (location: DineLocation) => {
   if (!baseToken) return null;
   const label = location.label;
   const svgId = `qr-svg-table-${location.id}`;
   const urlParam = isHotel ? 'room_number' : 'table_number';
   const menuUrl = `${getMenuUrl(baseToken)}&${urlParam}=${encodeURIComponent(label)}`;
+  const altText = `${locationLabelCap} ${label}`;
+  const type = getQrType(altText);
+  const savedPhotoUrl = qrPhotoMap[type];   // ✅ exact match, deterministic
+
+  const handleDownload = () => {
+    if (savedPhotoUrl) {
+      downloadImage(savedPhotoUrl, `QR-${locationLabelCap}-${label}.png`);
+    } else {
+      downloadQR(svgId, `QR-${locationLabelCap}-${label}.png`, label);
+    }
+  };
+
   return (
     <SubscriptionGuard key={location.id}>
       <div className="rounded-2xl overflow-hidden border flex flex-col" style={{ borderColor: 'rgba(184,147,106,0.3)', background: '#fffdf8' }}>
@@ -796,28 +925,24 @@ const renderTableQRCard = (location: DineLocation) => {
           <span className="text-white font-semibold text-sm" style={{ fontFamily: 'Georgia, serif' }}>
             {locationLabelCap} {label}
           </span>
-          <button
-            onClick={() => handleDeleteLocation(location.id)}
-            className="text-xs px-2 py-0.5 rounded-full font-medium bg-red-400/80 text-white hover:bg-red-500 transition-colors"
-          >
+          <button onClick={() => handleDeleteLocation(location.id)} className="text-xs px-2 py-0.5 rounded-full font-medium bg-red-400/80 text-white hover:bg-red-500 transition-colors">
             Remove
           </button>
         </div>
         <div className="flex justify-center items-center p-6 bg-white">
           <div className="p-3 rounded-xl" style={{ border: '2px solid rgba(184,147,106,0.25)', background: 'white' }}>
-            <QRCode id={svgId} value={menuUrl} size={180} bgColor="#ffffff" fgColor="secondary" />
+            {savedPhotoUrl ? (
+              <img id={svgId} src={savedPhotoUrl} alt={altText} width={180} height={180} style={{ display: 'block' }} />
+            ) : (
+              <QRCode id={svgId} value={menuUrl} size={180} bgColor="#ffffff" fgColor="secondary" />
+            )}
           </div>
         </div>
         <div className="px-4 pb-2">
           <p className="text-xs text-center text-secondary italic">Secure QR — {locationLabelCap} {label} orders</p>
         </div>
         <div className="px-4 pb-4 pt-2">
-          <Button
-            onClick={() => downloadQR(svgId, `QR-${locationLabelCap}-${label}.png`, label)}
-            className="w-full"
-            variant="outline"
-            style={{ borderColor: '#513012', color: '#513012' }}
-          >
+          <Button onClick={handleDownload} className="w-full" variant="outline" style={{ borderColor: '#513012', color: '#513012' }}>
             <Download className="mr-2 h-4 w-4" />
             Download for Printing
           </Button>
@@ -826,7 +951,6 @@ const renderTableQRCard = (location: DineLocation) => {
     </SubscriptionGuard>
   );
 };
-
   return (
     <>
       {showConfirm && (

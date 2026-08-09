@@ -103,9 +103,9 @@ export default async function RestaurantGalleryPage({ params }: PageProps) {
 
   const galleryPhotos = restaurant.photos?.filter((p: any) => p.purpose === 'gallery') ?? [];
 
-  if (galleryPhotos.length === 0) {
-    return notFound();
-  }
+  // if (galleryPhotos.length === 0) {
+  //   return notFound();
+  // }
 
   return (
     <div className="min-h-screen bg-[#FAF9F6]">
