@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import Image from 'next/image';
 import { usePathname } from 'next/navigation';
 import { 
   LayoutDashboard, 
@@ -11,12 +12,15 @@ import {
   X,
   Menu as MenuIcon,
   QrCode,
+  Camera,
   History,
   Globe,
   Star,
-  Image,
   FileText,
-
+  Utensils,
+  Award,
+  Sparkles,
+  Crown
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useState } from 'react';
@@ -27,6 +31,7 @@ interface MenuItem {
   icon: React.ComponentType<{ className?: string }>;
   permissionKey: null | 'viewOrders' | 'manageStaff' | 'menuSettings' | 'globalSettings';
   exact?: boolean;
+  premium?: boolean;
 }
 
 const menuItems: MenuItem[] = [
@@ -35,7 +40,7 @@ const menuItems: MenuItem[] = [
     href: '/restaurant-admin', 
     icon: LayoutDashboard,
     permissionKey: null,
-    exact: true, // Only active when exactly on this path
+    exact: true,
   },
   { 
     title: 'Orders', 
@@ -46,8 +51,9 @@ const menuItems: MenuItem[] = [
   { 
     title: 'Hero Slider', 
     href: '/restaurant-admin/heroslider', 
-    icon: Image,
+    icon: Camera,
     permissionKey: null,
+    premium: true,
   },
   { 
     title: 'Menu Management', 
@@ -70,7 +76,7 @@ const menuItems: MenuItem[] = [
   { 
     title: 'Gallery', 
     href: '/restaurant-admin/gallery', 
-    icon: Image,
+    icon: Camera,
     permissionKey: null,
   },
   { 
@@ -102,6 +108,7 @@ const menuItems: MenuItem[] = [
     href: '/restaurant-admin/custom-domain', 
     icon: Globe,
     permissionKey: null,
+    premium: true,
   },
   { 
     title: 'Settings', 
@@ -119,7 +126,6 @@ interface AdminSidebarProps {
 export default function AdminSidebar({ isOpen, onClose }: AdminSidebarProps) {
   const pathname = usePathname();
   const { currentUser, logout } = useAuth();
-  const [expandedItems, setExpandedItems] = useState<string[]>([]);
 
   const visibleMenuItems = menuItems.filter((item) => {
     if (item.permissionKey === null) return true;
@@ -133,16 +139,19 @@ export default function AdminSidebar({ isOpen, onClose }: AdminSidebarProps) {
     await logout();
   };
 
-  // Group menu items into sections
+  // Group menu items into sections with proper ordering
   const groupedItems = {
     main: visibleMenuItems.filter(item => 
-      ['/restaurant-admin', '/restaurant-admin/orders', '/restaurant-admin/heroslider', '/restaurant-admin/menu'].includes(item.href)
+      ['/restaurant-admin', '/restaurant-admin/orders'].includes(item.href)
     ),
     management: visibleMenuItems.filter(item => 
-      ['/restaurant-admin/menu/qr', '/restaurant-admin/staffs', '/restaurant-admin/gallery', '/restaurant-admin/review'].includes(item.href)
+      ['/restaurant-admin/menu', '/restaurant-admin/menu/qr', '/restaurant-admin/staffs', '/restaurant-admin/gallery', '/restaurant-admin/review'].includes(item.href)
+    ),
+    premium: visibleMenuItems.filter(item => 
+      ['/restaurant-admin/heroslider', '/restaurant-admin/custom-domain'].includes(item.href)
     ),
     settings: visibleMenuItems.filter(item => 
-      ['/restaurant-admin/subscription/history', '/restaurant-admin/about', '/restaurant-admin/services', '/restaurant-admin/custom-domain', '/restaurant-admin/settings'].includes(item.href)
+      ['/restaurant-admin/subscription/history', '/restaurant-admin/about', '/restaurant-admin/services', '/restaurant-admin/settings'].includes(item.href)
     ),
   };
 
@@ -150,181 +159,145 @@ export default function AdminSidebar({ isOpen, onClose }: AdminSidebarProps) {
     if (item.exact) {
       return pathname === item.href;
     }
-    // For non-exact items, check if path starts with the href
-    // But only if it's not the dashboard path
     if (item.href === '/restaurant-admin') {
       return pathname === item.href;
     }
     return pathname.startsWith(item.href);
   };
 
+  const renderNavItem = (item: MenuItem, section: string) => {
+    const isActive = isItemActive(item);
+    
+    return (
+      <li key={item.href}>
+        <Link
+          href={item.href}
+          onClick={onClose}
+          className={`
+            flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm 
+            transition-all duration-200 group relative
+            ${isActive 
+              ? 'bg-gradient-to-r from-primary/10 to-primary/5 text-primary font-medium shadow-sm' 
+              : 'text-gray-600 hover:bg-primary/5 hover:text-primary'
+            }
+          `}
+        >
+          <item.icon className={`
+            w-4 h-4 shrink-0 transition-all
+            ${isActive ? 'text-primary' : 'text-gray-400 group-hover:text-primary'}
+          `} />
+          
+          <span className="flex-1 truncate">{item.title}</span>
+          
+          {item.premium && (
+            <span className="flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-gradient-to-r from-amber-400 to-orange-400 text-white text-[8px] font-bold uppercase tracking-wider shrink-0">
+              <Crown className="w-2.5 h-2.5" />
+              Pro
+            </span>
+          )}
+          
+          {isActive && !item.premium && (
+            <span className="absolute right-2 w-1 h-6 rounded-full bg-primary" />
+          )}
+        </Link>
+      </li>
+    );
+  };
+
+  const renderSection = (title: string, items: MenuItem[], icon?: React.ReactNode) => {
+    if (items.length === 0) return null;
+    
+    return (
+      <div className="space-y-0.5">
+        <div className="flex items-center gap-1.5 px-3 py-1.5">
+          {icon && <span className="text-primary/40">{icon}</span>}
+          <p className="text-[9px] font-bold text-primary/30 uppercase tracking-wider">
+            {title}
+          </p>
+        </div>
+        <ul className="space-y-0.5">
+          {items.map(item => renderNavItem(item, title))}
+        </ul>
+      </div>
+    );
+  };
+
   return (
     <>
-      {/* Mobile overlay */}
       {isOpen && (
         <div 
-          className="fixed inset-0 bg-black/50 backdrop-blur-sm z-40 md:hidden"
+          className="fixed inset-0 bg-black/40 backdrop-blur-sm z-40 md:hidden"
           onClick={onClose}
         />
       )}
     
       <div className={`
-        fixed md:static inset-y-0 left-0 z-50 w-72 bg-gradient-to-b from-white to-gray-50 
-        border-r border-gray-200 flex flex-col transition-transform duration-300 ease-in-out
-        shadow-xl md:shadow-none
+        fixed md:static inset-y-0 left-0 z-50 
+        w-56 bg-white border-r border-gray-100 
+        flex flex-col transition-transform duration-300 ease-in-out
+        shadow-xl md:shadow-sm
         ${isOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}
       `}>
         
-        {/* Logo Section - Enhanced */}
-        <div className="p-6 border-b border-gray-200 flex items-center justify-between bg-white">
-          <Link href="/restaurant-admin" className="flex items-center gap-3 group">
-            <div className="w-12 h-12 bg-gradient-to-br from-primary to-primary/80 rounded-2xl flex items-center justify-center shadow-lg shadow-primary/20 group-hover:shadow-primary/30 transition-shadow">
-              <span className="text-white font-bold text-2xl tracking-tight">R</span>
+        <div className="p-3 border-b border-gray-100 flex items-center justify-between bg-white shrink-0">
+          <Link href="/restaurant-admin" className="flex items-center gap-2">
+            <div className="w-48 h-12 flex items-center justify-center">
+              <Image
+                src="/logo.png"
+                alt="Yummy Nepal"
+                width={32}
+                height={32}
+                className="w-full h-full object-contain"
+              />
             </div>
-            <div>
-              <h2 className="text-lg font-bold text-primary tracking-tight">Restaurant</h2>
-              <p className="text-xs text-primary/70 -mt-0.5 font-medium">
-                {currentUser?.role || 'Admin Panel'}
-              </p>
-            </div>
+            
           </Link>
 
           <button 
             onClick={onClose}
-            className="md:hidden p-2 text-primary hover:bg-primary/10 rounded-lg transition-colors"
+            className="md:hidden p-1.5 text-primary hover:bg-primary/10 rounded-lg transition-colors"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
 
-        {/* Navigation - Enhanced */}
-        <nav className="flex-1 px-4 py-6 overflow-y-auto">
-          <div className="space-y-6">
-            {/* Main Section */}
-            {groupedItems.main.length > 0 && (
-              <div>
-                <p className="text-[10px] font-bold text-primary/40 uppercase tracking-wider px-4 mb-2">
-                  Main Menu
-                </p>
-                <ul className="space-y-1">
-                  {groupedItems.main.map((item) => {
-                    const isActive = isItemActive(item);
-                    return (
-                      <li key={item.href}>
-                        <Link
-                          href={item.href}
-                          onClick={onClose}
-                          className={`flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all duration-200 group
-                            ${isActive 
-                              ? 'bg-primary text-white shadow-lg shadow-primary/25' 
-                              : 'text-gray-600 hover:bg-primary/5 hover:text-primary hover:translate-x-1'
-                            }`}
-                        >
-                          <item.icon className={`w-5 h-5 transition-all ${isActive ? 'text-white' : 'text-gray-400 group-hover:text-primary'}`} />
-                          <span>{item.title}</span>
-                          {isActive && (
-                            <span className="ml-auto w-1.5 h-1.5 rounded-full bg-white/60" />
-                          )}
-                        </Link>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
-            )}
-
-            {/* Management Section */}
-            {groupedItems.management.length > 0 && (
-              <div>
-                <p className="text-[10px] font-bold text-primary/40 uppercase tracking-wider px-4 mb-2">
-                  Management
-                </p>
-                <ul className="space-y-1">
-                  {groupedItems.management.map((item) => {
-                    const isActive = isItemActive(item);
-                    return (
-                      <li key={item.href}>
-                        <Link
-                          href={item.href}
-                          onClick={onClose}
-                          className={`flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all duration-200 group
-                            ${isActive 
-                              ? 'bg-primary text-white shadow-lg shadow-primary/25' 
-                              : 'text-gray-600 hover:bg-primary/5 hover:text-primary hover:translate-x-1'
-                            }`}
-                        >
-                          <item.icon className={`w-5 h-5 transition-all ${isActive ? 'text-white' : 'text-gray-400 group-hover:text-primary'}`} />
-                          <span>{item.title}</span>
-                        </Link>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
-            )}
-
-            {/* Settings Section */}
-            {groupedItems.settings.length > 0 && (
-              <div>
-                <p className="text-[10px] font-bold text-primary/40 uppercase tracking-wider px-4 mb-2">
-                  Settings & More
-                </p>
-                <ul className="space-y-1">
-                  {groupedItems.settings.map((item) => {
-                    const isActive = isItemActive(item);
-                    return (
-                      <li key={item.href}>
-                        <Link
-                          href={item.href}
-                          onClick={onClose}
-                          className={`flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all duration-200 group
-                            ${isActive 
-                              ? 'bg-primary text-white shadow-lg shadow-primary/25' 
-                              : 'text-gray-600 hover:bg-primary/5 hover:text-primary hover:translate-x-1'
-                            }`}
-                        >
-                          <item.icon className={`w-5 h-5 transition-all ${isActive ? 'text-white' : 'text-gray-400 group-hover:text-primary'}`} />
-                          <span>{item.title}</span>
-                        </Link>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
-            )}
+        {/* Navigation - Compact with scroll */}
+        <nav className="flex-1 px-2 py-3 overflow-y-auto scrollbar-thin scrollbar-thumb-primary/10 scrollbar-track-transparent">
+          <div className="space-y-3">
+            {renderSection('Main', groupedItems.main)}
+            {renderSection('Management', groupedItems.management, <Utensils className="w-3 h-3" />)}
+            {renderSection('Premium', groupedItems.premium, <Sparkles className="w-3 h-3" />)}
+            {renderSection('Settings', groupedItems.settings)}
           </div>
         </nav>
 
-        {/* User Info & Logout - Enhanced */}
-        <div className="p-4 border-t border-gray-200 bg-white/50 backdrop-blur-sm">
+        {/* User Info & Logout - Compact */}
+        <div className="p-3 border-t border-gray-100 bg-gray-50/50 shrink-0">
           {currentUser && (
             <Link
-  href="/restaurant-admin/profile"
-  className="flex items-center gap-3 px-4 py-2 rounded-xl bg-primary/5 mb-3 cursor-pointer hover:bg-primary/10 transition-colors"
->
-  <div className="w-9 h-9 rounded-full bg-gradient-to-br from-primary to-primary/70 flex items-center justify-center text-white font-bold text-sm">
-    {currentUser.name?.charAt(0)?.toUpperCase() || 'U'}
-  </div>
-  <div className="flex-1 min-w-0">
-    <p className="text-sm font-semibold text-primary truncate">
-      {currentUser.name || 'User'}
-    </p>
-    <p className="text-xs text-primary/60 truncate">
-      {currentUser.email || 'user@restaurant.com'}
-    </p>
-  </div>
-</Link>
+              href="/restaurant-admin/profile"
+              className="flex items-center gap-2 px-2 py-1.5 rounded-lg bg-primary/5 mb-2 cursor-pointer hover:bg-primary/10 transition-colors"
+            >
+              <div className="w-7 h-7 rounded-full bg-gradient-to-br from-primary to-primary/70 flex items-center justify-center text-white font-bold text-xs shrink-0">
+                {currentUser.name?.charAt(0)?.toUpperCase() || 'U'}
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="text-xs font-semibold text-primary truncate">
+                  {currentUser.name || 'User'}
+                </p>
+                <p className="text-[10px] text-primary/50 truncate">
+                  {currentUser.email || 'user@restaurant.com'}
+                </p>
+              </div>
+            </Link>
           )}
           
           <button 
             onClick={handleLogout}
-            className="flex items-center gap-3 px-4 py-3 w-full text-red-600 hover:bg-red-50 rounded-xl text-sm font-medium transition-all duration-200 group"
+            className="flex items-center gap-2 px-2 py-1.5 w-full text-red-500 hover:bg-red-50 rounded-lg text-xs font-medium transition-all duration-200 group"
           >
-            <LogOut className="w-5 h-5 transition-transform group-hover:scale-110" />
+            <LogOut className="w-3.5 h-3.5 transition-transform group-hover:scale-110" />
             <span>Logout</span>
-            <span className="ml-auto text-xs text-red-400 opacity-0 group-hover:opacity-100 transition-opacity">
-              ↲
-            </span>
           </button>
         </div>
       </div>

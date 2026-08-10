@@ -2,6 +2,7 @@
 
 import { Menu, LogOut, ChevronDown, User } from 'lucide-react';
 import { useState, useEffect } from 'react';
+import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
 import { apiFetch } from '@/lib/api';
@@ -16,6 +17,7 @@ export default function TopHeader({ title, onMenuClick }: TopHeaderProps) {
   const { logout, profile, currentUser, refetchProfile } = useAuth(); 
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   const [restaurantName, setRestaurantName] = useState<string>('Loading...');
+  const [restaurantLogo, setRestaurantLogo] = useState<string | null>(null);
 const [loading, setLoading] = useState(false);
  useEffect(() => {
     const loadRestaurantName = async () => {
@@ -28,13 +30,20 @@ const [loading, setLoading] = useState(false);
       }
 
       try {
-        // Lightweight fetch: only the restaurant record (no full menu/category
-        // pagination like getRestaurantDetail did), so every admin page load
-        // saves several API round-trips.
+        
         const res = await apiFetch(`/api/v1/restaurant/${profile.restaurant}/`);
         if (res.ok) {
-          const restaurant = await res.json();
-          setRestaurantName(restaurant?.name || `Restaurant #${profile.restaurant}`);
+         const restaurant = await res.json();
+
+setRestaurantName(
+  restaurant?.name || `Restaurant #${profile.restaurant}`
+);
+
+const logo = restaurant?.photos?.find(
+  (p: any) => p.purpose === 'logo'
+)?.photo_url;
+
+setRestaurantLogo(logo || null);
         } else {
           setRestaurantName(`Restaurant #${profile.restaurant}`);
         }
@@ -97,9 +106,21 @@ const [loading, setLoading] = useState(false);
                 <p className="text-sm font-semibold text-primary truncate">{displayName}</p>
                 <p className="text-xs text-primary truncate">{restaurantName}</p>
               </div>
-              <div className="w-9 h-9 rounded-full bg-gradient-to-br from-primary to-primary flex items-center justify-center text-white text-sm font-bold border-2 border-white shadow-sm">
-                {initials}
-              </div>
+              {restaurantLogo ? (
+  <div className="relative w-9 h-9 rounded-full overflow-hidden border-2 border-white shadow-sm shrink-0">
+    <Image
+      src={restaurantLogo}
+      alt={restaurantName}
+      fill
+      className="object-cover"
+      sizes="36px"
+    />
+  </div>
+) : (
+  <div className="w-9 h-9 rounded-full bg-gradient-to-br from-primary to-primary flex items-center justify-center text-white text-sm font-bold border-2 border-white shadow-sm shrink-0">
+    {initials}
+  </div>
+)}
               <ChevronDown className="hidden md:block w-4 h-4 text-primary" />
             </button>
 
@@ -109,13 +130,25 @@ const [loading, setLoading] = useState(false);
                 <div className="absolute right-0 mt-2 w-64 bg-white rounded-2xl shadow-xl border border-primary/10 py-2 z-50">
                   <div className="px-4 py-3 border-b border-gray-100">
                     <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-full bg-gradient-to-br from-primary to-primary flex items-center justify-center text-white text-sm font-bold">
-                        {initials}
-                      </div>
+                      {restaurantLogo ? (
+  <div className="relative w-9 h-9 rounded-full overflow-hidden border-2 border-white shadow-sm shrink-0">
+    <Image
+      src={restaurantLogo}
+      alt={restaurantName}
+      fill
+      className="object-cover"
+      sizes="36px"
+    />
+  </div>
+) : (
+  <div className="w-9 h-9 rounded-full bg-gradient-to-br from-primary to-primary flex items-center justify-center text-white text-sm font-bold border-2 border-white shadow-sm shrink-0">
+    {initials}
+  </div>
+)}
                       <div className="min-w-0">
                         <p className="font-semibold text-primary truncate">{displayName}</p>
                         <p className="text-xs text-primary truncate">{profile?.email}</p>
-                        <p className="text-xs text-accent truncate mt-0.5">{restaurantName}</p>
+                        <p className="text-xs text-secondary truncate mt-0.5">{restaurantName}</p>
                       </div>
                     </div>
                   </div>

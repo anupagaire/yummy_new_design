@@ -30,11 +30,7 @@ export const metadata: Metadata = {
   },
 };
 
-// NOTE: this layout must stay free of dynamic APIs (headers()/cookies()).
-// Reading `headers()` here used to force EVERY route into dynamic rendering,
-// which disabled ISR everywhere (the homepage took 4-7s per request because
-// the HTML was re-rendered on every visit). The enterprise custom-domain
-// shell is handled inside ClientLayout via the pathname instead.
+
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const content = await getWebsiteContent();
 

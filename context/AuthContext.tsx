@@ -213,6 +213,11 @@ const [token, setToken] = useState<string | null>(null);
 
  useEffect(() => {
   const initAuth = async () => {
+    if (typeof window !== 'undefined' && window.location.pathname === '/login') {
+      setIsLoading(false);
+      return;
+    }
+    
     const token = localStorage.getItem('access_token');
     const savedUser = localStorage.getItem('currentUser') || localStorage.getItem('user');
 

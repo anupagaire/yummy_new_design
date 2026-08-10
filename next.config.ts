@@ -37,7 +37,6 @@ const nextConfig = {
     ],
   },
 
-  // Redirect the www subdomain to the canonical apex domain.
   async redirects() {
     return [
       {

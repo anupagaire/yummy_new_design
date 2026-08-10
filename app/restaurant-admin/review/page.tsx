@@ -5,10 +5,11 @@ import { useSearchParams } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Star, Eye, Loader2, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Star, Eye, Loader2, ChevronLeft, ChevronRight, User, Calendar, Image as ImageIcon, X } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
 import Image from "next/image";
-import { Skeleton } from '@/components/ui/skeleton'
+import { Skeleton } from '@/components/ui/skeleton';
+
 interface Review {
   id: number;
   user: any;
@@ -33,7 +34,7 @@ function RestaurantReviewsContent() {
   // Pagination
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
-  const reviewsPerPage = 9;
+  const reviewsPerPage = 10;
 
   const restaurantId = typeof window !== 'undefined' ? localStorage.getItem('restaurant_id') : null;
 
@@ -120,145 +121,238 @@ function RestaurantReviewsContent() {
     return reviewText.replace(/^\[.+?\]\s*/, '');
   };
 
+  const renderStars = (rating: number) => {
+    return (
+      <div className="flex items-center gap-0.5">
+        {Array.from({ length: 5 }).map((_, i) => (
+          <Star
+            key={i}
+            className={`w-3.5 h-3.5 ${i < rating ? 'fill-yellow-400 text-yellow-400' : 'text-gray-300'}`}
+          />
+        ))}
+      </div>
+    );
+  };
+
   return (
-    <div className="p-6 lg:p-10 max-w-7xl mx-auto">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-10 gap-4">
+    <div className="p-4 md:p-6 lg:p-8 max-w-7xl mx-auto">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 gap-3">
         <div>
-          <h1 className="text-4xl font-bold text-primary">Customer Reviews</h1>
+          <h1 className="text-2xl md:text-3xl font-bold text-primary">Customer Reviews</h1>
+          {restaurantName && (
+            <p className="text-sm text-gray-500 mt-0.5">{restaurantName}</p>
+          )}
         </div>
-        <Badge variant="outline" className="text-sm px-4 py-2">
-          {reviews.length} Reviews
+        <Badge variant="outline" className="text-sm px-4 py-1.5">
+          Total: {reviews.length}
         </Badge>
       </div>
 
       {highlightLoading && (
-        <div className="flex items-center gap-2 text-sm text-primary mb-6">
+        <div className="flex items-center gap-2 text-sm text-primary mb-4 p-3 bg-blue-50 rounded-lg">
           <Loader2 className="w-4 h-4 animate-spin" />
           Opening review from notification...
         </div>
       )}
 
       {error && (
-        <div className="bg-red-50 border border-red-300 text-secondary p-4 rounded-xl mb-8">
+        <div className="bg-red-50 border border-red-300 text-red-700 p-4 rounded-lg mb-6">
           {error}
         </div>
       )}
 
- {loading ? (
-  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-    {[...Array(6)].map((_, i) => (
-      <Card key={i} className="hover:shadow-xl transition-shadow duration-300">
-        <CardHeader className="pb-4">
-          <div className="flex justify-between items-start">
-            <div className="flex items-center gap-3">
-              <div className="flex gap-1">
-                {[...Array(5)].map((_, j) => (
-                  <Skeleton key={j} className="w-5 h-5 bg-gray-200" />
-                ))}
-              </div>
-              <Skeleton className="h-7 w-8 bg-gray-200" />
-            </div>
-            <Skeleton className="h-5 w-16 bg-gray-200" />
+      {/* Table View */}
+      {loading ? (
+        <TableSkeleton />
+      ) : reviews.length === 0 ? (
+        <Card className="py-16 text-center">
+          <div className="flex flex-col items-center gap-3">
+            <Star className="w-12 h-12 text-gray-300" />
+            <p className="text-gray-500 text-lg">No reviews yet</p>
+            <p className="text-sm text-gray-400">Reviews will appear here once customers leave feedback</p>
           </div>
-        </CardHeader>
-
-        <CardContent className="space-y-4">
-          <div>
-            <Skeleton className="h-5 w-32 bg-gray-200 mb-2" />
-            <Skeleton className="h-4 w-full bg-gray-200" />
-            <Skeleton className="h-4 w-3/4 bg-gray-200 mt-1" />
-            <Skeleton className="h-4 w-1/2 bg-gray-200 mt-1" />
-          </div>
-          <Skeleton className="h-3 w-24 bg-gray-200" />
-          <div className="flex gap-2 pt-4 border-t">
-            <Skeleton className="h-9 flex-1 bg-gray-200" />
-          </div>
-        </CardContent>
-      </Card>
-    ))}
-  </div>
-) : reviews.length === 0 ? (
-        <Card className="py-20 text-center">
-          <p className="text-primary text-xl">No reviews yet.</p>
         </Card>
       ) : (
         <>
-          
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {/* Desktop Table */}
+          <div className="hidden md:block bg-white rounded-xl border border-gray-200 overflow-hidden shadow-sm">
+            <div className="overflow-x-auto">
+              <table className="w-full">
+                <thead className="bg-gray-50 border-b border-gray-200">
+                  <tr>
+                    <th className="text-left text-xs font-semibold text-gray-600 uppercase tracking-wider px-4 py-3">
+                      Customer
+                    </th>
+                    <th className="text-left text-xs font-semibold text-gray-600 uppercase tracking-wider px-4 py-3">
+                      Rating
+                    </th>
+                    <th className="text-left text-xs font-semibold text-gray-600 uppercase tracking-wider px-4 py-3">
+                      Review
+                    </th>
+                    <th className="text-left text-xs font-semibold text-gray-600 uppercase tracking-wider px-4 py-3">
+                      Date
+                    </th>
+                    <th className="text-left text-xs font-semibold text-gray-600 uppercase tracking-wider px-4 py-3">
+                      Status
+                    </th>
+                    <th className="text-left text-xs font-semibold text-gray-600 uppercase tracking-wider px-4 py-3">
+                      Photos
+                    </th>
+                    <th className="text-left text-xs font-semibold text-gray-600 uppercase tracking-wider px-4 py-3">
+                      Action
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100">
+                  {reviews.map((review) => {
+                    const isHighlighted = highlightId === String(review.id);
+                    return (
+                      <tr
+                        key={review.id}
+                        className={`hover:bg-gray-50 transition-colors ${isHighlighted ? 'bg-amber-50' : ''}`}
+                        style={isHighlighted ? { borderLeft: '4px solid #513012' } : undefined}
+                      >
+                        <td className="px-4 py-3">
+                          <div className="flex items-center gap-2">
+                            <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-primary font-semibold text-sm flex-shrink-0">
+                              {review.user
+                                ? `${review.user.first_name?.[0] || ''}${review.user.last_name?.[0] || ''}`.toUpperCase()
+                                : getReviewName(review.review)[0].toUpperCase()}
+                            </div>
+                            <span className="text-sm font-medium text-gray-700 truncate max-w-[120px]">
+                              {review.user
+                                ? `${review.user.first_name} ${review.user.last_name || ''}`.trim()
+                                : getReviewName(review.review)}
+                            </span>
+                          </div>
+                        </td>
+                        <td className="px-4 py-3">
+                          {renderStars(review.rating)}
+                          <span className="text-sm font-semibold text-gray-700 ml-1">
+                            {review.rating}/5
+                          </span>
+                        </td>
+                        <td className="px-4 py-3">
+                          <p className="text-sm text-gray-600 line-clamp-2 max-w-[250px]">
+                            {getReviewText(review.review)}
+                          </p>
+                        </td>
+                        <td className="px-4 py-3">
+                          <div className="flex items-center gap-1.5 text-sm text-gray-500">
+                            <Calendar className="w-3.5 h-3.5" />
+                            {formatDate(review.created_on)}
+                          </div>
+                        </td>
+                        <td className="px-4 py-3">
+                          <button
+                            onClick={() => togglePublish(review.id, review.is_published)}
+                            className={`px-2.5 py-1 rounded-full text-xs font-medium transition-colors ${
+                              review.is_published
+                                ? 'bg-green-100 text-green-700 hover:bg-green-200'
+                                : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                            }`}
+                          >
+                            {review.is_published ? 'Published' : 'Hidden'}
+                          </button>
+                        </td>
+                        <td className="px-4 py-3">
+                          {review.photos?.length > 0 ? (
+                            <div className="flex items-center gap-1">
+                              <ImageIcon className="w-4 h-4 text-gray-400" />
+                              <span className="text-sm text-gray-600">{review.photos.length}</span>
+                            </div>
+                          ) : (
+                            <span className="text-xs text-gray-400">None</span>
+                          )}
+                        </td>
+                        <td className="px-4 py-3">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => setSelectedReview(review)}
+                            className="text-primary hover:text-primary/80 hover:bg-primary/5"
+                          >
+                            <Eye className="w-4 h-4 mr-1" />
+                            View
+                          </Button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* Mobile Cards */}
+          <div className="md:hidden space-y-3">
             {reviews.map((review) => {
               const isHighlighted = highlightId === String(review.id);
               return (
                 <Card
                   key={review.id}
-                  className="hover:shadow-xl transition-shadow duration-300"
-                  style={
-                    isHighlighted
-                      ? { boxShadow: '0 0 0 2px #513012', background: '#fffaf0' }
-                      : undefined
-                  }
+                  className={`${isHighlighted ? 'border-2 border-primary bg-amber-50' : ''}`}
                 >
-                  <CardHeader className="pb-4">
-                    <div className="flex justify-between items-start">
-                      <div className="flex items-center gap-3">
-                        <div className="flex text-2xl text-accent">
-                          {Array.from({ length: review.rating }).map((_, i) => (
-                            <Star key={i} className="fill-current" />
-                          ))}
+                  <CardContent className="p-4 space-y-3">
+                    <div className="flex items-start justify-between">
+                      <div className="flex items-center gap-2">
+                        <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-primary font-semibold text-sm flex-shrink-0">
+                          {review.user
+                            ? `${review.user.first_name?.[0] || ''}${review.user.last_name?.[0] || ''}`.toUpperCase()
+                            : getReviewName(review.review)[0].toUpperCase()}
                         </div>
-                        <span className="text-xl font-bold text-accent">{review.rating}</span>
+                        <div>
+                          <p className="text-sm font-semibold text-gray-700">
+                            {review.user
+                              ? `${review.user.first_name} ${review.user.last_name || ''}`.trim()
+                              : getReviewName(review.review)}
+                          </p>
+                          <div className="flex items-center gap-1">
+                            {renderStars(review.rating)}
+                            <span className="text-xs font-semibold text-gray-700">
+                              {review.rating}/5
+                            </span>
+                          </div>
+                        </div>
                       </div>
-
-                      <Badge variant={review.is_published ? "default" : "secondary"}>
-                        {review.is_published ? "Published" : "Hidden"}
-                      </Badge>
-                    </div>
-                  </CardHeader>
-
-                  <CardContent className="space-y-4">
-                    <div>
-                      <p className="font-semibold text-gray-800 mb-1">
-                        {review.user
-                          ? `${review.user.first_name} ${review.user.last_name || ''}`.trim()
-                          : getReviewName(review.review)}
-                      </p>
-                      <p className="text-gray-700 line-clamp-4 text-[15px] leading-relaxed">
-                        Review: {getReviewText(review.review)}
-                      </p>
-                    </div>
-                    <div className="text-xs text-primary">
-                      {formatDate(review.created_on)}
+                      <button
+                        onClick={() => togglePublish(review.id, review.is_published)}
+                        className={`px-2 py-0.5 rounded-full text-xs font-medium transition-colors ${
+                          review.is_published
+                            ? 'bg-green-100 text-green-700'
+                            : 'bg-gray-100 text-gray-600'
+                        }`}
+                      >
+                        {review.is_published ? 'Published' : 'Hidden'}
+                      </button>
                     </div>
 
-                    {review.photos?.length > 0 && (
-                      <div className="flex gap-2 flex-wrap">
-                        {review.photos.slice(0, 3).map((photo: any) => (
-                          <Image
-                            key={photo.id}
-                            src={photo.photo_url}
-                            alt="review"
-                            width={200}
-                            height={200}
-                            className="w-12 h-12 object-cover rounded-lg border"
-                          />
-                        ))}
-                        {review.photos.length > 3 && (
-                          <div className="w-12 h-12 bg-gray-100 rounded-lg flex items-center justify-center text-xs text-primary">
-                            +{review.photos.length - 3}
+                    <p className="text-sm text-gray-600 line-clamp-2">
+                      {getReviewText(review.review)}
+                    </p>
+
+                    <div className="flex items-center justify-between pt-2 border-t border-gray-100">
+                      <div className="flex items-center gap-1.5 text-xs text-gray-500">
+                        <Calendar className="w-3.5 h-3.5" />
+                        {formatDate(review.created_on)}
+                      </div>
+                      <div className="flex items-center gap-3">
+                        {review.photos?.length > 0 && (
+                          <div className="flex items-center gap-1 text-xs text-gray-500">
+                            <ImageIcon className="w-3.5 h-3.5" />
+                            {review.photos.length}
                           </div>
                         )}
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => setSelectedReview(review)}
+                          className="text-primary hover:text-primary/80 hover:bg-primary/5 p-1 h-auto"
+                        >
+                          <Eye className="w-4 h-4" />
+                        </Button>
                       </div>
-                    )}
-
-                    <div className="flex gap-2 pt-4 border-t">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => setSelectedReview(review)}
-                        className="flex-1"
-                      >
-                        <Eye className="w-4 h-4 mr-2" />
-                        View Full
-                      </Button>
                     </div>
                   </CardContent>
                 </Card>
@@ -266,85 +360,138 @@ function RestaurantReviewsContent() {
             })}
           </div>
 
+          {/* Pagination */}
           {totalPages > 1 && (
-            <div className="flex justify-center items-center gap-4 mt-12">
-              <Button
-                variant="outline"
-                onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
-                disabled={currentPage === 1}
-              >
-                <ChevronLeft className="w-4 h-4" />
-              </Button>
+            <div className="flex flex-col sm:flex-row justify-center items-center gap-3 mt-8">
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
+                  disabled={currentPage === 1}
+                  className="w-9 h-9 p-0"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </Button>
 
-              <span className="text-sm text-gray-600 font-medium">
-                Page {currentPage} of {totalPages}
-              </span>
+                <span className="text-sm text-gray-600 font-medium px-2">
+                  Page {currentPage} of {totalPages}
+                </span>
 
-              <Button
-                variant="outline"
-                onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
-                disabled={currentPage === totalPages}
-              >
-                <ChevronRight className="w-4 h-4" />
-              </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
+                  disabled={currentPage === totalPages}
+                  className="w-9 h-9 p-0"
+                >
+                  <ChevronRight className="w-4 h-4" />
+                </Button>
+              </div>
             </div>
           )}
         </>
       )}
 
+      {/* Review Detail Modal */}
       {selectedReview && (
-        <div className="fixed inset-0 bg-primary/70 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-auto">
-            <div className="p-8">
-              <div className="flex justify-between items-start mb-6">
-                <div>
-                  <div className="flex items-center gap-3">
-                    <div className="flex text-3xl text-accent0">
-                      {Array.from({ length: selectedReview.rating }).map((_, i) => (
-                        <Star key={i} className="fill-current" />
-                      ))}
-                    </div>
-                    <span className="text-3xl font-bold">{selectedReview.rating}/5</span>
-                  </div>
-                  <p className="text-primary mt-1">
-                    {formatDate(selectedReview.created_on)}
-                  </p>
-                </div>
+        <div 
+          className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4"
+          onClick={() => setSelectedReview(null)}
+        >
+          <div 
+            className="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="sticky top-0 bg-white border-b border-gray-100 p-4 flex items-center justify-between rounded-t-2xl">
+              <h3 className="text-lg font-bold text-primary">Review Details</h3>
+              <button
+                onClick={() => setSelectedReview(null)}
+                className="p-1 hover:bg-gray-100 rounded-lg transition-colors"
+              >
+                <X className="w-5 h-5 text-gray-500" />
+              </button>
+            </div>
 
-                <Button variant="ghost" onClick={() => setSelectedReview(null)}>
-                  ✕
-                </Button>
+            <div className="p-6 space-y-6">
+              {/* Customer Info */}
+              <div className="flex items-start justify-between">
+                <div className="flex items-center gap-3">
+                  <div className="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold text-lg">
+                    {selectedReview.user
+                      ? `${selectedReview.user.first_name?.[0] || ''}${selectedReview.user.last_name?.[0] || ''}`.toUpperCase()
+                      : getReviewName(selectedReview.review)[0].toUpperCase()}
+                  </div>
+                  <div>
+                    <p className="font-semibold text-gray-800 text-lg">
+                      {selectedReview.user
+                        ? `${selectedReview.user.first_name} ${selectedReview.user.last_name || ''}`.trim()
+                        : getReviewName(selectedReview.review)}
+                    </p>
+                    <div className="flex items-center gap-2">
+                      {renderStars(selectedReview.rating)}
+                      <span className="font-bold text-gray-700">
+                        {selectedReview.rating}/5
+                      </span>
+                    </div>
+                  </div>
+                </div>
+                <Badge variant={selectedReview.is_published ? "default" : "secondary"}>
+                  {selectedReview.is_published ? "Published" : "Hidden"}
+                </Badge>
               </div>
 
-              <div className="mb-6">
-                <p className="font-semibold text-xl text-gray-800">
-                  {selectedReview.user
-                    ? `${selectedReview.user.first_name} ${selectedReview.user.last_name || ''}`.trim()
-                    : getReviewName(selectedReview.review)}
+              {/* Review Text */}
+              <div className="bg-gray-50 rounded-xl p-4">
+                <p className="text-gray-700 leading-relaxed whitespace-pre-wrap">
+                  {getReviewText(selectedReview.review)}
                 </p>
               </div>
 
-              <p className="text-lg leading-relaxed text-gray-800 whitespace-pre-wrap">
-                Review: {getReviewText(selectedReview.review)}
-              </p>
+              {/* Date */}
+              <div className="flex items-center gap-2 text-sm text-gray-500">
+                <Calendar className="w-4 h-4" />
+                {formatDate(selectedReview.created_on)}
+              </div>
 
+              {/* Photos */}
               {selectedReview.photos?.length > 0 && (
-                <div className="mt-8">
-                  <h4 className="font-semibold mb-4">Photos</h4>
-                  <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+                <div>
+                  <h4 className="font-semibold text-gray-700 mb-3 flex items-center gap-2">
+                    <ImageIcon className="w-4 h-4" />
+                    Photos ({selectedReview.photos.length})
+                  </h4>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                     {selectedReview.photos.map((photo: any) => (
-                      <Image
-                        key={photo.id}
-                        src={photo.photo_url}
-                        alt="review"
-                        width={400}
-                        height={400}
-                        className="rounded-xl border object-cover aspect-square"
-                      />
+                      <div key={photo.id} className="relative aspect-square rounded-lg overflow-hidden border border-gray-200">
+                        <Image
+                          src={photo.photo_url}
+                          alt="Review photo"
+                          fill
+                          className="object-cover"
+                        />
+                      </div>
                     ))}
                   </div>
                 </div>
               )}
+
+              {/* Actions */}
+              <div className="flex gap-3 pt-4 border-t border-gray-100">
+                <Button
+                  onClick={() => togglePublish(selectedReview.id, selectedReview.is_published)}
+                  variant={selectedReview.is_published ? "outline" : "default"}
+                  className="flex-1"
+                >
+                  {selectedReview.is_published ? 'Hide Review' : 'Publish Review'}
+                </Button>
+                <Button
+                  variant="ghost"
+                  onClick={() => setSelectedReview(null)}
+                >
+                  Close
+                </Button>
+              </div>
             </div>
           </div>
         </div>
@@ -353,51 +500,60 @@ function RestaurantReviewsContent() {
   );
 }
 
+// Table Skeleton
+function TableSkeleton() {
+  return (
+    <div className="bg-white rounded-xl border border-gray-200 overflow-hidden shadow-sm">
+      <div className="overflow-x-auto">
+        <table className="w-full">
+          <thead className="bg-gray-50 border-b border-gray-200">
+            <tr>
+              {['Customer', 'Rating', 'Review', 'Date', 'Status', 'Photos', 'Action'].map((header) => (
+                <th key={header} className="text-left px-4 py-3">
+                  <Skeleton className="h-3 w-16 bg-gray-200" />
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-gray-100">
+            {[...Array(5)].map((_, i) => (
+              <tr key={i}>
+                <td className="px-4 py-3">
+                  <div className="flex items-center gap-2">
+                    <Skeleton className="w-8 h-8 rounded-full bg-gray-200" />
+                    <Skeleton className="h-4 w-20 bg-gray-200" />
+                  </div>
+                </td>
+                <td className="px-4 py-3">
+                  <Skeleton className="h-4 w-24 bg-gray-200" />
+                </td>
+                <td className="px-4 py-3">
+                  <Skeleton className="h-4 w-32 bg-gray-200" />
+                </td>
+                <td className="px-4 py-3">
+                  <Skeleton className="h-4 w-20 bg-gray-200" />
+                </td>
+                <td className="px-4 py-3">
+                  <Skeleton className="h-6 w-16 rounded-full bg-gray-200" />
+                </td>
+                <td className="px-4 py-3">
+                  <Skeleton className="h-4 w-8 bg-gray-200" />
+                </td>
+                <td className="px-4 py-3">
+                  <Skeleton className="h-8 w-16 rounded bg-gray-200" />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
 export default function RestaurantReviewsPage() {
   return (
-    <Suspense fallback={
-      <div className="p-6 lg:p-10 max-w-7xl mx-auto">
-        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-10 gap-4">
-          <div>
-            <Skeleton className="h-9 w-64 bg-gray-200" />
-          </div>
-          <Skeleton className="h-8 w-24 bg-gray-200" />
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {[...Array(6)].map((_, i) => (
-            <Card key={i} className="hover:shadow-xl transition-shadow duration-300">
-              <CardHeader className="pb-4">
-                <div className="flex justify-between items-start">
-                  <div className="flex items-center gap-3">
-                    <div className="flex gap-1">
-                      {[...Array(5)].map((_, j) => (
-                        <Skeleton key={j} className="w-5 h-5 bg-gray-200" />
-                      ))}
-                    </div>
-                    <Skeleton className="h-7 w-8 bg-gray-200" />
-                  </div>
-                  <Skeleton className="h-5 w-16 bg-gray-200" />
-                </div>
-              </CardHeader>
-
-              <CardContent className="space-y-4">
-                <div>
-                  <Skeleton className="h-5 w-32 bg-gray-200 mb-2" />
-                  <Skeleton className="h-4 w-full bg-gray-200" />
-                  <Skeleton className="h-4 w-3/4 bg-gray-200 mt-1" />
-                  <Skeleton className="h-4 w-1/2 bg-gray-200 mt-1" />
-                </div>
-                <Skeleton className="h-3 w-24 bg-gray-200" />
-                <div className="flex gap-2 pt-4 border-t">
-                  <Skeleton className="h-9 flex-1 bg-gray-200" />
-                </div>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
-      </div>
-    }>
+    <Suspense fallback={<TableSkeleton />}>
       <RestaurantReviewsContent />
     </Suspense>
   );

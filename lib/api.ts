@@ -142,9 +142,16 @@ async function rawFetch(url: string, options: RequestInit = {}): Promise<Respons
         localStorage.clear();
         document.cookie = 'access_token=; path=/; max-age=0';
         document.cookie = 'role=; path=/; max-age=0';
-        window.location.href = '/login';
-        return new Response(null, { status: 401 });
-      }
+
+  if (typeof window !== 'undefined') {
+    const p = window.location.pathname;
+    const isProtected = p.startsWith('/restaurant-admin') || p.startsWith('/super-admin') || p.startsWith('/customer');
+    if (isProtected) {
+      window.location.href = '/login';
+    }
+  }
+  return new Response(null, { status: 401 });
+}
 
       token = newToken;
     }
@@ -169,4 +176,4 @@ async function rawFetch(url: string, options: RequestInit = {}): Promise<Respons
 export async function apiFetch(url: string, options: RequestInit = {}) {
   return cachedFetch(url, options, () => rawFetch(url, options));
 }
-export { doRefresh };
+// export { doRefresh };

@@ -266,16 +266,16 @@ export default function Navbar({ logo, links, loginBtn, registerBtn, darkBg = fa
   </div>
 ) : isAuthenticated && currentUser ? (
               <>
-                <span
-                  onClick={handleProfileClick}
-                  className={`text-sm font-semibold whitespace-nowrap cursor-pointer ${isTransparent ? 'text-[#F2E8D5]' : 'text-[#1A0D06]'}`}
-                >
-                  Hi {currentUser.name.split(" ")[0]} 👋
- <span className="ml-1 text-xs font-normal opacity-70">
-    (Go to Dashboard)
-  </span>
-                </span>
-                
+              <button
+  onClick={handleProfileClick}
+  className={`px-4 py-2 rounded-full border text-sm font-medium transition whitespace-nowrap ${
+    isTransparent 
+      ? 'border-[#F2E8D5]/40 bg-secondary text-[#F2E8D5] hover:bg-primary hover:text-white' 
+      : 'bg-secondary text-white border-secondary hover:bg-primary hover:border-primary'
+  }`}
+>
+  Go to Dashboard
+</button>
               </>
             ) : (
               <>
@@ -316,26 +316,34 @@ export default function Navbar({ logo, links, loginBtn, registerBtn, darkBg = fa
 
           <div className="flex items-center gap-1">
             <button
-              onClick={() => {
-                setIsSearchMobile(!isSearchMobile);
-                if (isOpen) setIsOpen(false);
-                setSearchQuery('');
-                setSuggestions([]);
-              }}
-              className={`flex items-center justify-center w-9 h-9 rounded-full transition ${isTransparent ? 'text-[#F2E8D5]' : 'text-[#1A0D06]'}`}
-            >
-              <Search size={18} />
-            </button>
+  onClick={() => {
+    setIsSearchMobile(!isSearchMobile);
+    if (isOpen) setIsOpen(false);
+    setSearchQuery('');
+    setSuggestions([]);
+  }}
+  className={`flex items-center gap-2 px-4 py-2 rounded-full border text-sm font-medium transition ${
+    isTransparent 
+      ? 'border-[#F2E8D5]/40 text-[#F2E8D5] hover:bg-[#F2E8D5]/10' 
+      : 'border-primary/20 text-primary hover:bg-primary/5'
+  }`}
+>
+  <Search size={16} />
+  <span>Search</span>
+</button>
 
             {isAuthenticated && currentUser && (
               <>
-                <span className={`text-sm font-medium ${isTransparent ? 'text-[#F2E8D5]' : 'text-[#1A0D06]'}`}>
-                  Hi {currentUser.name.split(" ")[0]} 👋
-
-                  <span className="ml-1 text-xs font-normal opacity-70">
-    (Go to Dashboard)
-  </span>
-                </span>
+               <button
+  onClick={handleProfileClick}
+  className={`px-3 py-1.5 rounded-full border text-xs font-medium transition ${
+    isTransparent 
+      ? 'border-[#F2E8D5]/40 text-[#F2E8D5] hover:bg-primary/10' 
+      : 'border-primary/20 text-primary hover:bg-primary'
+  }`}
+>
+  Go to Dashboard
+</button>
                 
               </>
             )}

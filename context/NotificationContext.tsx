@@ -48,6 +48,8 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
   const realtime = useRealtimeStream();
 
   const fetchUnreadCount = useCallback(async () => {
+     const token = localStorage.getItem('access_token');
+  if (!token) return; 
     try {
       const res = await apiFetch('/api/v1/notifications/notifications/unread_count/');
       if (res.ok) {
