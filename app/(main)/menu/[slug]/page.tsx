@@ -150,7 +150,11 @@ function LocationPicker({ count, selected, onSelect }: {
   );
 }
 
-
+/* ---------------------------------------------------------------------- *
+ * OrderDrawer — redesigned as a centered, two-column "checkout" modal.
+ * NOTE: only markup/styling changed below. All state, validation,
+ * captcha flow, and submit logic are identical to the original.
+ * ---------------------------------------------------------------------- */
 function OrderDrawer({
   cart, restaurant, token, onClose, onUpdateQty, onSuccess, presetTableNumber, isHotel,
 }: {
@@ -160,12 +164,12 @@ function OrderDrawer({
   onClose: () => void;
   onUpdateQty: (itemId: number, delta: number) => void;
   onSuccess: (tableNumber: string | number) => void;
- presetTableNumber?: string | number | null;  
+  presetTableNumber?: string | number | null;
   isHotel: boolean;
 }) {
-    const [tableNumber, setTableNumber] = useState<string | number | null>(presetTableNumber ?? null);
-    const locationLabel = isHotel ? 'Room' : 'Table';
-    const locationCount = isHotel ? (restaurant.room_count ?? 0) : (restaurant.table_count ?? 0);
+  const [tableNumber, setTableNumber] = useState<string | number | null>(presetTableNumber ?? null);
+  const locationLabel = isHotel ? 'Room' : 'Table';
+  const locationCount = isHotel ? (restaurant.room_count ?? 0) : (restaurant.table_count ?? 0);
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
@@ -179,11 +183,11 @@ function OrderDrawer({
   const handleSubmit = async () => {
     if (cart.length === 0) return;
 
-  if (!tableNumber) {
+    if (!tableNumber) {
       setError(`Please select your ${locationLabel.toLowerCase()} number before placing the order.`);
       return;
     }
- if (!phone.trim() && !email.trim()) {
+    if (!phone.trim() && !email.trim()) {
       setError('Please provide your phone number or email so we can reach you.');
       return;
     }
@@ -193,9 +197,9 @@ function OrderDrawer({
     try {
       if (!token) throw new Error('Invalid QR token. Please scan again.');
       if (!restaurant?.id) throw new Error('Restaurant not found.');
-      const captchaToken = await getCaptchaToken('order');  
+      const captchaToken = await getCaptchaToken('order');
 
-    const payload = {
+      const payload = {
         restaurant: restaurant.id,
         [isHotel ? 'room_number' : 'table_number']: tableNumber,
         customer_name: name.trim() || 'Guest',
@@ -206,24 +210,24 @@ function OrderDrawer({
         // ...(captchaToken ? { captcha_token: captchaToken } : {}),
       };
 
-     const doSubmit = (capToken: string) =>
-  fetch(`${API}/api/v1/orders/?token=${encodeURIComponent(token)}`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Accept: 'application/json',
-      'X-Captcha-Token': capToken,
-    },
-    body: JSON.stringify(payload),
-  });
+      const doSubmit = (capToken: string) =>
+        fetch(`${API}/api/v1/orders/?token=${encodeURIComponent(token)}`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json',
+            'X-Captcha-Token': capToken,
+          },
+          body: JSON.stringify(payload),
+        });
 
-let res = await doSubmit(captchaToken);
+      let res = await doSubmit(captchaToken);
 
-if (res.status === 403) {
-  clearCaptchaSession('order');
-  const freshToken = await getCaptchaToken('order');
-  res = await doSubmit(freshToken);
-}
+      if (res.status === 403) {
+        clearCaptchaSession('order');
+        const freshToken = await getCaptchaToken('order');
+        res = await doSubmit(freshToken);
+      }
 
       const responseText = await res.text();
       if (!res.ok) {
@@ -244,224 +248,349 @@ if (res.status === 403) {
 
       onSuccess(tableNumber);
     } catch (err: unknown) {
-        setError(getCleanErrorMessage(err)); 
+      setError(getCleanErrorMessage(err));
     } finally {
       setSubmitting(false);
     }
   };
 
+  const inputStyle: React.CSSProperties = {
+    background: '#fdf6ec',
+    border: '1px solid rgba(184,147,106,0.35)',
+    color: '#513012',
+    fontFamily: 'Lato, sans-serif',
+  };
+
   return (
     <>
+      {/* Overlay */}
       <div
-        className="fixed inset-0 z-50"
-        style={{ background: 'rgba(30,15,2,0.55)', backdropFilter: 'blur(2px)' }}
+        className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6"
+        style={{ background: 'rgba(30,15,2,0.6)', backdropFilter: 'blur(3px)' }}
         onClick={onClose}
-      />
-      <div
-        className="fixed bottom-0 left-0 right-0 z-50 rounded-t-3xl overflow-y-auto"
-        style={{ background: '#fffdf8', maxHeight: '90vh' }}
       >
-       
-        <div className="flex justify-center pt-3 pb-1">
-          <div className="w-10 h-1 rounded-full" style={{ background: '#d4b896' }} />
-        </div>
-
-        <div className="px-5 pb-10 max-w-2xl mx-auto">
-          
-          <div className="flex items-center justify-between py-4">
-            <h2 className="font-bold text-xl" style={{ color: '#513012', fontFamily: 'Playfair Display, serif' }}>
-              Your Order
-            </h2>
-            <button onClick={onClose} style={{ color: '#9a7458', fontSize: 22 }}>✕</button>
-          </div>
-          <OrnamentDivider />
-
-          <div className="mt-4">
-            {cart.map((c) => (
-              <div
-                key={c.menuItem.id}
-                className="flex items-center justify-between gap-3 py-3"
-                style={{ borderBottom: '1px dashed rgba(184,147,106,0.28)' }}
-              >
-                <div className="flex-1">
-                  <p className="font-semibold text-sm" style={{ color: '#513012' }}>{c.menuItem.name}</p>
-                  <p className="text-xs" style={{ color: '#9a7458' }}>{c.categoryName}</p>
-                </div>
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={() => onUpdateQty(c.menuItem.id, -1)}
-                    className="w-7 h-7 rounded-full flex items-center justify-center font-bold"
-                    style={{ background: '#f0e6d3', color: '#513012', border: 'none', cursor: 'pointer' }}
-                  >−</button>
-                  <span className="w-5 text-center font-bold text-sm" style={{ color: '#513012' }}>{c.quantity}</span>
-                  <button
-                    onClick={() => onUpdateQty(c.menuItem.id, 1)}
-                    className="w-7 h-7 rounded-full flex items-center justify-center font-bold"
-                    style={{ background: '#513012', color: '#fdf6ec', border: 'none', cursor: 'pointer' }}
-                  >+</button>
-                </div>
-                <span className="font-bold text-sm w-16 text-right" style={{ color: '#513012' }}>
-                  Rs. {(parseFloat(c.menuItem.price) * c.quantity).toFixed(0)}
-                </span>
-              </div>
-            ))}
-          </div>
-
-          <div className="flex justify-between items-center py-4 mt-2">
-            <span className="font-bold" style={{ color: '#513012', fontFamily: 'Playfair Display, serif' }}>Total</span>
-            <span className="font-bold text-xl" style={{ color: '#513012' }}>Rs. {totalPrice.toFixed(0)}</span>
-          </div>
-          <OrnamentDivider />
-
-          <div className="mt-5">
-            <div className="flex items-center justify-between mb-3">
-<p className="text-xs font-bold uppercase tracking-widest" style={{ color: '#b8936a' }}>
-      {presetTableNumber ? `Your ${locationLabel}` : `Select Your ${locationLabel} *`}
-    </p>
-    {tableNumber && (
-      <span
-        className="text-xs font-bold px-3 py-1 rounded-full"
-        style={{ background: '#513012', color: '#fdf6ec' }}
-      >
-        {locationLabel} {tableNumber} selected ✓
-      </span>
-    )}
- </div>
-{presetTableNumber ? (
-    <p className="text-sm text-center py-2" style={{ color: '#9a7458' }}>
-      You&apos;re ordering from <strong style={{ color: '#513012' }}>{locationLabel} {presetTableNumber}</strong>.
-    </p>
-  ) : isHotel ? (
-    <input
-      type="text"
-      maxLength={30}
-      value={tableNumber ?? ''}
-      onChange={(e) => setTableNumber(e.target.value)}
-      placeholder="e.g. 100A, 1001"
-      className="w-full px-4 py-3 rounded-xl text-sm outline-none"
-      style={{
-        background: '#fdf6ec',
-        border: '1px solid rgba(184,147,106,0.35)',
-        color: '#513012',
-        fontFamily: 'Lato, sans-serif',
-      }}
-    />
-  ) : locationCount > 0 ? (
-    <LocationPicker
-      count={locationCount}
-      selected={typeof tableNumber === 'number' ? tableNumber : null}
-      onSelect={setTableNumber}
-    />
-  ) : (
-    <p className="text-sm text-center py-3" style={{ color: '#9a7458' }}>
-      No {locationLabel.toLowerCase()}s configured. Please ask staff for help.
-    </p>
-  )}            </div>
-
-          <OrnamentDivider />
-<div className="mt-5 space-y-3">
-  <p className="text-xs font-bold uppercase tracking-widest" style={{ color: '#b8936a' }}>
-    Your Details (optional)
-  </p>
-  {[
-    { label: 'Name', value: name, set: setName, type: 'text', placeholder: 'Your name' },
-    { 
-      label: 'Phone', 
-      value: phone, 
-      set: setPhone, 
-      type: 'tel', 
-      placeholder: '+977 98XXXXXXXX', 
-      isPhone: true // ✅ 1. यहाँ isPhone: true थपिएको छ
-    },          
-    { label: 'Email', value: email, set: setEmail, type: 'email', placeholder: 'you@email.com' },
-  ].map(({ label, value, set, type, placeholder, isPhone }) => ( // ✅ 2. यहाँ isPhone destructuring मा थपिएको छ
-    <div key={label}>
-      <label className="text-xs mb-1 block" style={{ color: '#9a7458' }}>{label}</label>
-      <input
-        type={type}
-        value={value}
-        onChange={(e) => {
-          if (isPhone) {
-            let val = e.target.value;
-            if (!val.startsWith('+977')) val = '+977 ';
-            if (val.length > 15) val = val.slice(0, 15); 
-            set(val);
-          } else {
-            set(e.target.value);
-          }
-        }}
-        onFocus={() => {
-          if (isPhone && (!value || value === '+977')) {
-            set('+977 ');
-          }
-        }}
-        placeholder={placeholder}
-        className="w-full px-4 py-3 rounded-xl text-sm outline-none"
-        style={{
-          background: '#fdf6ec',
-          border: '1px solid rgba(184,147,106,0.35)',
-          color: '#513012', 
-          fontFamily: 'Lato, sans-serif',
-        }}
-      />
-    </div>
-  ))}
-  
-  <div>
-    <label className="text-xs mb-1 block" style={{ color: '#9a7458' }}>Special Notes</label>
-    <textarea
-      value={notes}
-      onChange={(e) => setNotes(e.target.value)}
-      placeholder="Any special requests..."
-      rows={2}
-      className="w-full px-4 py-3 rounded-xl text-sm outline-none resize-none"
-      style={{
-        background: '#fdf6ec',
-        border: '1px solid rgba(184,147,106,0.35)',
-        color: '#513012',
-        fontFamily: 'Lato, sans-serif',
-      }}
-    />
-  </div>
-</div>
-      
-         <p className="mt-4 text-[11px] leading-relaxed" style={{ color: '#b09080' }}>
-  This site is protected by reCAPTCHA/Turnstile —{' '}
-  <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer" style={{ color: '#9a7458', textDecoration: 'underline' }}>
-    Privacy Policy
-  </a>{' '}
-  &amp;{' '}
-  <a href="https://policies.google.com/terms" target="_blank" rel="noopener noreferrer" style={{ color: '#9a7458', textDecoration: 'underline' }}>
-    Terms
-  </a>{' '}
-  apply.
-</p>
-
-       
-          {error && (
-            <p className="mt-3 text-sm text-center" style={{ color: '#c0392b' }}>{error}</p>
-          )}
+        {/* Card */}
+        <div
+          onClick={(e) => e.stopPropagation()}
+          className="relative w-full overflow-hidden rounded-3xl shadow-2xl"
+          style={{
+            background: '#fffdf8',
+            maxWidth: 980,
+            maxHeight: '92vh',
+            display: 'grid',
+            gridTemplateColumns: '1fr',
+          }}
+        >
           <button
-            onClick={handleSubmit}
-            disabled={submitting || cart.length === 0 || !tableNumber}
-            className="mt-6 w-full py-4 rounded-2xl font-bold text-base tracking-wide"
+            onClick={onClose}
+            aria-label="Close"
+            className="absolute top-4 right-4 z-10 flex items-center justify-center"
             style={{
-              background: submitting || !tableNumber ? '#b8936a' : '#513012',
-              color: '#fdf6ec',
-              fontFamily: 'Lato, sans-serif',
-              border: 'none',
-              cursor: submitting || !tableNumber ? 'not-allowed' : 'pointer',
-              opacity: !tableNumber ? 0.75 : 1,
+              width: 34, height: 34, borderRadius: '50%', color: '#513012',
+              fontSize: 18, background: 'rgba(184,147,106,0.12)', border: 'none', cursor: 'pointer',
             }}
           >
-         {submitting
-              ? 'Placing Order...'
-              : !tableNumber
-              ? `Select a ${locationLabel.toLowerCase()} to continue`
-              : `Place Order · ${locationLabel} ${tableNumber} · Rs. ${totalPrice.toFixed(0)}`}
+            ✕
           </button>
+
+          <div
+            className="order-modal-grid"
+            style={{ display: 'grid', gridTemplateColumns: '1fr', maxHeight: '92vh', overflowY: 'auto' }}
+          >
+            {/* ---------------- LEFT: Order Summary ---------------- */}
+            <div
+              className="order-modal-left"
+              style={{
+                padding: '32px 28px 0',
+                borderRight: '1px solid rgba(184,147,106,0.2)',
+                display: 'flex',
+                flexDirection: 'column',
+                position: 'relative',
+              }}
+            >
+              <h2
+                className="font-bold"
+                style={{ fontSize: 26, color: '#513012', fontFamily: 'Playfair Display, serif', letterSpacing: '0.02em' }}
+              >
+                YOUR ORDER
+              </h2>
+              <OrnamentDivider />
+              <p className="text-sm mb-5" style={{ color: '#9a7458' }}>Complete your order details</p>
+
+              <div
+                className="rounded-2xl"
+                style={{ border: '1px solid rgba(184,147,106,0.25)', background: '#fffdf8', padding: '18px 18px 6px' }}
+              >
+                <p
+                  className="text-[11px] font-bold uppercase tracking-widest mb-3 flex items-center gap-1.5"
+                  style={{ color: '#b8936a' }}
+                >
+                  🛍️ Order Summary
+                </p>
+
+                {cart.map((c) => {
+                  const rawImage = c.menuItem.image || c.menuItem.photo_url || (c.menuItem as any).photos?.[0]?.photo_url || null;
+                  const imageUrl = resolveImage(rawImage);
+                  return (
+                    <div
+                      key={c.menuItem.id}
+                      className="flex items-center gap-3 py-3"
+                      style={{ borderBottom: '1px dashed rgba(184,147,106,0.28)' }}
+                    >
+                      <div
+                        className="relative flex-shrink-0 flex items-center justify-center overflow-hidden"
+                        style={{
+                          width: 52, height: 52, borderRadius: 12,
+                          background: 'linear-gradient(135deg, #fdf6ec 0%, #f0e6d3 100%)',
+                          border: '1px solid rgba(184,147,106,0.2)',
+                        }}
+                      >
+                        {imageUrl ? (
+                          <Image src={imageUrl} alt={c.menuItem.name} fill sizes="52px" className="object-cover" />
+                        ) : (
+                          <span style={{ fontSize: 20 }}>{getCategoryEmoji(c.categoryName)}</span>
+                        )}
+                      </div>
+
+                      <div className="flex-1 min-w-0">
+                        <p className="font-bold text-sm capitalize" style={{ color: '#513012', fontFamily: 'Playfair Display, serif' }}>
+                          {c.menuItem.name}
+                        </p>
+                        <p className="text-xs" style={{ color: '#9a7458' }}>{c.categoryName}</p>
+                      </div>
+
+                      <div className="flex items-center gap-1.5 flex-shrink-0">
+                        <button
+                          onClick={() => onUpdateQty(c.menuItem.id, -1)}
+                          className="w-7 h-7 rounded-lg flex items-center justify-center font-bold"
+                          style={{ background: 'transparent', color: '#513012', border: '1px solid rgba(184,147,106,0.4)', cursor: 'pointer' }}
+                        >−</button>
+                        <span className="w-4 text-center font-bold text-sm" style={{ color: '#513012' }}>{c.quantity}</span>
+                        <button
+                          onClick={() => onUpdateQty(c.menuItem.id, 1)}
+                          className="w-7 h-7 rounded-lg flex items-center justify-center font-bold"
+                          style={{ background: 'transparent', color: '#513012', border: '1px solid rgba(184,147,106,0.4)', cursor: 'pointer' }}
+                        >+</button>
+                      </div>
+
+                      <span className="font-bold text-sm flex-shrink-0" style={{ color: '#513012', width: 64, textAlign: 'right' }}>
+                        Rs. {(parseFloat(c.menuItem.price) * c.quantity).toFixed(0)}
+                      </span>
+                    </div>
+                  );
+                })}
+
+                <div className="flex justify-between items-center py-4 mt-1">
+                  <span className="font-bold uppercase tracking-widest text-sm" style={{ color: '#513012' }}>Total</span>
+                  <span className="font-bold text-xl" style={{ color: '#513012' }}>Rs. {totalPrice.toFixed(0)}</span>
+                </div>
+              </div>
+
+              <div
+                className="flex items-start gap-2.5 rounded-xl mt-4"
+                style={{ background: 'rgba(184,147,106,0.12)', padding: '12px 14px' }}
+              >
+                <span style={{ fontSize: 15, color: '#8a6040', lineHeight: '18px' }}>🛡️</span>
+                <p className="text-xs leading-snug" style={{ color: '#8a6040' }}>
+                  Your information is secure and used only to process your order.
+                </p>
+              </div>
+
+              {/* Mountain illustration footer */}
+              <div
+                className="mt-auto -mx-7"
+                style={{
+                  minHeight: 140,
+                  backgroundImage: 'url(/himal.png)',
+                  backgroundRepeat: 'no-repeat',
+                  backgroundPosition: 'bottom center',
+                  backgroundSize: 'contain',
+                  opacity: 0.9,
+                }}
+              />
+            </div>
+
+            {/* ---------------- RIGHT: Details form ---------------- */}
+            <div className="order-modal-right" style={{ padding: '32px 28px 28px' }}>
+              <p
+                className="text-[13px] font-bold uppercase tracking-widest mb-1 flex items-center gap-1.5"
+                style={{ color: '#513012' }}
+              >
+                🏨 {locationLabel.toUpperCase()} DETAILS
+              </p>
+              <p className="text-xs mb-4" style={{ color: '#9a7458' }}>
+                Where should we deliver your order?
+              </p>
+
+              <label className="text-sm font-semibold mb-1.5 block" style={{ color: '#513012' }}>
+                {locationLabel} number <span style={{ color: '#c0392b' }}>*</span>
+              </label>
+
+              {presetTableNumber ? (
+                <div
+                  className="flex items-center gap-2 px-4 py-3 rounded-xl text-sm"
+                  style={{ ...inputStyle, background: '#f5ead9' }}
+                >
+                  <span>🏨</span>
+                  <span>
+                    Ordering from <strong>{locationLabel} {presetTableNumber}</strong>
+                  </span>
+                </div>
+              ) : isHotel ? (
+                <div className="relative">
+                  <span className="absolute left-4 top-1/2 -translate-y-1/2" style={{ color: '#b8936a' }}>🏨</span>
+                  <input
+                    type="text"
+                    maxLength={30}
+                    value={tableNumber ?? ''}
+                    onChange={(e) => setTableNumber(e.target.value)}
+                    placeholder="e.g. 100A, 1001"
+                    className="w-full pl-11 pr-4 py-3 rounded-xl text-sm outline-none"
+                    style={inputStyle}
+                  />
+                </div>
+              ) : locationCount > 0 ? (
+                <LocationPicker
+                  count={locationCount}
+                  selected={typeof tableNumber === 'number' ? tableNumber : null}
+                  onSelect={setTableNumber}
+                />
+              ) : (
+                <p className="text-sm text-center py-3" style={{ color: '#9a7458' }}>
+                  No {locationLabel.toLowerCase()}s configured. Please ask staff for help.
+                </p>
+              )}
+
+              <div className="my-5" style={{ borderTop: '1px solid rgba(184,147,106,0.2)' }} />
+
+              <p
+                className="text-[13px] font-bold uppercase tracking-widest mb-1 flex items-center gap-1.5"
+                style={{ color: '#513012' }}
+              >
+                🙍 GUEST DETAILS <span className="normal-case font-medium" style={{ color: '#b8936a' }}>(optional)</span>
+              </p>
+              <p className="text-xs mb-4" style={{ color: '#9a7458' }}>Optional — help us serve you better</p>
+
+              <div className="grid gap-4 mb-4" style={{ gridTemplateColumns: '1fr 1fr' }}>
+                <div>
+                  <label className="text-sm font-semibold mb-1.5 block" style={{ color: '#513012' }}>Name</label>
+                  <div className="relative">
+                    <span className="absolute left-4 top-1/2 -translate-y-1/2" style={{ color: '#b8936a' }}>👤</span>
+                    <input
+                      type="text"
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      placeholder="Your name"
+                      className="w-full pl-11 pr-4 py-3 rounded-xl text-sm outline-none"
+                      style={inputStyle}
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className="text-sm font-semibold mb-1.5 block" style={{ color: '#513012' }}>Phone</label>
+                  <div className="relative">
+                    <span className="absolute left-4 top-1/2 -translate-y-1/2" style={{ color: '#b8936a' }}>📞</span>
+                    <input
+                      type="tel"
+                      value={phone}
+                      onChange={(e) => {
+                        let val = e.target.value;
+                        if (!val.startsWith('+977')) val = '+977 ';
+                        if (val.length > 15) val = val.slice(0, 15);
+                        setPhone(val);
+                      }}
+                      onFocus={() => { if (!phone || phone === '+977') setPhone('+977 '); }}
+                      placeholder="+977 98XXXXXXXX"
+                      className="w-full pl-11 pr-4 py-3 rounded-xl text-sm outline-none"
+                      style={inputStyle}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="mb-4">
+                <label className="text-sm font-semibold mb-1.5 block" style={{ color: '#513012' }}>Email</label>
+                <div className="relative">
+                  <span className="absolute left-4 top-1/2 -translate-y-1/2" style={{ color: '#b8936a' }}>✉️</span>
+                  <input
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="you@email.com"
+                    className="w-full pl-11 pr-4 py-3 rounded-xl text-sm outline-none"
+                    style={inputStyle}
+                  />
+                </div>
+              </div>
+
+              <div className="mb-2">
+                <label className="text-sm font-semibold mb-1.5 block" style={{ color: '#513012' }}>Special requests</label>
+                <div className="relative">
+                  <span className="absolute left-4 top-3.5" style={{ color: '#b8936a' }}>💬</span>
+                  <textarea
+                    value={notes}
+                    onChange={(e) => setNotes(e.target.value)}
+                    placeholder="Any special requests..."
+                    rows={2}
+                    className="w-full pl-11 pr-4 py-3 rounded-xl text-sm outline-none resize-none"
+                    style={inputStyle}
+                  />
+                </div>
+              </div>
+
+              {error && (
+                <p className="mt-3 text-sm text-center" style={{ color: '#c0392b' }}>{error}</p>
+              )}
+
+              <button
+                onClick={handleSubmit}
+                disabled={submitting || cart.length === 0 || !tableNumber}
+                className="mt-4 w-full py-4 rounded-2xl font-bold text-base tracking-wide flex items-center justify-center gap-2"
+                style={{
+                  background: submitting || !tableNumber ? '#b8936a' : '#513012',
+                  color: '#fdf6ec',
+                  fontFamily: 'Lato, sans-serif',
+                  border: 'none',
+                  cursor: submitting || !tableNumber ? 'not-allowed' : 'pointer',
+                  opacity: !tableNumber ? 0.75 : 1,
+                }}
+              >
+                {submitting ? (
+                  'Placing Order...'
+                ) : !tableNumber ? (
+                  `Select a ${locationLabel.toLowerCase()} to continue`
+                ) : (
+                  <>
+                    <span>🛎️</span>
+                    <span style={{ letterSpacing: '0.05em' }}>PLACE ORDER</span>
+                    <span style={{ marginLeft: 'auto' }}>Rs. {totalPrice.toFixed(0)}</span>
+                  </>
+                )}
+              </button>
+
+              <p className="mt-4 text-[11px] leading-relaxed text-center" style={{ color: '#b09080' }}>
+                🔒 This site is protected by reCAPTCHA/Turnstile —{' '}
+                <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer" style={{ color: '#9a7458', textDecoration: 'underline' }}>
+                  Privacy Policy
+                </a>{' '}
+                &amp;{' '}
+                <a href="https://policies.google.com/terms" target="_blank" rel="noopener noreferrer" style={{ color: '#9a7458', textDecoration: 'underline' }}>
+                  Terms
+                </a>{' '}
+                apply.
+              </p>
+            </div>
+          </div>
         </div>
       </div>
+
+      <style jsx>{`
+        @media (min-width: 768px) {
+          .order-modal-grid {
+            grid-template-columns: 1fr 1fr !important;
+          }
+        }
+      `}</style>
     </>
   );
 }
@@ -575,30 +704,27 @@ export default function PublicMenuPage() {
 function PublicMenuPageContent() {
   const { slug } = useParams<{ slug: string }>();
   const searchParams = useSearchParams();
- const token = searchParams.get('token') || '';
+  const token = searchParams.get('token') || '';
 
   const [restaurant, setRestaurant] = useState<Restaurant | null>(null);
   const isHotel = restaurant?.venue_type === 'hotel';
 
-// REPLACE with:
-const tableFromUrl = searchParams.get('table_number');
-const roomFromUrl = searchParams.get('room_number');
-const locationFromQR: string | number | null = tableFromUrl 
-  ? Number(tableFromUrl) 
-  : roomFromUrl ?? null;
+  const tableFromUrl = searchParams.get('table_number');
+  const roomFromUrl = searchParams.get('room_number');
+  const locationFromQR: string | number | null = tableFromUrl
+    ? Number(tableFromUrl)
+    : roomFromUrl ?? null;
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [activeCategory, setActiveCategory] = useState('');
   const [cart, setCart] = useState<CartItem[]>([]);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [orderSuccess, setOrderSuccess] = useState(false);
-const [orderedTable, setOrderedTable] = useState<string | number>(1);
+  const [orderedTable, setOrderedTable] = useState<string | number>(1);
   const [visibleCount, setVisibleCount] = useState(50); // pagination — how many items to show at once
-  const [searchQuery, setSearchQuery] = useState(''); 
-  
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-// const [tableNumber, setTableNumber] = useState<string | number | null>(tableNumberFromQR ?? null);
-const [tableNumber, setTableNumber] = useState<string | number | null>(locationFromQR ?? null);
+  const [searchQuery, setSearchQuery] = useState('');
+
+  const [tableNumber, setTableNumber] = useState<string | number | null>(locationFromQR ?? null);
   const API = process.env.NEXT_PUBLIC_API_URL;
 
   const isBadSlug = !slug || slug === '_enterprise' || slug.startsWith('_');
@@ -749,7 +875,6 @@ const [tableNumber, setTableNumber] = useState<string | number | null>(locationF
 
   const totalSearchResults = searchedCategories?.reduce((s, c) => s + c.items.length, 0) ?? 0;
 
-  
   const totalMenuItems = categories.reduce(
     (total, cat) => total + getItemsForCategory(cat).length,
     0,
@@ -994,13 +1119,12 @@ const [tableNumber, setTableNumber] = useState<string | number | null>(locationF
       <CartBar cart={cart} onOpen={() => setDrawerOpen(true)} />
 
       {drawerOpen && (
-     <OrderDrawer
+        <OrderDrawer
           cart={cart}
           restaurant={restaurant}
           token={token}
           onClose={() => setDrawerOpen(false)}
           onUpdateQty={updateQty}
-          // presetTableNumber={tableNumberFromQR} 
           presetTableNumber={locationFromQR}
           isHotel={restaurant.venue_type === 'hotel'}
           onSuccess={(tableNum) => {
