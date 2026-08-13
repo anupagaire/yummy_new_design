@@ -188,14 +188,14 @@ export default function GalleryAdminPage() {
   };
 
   return (
-    <div className="h-full flex flex-col p-4 md:p-6">
+    <div className="h-full flex flex-col p-3 md:p-6">
       {/* Header */}
-      <div className="flex items-center justify-between mb-4">
+      <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-3 mb-4">
         <div>
           <h1 className="text-xl md:text-2xl font-bold text-primary"> Your Restaurant Gallery</h1>
           <p className="text-xs text-gray-600 mt-0.5">Manage your restaurant photos</p>
         </div>
-        <div className="text-xs text-gray-800">
+        <div className="text-xs text-gray-800 shrink-0">
           {photos.length} {photos.length === 1 ? 'photo' : 'photos'}
         </div>
       </div>

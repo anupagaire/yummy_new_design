@@ -383,7 +383,7 @@ function SendInvoiceModal({ payment, restaurant, onClose }: {
           </div>
         ) : (
           <>
-            <h2 className="font-bold text-xl mb-2" style={{ color: '#E63946', fontFamily: 'Georgia, serif' }}>
+            <h2 className="font-bold text-xl mb-2 text-secondary">
               Download Invoice
             </h2>
             <p className="text-sm text-secondary mb-6">
@@ -472,12 +472,12 @@ export default function SuperAdminInvoicePage() {
   };
 
   return (
-    <div className="px-4 sm:px-6 lg:px-8 py-6 space-y-6 max-w-7xl mx-auto">
+    <div className="px-2 sm:px-6 lg:px-8 py-4 sm:py-6 space-y-6 max-w-7xl mx-auto">
 
       {/* Header */}
       <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-4">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-bold" style={{ color: '#513012', fontFamily: 'Georgia, serif' }}>
+          <h1 className="text-2xl sm:text-3xl font-bold text-primary">
             Invoices
           </h1>
           <p className="text-secondary text-sm mt-1">Generate and send invoices to restaurant admins</p>

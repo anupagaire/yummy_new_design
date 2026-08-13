@@ -8,7 +8,7 @@ export default function SuperAdminLayout({ children }: { children: ReactNode }) 
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   return (
-    <div className="flex h-screen bg-gray-50 overflow-hidden">
+    <div className="flex h-dvh bg-gray-50 overflow-hidden">
       <meta name="robots" content="noindex, nofollow" />
       <SuperAdminSidebar 
         isOpen={sidebarOpen} 
@@ -21,7 +21,7 @@ export default function SuperAdminLayout({ children }: { children: ReactNode }) 
           onMenuClick={() => setSidebarOpen(true)} 
         />
 
-        <main className="flex-1 overflow-auto p-4 md:p-6 bg-gray-50">
+        <main className="flex-1 overflow-auto p-3 md:p-6 bg-gray-50">
           {children}
         </main>
       </div>

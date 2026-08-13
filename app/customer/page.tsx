@@ -115,7 +115,7 @@ export default function CustomerDashboard() {
         <div className="absolute -top-8 -right-8 w-40 h-40 rounded-full opacity-10" style={{ background: '#0D1B2A' }} />
         <div className="absolute -bottom-6 right-4 w-24 h-24 rounded-full opacity-10" style={{ background: '#E63946' }} />
         <p className="text-sm font-medium mb-1" >{greeting()},</p>
-        <h1 className="text-2xl sm:text-3xl font-bold mb-1 capitalize" style={{ color: '#FFB703', fontFamily: 'Georgia, serif' }}>
+        <h1 className="text-2xl sm:text-3xl font-bold mb-1 capitalize" style={{ color: '#FFB703' }}>
           {firstName} 👋
         </h1>
         <p className="text-sm" style={{ color: 'rgba(253,246,236,0.6)' }}>
@@ -161,7 +161,7 @@ export default function CustomerDashboard() {
       {/* Restaurants visited */}
       {restaurants.length > 0 && (
         <div>
-          <h2 className="font-bold text-base mb-3" style={{ color: '#E63946', fontFamily: 'Georgia, serif' }}>
+          <h2 className="font-bold text-base mb-3" style={{ color: '#E63946' }}>
             Restaurants You&apos;ve Visited
           </h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -186,7 +186,7 @@ export default function CustomerDashboard() {
       {/* Recent orders */}
       <div>
         <div className="flex items-center justify-between mb-3">
-          <h2 className="font-bold text-base" style={{ color: '#E63946', fontFamily: 'Georgia, serif' }}>Recent Orders</h2>
+          <h2 className="font-bold text-base" style={{ color: '#E63946' }}>Recent Orders</h2>
           {allOrders.length > 4 && (
             <button onClick={() => router.push('/customer/orders')}
               className="text-xs font-semibold flex items-center gap-1" style={{ color: '#513012' }}>

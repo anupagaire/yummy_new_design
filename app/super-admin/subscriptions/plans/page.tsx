@@ -155,7 +155,7 @@ function PlanFormModal({
       >
         <div className="p-6">
           <div className="flex items-center justify-between mb-6">
-            <h2 className="font-bold text-xl" style={{ color: '#513012', fontFamily: 'Georgia, serif' }}>
+            <h2 className="font-bold text-xl" style={{ color: '#513012' }}>
               {initial ? 'Edit Plan' : 'Create New Plan'}
             </h2>
             <button onClick={onClose}><X size={20} className="text-primary" /></button>
@@ -417,11 +417,11 @@ export default function SuperAdminPlansPage() {
   };
 
   return (
-    <div className="px-4 sm:px-6 lg:px-8 py-6 space-y-6 max-w-7xl mx-auto">
+    <div className="px-2 sm:px-6 lg:px-8 py-4 sm:py-6 space-y-6 max-w-7xl mx-auto">
 
       <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-4">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-bold" style={{ color: '#513012', fontFamily: 'Georgia, serif' }}>
+          <h1 className="text-2xl sm:text-3xl font-bold text-primary">
             Subscription Plans
           </h1>
           <p className="text-primary text-sm mt-1">Create and manage pricing plans</p>

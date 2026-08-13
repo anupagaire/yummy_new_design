@@ -141,7 +141,7 @@ export default function SettingsPage() {
   };
 
 if (loading) return (
-  <div className="max-w-2xl mx-auto px-4 sm:px-6 py-8 space-y-6">
+  <div className="max-w-2xl mx-auto px-2 sm:px-6 py-6 sm:py-8 space-y-6">
     {/* Header Skeleton */}
     <div>
       <Skeleton className="h-9 w-48 bg-gray-200" />
@@ -216,7 +216,7 @@ if (loading) return (
   </div>
 );
   return (
-    <div className="max-w-2xl mx-auto px-4 sm:px-6 py-8 space-y-6">
+    <div className="max-w-2xl mx-auto px-2 sm:px-6 py-6 sm:py-8 space-y-6">
       <div>
         <h1 className="text-2xl sm:text-3xl font-bold text-secondary">Account Settings</h1>
         <p className="text-secondary mt-1 text-sm">Update your profile and password</p>

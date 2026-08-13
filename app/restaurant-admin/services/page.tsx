@@ -188,7 +188,7 @@ export default function RestaurantServicesAdminPage() {
 if (loading) {
   return (
     <div className="min-h-screen">
-      <div className="max-w-4xl mx-auto p-6 space-y-6">
+      <div className="max-w-4xl mx-auto px-2 sm:px-6 lg:px-8 py-4 sm:py-6 space-y-6">
         {/* Header Skeleton */}
         <div className="flex items-center justify-between">
           <div>
@@ -276,16 +276,16 @@ if (loading) {
 
   return (
     <div className="min-h-screen ">
-          <div className="max-w-4xl mx-auto p-6 space-y-6">
-        <div className="flex items-center justify-between">
+          <div className="max-w-4xl mx-auto px-2 sm:px-6 lg:px-8 py-4 sm:py-6 space-y-6">
+        <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-4">
           <div>
-            <h1 className="text-3xl font-bold text-primary">Services Page Editor</h1>
-            <p className="text-gray-600 mt-1">Manage your restaurant&apos;s services page content</p>
+            <h1 className="text-2xl sm:text-3xl font-bold text-primary">Services Page Editor</h1>
+            <p className="text-gray-600 mt-1 text-sm sm:text-base">Manage your restaurant&apos;s services page content</p>
           </div>
           <button
             onClick={handleSave}
             disabled={saving}
-            className="flex items-center gap-2 bg-primary text-white px-6 py-2.5 rounded-lg hover:bg-primary/90 disabled:opacity-50 transition"
+            className="flex items-center justify-center gap-2 bg-primary text-white px-6 py-2.5 rounded-lg hover:bg-primary/90 disabled:opacity-50 transition w-full sm:w-auto shrink-0"
           >
             {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
             {saving ? 'Saving...' : 'Save Changes'}

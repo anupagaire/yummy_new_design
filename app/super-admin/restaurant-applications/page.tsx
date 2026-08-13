@@ -247,10 +247,10 @@ function getPageNumbers(current: number, total: number): (number | "…")[] {
     <div className="min-h-screen w-full bg-[#faf8f5]">
     
 
-      <div className="max-w-screen-7xl mx-auto px-4 py-10">
+      <div className="max-w-screen-7xl mx-auto px-2 sm:px-6 lg:px-8 py-6 sm:py-10">
        
         <div className="mb-6">
-          <h1 className="text-3xl font-bold text-primary">Restaurant Applications</h1>
+          <h1 className="text-2xl sm:text-3xl font-bold text-primary">Restaurant Applications</h1>
          {loading ? (
   <Skeleton className="h-5 w-40 bg-gray-200 mt-1" />
 ) : (

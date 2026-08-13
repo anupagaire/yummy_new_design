@@ -221,7 +221,7 @@ function CurrentSubCard({ data, onRefresh }: { data: CurrentSub; onRefresh: () =
   return (
     <div className="rounded-2xl p-5 mb-6 bg-white" style={{ border: '1px solid secondary', boxShadow: '0 2px 12px rgba(0,0,0,0.05)' }}>
       <div className="flex items-center justify-between mb-4">
-        <h2 className="font-bold text-lg" style={{ color: '#E63946', fontFamily: 'Georgia, serif' }}>
+        <h2 className="font-bold text-lg text-secondary">
           Current Subscription
         </h2>
         <button onClick={onRefresh} className="p-1.5 rounded-lg hover:bg-gray-100">
@@ -407,7 +407,7 @@ function PaymentModal({ plan, onClose, onSuccess }: {
         <div className="p-6">
           <div className="flex items-center justify-between mb-5">
             <div>
-              <h2 className="font-bold text-xl" style={{ color: '#E63946', fontFamily: 'Georgia, serif' }}>
+              <h2 className="font-bold text-xl text-secondary">
                 {step === 'instructions' ? 'Payment Instructions' : step === 'upload' ? 'Upload Proof' : 'Activate Plan'}
               </h2>
               <p className="text-xs text-secondary mt-0.5">{plan.name} · {durationLabel(plan.duration_days)}</p>
@@ -640,7 +640,7 @@ export default function SubscriptionPage() {
     return (
       <div className="flex flex-col items-center justify-center text-center py-16 px-6 max-w-lg mx-auto">
         <div className="text-6xl mb-5">🎉</div>
-        <h2 className="text-2xl font-bold mb-2" style={{ color: '#513012', fontFamily: 'Georgia, serif' }}>
+        <h2 className="text-2xl font-bold mb-2 text-primary">
           {isFree ? 'Trial Activated!' : 'Payment Submitted!'}
         </h2>
         <p className="text-secondary text-sm mb-6 max-w-sm">
@@ -667,9 +667,9 @@ export default function SubscriptionPage() {
   }
 
   return (
-    <div className="px-4 sm:px-6 lg:px-8 py-8 max-w-6xl mx-auto">
+    <div className="px-2 sm:px-6 lg:px-8 py-6 sm:py-8 max-w-6xl mx-auto">
       <div className="mb-8">
-        <h1 className="text-2xl sm:text-3xl font-bold" style={{ color: '#513012', fontFamily: 'Georgia, serif' }}>
+        <h1 className="text-2xl sm:text-3xl font-bold text-primary">
           Subscription & Billing
         </h1>
         <p className="text-secondary text-sm mt-1">Manage your plan and payments</p>
@@ -700,7 +700,7 @@ export default function SubscriptionPage() {
           )}
 
           <div className="mb-5">
-            <h2 className="font-bold text-lg" style={{ color: '#E63946', fontFamily: 'Georgia, serif' }}>
+            <h2 className="font-bold text-lg text-secondary">
               {isRenewal ? 'Renew or Change Plan' : 'Choose a Plan'}
             </h2>
             <p className="text-sm text-secondary mt-0.5">Select a plan to get started</p>

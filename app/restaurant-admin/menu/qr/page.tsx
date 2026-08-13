@@ -11,6 +11,7 @@ import SubscriptionGuard from '@/components/restaurant-admin/SubscriptionGuard';
 import { useAuth } from '@/context/AuthContext';
 const BASE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://yummynepal.com';
 import { Skeleton } from '@/components/ui/skeleton'
+import { createRoot } from 'react-dom/client';
 interface DineLocation {
   id: number;
   restaurant: number;
@@ -601,9 +602,8 @@ const handleDeleteLocation = async (id: number) => {
     tempDiv.style.top = '-9999px';
     document.body.appendChild(tempDiv);
 
-    const { createRoot } = require('react-dom/client');
     const root = createRoot(tempDiv);
-    root.render(<QRCode value={menuUrl} size={CANVAS_SIZE} bgColor="#ffffff" fgColor="secondary" />);
+    root.render(<QRCode value={menuUrl} size={CANVAS_SIZE} bgColor="#ffffff" fgColor="#000000" />);
 
     setTimeout(() => {
       const svgNode = tempDiv.querySelector('svg');

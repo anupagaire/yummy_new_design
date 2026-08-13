@@ -257,7 +257,7 @@ function RegisterModal({ plan, onClose }: { plan: Plan; onClose: () => void }) {
             {planIcon(plan)}
           </div>
 
-<h2 className="font-bold text-lg sm:text-xl mb-1.5 sm:mb-2" style={{ color: '#513012', fontFamily: 'Georgia, serif' }}>
+<h2 className="font-bold text-lg sm:text-xl mb-1.5 sm:mb-2" style={{ color: '#513012' }}>
             Register First!
           </h2>
 <p className="text-xs sm:text-sm text-secondary mb-1.5 sm:mb-2">

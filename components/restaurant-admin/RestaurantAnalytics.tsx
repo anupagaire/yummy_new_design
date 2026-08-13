@@ -397,6 +397,8 @@ export default function RestaurantAnalytics({ orders }: { orders: Order[] }) {
         display: 'flex', 
         justifyContent: 'space-between', 
         alignItems: 'center',
+        flexWrap: 'wrap',
+        gap: 8,
         marginBottom: 4,
       }}>
         <h2 style={{ fontSize: 18, fontWeight: 600, color: '#0f172a', margin: 0 }}>
@@ -412,7 +414,7 @@ export default function RestaurantAnalytics({ orders }: { orders: Order[] }) {
         <MetricCard label="Avg order value" value={`Rs ${avgOrderValue.toFixed(0)}`} />
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         {/* Online vs Table split */}
         <Card>
           <CardHeader>
@@ -469,7 +471,7 @@ export default function RestaurantAnalytics({ orders }: { orders: Order[] }) {
         </Card>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         {/* Revenue trend */}
         <Card>
           <CardHeader>
@@ -521,7 +523,7 @@ export default function RestaurantAnalytics({ orders }: { orders: Order[] }) {
               No orders yet.
             </p>
           ) : (
-            <div style={{ display: 'flex', alignItems: 'center', gap: 20 }}>
+            <div className="flex flex-col sm:flex-row items-center gap-4">
               <div style={{ width: 110, height: 110, flexShrink: 0 }}>
                 <ResponsiveContainer>
                   <PieChart>

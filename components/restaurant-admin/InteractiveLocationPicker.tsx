@@ -44,6 +44,17 @@ export default function InteractiveLocationPicker({
     longitude ? Number(longitude) : 85.324
   );
 
+  // Update location and notify parent
+  const updateLocation = (lat: number, lng: number) => {
+    // ✅ Format to 6 decimal places
+    const formattedLat = parseFloat(lat.toFixed(6));
+    const formattedLng = parseFloat(lng.toFixed(6));
+
+    setCurrentLat(formattedLat);
+    setCurrentLng(formattedLng);
+    onLocationSelect(formattedLat, formattedLng);
+  };
+
   // Initialize map on component mount
   useEffect(() => {
     if (!mapRef.current || mapInstanceRef.current) return;
@@ -143,17 +154,6 @@ export default function InteractiveLocationPicker({
       }
     }
   }, [latitude, longitude]);
-
-  // Update location and notify parent
- const updateLocation = (lat: number, lng: number) => {
-    // ✅ Format to 6 decimal places
-    const formattedLat = parseFloat(lat.toFixed(6));
-    const formattedLng = parseFloat(lng.toFixed(6));
-    
-    setCurrentLat(formattedLat);
-    setCurrentLng(formattedLng);
-    onLocationSelect(formattedLat, formattedLng);
-  };
 
   // Copy coordinates to clipboard
   const copyCoordinates = async () => {

@@ -169,10 +169,10 @@ const paginatedUsers = filteredUsers.slice(
   currentPage * ITEMS_PER_PAGE
 );
   return (
-    <div className="px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+    <div className="px-2 sm:px-6 lg:px-8 py-4 sm:py-6 space-y-6">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <h1 className="text-3xl font-bold text-primary">Restaurant Admins</h1>
+          <h1 className="text-2xl sm:text-3xl font-bold text-primary">Restaurant Admins</h1>
           <p className="text-gray-600 mt-1">Manage all restaurant administrators</p>
         </div>
         <div className="flex gap-3">

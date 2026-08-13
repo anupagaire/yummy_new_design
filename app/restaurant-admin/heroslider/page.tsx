@@ -198,7 +198,7 @@ formData.append('alt', uploadFile.name.replace(/\.[^.]+$/, ''))
   }
 if (checkingPlan) {
   return (
-    <div className="p-6 max-w-4xl mx-auto space-y-6">
+    <div className="px-2 sm:px-6 lg:px-8 py-4 sm:py-6 max-w-4xl mx-auto space-y-6">
       <div>
         <Skeleton className="h-8 w-64 bg-gray-200" />
         <Skeleton className="h-4 w-96 mt-2 bg-gray-200" />
@@ -247,7 +247,7 @@ if (checkingPlan) {
 
 if (!isEnterprisePlan) {
   return (
-    <div className="p-6 max-w-2xl mx-auto">
+    <div className="px-2 sm:px-6 lg:px-8 py-4 sm:py-6 max-w-2xl mx-auto">
       <div className="bg-gray-50 border border-gray-100 rounded-2xl p-10 text-center">
         <Lock size={36} className="text-gray-300 mx-auto mb-4" />
         <h2 className="text-lg font-bold text-gray-800 mb-2">Enterprise Feature</h2>
@@ -260,7 +260,7 @@ if (!isEnterprisePlan) {
   )
 }
   return (
-    <div className="p-6 max-w-4xl mx-auto space-y-6">
+    <div className="px-2 sm:px-6 lg:px-8 py-4 sm:py-6 max-w-4xl mx-auto space-y-6">
 
       {/* Header */}
       <div>

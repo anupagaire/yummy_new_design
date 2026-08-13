@@ -226,17 +226,17 @@ export default function AdminSidebar({ isOpen, onClose }: AdminSidebarProps) {
     <>
       {isOpen && (
         <div 
-          className="fixed inset-0 bg-black/40 backdrop-blur-sm z-40 md:hidden"
+          className="fixed inset-0 bg-black/40 backdrop-blur-sm z-40 lg:hidden"
           onClick={onClose}
         />
       )}
     
       <div className={`
-        fixed md:static inset-y-0 left-0 z-50 
+        fixed lg:static inset-y-0 left-0 z-50 
         w-56 bg-white border-r border-gray-100 
         flex flex-col transition-transform duration-300 ease-in-out
-        shadow-xl md:shadow-sm
-        ${isOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}
+        shadow-xl lg:shadow-sm
+        ${isOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}
       `}>
         
         <div className="p-3 border-b border-gray-100 flex items-center justify-between bg-white shrink-0">
@@ -255,7 +255,7 @@ export default function AdminSidebar({ isOpen, onClose }: AdminSidebarProps) {
 
           <button 
             onClick={onClose}
-            className="md:hidden p-1.5 text-primary hover:bg-primary/10 rounded-lg transition-colors"
+            className="lg:hidden p-1.5 text-primary hover:bg-primary/10 rounded-lg transition-colors"
           >
             <X className="w-4 h-4" />
           </button>

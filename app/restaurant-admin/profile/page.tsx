@@ -141,7 +141,7 @@ export default function ProfilePage() {
 
   if (loadingPage) {
     return (
-      <div className="px-4 sm:px-6 lg:px-8 py-6 space-y-8">
+      <div className="px-2 sm:px-6 lg:px-8 py-4 sm:py-6 space-y-6 sm:space-y-8">
         {/* Header Skeleton */}
         <div>
           <Skeleton className="h-9 w-48 bg-gray-200" />

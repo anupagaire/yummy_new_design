@@ -53,7 +53,7 @@ export default function DashboardHeader({ title, onMenuClick }: DashboardHeaderP
           {onMenuClick && (
             <button
               onClick={onMenuClick}
-              className="md:hidden p-2 rounded-lg hover:bg-primary/5 shrink-0"
+              className="lg:hidden p-2 rounded-lg hover:bg-primary/5 shrink-0"
             >
               <Menu className="w-6 h-6 text-primary" />
             </button>

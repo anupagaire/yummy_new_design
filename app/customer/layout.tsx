@@ -39,7 +39,7 @@ function LayoutInner({ children }: { children: React.ReactNode }) {
       <CustomerSidebar />
       <div className="flex-1 flex flex-col min-w-0">
         <CustomerHeader title={title} />
-        <main className="flex-1 p-6 md:p-10 pb-24 md:pb-10 w-full">
+        <main className="flex-1 p-4 md:p-10 pb-24 md:pb-10 w-full">
           <div className="max-w-2xl mx-auto">
             {children}
           </div>

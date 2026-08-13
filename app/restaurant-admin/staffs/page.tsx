@@ -180,15 +180,15 @@ setRoles(list.filter(r =>
   };
 
   return (
-    <div className="px-4 sm:px-6 lg:px-8 py-6 space-y-6">
-      <div className="flex items-center justify-between">
+    <div className="px-2 sm:px-6 lg:px-8 py-4 sm:py-6 space-y-6">
+      <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-4">
         <div>
-          <h2 className="text-3xl font-bold text-primary">Staff Management</h2>
-          <p className="text-gray-600 mt-1">Manage your restaurant team</p>
+          <h2 className="text-2xl sm:text-3xl font-bold text-primary">Staff Management</h2>
+          <p className="text-gray-600 mt-1 text-sm sm:text-base">Manage your restaurant team</p>
         </div>
         <Button
           onClick={() => { setEditingStaff(null); setIsModalOpen(true); }}
-          className="bg-primary hover:bg-primary/90 text-white flex items-center gap-2"
+          className="bg-primary hover:bg-primary/90 text-white flex items-center justify-center gap-2 w-full sm:w-auto"
         >
           <Plus className="w-4 h-4" /> Add New Staff
         </Button>
@@ -231,7 +231,8 @@ setRoles(list.filter(r =>
     ))}
   </div>
 ) : (
-            <Table>
+            <div className="overflow-x-auto">
+            <Table className="min-w-[560px]">
               <TableHeader>
                 <TableRow>
                   <TableHead>Name</TableHead>
@@ -288,6 +289,7 @@ setRoles(list.filter(r =>
                 )}
               </TableBody>
             </Table>
+            </div>
           )}
         </CardContent>
       </Card>

@@ -175,10 +175,10 @@ export default function PaymentHistoryPage() {
     .reduce((sum, r) => sum + parseFloat(r.final_amount || '0'), 0);
 
   return (
-    <div className="px-4 sm:px-6 lg:px-8 py-8 max-w-5xl mx-auto">
-      <div className="flex items-center justify-between mb-8">
+    <div className="px-2 sm:px-6 lg:px-8 py-6 sm:py-8 max-w-5xl mx-auto">
+      <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-4 mb-8">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-bold" style={{ color: '#513012', fontFamily: 'Georgia, serif' }}>
+          <h1 className="text-2xl sm:text-3xl font-bold text-primary">
             Payment History
           </h1>
           <p className="text-secondary text-sm mt-1">All your subscription payment requests</p>
