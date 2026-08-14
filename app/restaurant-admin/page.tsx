@@ -128,21 +128,21 @@ export default function RestaurantAdminDashboard() {
 
   // Skeleton Loading Component
   const DashboardSkeleton = () => (
-    <div className="px-6 py-8 max-w-7xl mx-auto">
+    <div className="px-2 sm:px-6 lg:px-8 py-5 sm:py-8 max-w-7xl mx-auto">
      
-      <div className="flex justify-between items-start mb-10">
+      <div className="flex flex-col sm:flex-row justify-between sm:items-start gap-4 mb-10">
         <div>
           <Skeleton className="h-10 w-64 mb-2" />
           <Skeleton className="h-6 w-48" />
         </div>
-        <div className="flex gap-3">
+        <div className="flex flex-wrap gap-3">
           <Skeleton className="h-10 w-44" />
           <Skeleton className="h-10 w-40" />
         </div>
       </div>
 
       {/* Stats Cards Skeleton */}
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-6 mb-10">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-6 mb-8 sm:mb-10">
         {[...Array(5)].map((_, i) => (
           <Card key={i}>
             <CardHeader className="pb-2">
@@ -216,19 +216,19 @@ export default function RestaurantAdminDashboard() {
   }
 
   return (
-    <div className="px-6 py-8 max-w-7xl mx-auto">
-      <div className="flex justify-between items-start mb-10">
+    <div className="px-2 sm:px-6 lg:px-8 py-5 sm:py-8 max-w-7xl mx-auto">
+      <div className="flex flex-col sm:flex-row justify-between sm:items-start gap-4 mb-10">
         <div>
-          <h1 className="text-4xl font-bold text-secondary">
+          <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-secondary">
             Welcome back, {profile?.first_name || "Admin"}!
           </h1>
-          <p className="text-gray-600 text-lg mt-1">
+          <p className="text-gray-600 text-sm sm:text-lg mt-1">
             {restaurant?.name || "Manage your restaurant efficiently"}
           </p>
         </div>
 
         {/* ✅ Permission check */}
-        <div className="flex gap-3">
+        <div className="flex flex-wrap gap-3">
           {canManageMenu && (
             <Button asChild>
               <Link href="/restaurant-admin/menu">
@@ -251,46 +251,46 @@ export default function RestaurantAdminDashboard() {
 
      
 
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-6 mb-10">
-        <Card>
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-6 mb-8 sm:mb-10">
+        <Card size="sm">
           <CardHeader className="pb-2">
             <CardTitle className="text-sm text-secondary">Total Menu Items</CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-3xl font-bold">{menuItems.length}</p>
+            <p className="text-2xl sm:text-3xl font-bold">{menuItems.length}</p>
           </CardContent>
         </Card>
-        <Card>
+        <Card size="sm">
           <CardHeader className="pb-2">
             <CardTitle className="text-sm text-secondary">Active Items</CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-3xl font-bold text-green-600">{activeMenuItems}</p>
+            <p className="text-2xl sm:text-3xl font-bold text-green-600">{activeMenuItems}</p>
           </CardContent>
         </Card>
-        <Card>
+        <Card size="sm">
           <CardHeader className="pb-2">
             <CardTitle className="text-sm text-secondary">Categories</CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-3xl font-bold">{categories.length}</p>
+            <p className="text-2xl sm:text-3xl font-bold">{categories.length}</p>
           </CardContent>
         </Card>
-        <Card>
+        <Card size="sm">
           <CardHeader className="pb-2">
             <CardTitle className="text-sm text-secondary">Restaurant</CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-xl font-semibold truncate">{restaurant?.name || '-'}</p>
+            <p className="text-sm sm:text-xl font-semibold truncate">{restaurant?.name || '-'}</p>
           </CardContent>
         </Card>
 
-        <Card>
+        <Card size="sm">
           <CardHeader className="pb-2">
             <CardTitle className="text-sm text-secondary">Monthly Revenue</CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-3xl font-bold text-purple-600">Rs. {monthlyRevenue.toFixed(0)}</p>
+            <p className="text-2xl sm:text-3xl font-bold text-purple-600">Rs. {monthlyRevenue.toFixed(0)}</p>
             <p className="text-xs text-secondary mt-1">{monthlyOrders.length} orders</p>
           </CardContent>
         </Card>
@@ -298,15 +298,15 @@ export default function RestaurantAdminDashboard() {
 
       <div className="mb-10">
         <h2 className="text-xl font-semibold mb-4">Quick Actions</h2>
-        <div className="flex flex-wrap gap-4">
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-3 sm:gap-4">
           {canManageMenu && (
-            <Button onClick={handleAddNew} className="h-20 w-40 flex-col bg-secondary hover:bg-secondary/90">
+            <Button onClick={handleAddNew} className="h-20 sm:w-40 flex-col bg-secondary hover:bg-secondary/90">
               <Plus className="h-6 w-6 mb-1" />
               Add New Item
             </Button>
           )}
           {canViewSettings && (
-            <Button asChild variant="outline" className="h-20 w-40 flex-col">
+            <Button asChild variant="outline" className="h-20 sm:w-40 flex-col">
               <Link href="/restaurant-admin/settings">
                 <Settings className="h-6 w-6 mb-1" />
                 Settings
@@ -314,7 +314,7 @@ export default function RestaurantAdminDashboard() {
             </Button>
           )}
           {canManageMenu && (
-            <Button asChild variant="outline" className="h-20 w-40 flex-col">
+            <Button asChild variant="outline" className="h-20 sm:w-40 flex-col">
               <Link href="/restaurant-admin/menu">
                 <Menu className="h-6 w-6 mb-1" />
                 Manage Menu
@@ -322,7 +322,7 @@ export default function RestaurantAdminDashboard() {
             </Button>
           )}
           {canManageMenu && (
-            <Button asChild variant="outline" className="h-20 w-40 flex-col">
+            <Button asChild variant="outline" className="h-20 sm:w-40 flex-col">
               <Link href="/restaurant-admin/menu/qr">
                 <QrCode className="h-6 w-6 mb-1" />
                 QR Code
@@ -330,7 +330,7 @@ export default function RestaurantAdminDashboard() {
             </Button>
           )}
           {canViewOrders && (
-            <Button asChild variant="outline" className="h-20 w-40 flex-col">
+            <Button asChild variant="outline" className="h-20 sm:w-40 flex-col">
               <Link href="/restaurant-admin/orders">
                 <Eye className="h-6 w-6 mb-1" />
                 View Orders
@@ -361,7 +361,8 @@ export default function RestaurantAdminDashboard() {
           </CardHeader>
           <CardContent>
             {menuItems.length > 0 ? (
-              <Table>
+              <div className="overflow-x-auto">
+              <Table className="min-w-[420px]">
                 <TableHeader>
                   <TableRow>
                     <TableHead>Name</TableHead>
@@ -383,6 +384,7 @@ export default function RestaurantAdminDashboard() {
                   ))}
                 </TableBody>
               </Table>
+              </div>
             ) : (
               <p className="text-secondary py-8 text-center">No menu items yet.</p>
             )}

@@ -9,8 +9,7 @@ import 'leaflet-control-geocoder/dist/Control.Geocoder.css';
 import L from 'leaflet';
 import 'leaflet-control-geocoder';
 
-// Fix Leaflet icon issue in React
-// This is needed because Leaflet's default icons break in Next.js
+
 delete (L.Icon.Default.prototype as any)._getIconUrl;
 L.Icon.Default.mergeOptions({
   iconRetinaUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-icon-2x.png',
@@ -43,6 +42,17 @@ export default function InteractiveLocationPicker({
   const [currentLng, setCurrentLng] = useState(
     longitude ? Number(longitude) : 85.324
   );
+
+  // Update location and notify parent
+  const updateLocation = (lat: number, lng: number) => {
+    // ✅ Format to 6 decimal places
+    const formattedLat = parseFloat(lat.toFixed(6));
+    const formattedLng = parseFloat(lng.toFixed(6));
+
+    setCurrentLat(formattedLat);
+    setCurrentLng(formattedLng);
+    onLocationSelect(formattedLat, formattedLng);
+  };
 
   // Initialize map on component mount
   useEffect(() => {
@@ -143,17 +153,6 @@ export default function InteractiveLocationPicker({
       }
     }
   }, [latitude, longitude]);
-
-  // Update location and notify parent
- const updateLocation = (lat: number, lng: number) => {
-    // ✅ Format to 6 decimal places
-    const formattedLat = parseFloat(lat.toFixed(6));
-    const formattedLng = parseFloat(lng.toFixed(6));
-    
-    setCurrentLat(formattedLat);
-    setCurrentLng(formattedLng);
-    onLocationSelect(formattedLat, formattedLng);
-  };
 
   // Copy coordinates to clipboard
   const copyCoordinates = async () => {

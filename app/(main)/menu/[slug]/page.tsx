@@ -4,6 +4,9 @@ import { useParams, useSearchParams } from 'next/navigation';
 import { useState, useEffect, Suspense } from 'react';
 import Image from 'next/image';
 import { getCaptchaToken, clearCaptchaSession } from '@/lib/captcha';
+import {
+  saveOrder, getRecentOrders, saveCustomerDetails, getCustomerDetails, TrackedOrder,
+} from '@/lib/orderTracking';
 interface MenuItem {
   id: number;
   name: string;
@@ -163,16 +166,17 @@ function OrderDrawer({
   token: string;
   onClose: () => void;
   onUpdateQty: (itemId: number, delta: number) => void;
-  onSuccess: (tableNumber: string | number) => void;
+  onSuccess: (tableNumber: string | number, orderId?: number | null) => void;
   presetTableNumber?: string | number | null;
   isHotel: boolean;
 }) {
   const [tableNumber, setTableNumber] = useState<string | number | null>(presetTableNumber ?? null);
   const locationLabel = isHotel ? 'Room' : 'Table';
   const locationCount = isHotel ? (restaurant.room_count ?? 0) : (restaurant.table_count ?? 0);
-  const [name, setName] = useState('');
-  const [phone, setPhone] = useState('');
-  const [email, setEmail] = useState('');
+  // Pre-fill from the customer's last order on this device
+  const [name, setName] = useState(() => getCustomerDetails().name);
+  const [phone, setPhone] = useState(() => getCustomerDetails().phone);
+  const [email, setEmail] = useState(() => getCustomerDetails().email);
   const [notes, setNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
@@ -246,7 +250,31 @@ function OrderDrawer({
         throw new Error(errorMsg);
       }
 
-      onSuccess(tableNumber);
+      // Capture the created order so the customer can track it (if the API
+      // returns the order object). If it doesn't, tracking is simply skipped.
+      let createdOrderId: number | null = null;
+      try {
+        const created = JSON.parse(responseText);
+        createdOrderId = typeof created?.id === 'number' ? created.id : null;
+        if (createdOrderId) {
+          saveOrder(restaurant.id, {
+            id: createdOrderId,
+            status: created?.status,
+            total_price: created?.total_price,
+            created_on: created?.created_on,
+          });
+        }
+      } catch {
+        // response wasn't JSON — order still placed, just no tracking link
+      }
+
+      saveCustomerDetails({
+        name: name.trim() || 'Guest',
+        phone: phone.trim(),
+        email: email.trim(),
+      });
+
+      onSuccess(tableNumber, createdOrderId);
     } catch (err: unknown) {
       setError(getCleanErrorMessage(err));
     } finally {
@@ -596,31 +624,44 @@ function OrderDrawer({
 }
 
 function OrderSuccess({
-  restaurantName, tableNumber, isHotel, onBack,
+  restaurantName, tableNumber, isHotel, orderId, onBack,
 }: {
   restaurantName: string;
   tableNumber: string | number;
   isHotel: boolean;
+  orderId: number | null;
   onBack: () => void;
 }) {
   const locationLabel = isHotel ? 'Room' : 'Table';
   return (
     <div
-      className="fixed inset-0 z-50 flex flex-col items-center justify-center text-center px-8"
+      className="fixed inset-0 z-50 flex flex-col items-center justify-center text-center px-6"
       style={{ background: '#fdf6ec', fontFamily: 'Lato, sans-serif' }}
     >
       <div className="text-7xl mb-6">🎉</div>
       <h2 className="font-bold text-3xl mb-1" style={{ color: '#513012', fontFamily: 'Playfair Display, serif' }}>
         Order Placed!
       </h2>
-      <p className="text-base font-bold mb-3" style={{ color: '#b8936a' }}>{locationLabel} {tableNumber}</p>
+      <p className="text-base font-bold mb-1" style={{ color: '#b8936a' }}>{locationLabel} {tableNumber}</p>
+      {orderId && (
+        <p className="text-sm" style={{ color: '#9a7458' }}>Order #{orderId}</p>
+      )}
       <OrnamentDivider />
-      <p className="text-sm mt-4 mb-8" style={{ color: '#9a7458' }}>
+      <p className="text-sm mt-4 mb-8 max-w-sm" style={{ color: '#9a7458' }}>
         Your order has been sent to {restaurantName}. Staff will serve you at {locationLabel} {tableNumber} shortly.
       </p>
+      {orderId && (
+        <a
+          href={`/track-order/${orderId}`}
+          className="px-8 py-3.5 rounded-2xl font-bold mb-3"
+          style={{ background: '#b8936a', color: '#fdf6ec', textDecoration: 'none', display: 'inline-block' }}
+        >
+          Track Your Order
+        </a>
+      )}
       <button
         onClick={onBack}
-        className="px-8 py-3 rounded-2xl font-bold"
+        className="px-8 py-3 rounded-2xl font-bold text-sm"
         style={{ background: '#513012', color: '#fdf6ec', border: 'none', cursor: 'pointer' }}
       >
         Back to Menu
@@ -721,6 +762,8 @@ function PublicMenuPageContent() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [orderSuccess, setOrderSuccess] = useState(false);
   const [orderedTable, setOrderedTable] = useState<string | number>(1);
+  const [successOrderId, setSuccessOrderId] = useState<number | null>(null);
+  const [recentOrders, setRecentOrders] = useState<TrackedOrder[]>([]);
   const [visibleCount, setVisibleCount] = useState(50); // pagination — how many items to show at once
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -728,6 +771,11 @@ function PublicMenuPageContent() {
   const API = process.env.NEXT_PUBLIC_API_URL;
 
   const isBadSlug = !slug || slug === '_enterprise' || slug.startsWith('_');
+
+  // Load this device's recent orders for the restaurant once it's known
+  useEffect(() => {
+    if (restaurant?.id) setRecentOrders(getRecentOrders(restaurant.id));
+  }, [restaurant?.id]);
 
   useEffect(() => {
     const fetchMenu = async () => {
@@ -849,6 +897,7 @@ function PublicMenuPageContent() {
         restaurantName={restaurant.name}
         tableNumber={orderedTable}
         isHotel={restaurant.venue_type === 'hotel'}
+        orderId={successOrderId}
         onBack={() => { setOrderSuccess(false); setCart([]); }}
       />
     </>
@@ -1044,6 +1093,39 @@ function PublicMenuPageContent() {
           )}
         </div>
 
+        {recentOrders.length > 0 && (
+          <div className="max-w-2xl mx-auto px-4 pt-5">
+            <p className="text-xs font-bold uppercase tracking-widest mb-2" style={{ color: '#b8936a' }}>
+              Track Your Order
+            </p>
+            <div className="flex gap-2 overflow-x-auto pb-1" style={{ scrollbarWidth: 'none' }}>
+              {recentOrders.map((o) => (
+                <a
+                  key={o.id}
+                  href={`/track-order/${o.id}`}
+                  className="shrink-0 inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold shadow-sm"
+                  style={{
+                    background: '#fffdf8',
+                    color: '#513012',
+                    border: '1.5px solid rgba(184,147,106,0.35)',
+                    textDecoration: 'none',
+                  }}
+                >
+                  <span aria-hidden>📦</span> Order #{o.id}
+                  {o.status && (
+                    <span
+                      className="text-[11px] font-bold px-2 py-0.5 rounded-full"
+                      style={{ background: '#f0e6d3', color: '#7a4820' }}
+                    >
+                      {o.status}
+                    </span>
+                  )}
+                </a>
+              ))}
+            </div>
+          </div>
+        )}
+
         <div className="px-4 sm:px-5 py-5 max-w-2xl mx-auto" style={{ display: 'flex', flexDirection: 'column', gap: 28 }}>
           {categories.length === 0 && (
             <div className="text-center py-20">
@@ -1127,10 +1209,12 @@ function PublicMenuPageContent() {
           onUpdateQty={updateQty}
           presetTableNumber={locationFromQR}
           isHotel={restaurant.venue_type === 'hotel'}
-          onSuccess={(tableNum) => {
+          onSuccess={(tableNum, orderId) => {
             setOrderedTable(tableNum);
             setDrawerOpen(false);
             setOrderSuccess(true);
+            setSuccessOrderId(orderId ?? null);
+            if (restaurant?.id) setRecentOrders(getRecentOrders(restaurant.id));
           }}
         />
       )}

@@ -519,7 +519,7 @@ const handleSetVenueType = async (type: 'restaurant' | 'hotel') => {
 
   return (
     <SubscriptionGuard>
-<div className="px-3 sm:px-6 lg:px-8 py-4 sm:py-6 space-y-4 sm:space-y-6">
+<div className="px-2 sm:px-6 lg:px-8 py-3 sm:py-6 space-y-4 sm:space-y-6">
          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
   <div>
     <h2 className="text-xl sm:text-3xl font-bold">Menu Management</h2>
@@ -664,7 +664,8 @@ const handleSetVenueType = async (type: 'restaurant' | 'hotel') => {
               </p>
             ) : (
               <>
-                <Table>
+                <div className="overflow-x-auto">
+                <Table className="min-w-[640px]">
                   <TableHeader>
                     <TableRow>
                       <TableHead>Image</TableHead>
@@ -719,6 +720,7 @@ const handleSetVenueType = async (type: 'restaurant' | 'hotel') => {
                     })}
                   </TableBody>
                 </Table>
+                </div>
 
                 <div className="flex items-center justify-between mt-4 pt-4 border-t">
                   <p className="text-xs sm:text-sm text-gray-500">

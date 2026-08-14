@@ -98,7 +98,7 @@ export default function RegisterPage() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50">
+    <div className="min-h-screen flex items-center justify-center bg-gray-50 px-4">
       <form
         onSubmit={handleRegister}
         className="bg-white p-8 rounded-2xl shadow-md w-full max-w-md space-y-4"

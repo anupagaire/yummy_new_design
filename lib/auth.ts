@@ -88,7 +88,7 @@ export const refreshAccessToken = apiRefreshToken;
 // Updated apiFetch for QR menu with auto-refresh
 export async function apiFetch(endpoint: string, options: RequestInit = {}) {
   const auth = getAuth();
-  let token = auth?.access;
+  const token = auth?.access;
   
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',

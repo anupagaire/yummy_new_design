@@ -274,11 +274,11 @@ function ContactMessagesContent() {
 
   return (
     <div className="min-h-screen bg-[#faf8f5]">
-      <div className="max-w-7xl mx-auto px-4 py-10">
+      <div className="max-w-7xl mx-auto px-2 sm:px-6 lg:px-8 py-6 sm:py-10">
 
         <div className="flex items-start justify-between mb-6 flex-wrap gap-3">
           <div>
-            <h1 className="text-3xl font-bold text-primary">Contact Messages</h1>
+            <h1 className="text-2xl sm:text-3xl font-bold text-primary">Contact Messages</h1>
             <p className="text-white mt-1">
               {count} total · {pendingCount} pending
             </p>
@@ -518,7 +518,7 @@ export default function ContactMessagesPage() {
   return (
     <Suspense fallback={
       <div className="min-h-screen bg-[#faf8f5]">
-        <div className="max-w-7xl mx-auto px-4 py-10">
+        <div className="max-w-7xl mx-auto px-2 sm:px-6 lg:px-8 py-6 sm:py-10">
           <div className="flex items-start justify-between mb-6 flex-wrap gap-3">
             <div>
               <Skeleton className="h-9 w-56 bg-gray-200" />

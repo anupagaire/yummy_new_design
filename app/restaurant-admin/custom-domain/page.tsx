@@ -167,7 +167,7 @@ export default function CustomDomainPage() {
 
   if (loading) {
     return (
-      <div className="p-6 max-w-2xl mx-auto space-y-6">
+      <div className="px-2 sm:px-6 lg:px-8 py-4 sm:py-6 max-w-2xl mx-auto space-y-6">
         {/* Header Skeleton */}
         <div className="flex items-center justify-between">
           <div>
@@ -217,12 +217,12 @@ export default function CustomDomainPage() {
   }
 
   return (
-    <div className="p-6 max-w-2xl mx-auto space-y-6">
+    <div className="px-2 sm:px-6 lg:px-8 py-4 sm:py-6 max-w-2xl mx-auto space-y-6">
 
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
+          <h1 className="text-xl sm:text-2xl font-bold text-gray-900 flex items-center gap-2">
             <Globe size={22} className="text-accent-500" />
             Custom Domain
           </h1>
@@ -230,7 +230,7 @@ export default function CustomDomainPage() {
             Connect your own domain to launch your enterprise website
           </p>
         </div>
-        <button onClick={load} className="p-2 rounded-xl border border-gray-200 hover:bg-gray-50 transition-colors" title="Refresh">
+        <button onClick={load} className="p-2 rounded-xl border border-gray-200 hover:bg-gray-50 transition-colors shrink-0 w-fit" title="Refresh">
           <RefreshCw size={14} className="text-gray-400" />
         </button>
       </div>

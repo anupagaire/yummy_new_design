@@ -133,7 +133,7 @@ const handleSubmit = async () => {
           maxHeight: '90vh', boxShadow: '0 24px 64px rgba(0,0,0,0.15)' }}>
         <div className="p-6">
           <div className="flex items-center justify-between mb-5">
-            <h2 className="font-bold text-xl" style={{ color: '#E63946', fontFamily: 'Georgia, serif' }}>
+            <h2 className="font-bold text-xl text-secondary">
               {isApprove ? '✅ Approve Payment' : '❌ Reject Payment'}
             </h2>
             <button onClick={onClose}><X size={20} className="text-secondary" /></button>
@@ -292,7 +292,7 @@ function ManualActivateModal({ plans, restaurants, onClose, onDone }: {
           maxHeight: '90vh', boxShadow: '0 24px 64px rgba(0,0,0,0.15)' }}>
         <div className="p-6">
           <div className="flex items-center justify-between mb-5">
-            <h2 className="font-bold text-xl" style={{ color: '#E63946', fontFamily: 'Georgia, serif' }}>
+            <h2 className="font-bold text-xl text-secondary">
               Manual Activation
             </h2>
             <button onClick={onClose}><X size={20} className="text-secondary" /></button>
@@ -525,12 +525,12 @@ export default function SuperAdminPaymentsPage() {
     .reduce((sum, p) => sum + parseFloat(p.final_amount || '0'), 0);
 
   return (
-    <div className="px-4 sm:px-6 lg:px-8 py-6 space-y-6 max-w-7xl mx-auto">
+    <div className="px-2 sm:px-6 lg:px-8 py-4 sm:py-6 space-y-6 max-w-7xl mx-auto">
 
       {/* Header */}
       <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-4">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-bold" style={{ color: '#513012', fontFamily: 'Georgia, serif' }}>
+          <h1 className="text-2xl sm:text-3xl font-bold text-primary">
             Payment Requests
           </h1>
           <p className="text-secondary text-sm mt-1">Review and approve restaurant subscription payments</p>

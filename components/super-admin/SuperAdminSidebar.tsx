@@ -1,7 +1,5 @@
 
-
 'use client';
-
 import { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -107,20 +105,19 @@ window.location.href = '/login';
 
 return (
 <>
-{isOpen && ( <div
-       className="fixed inset-0 bg-primary/60 z-40 md:hidden"
+{isOpen && ( <div        className="fixed inset-0 bg-primary/60 z-40 lg:hidden"
        onClick={onClose}
      />
 )}
 
   <div
     className={`
-      fixed md:static inset-y-0 left-0 z-50
+      fixed lg:static inset-y-0 left-0 z-50
       w-[280px] md:w-72
       bg-white border-r border-primary/10
       flex flex-col overflow-y-auto
       transition-transform duration-300 ease-in-out
-      ${isOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}
+      ${isOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}
     `}
   >
     {/* Header */}
@@ -139,7 +136,7 @@ return (
 
       <button
         onClick={onClose}
-        className="md:hidden p-2 text-primary hover:bg-primary/10 rounded-lg"
+        className="lg:hidden p-2 text-primary hover:bg-primary/10 rounded-lg"
       >
         <X className="w-6 h-6" />
       </button>

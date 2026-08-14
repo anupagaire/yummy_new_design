@@ -170,9 +170,9 @@ export default function SuperAdminDashboard() {
     .slice(0, 5);
 
   return (
-    <div className="px-4 sm:px-6 lg:px-8 py-6 space-y-8">
+    <div className="px-2 sm:px-6 lg:px-8 py-5 sm:py-8 space-y-6 sm:space-y-8">
       <div>
-        <h2 className="text-3xl font-bold text-secondary cinzel">
+        <h2 className="text-2xl sm:text-3xl font-bold text-secondary cinzel">
           Welcome back, Super Admin
         </h2>
         <p className="text-gray-600 mt-2">
@@ -180,38 +180,36 @@ export default function SuperAdminDashboard() {
         </p>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        <Card>
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6">
+        <Card size="sm">
           <CardHeader className="flex flex-row items-center justify-between pb-2">
             <CardTitle className="text-sm font-medium text-gray-600">Total Restaurants</CardTitle>
             <Building2 className="h-5 w-5 text-secondary" />
           </CardHeader>
           <CardContent>
-            <p className="text-4xl font-bold text-secondary">{totalRestaurants}</p>
+            <p className="text-2xl sm:text-4xl font-bold text-secondary">{totalRestaurants}</p>
           </CardContent>
         </Card>
 
-        <Card>
+        <Card size="sm">
           <CardHeader className="flex flex-row items-center justify-between pb-2">
             <CardTitle className="text-sm font-medium text-gray-600">Active Subscriptions</CardTitle>
             <Clock className="h-5 w-5 text-green-600" />
           </CardHeader>
           <CardContent>
-            <p className="text-4xl font-bold text-green-600">{activeCount}</p>
+            <p className="text-2xl sm:text-4xl font-bold text-green-600">{activeCount}</p>
           </CardContent>
         </Card>
 
-        <Card>
+        <Card size="sm">
           <CardHeader className="flex flex-row items-center justify-between pb-2">
             <CardTitle className="text-sm font-medium text-gray-600">Expiring in 7 days</CardTitle>
             <AlertTriangle className="h-5 w-5 text-orange-600" />
           </CardHeader>
           <CardContent>
-            <p className="text-4xl font-bold text-orange-600">{expiringCount}</p>
+            <p className="text-2xl sm:text-4xl font-bold text-orange-600">{expiringCount}</p>
           </CardContent>
         </Card>
-
-        
       </div>
 
       <div className="flex gap-4 flex-wrap">
@@ -336,9 +334,6 @@ export default function SuperAdminDashboard() {
         </Card>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Additional stats can go here */}
-      </div>
     </div>
   );
 }

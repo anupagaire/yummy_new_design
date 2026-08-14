@@ -52,7 +52,7 @@ export default function NotificationBell() {
       // customer-facing routes — add/adjust as your app needs
       case 'order_ready':
       case 'order_delivered':
-        return `/orders/${d.order_id}`;
+        return `/track-order/${d.order_id}`;
 
       default:
         return null;
@@ -117,7 +117,7 @@ useEffect(() => {
             className="fixed inset-0 z-40"
             onClick={() => setShowDropdown(false)}
           />
-          <div className="absolute right-0 mt-2 w-80 max-h-96 overflow-auto bg-white rounded-2xl shadow-xl border border-primary/10 z-50">
+          <div className="fixed inset-x-3 top-16 z-50 sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-80 max-h-[70dvh] sm:max-h-96 overflow-auto bg-white rounded-2xl shadow-xl border border-primary/10">
             <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100 sticky top-0 bg-white">
               <p className="font-semibold text-primary">Notifications</p>
               {unreadCount > 0 && (

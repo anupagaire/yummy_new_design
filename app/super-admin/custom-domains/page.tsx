@@ -212,12 +212,12 @@ const handleReverify = async (r: RestaurantDomain) => {
 const totalPages = Math.ceil(filtered.length / PAGE_SIZE);
 const paginated = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
   return (
-    <div className="p-6 space-y-6 max-w-6xl mx-auto">
+    <div className="px-2 sm:px-6 lg:px-8 py-4 sm:py-6 space-y-6 max-w-6xl mx-auto">
 
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
+          <h1 className="text-xl sm:text-2xl font-bold text-gray-900 flex items-center gap-2">
             <Globe size={22} className="text-accent-500" /> Custom Domains
           </h1>
           <p className="text-gray-500 text-sm mt-1">
@@ -227,7 +227,7 @@ const paginated = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
         <button
           onClick={() => load(search)}
           disabled={loading}
-          className="flex items-center gap-2 px-4 py-2 border border-gray-200 rounded-xl text-sm hover:bg-gray-50 transition-colors"
+          className="flex items-center justify-center gap-2 px-4 py-2 border border-gray-200 rounded-xl text-sm hover:bg-gray-50 transition-colors w-full sm:w-auto"
         >
           <RefreshCw size={14} className={loading ? 'animate-spin' : ''} /> Refresh
         </button>
@@ -248,23 +248,23 @@ const paginated = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
       {/* Stats */}
     {/* Stats */}
 {loading ? (
-  <div className="grid grid-cols-3 gap-4">
+  <div className="grid grid-cols-3 gap-3 sm:gap-4">
     {[...Array(3)].map((_, i) => (
-      <div key={i} className="bg-gray-50 rounded-2xl p-5 border border-gray-100">
-        <Skeleton className="h-8 w-16 bg-gray-200" />
-        <Skeleton className="h-3 w-24 mt-1 bg-gray-200" />
+      <div key={i} className="bg-gray-50 rounded-2xl p-4 sm:p-5 border border-gray-100">
+        <Skeleton className="h-7 w-16 bg-gray-200" />
+        <Skeleton className="h-3 w-20 mt-1 bg-gray-200" />
       </div>
     ))}
   </div>
 ) : (
-  <div className="grid grid-cols-3 gap-4">
+  <div className="grid grid-cols-3 gap-3 sm:gap-4">
     {[
       { label: 'Total Domains', value: stats.total, color: 'text-gray-900', bg: 'bg-gray-50', border: 'border-gray-100' },
       { label: 'Verified', value: stats.verified, color: 'text-green-700', bg: 'bg-green-50', border: 'border-green-100' },
       { label: 'Pending DNS', value: stats.pending, color: 'text-yellow-700', bg: 'bg-yellow-50', border: 'border-yellow-100' },
     ].map(stat => (
-      <div key={stat.label} className={`${stat.bg} rounded-2xl p-5 border ${stat.border}`}>
-        <div className={`text-3xl font-bold ${stat.color}`}>{stat.value}</div>
+      <div key={stat.label} className={`${stat.bg} rounded-2xl p-4 sm:p-5 border ${stat.border}`}>
+        <div className={`text-2xl sm:text-3xl font-bold ${stat.color}`}>{stat.value}</div>
         <div className="text-xs text-gray-500 mt-1">{stat.label}</div>
       </div>
     ))}
@@ -421,21 +421,7 @@ const paginated = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
                           </button>
                         )}
 
-                        {/* Verify button — pending only */}
-                        {entry.custom_domain && !entry.custom_domain_verified && (
-                          <button
-                            onClick={() => handleVerify(entry)}
-                            disabled={verifying === entry.id}
-                            className="flex items-center gap-1.5 px-3 py-1.5 bg-accent-500 hover:bg-accent-600 text-white rounded-lg text-xs font-semibold transition-colors disabled:opacity-40"
-                          >
-                            {verifying === entry.id
-                              ? <RefreshCw size={11} className="animate-spin" />
-                              : <Shield size={11} />
-                            }
-                            Verify DNS
-                          </button>
-                          
-                        )}
+                        {/* Verify + Reverify — pending only */}
                         {entry.custom_domain && !entry.custom_domain_verified && (
   <>
     <button

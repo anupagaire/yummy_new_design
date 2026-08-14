@@ -59,13 +59,21 @@ export default function RestaurantPhotoGrid({
 
   const openLightbox = (photo: Photo) => {
     setSelectedPhoto(photo);
-    document.body.style.overflow = 'hidden';
   };
 
   const closeLightbox = () => {
     setSelectedPhoto(null);
-    document.body.style.overflow = 'auto';
   };
+
+  // Lock page scroll while the lightbox is open and restore it on close/unmount
+  useEffect(() => {
+    if (!selectedPhoto) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = previous;
+    };
+  }, [selectedPhoto]);
 
   const navigateLightbox = (direction: 'prev' | 'next') => {
     if (!selectedPhoto) return;

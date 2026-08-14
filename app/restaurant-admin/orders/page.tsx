@@ -3,6 +3,7 @@ import { useState, useEffect, useCallback, useMemo, useRef, Suspense } from "rea
 import { useSearchParams } from "next/navigation";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import Image from "next/image";
 import {
   Clock, User, RefreshCw, AlertCircle, Calendar,
   Truck, UtensilsCrossed, ChevronDown, ChevronUp, Phone, Mail, FileText,
@@ -18,6 +19,11 @@ interface OrderItem {
   quantity: number;
   subtotal: string;
   notes?: string;
+  // Fallbacks in case the API sends the name under a different field
+  name?: string;
+  menu?: number | { name?: string; photos?: { photo_url?: string; alt?: string | null }[] };
+  menu_photo?: string | null;
+  photo_url?: string | null;
 }
 
 interface Order {
@@ -88,6 +94,33 @@ async function fetchQRToken(): Promise<string> {
 
 function isOnlineOrder(order: Order): boolean {
   return !order.table_number && !order.room_number;
+}
+
+const IMG_BASE = process.env.NEXT_PUBLIC_API_URL || process.env.NEXT_PUBLIC_IMAGE_BASE_URL || '';
+
+function resolveImageUrl(url?: string | null): string | null {
+  if (!url) return null;
+  if (url.startsWith('http://') || url.startsWith('https://')) return url;
+  return `${IMG_BASE}${url.startsWith('/') ? '' : '/'}${url}`;
+}
+
+// Name fallback chain — some order serializers return `menu_name`, others a nested `menu` object
+function getItemName(item: OrderItem): string {
+  if (item.menu_name) return item.menu_name;
+  if (typeof item.menu === 'object' && item.menu?.name) return item.menu.name;
+  if (item.name) return item.name;
+  return `Item #${item.id}`;
+}
+
+function getItemImage(item: OrderItem): string | null {
+  const direct = item.menu_photo ?? item.photo_url;
+  if (direct) return resolveImageUrl(direct);
+  // The API nests the menu's photos under `menu.photos[].photo_url`
+  const photos = typeof item.menu === 'object' ? item.menu?.photos : undefined;
+  if (Array.isArray(photos) && photos.length > 0 && photos[0].photo_url) {
+    return resolveImageUrl(photos[0].photo_url);
+  }
+  return null;
 }
 
 function dedupeOrders(orders: Order[]): Order[] {
@@ -224,11 +257,11 @@ function StatCard({ label, value, sub, accent }: {
 }) {
   return (
     <div
-      className="rounded-2xl p-5 flex flex-col gap-1"
+      className="rounded-2xl p-4 sm:p-5 flex flex-col gap-1"
       style={{ background: "#fff", border: "1px solid rgba(0,0,0,0.07)", boxShadow: "0 2px 8px rgba(0,0,0,0.04)" }}
     >
       <p className="text-xs font-semibold uppercase tracking-widest" style={{ color: "#9ca3af" }}>{label}</p>
-      <p className="text-3xl font-bold" style={{ color: accent }}>{value}</p>
+      <p className="text-2xl sm:text-3xl font-bold" style={{ color: accent }}>{value}</p>
       {sub && <p className="text-xs" style={{ color: "#b8936a" }}>{sub}</p>}
     </div>
   );
@@ -248,6 +281,8 @@ function OrderRow({
   onStatusChanged: (orderId: number, newStatus: string) => void;
 }) {
   const online = isOnlineOrder(order);
+  const firstItem = order.items[0];
+  const firstImg = firstItem ? getItemImage(firstItem) : null;
 
   const lines = (order.notes || "").split("\n");
   const addressLine = lines.find((l) => l.toLowerCase().startsWith("delivery address:"));
@@ -292,8 +327,7 @@ function OrderRow({
           </div>
         </td>
 
-    
-<td className="py-4 px-4">
+        <td className="py-4 px-4">
   {isOnlineOrder(order) ? (
     <div className="text-sm" style={{ color: "#16a34a" }}>
       <p className="font-medium">🚚 Delivery</p>
@@ -331,15 +365,30 @@ function OrderRow({
         </td>
 
         <td className="py-4 px-4">
-          <p className="text-sm text-gray-700 font-medium">
-            {order.items.length} item{order.items.length !== 1 ? "s" : ""}
-          </p>
-          {order.items.length > 0 && (
-            <p className="text-xs text-secondary truncate max-w-45">
-              {order.items[0].menu_name}
-              {order.items.length > 1 && ` +${order.items.length - 1} more`}
-            </p>
-          )}
+          <div className="flex items-center gap-2.5">
+            {firstItem && (
+              firstImg ? (
+                <div className="relative w-10 h-10 rounded-lg overflow-hidden bg-gray-100 shrink-0">
+                  <Image src={firstImg} alt={getItemName(firstItem)} fill className="object-cover" sizes="40px" />
+                </div>
+              ) : (
+                <div className="w-10 h-10 rounded-lg flex items-center justify-center shrink-0" style={{ background: "#f3f4f6" }}>
+                  <UtensilsCrossed size={14} className="text-gray-400" />
+                </div>
+              )
+            )}
+            <div className="min-w-0">
+              <p className="text-sm text-gray-700 font-medium">
+                {order.items.length} item{order.items.length !== 1 ? "s" : ""}
+              </p>
+              {firstItem && (
+                <p className="text-xs text-secondary truncate max-w-40">
+                  {getItemName(firstItem)}
+                  {order.items.length > 1 && ` +${order.items.length - 1} more`}
+                </p>
+              )}
+            </div>
+          </div>
         </td>
 
         <td className="py-4 px-4">
@@ -357,105 +406,243 @@ function OrderRow({
       {expanded && (
         <tr style={{ background: online ? "#f8fff9" : "#fffbf5" }}>
           <td colSpan={7} className="px-6 py-5">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-              {/* Items */}
-              <div>
-                <p className="text-xs font-bold uppercase tracking-widest mb-3" style={{ color: "#b8936a" }}>
-                  Order Items
-                </p>
-                <div className="space-y-2">
-                  {order.items.map((item) => (
-                    <div key={item.id} className="flex items-center justify-between gap-4">
-                      <div className="flex items-center gap-2">
-                        <span
-                          className="w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold shrink-0"
-                          style={{ background: "#513012", color: "#fff" }}
-                        >
-                          {item.quantity}
-                        </span>
-                        <span className="text-sm text-gray-700">{item.menu_name}</span>
-                      </div>
-                      <span className="text-sm font-semibold" style={{ color: "#513012" }}>
-                        Rs. {parseFloat(item.subtotal || "0").toFixed(0)}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-                <div
-                  className="flex justify-between items-center mt-4 pt-3"
-                  style={{ borderTop: "1px dashed rgba(184,147,106,0.35)" }}
-                >
-                  <span className="text-sm font-bold text-gray-800">Total</span>
-                  <span className="font-bold text-base" style={{ color: "#513012" }}>
-                    Rs. {parseFloat(order.total_price || "0").toFixed(0)}
-                  </span>
-                </div>
-
-                <StatusChanger order={order} onStatusChanged={onStatusChanged} />
-              </div>
-
-             <div className="space-y-3">
-  <p className="text-xs font-bold uppercase tracking-widest mb-1" style={{ color: "#b8936a" }}>
-    {isOnlineOrder(order) ? "Delivery Info" : order.venue_type === 'hotel' ? "Room Info" : "Table Info"}
-  </p>
-
-                {order.customer_name && (
-                  <div className="flex items-center gap-2 text-sm text-gray-600">
-                    <User size={13} className="shrink-0 text-secondary" />
-                    {order.customer_name}
-                  </div>
-                )}
-                {order.customer_phone && (
-                  <div className="flex items-center gap-2 text-sm text-gray-600">
-                    <Phone size={13} className="shrink-0 text-secondary" />
-                    {order.customer_phone}
-                  </div>
-                )}
-                {order.customer_email && (
-                  <div className="flex items-center gap-2 text-sm text-gray-600">
-                    <Mail size={13} className="shrink-0 text-secondary" />
-                    {order.customer_email}
-                  </div>
-                )}
-                {online && deliveryAddress && (
-                  <div
-                    className="flex items-start gap-2 text-sm px-3 py-2 rounded-xl"
-                    style={{ background: "#f0faf4", color: "#16a34a" }}
-                  >
-                    <Truck size={13} className="shrink-0 mt-0.5" />
-                    <span>{deliveryAddress}</span>
-                  </div>
-                )}
-                {!isOnlineOrder(order) && order.venue_type === 'hotel' && order.room_number && (
-    <div
-      className="flex items-center gap-2 text-sm px-3 py-2 rounded-xl font-bold"
-      style={{ background: "#ede9fe", color: "#7c3aed" }}
-    >
-      🏨 Room {order.room_number}
-    </div>
-  )}
-  
-  {!isOnlineOrder(order) && order.venue_type !== 'hotel' && (
-    <div
-      className="flex items-center gap-2 text-sm px-3 py-2 rounded-xl font-bold"
-      style={{ background: "#fef3e2", color: "#b45309" }}
-    >
-      <UtensilsCrossed size={13} />
-      Dine-in · Table {order.table_number}
-    </div>
-  )}
-                {otherNotes && (
-                  <div className="flex items-start gap-2 text-sm text-secondary">
-                    <FileText size={13} className="shrink-0 mt-0.5 text-secondary" />
-                    <span className="italic">{otherNotes}</span>
-                  </div>
-                )}
-              </div>
-            </div>
+            <OrderDetails
+              order={order}
+              online={online}
+              deliveryAddress={deliveryAddress}
+              otherNotes={otherNotes}
+              onStatusChanged={onStatusChanged}
+            />
           </td>
         </tr>
       )}
     </>
+  );
+}
+
+// Shared expanded-order content (items with images, totals, status changer, customer info).
+// Used by both the desktop table row and the mobile order card.
+function OrderDetails({
+  order,
+  online,
+  deliveryAddress,
+  otherNotes,
+  onStatusChanged,
+}: {
+  order: Order;
+  online: boolean;
+  deliveryAddress: string | undefined;
+  otherNotes: string;
+  onStatusChanged: (orderId: number, newStatus: string) => void;
+}) {
+  return (
+    <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+      {/* Items */}
+      <div>
+        <p className="text-xs font-bold uppercase tracking-widest mb-3" style={{ color: "#b8936a" }}>
+          Order Items
+        </p>
+        <div className="space-y-2.5">
+          {order.items.map((item) => {
+            const img = getItemImage(item);
+            return (
+              <div key={item.id} className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  {img ? (
+                    <div className="relative w-10 h-10 rounded-lg overflow-hidden bg-gray-100 shrink-0">
+                      <Image
+                        src={img}
+                        alt={getItemName(item)}
+                        fill
+                        className="object-cover"
+                        sizes="40px"
+                      />
+                    </div>
+                  ) : (
+                    <div
+                      className="w-10 h-10 rounded-lg flex items-center justify-center shrink-0"
+                      style={{ background: "#513012", color: "#fff" }}
+                    >
+                      <UtensilsCrossed size={16} />
+                    </div>
+                  )}
+                  <div className="min-w-0">
+                    <p className="text-sm text-gray-700 font-medium truncate">{getItemName(item)}</p>
+                    <p className="text-xs text-gray-400">Qty: {item.quantity}</p>
+                  </div>
+                </div>
+                <span className="text-sm font-semibold shrink-0" style={{ color: "#513012" }}>
+                  Rs. {parseFloat(item.subtotal || "0").toFixed(0)}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+        <div
+          className="flex justify-between items-center mt-4 pt-3"
+          style={{ borderTop: "1px dashed rgba(184,147,106,0.35)" }}
+        >
+          <span className="text-sm font-bold text-gray-800">Total</span>
+          <span className="font-bold text-base" style={{ color: "#513012" }}>
+            Rs. {parseFloat(order.total_price || "0").toFixed(0)}
+          </span>
+        </div>
+
+        <StatusChanger order={order} onStatusChanged={onStatusChanged} />
+      </div>
+
+      <div className="space-y-3">
+        <p className="text-xs font-bold uppercase tracking-widest mb-1" style={{ color: "#b8936a" }}>
+          {online ? "Delivery Info" : order.venue_type === 'hotel' ? "Room Info" : "Table Info"}
+        </p>
+
+        {order.customer_name && (
+          <div className="flex items-center gap-2 text-sm text-gray-600">
+            <User size={13} className="shrink-0 text-secondary" />
+            {order.customer_name}
+          </div>
+        )}
+        {order.customer_phone && (
+          <div className="flex items-center gap-2 text-sm text-gray-600">
+            <Phone size={13} className="shrink-0 text-secondary" />
+            {order.customer_phone}
+          </div>
+        )}
+        {order.customer_email && (
+          <div className="flex items-center gap-2 text-sm text-gray-600">
+            <Mail size={13} className="shrink-0 text-secondary" />
+            {order.customer_email}
+          </div>
+        )}
+        {online && deliveryAddress && (
+          <div
+            className="flex items-start gap-2 text-sm px-3 py-2 rounded-xl"
+            style={{ background: "#f0faf4", color: "#16a34a" }}
+          >
+            <Truck size={13} className="shrink-0 mt-0.5" />
+            <span>{deliveryAddress}</span>
+          </div>
+        )}
+        {!online && order.venue_type === 'hotel' && order.room_number && (
+          <div
+            className="flex items-center gap-2 text-sm px-3 py-2 rounded-xl font-bold"
+            style={{ background: "#ede9fe", color: "#7c3aed" }}
+          >
+            🏨 Room {order.room_number}
+          </div>
+        )}
+
+        {!online && order.venue_type !== 'hotel' && (
+          <div
+            className="flex items-center gap-2 text-sm px-3 py-2 rounded-xl font-bold"
+            style={{ background: "#fef3e2", color: "#b45309" }}
+          >
+            <UtensilsCrossed size={13} />
+            Dine-in · Table {order.table_number}
+          </div>
+        )}
+        {otherNotes && (
+          <div className="flex items-start gap-2 text-sm text-secondary">
+            <FileText size={13} className="shrink-0 mt-0.5 text-secondary" />
+            <span className="italic">{otherNotes}</span>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// Mobile (<md) order card — stacked layout instead of a 7-column table
+function MobileOrderCard({
+  order,
+  expanded,
+  highlighted,
+  onToggle,
+  onStatusChanged,
+}: {
+  order: Order;
+  expanded: boolean;
+  highlighted: boolean;
+  onToggle: (orderId: number) => void;
+  onStatusChanged: (orderId: number, newStatus: string) => void;
+}) {
+  const online = isOnlineOrder(order);
+  const firstImg = order.items.length > 0 ? getItemImage(order.items[0]) : null;
+
+  const lines = (order.notes || "").split("\n");
+  const addressLine = lines.find((l) => l.toLowerCase().startsWith("delivery address:"));
+  const deliveryAddress = addressLine?.replace(/delivery address:\s*/i, "").trim();
+  const otherNotes = lines.filter((l) => l !== addressLine).join("\n").trim();
+
+  return (
+    <div
+      id={`order-row-m-${order.id}`}
+      onClick={() => onToggle(order.id)}
+      className="rounded-2xl bg-white border p-4 cursor-pointer transition-colors"
+      style={{
+        borderColor: expanded ? "rgba(81,48,18,0.35)" : "rgba(0,0,0,0.07)",
+        boxShadow: "0 1px 6px rgba(0,0,0,0.04)",
+        ...(highlighted ? { boxShadow: "inset 0 0 0 2px #513012", background: "#fffaf0" } : {}),
+      }}
+    >
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div
+            className="w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold shrink-0"
+            style={{ background: online ? "#f0faf4" : "#fef3e2", color: online ? "#16a34a" : "#b45309" }}
+          >
+            {online ? <Truck size={14} /> : <UtensilsCrossed size={14} />}
+          </div>
+          <div className="min-w-0">
+            <p className="font-mono text-sm text-secondary">#{order.id}</p>
+            <p className="text-sm font-semibold text-gray-800 truncate">{order.customer_name || "Guest"}</p>
+          </div>
+        </div>
+        <div className="flex items-center gap-2 shrink-0">
+          <span className="font-bold text-base" style={{ color: "#513012" }}>
+            Rs. {parseFloat(order.total_price || "0").toFixed(0)}
+          </span>
+          <span className="text-secondary">
+            {expanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+          </span>
+        </div>
+      </div>
+
+      <div className="flex items-center gap-2 mt-2.5 flex-wrap">
+        <StatusBadge status={order.status} />
+        <OrderTypeBadge order={order} />
+      </div>
+
+      <div className="flex items-center justify-between gap-3 mt-2 text-xs text-secondary">
+        <span className="flex items-center gap-1 shrink-0">
+          <Clock size={11} /> {formatTime(order.created_on)}
+        </span>
+        <span className="flex items-center gap-2 min-w-0">
+          {firstImg && (
+            <span className="relative w-8 h-8 rounded-md overflow-hidden bg-gray-100 shrink-0">
+              <Image src={firstImg} alt={getItemName(order.items[0])} fill className="object-cover" sizes="32px" />
+            </span>
+          )}
+          <span className="truncate text-right">
+            {order.items.length} item{order.items.length !== 1 ? "s" : ""}
+            {order.items.length > 0 && ` · ${getItemName(order.items[0])}`}
+            {order.items.length > 1 && ` +${order.items.length - 1}`}
+          </span>
+        </span>
+      </div>
+
+      {expanded && (
+        <div className="mt-3 pt-3 border-t border-gray-100">
+          <OrderDetails
+            order={order}
+            online={online}
+            deliveryAddress={deliveryAddress}
+            otherNotes={otherNotes}
+            onStatusChanged={onStatusChanged}
+          />
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -587,7 +774,7 @@ function OrdersPageContent() {
     setExpandedIds(prev => new Set(prev).add(id));
 
     setTimeout(() => {
-      document.getElementById(`order-row-${id}`)?.scrollIntoView({
+      (document.getElementById(`order-row-${id}`) ?? document.getElementById(`order-row-m-${id}`))?.scrollIntoView({
         behavior: "smooth",
         block: "center",
       });
@@ -641,7 +828,7 @@ function OrdersPageContent() {
 
 if (loading) return (
   <SubscriptionGuard>
-    <div className="px-4 sm:px-6 lg:px-8 py-6 space-y-6 max-w-7xl mx-auto">
+    <div className="px-2 sm:px-6 lg:px-8 py-4 sm:py-6 space-y-4 sm:space-y-6 max-w-7xl mx-auto">
       {/* Header Skeleton */}
       <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-4">
         <div>
@@ -656,11 +843,11 @@ if (loading) return (
       </div>
 
       {/* Stats Cards Skeleton */}
-      <div className="grid grid-cols-2 sm:grid-cols-5 gap-4">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
         {[...Array(5)].map((_, i) => (
           <div
             key={i}
-            className="rounded-2xl p-5 flex flex-col gap-1"
+            className="rounded-2xl p-4 sm:p-5 flex flex-col gap-1"
             style={{ background: "#fff", border: "1px solid rgba(0,0,0,0.07)" }}
           >
             <Skeleton className="h-3 w-20 bg-gray-200" />
@@ -716,7 +903,7 @@ if (loading) return (
 
   return (
     <SubscriptionGuard>
-      <div className="px-4 sm:px-6 lg:px-8 py-6 space-y-6 max-w-7xl mx-auto">
+      <div className="px-2 sm:px-6 lg:px-8 py-4 sm:py-6 space-y-4 sm:space-y-6 max-w-7xl mx-auto">
 
         {/* Header */}
         <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-4">
@@ -774,16 +961,19 @@ if (loading) return (
         )}
 
         
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-4">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
           <StatCard label="Total Orders"  value={todayOrders.length} sub={`Rs. ${totalRevenue.toFixed(0)}`}  accent="#513012" />
           <StatCard label="Online Orders" value={onlineCount}         sub={`Rs. ${onlineRevenue.toFixed(0)}`} accent="#16a34a" />
           <StatCard label="Table Orders"  value={tableCount}          sub={`Rs. ${tableRevenue.toFixed(0)}`}  accent="#b45309" />
           <StatCard label="Today Revenue"   value={`Rs. ${totalRevenue.toFixed(0)}`}   sub={`${todayOrders.length} orders`}   accent="#513012" />
-          <StatCard label="Monthly Revenue" value={`Rs. ${monthlyRevenue.toFixed(0)}`} sub={`${monthlyOrders.length} orders`} accent="#7e22ce" />
+          {/* Full-width on mobile so the last card doesn't dangle alone */}
+          <div className="col-span-2 sm:col-span-1">
+            <StatCard label="Monthly Revenue" value={`Rs. ${monthlyRevenue.toFixed(0)}`} sub={`${monthlyOrders.length} orders`} accent="#7e22ce" />
+          </div>
         </div>
 
      
-        <div className="flex gap-1 p-1 rounded-2xl w-fit" style={{ background: "#f3f4f6" }}>
+        <div className="flex flex-wrap gap-1 p-1 rounded-2xl w-fit" style={{ background: "#f3f4f6" }}>
           {(
             [
               { key: "all",    label: "All",             icon: null },
@@ -794,7 +984,7 @@ if (loading) return (
             <button
               key={key}
               onClick={() => setActiveTab(key)}
-              className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-semibold transition-all"
+              className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-semibold transition-all whitespace-nowrap"
               style={
                 activeTab === key
                   ? {
@@ -842,33 +1032,50 @@ if (loading) return (
                 </p>
               </div>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr style={{ borderBottom: "2px solid #f3f4f6" }}>
-                      <th className="py-3 px-4 text-left text-xs font-bold uppercase tracking-wider text-secondary">Order</th>
-                      <th className="py-3 px-4 text-left text-xs font-bold uppercase tracking-wider text-secondary">Customer</th>
-                      <th className="py-3 px-4 text-left text-xs font-bold uppercase tracking-wider text-secondary">Location</th>
-                      <th className="py-3 px-4 text-left text-xs font-bold uppercase tracking-wider text-secondary">Status</th>
-                      <th className="py-3 px-4 text-left text-xs font-bold uppercase tracking-wider text-secondary">Time</th>
-                      <th className="py-3 px-4 text-left text-xs font-bold uppercase tracking-wider text-secondary">Items</th>
-                      <th className="py-3 px-4 text-right text-xs font-bold uppercase tracking-wider text-secondary">Total</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-gray-50">
-                    {filteredOrders.map((order) => (
-                      <OrderRow
-                        key={order.id}
-                        order={order}
-                        expanded={expandedIds.has(order.id)}
-                        highlighted={highlightId === String(order.id)}
-                        onToggle={toggleExpanded}
-                        onStatusChanged={handleStatusChanged}
-                      />
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <>
+                {/* Desktop / tablet: data table (hidden on phones) */}
+                <div className="hidden md:block overflow-x-auto">
+                  <table className="w-full text-sm min-w-[860px]">
+                    <thead>
+                      <tr style={{ borderBottom: "2px solid #f3f4f6" }}>
+                        <th className="py-3 px-4 text-left text-xs font-bold uppercase tracking-wider text-secondary">Order</th>
+                        <th className="py-3 px-4 text-left text-xs font-bold uppercase tracking-wider text-secondary">Customer</th>
+                        <th className="py-3 px-4 text-left text-xs font-bold uppercase tracking-wider text-secondary">Location</th>
+                        <th className="py-3 px-4 text-left text-xs font-bold uppercase tracking-wider text-secondary">Status</th>
+                        <th className="py-3 px-4 text-left text-xs font-bold uppercase tracking-wider text-secondary">Time</th>
+                        <th className="py-3 px-4 text-left text-xs font-bold uppercase tracking-wider text-secondary">Items</th>
+                        <th className="py-3 px-4 text-right text-xs font-bold uppercase tracking-wider text-secondary">Total</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-gray-50">
+                      {filteredOrders.map((order) => (
+                        <OrderRow
+                          key={order.id}
+                          order={order}
+                          expanded={expandedIds.has(order.id)}
+                          highlighted={highlightId === String(order.id)}
+                          onToggle={toggleExpanded}
+                          onStatusChanged={handleStatusChanged}
+                        />
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                {/* Mobile: stacked order cards */}
+                <div className="md:hidden space-y-3 p-3">
+                  {filteredOrders.map((order) => (
+                    <MobileOrderCard
+                      key={order.id}
+                      order={order}
+                      expanded={expandedIds.has(order.id)}
+                      highlighted={highlightId === String(order.id)}
+                      onToggle={toggleExpanded}
+                      onStatusChanged={handleStatusChanged}
+                    />
+                  ))}
+                </div>
+              </>
             )}
           </CardContent>
         </Card>

@@ -336,7 +336,7 @@ export default function CustomerOrdersPage() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold" style={{ color: '#513012', fontFamily: 'Georgia, serif' }}>
+          <h1 className="text-2xl font-bold" style={{ color: '#513012' }}>
             My Orders
           </h1>
           <p className="text-sm text-secondary mt-0.5">Your complete order history</p>

@@ -292,6 +292,27 @@ function RegisterModal({ plan, onClose }: { plan: Plan; onClose: () => void }) {
           <ArrowRight size={14} />
         </button>
       )}
+<h2 className="font-bold text-lg sm:text-xl mb-1.5 sm:mb-2" style={{ color: '#513012' }}>
+            Register First!
+          </h2>
+<p className="text-xs sm:text-sm text-secondary mb-1.5 sm:mb-2">
+            You selected{' '}
+            <span className="font-semibold" style={{ color: '#513012' }}>{plan.name}</span>
+          </p>
+          <p className="text-sm text-secondary mb-7">
+            Create your restaurant account first. You can choose and activate this plan
+            from your dashboard after registration.
+          </p>
+
+          <button
+            onClick={() => router.push('/register-restaurant')}
+            className="w-full py-3.5 rounded-2xl font-bold text-sm mb-3 flex items-center justify-center gap-2"
+            style={{ background: '#513012', color: '#fff' }}
+          >
+            {isFree ? 'Register & Start Free Trial' : 'Register Your Restaurant'}
+            <ArrowRight size={14} />
+          </button>
+
           <button
             onClick={() => router.push('/login')}
             className="w-full py-3 rounded-2xl font-semibold text-sm border border-gray-200 text-gray-600 hover:bg-gray-50"
