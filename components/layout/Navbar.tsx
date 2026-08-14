@@ -234,7 +234,7 @@ export default function Navbar({ logo, links, loginBtn, registerBtn, darkBg = fa
             <div className="relative" ref={searchRef}>
               <button
                 onClick={() => { setIsSearchDesktop(!isSearchDesktop); setSearchQuery(''); setSuggestions([]); }}
-                className={`flex items-center gap-2 px-4 py-2 rounded-full border transition text-sm font-medium ${
+                className={`flex items-center gap-6 px-4 py-2 rounded-full border transition text-sm font-medium ${
                   isSearchDesktop
                     ? 'bg-secondary border-secondary text-white'
                     : isTransparent

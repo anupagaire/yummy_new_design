@@ -292,9 +292,7 @@ function OrderRow({
           </div>
         </td>
 
-       // LINE ~200 — OrderRow component ma location display update:
-
-// Inside OrderRow, replace the "Location" column (td)
+    
 <td className="py-4 px-4">
   {isOnlineOrder(order) ? (
     <div className="text-sm" style={{ color: "#16a34a" }}>

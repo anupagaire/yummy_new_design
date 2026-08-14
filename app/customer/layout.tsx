@@ -4,7 +4,9 @@ import { usePathname } from 'next/navigation';
 import { UserProvider } from '@/context/UserContext';
 import CustomerSidebar from '@/components/customer/CustomerSidebar';
 import CustomerHeader from '@/components/customer/CustomerHeader';
-
+import { NotificationProvider } from '@/context/NotificationContext';
+import NotificationToastContainer from '@/components/restaurant-admin/NotificationToastContainer';
+import { RealtimeProvider } from '@/components/restaurant-admin/RealtimeProvider';
 
 const PAGE_TITLES: { href: string; title: string }[] = [
   { href: '/customer/orders',      title: 'My Orders' },
@@ -23,7 +25,12 @@ function getPageTitle(pathname: string): string {
 export default function CustomerLayout({ children }: { children: React.ReactNode }) {
   return (
     <UserProvider>
-      <LayoutInner>{children}</LayoutInner>
+      <RealtimeProvider>
+        <NotificationProvider>
+          <LayoutInner>{children}</LayoutInner>
+          <NotificationToastContainer />
+        </NotificationProvider>
+      </RealtimeProvider>
     </UserProvider>
   );
 }
