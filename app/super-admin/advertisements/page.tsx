@@ -598,6 +598,8 @@ export default function AdminIllustrationsPage() {
                     <Image
                       src={`${item.image}${item.image.includes("?") ? "&" : "?"}v=${encodeURIComponent(item.updated_on || String(item.id))}`}
                       alt={item.alt || "banner"}
+                       width={200}   // Adjust these values based on your design
+  height={150} 
                       style={styles.thumbnail as CSSProperties}
                     />
                     <div style={styles.info as CSSProperties}>

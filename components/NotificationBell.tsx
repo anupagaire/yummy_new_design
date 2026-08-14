@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState ,useEffect} from 'react';
 import { useRouter } from 'next/navigation';
 import { Bell } from 'lucide-react';
 import { useNotifications, Notification } from '@/context/NotificationContext';
@@ -80,14 +80,12 @@ export default function NotificationBell() {
     }
   };
 
-  const handleToggle = () => {
-    setShowDropdown(prev => {
-      const next = !prev;
-      if (next) fetchNotifications();
-      return next;
-    });
-  };
-
+ const handleToggle = () => {
+  setShowDropdown(prev => !prev);
+};
+useEffect(() => {
+  if (showDropdown) fetchNotifications();
+}, [showDropdown]);
   const formatTime = (dateStr: string) => {
     const date = new Date(dateStr);
     const diffMs = Date.now() - date.getTime();

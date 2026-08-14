@@ -92,12 +92,12 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
     setToasts(prev => prev.filter(t => t.toastId !== toastId));
   };
 
-  const pushToast = (n: Notification) => {
-    const toastId = `${n.id}-${Date.now()}`;
-    setToasts(prev => [...prev, { ...n, toastId }]);
-    // auto-dismiss after 6s, user can also close manually with X
-    setTimeout(() => dismissToast(toastId), 6000);
-  };
+ const pushToast = (n: Notification) => {
+  const toastId = `${n.id}-${Date.now()}`;
+  setToasts(prev => [...prev, { ...n, toastId }]);
+  // auto-dismiss after 6s, user can also close manually with X
+  setTimeout(() => dismissToast(toastId), 6000);
+};
 
   // Initial load
   useEffect(() => {
@@ -112,15 +112,15 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!realtime) return;
 
-    const unNotif = realtime.subscribe<Notification>('notification', (notif) => {
-      setNotifications(prev => [notif, ...prev]);
-      setUnreadCount(prev => prev + 1);
-      pushToast(notif); // shows the green GitHub-style banner
-    });
+const unNotif = realtime.subscribe<Notification>('notification', (notif) => {
+  setNotifications(prev => [notif, ...prev]);
+  setUnreadCount(prev => prev + 1);
+  pushToast(notif);
+});
 
-    const unHeart = realtime.subscribe<{ unread_count?: number }>('heartbeat', (ev) => {
-      if (typeof ev?.unread_count === 'number') setUnreadCount(ev.unread_count);
-    });
+   const unHeart = realtime.subscribe<{ unread_count?: number }>('heartbeat', (ev) => {
+  if (typeof ev?.unread_count === 'number') setUnreadCount(ev.unread_count);
+});
 
     return () => {
       unNotif();

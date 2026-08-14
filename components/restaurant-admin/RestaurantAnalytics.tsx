@@ -12,7 +12,6 @@ import {
   XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
 } from 'recharts';
 
-// ── Types ──────────────────────────────────────────────
 
 interface OrderItem {
   id: number;

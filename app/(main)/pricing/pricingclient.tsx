@@ -146,14 +146,12 @@ function LimitsGrid({ limits, accent }: { limits: PlanLimits; accent: string }) 
   );
 }
 
-// ── Plan card ────────────────────────────────────────────────────────────
 function PlanCard({ plan, onSelect }: { plan: Plan; onSelect: (plan: Plan) => void }) {
   const accent = planAccent(plan);
   const price = parseFloat(plan.price);
-  const isPremium = isPremiumPlan(plan);
-  // Genuinely free plans show "Free"; the premium/enterprise plan shows
-  // "Custom"; plans with a real price show the amount.
-  const isFree = !isPremium && (price === 0 || plan.is_trial);
+  // Genuinely free plans show "Free"; the premium/enterprise plan (flagged
+  // custom_contract) shows "Custom"; plans with a real price show the amount.
+  const isFree = price === 0 || plan.is_trial;
 
   const includedFeatures = Object.entries(plan.features)
     .filter(([, v]) => v === true)
@@ -181,35 +179,35 @@ function PlanCard({ plan, onSelect }: { plan: Plan; onSelect: (plan: Plan) => vo
 <p className="text-xs sm:text-sm text-secondary mb-3 sm:mb-4">
           {plan.description}</p>
 
-        <div className="flex items-end gap-2 mb-1">
-          {isPremium ? (
-            <span className="text-2xl sm:text-3xl lg:text-4xl font-bold" style={{ color: accent }}>
-              Custom
-            </span>
-          ) : isFree ? (
-<span className="text-2xl sm:text-3xl lg:text-4xl font-bold" style={{ color: accent }}>
-              Free</span>
-          ) : (
-<span className="text-2xl sm:text-3xl lg:text-4xl font-bold" style={{ color: '#513012' }}>
-              Rs. {price.toLocaleString()}
-            </span>
-          )}
-        </div>
+      <div className="flex items-end gap-2 mb-1">
+  {plan.features.custom_contract === true ? (
+    <span className="text-2xl sm:text-3xl lg:text-4xl font-bold" style={{ color: accent }}>
+      Custom
+    </span>
+  ) : isFree ? (
+    <span className="text-2xl sm:text-3xl lg:text-4xl font-bold" style={{ color: accent }}>
+      Free
+    </span>
+  ) : (
+    <span className="text-2xl sm:text-3xl lg:text-4xl font-bold" style={{ color: '#513012' }}>
+      Rs. {price.toLocaleString()}
+    </span>
+  )}
+</div>
 <p className="text-[10px] sm:text-xs text-secondary mb-4 sm:mb-5">
-          {isPremium ? 'Contact us for a tailored plan' : isFree ? 'No credit card required' : `for ${durationLabel(plan.duration_days)}`}
-        </p>
-
+  {plan.features.custom_contract === true ? 'Custom enterprise contract' : 
+   isFree ? 'No credit card required' : `for ${durationLabel(plan.duration_days)}`}
+</p>
 <button onClick={() => onSelect(plan)} className="w-full py-2.5 sm:py-3 rounded-2xl font-bold text-xs sm:text-sm transition-all hover:opacity-90"
-          style={{
-            background: isPremium ? accent : isFree ? '#f0faf4' : accent,
-            color: isPremium ? '#fff' : isFree ? '#16a34a' : '#fff',
-            border: isFree ? '1.5px solid #16a34a' : 'none',
-          }}
-        >
-          {isPremium ? 'Contact Us' : isFree ? 'Start Free Trial' : `Get ${plan.name}`}
-          <ArrowRight size={14} className="inline ml-2" />
-        </button>
-      </div>
+  style={{
+    background: plan.features.custom_contract === true ? accent : (isFree ? '#f0faf4' : accent),
+    color: plan.features.custom_contract === true ? '#fff' : (isFree ? '#16a34a' : '#fff'),
+    border: !plan.features.custom_contract && isFree ? '1.5px solid #16a34a' : 'none',
+  }}
+>
+  {plan.features.custom_contract === true ? 'Contact Sales' : (isFree ? 'Start Free Trial' : `Get ${plan.name}`)}
+  <ArrowRight size={14} className="inline ml-2" />
+</button>      </div>
 
       {/* Limits — compact icon grid */}
       <div className="mx-6 border-t border-dashed border-gray-200" />
@@ -239,12 +237,11 @@ function PlanCard({ plan, onSelect }: { plan: Plan; onSelect: (plan: Plan) => vo
   );
 }
 
-// ── Register modal ──────────────────────────────────────────────────────
 function RegisterModal({ plan, onClose }: { plan: Plan; onClose: () => void }) {
   const router = useRouter();
   const accent = planAccent(plan);
-  const isPremium = isPremiumPlan(plan);
-  const isFree = !isPremium && (parseFloat(plan.price) === 0 || plan.is_trial);
+  const isFree = parseFloat(plan.price) === 0 || plan.is_trial;
+  const isCustom = plan.features.custom_contract === true;
 
   return (
     <>
@@ -272,26 +269,38 @@ function RegisterModal({ plan, onClose }: { plan: Plan; onClose: () => void }) {
             {planIcon(plan)}
           </div>
 
-<h2 className="font-bold text-lg sm:text-xl mb-1.5 sm:mb-2" style={{ color: '#513012' }}>
-            Register First!
-          </h2>
-<p className="text-xs sm:text-sm text-secondary mb-1.5 sm:mb-2">
-            You selected{' '}
-            <span className="font-semibold" style={{ color: '#513012' }}>{plan.name}</span>
-          </p>
-          <p className="text-sm text-secondary mb-7">
-            Create your restaurant account first. You can choose and activate this plan
-            from your dashboard after registration.
-          </p>
-
-          <button
-            onClick={() => router.push('/register-restaurant')}
-            className="w-full py-3.5 rounded-2xl font-bold text-sm mb-3 flex items-center justify-center gap-2"
-            style={{ background: '#513012', color: '#fff' }}
-          >
-            {isFree ? 'Register & Start Free Trial' : 'Register Your Restaurant'}
-            <ArrowRight size={14} />
-          </button>
+ <h2 className="font-bold text-lg sm:text-xl mb-1.5 sm:mb-2" style={{ color: '#513012', fontFamily: 'Georgia, serif' }}>
+        {isCustom ? 'Contact Sales' : 'Register First!'}
+      </h2>
+ <p className="text-xs sm:text-sm text-secondary mb-1.5 sm:mb-2">
+        You selected{' '}
+        <span className="font-semibold" style={{ color: '#513012' }}>{plan.name}</span>
+      </p>
+      <p className="text-sm text-secondary mb-7">
+        {isCustom 
+          ? 'This is a custom enterprise plan. Please contact our sales team for a personalized quote.'
+          : 'Create your restaurant account first. You can choose and activate this plan from your dashboard after registration.'
+        }
+      </p>
+          {isCustom ? (
+        <button
+          onClick={() => window.location.href = '/contact'}
+          className="w-full py-3.5 rounded-2xl font-bold text-sm mb-3 flex items-center justify-center gap-2"
+          style={{ background: '#513012', color: '#fff' }}
+        >
+          Contact Sales Team
+          <ArrowRight size={14} />
+        </button>
+      ) : (
+        <button
+          onClick={() => router.push('/register-restaurant')}
+          className="w-full py-3.5 rounded-2xl font-bold text-sm mb-3 flex items-center justify-center gap-2"
+          style={{ background: '#513012', color: '#fff' }}
+        >
+          {isFree ? 'Register & Start Free Trial' : 'Register Your Restaurant'}
+          <ArrowRight size={14} />
+        </button>
+      )}
 
           <button
             onClick={() => router.push('/login')}

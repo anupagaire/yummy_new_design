@@ -243,7 +243,7 @@ export default function CustomDomainSettings() {
           <p className="text-xs text-secondary">Upgrade your plan to connect your own domain to your enterprise site.</p>
           <a
             href="/restaurant-admin/subscription"
-            className="inline-block mt-2 bg-accent-500 hover:bg-accent-600 text-white font-semibold px-5 py-2.5 rounded-xl text-sm transition-colors"
+            className="inline-block mt-2 bg-accent hover:bg-accent-600 text-white font-semibold px-5 py-2.5 rounded-xl text-sm transition-colors"
           >
             View Plans & Upgrade →
           </a>
