@@ -72,7 +72,14 @@ export default function Navbar({ logo, links, loginBtn, registerBtn, darkBg = fa
 
   const closeMenu = () => setIsOpen(false);
 
-  // Load recent orders whenever the track dropdown opens (fresh from localStorage)
+  // Load recent orders on mount + whenever the track dropdown opens.
+  // Track Order is only shown once the visitor has actually ordered via a
+  // venue QR menu (i.e. there is data in localStorage) — so an empty result
+  // hides the button entirely.
+  useEffect(() => {
+    setRecentOrders(getAllRecentOrders());
+  }, []);
+
   useEffect(() => {
     if (isTrackOpen) setRecentOrders(getAllRecentOrders());
   }, [isTrackOpen]);
@@ -358,7 +365,10 @@ export default function Navbar({ logo, links, loginBtn, registerBtn, darkBg = fa
               </AnimatePresence>
             </div>
 
-            {/* Track Your Order — anonymous order lookup */}
+            {/* Track Your Order — anonymous order lookup.
+                Only shown when this browser has ordered via a QR menu
+                (recent orders persisted in localStorage). */}
+            {recentOrders.length > 0 && (
             <div className="relative" ref={trackRef}>
               <button
                 onClick={() => { setIsTrackOpen(!isTrackOpen); if (isSearchDesktop) setIsSearchDesktop(false); }}
@@ -384,6 +394,7 @@ export default function Navbar({ logo, links, loginBtn, registerBtn, darkBg = fa
                 )}
               </AnimatePresence>
             </div>
+            )}
 
            {isAuthLoading ? (
   // Skeleton for Auth State
@@ -515,7 +526,10 @@ export default function Navbar({ logo, links, loginBtn, registerBtn, darkBg = fa
                   </Link>
                 ))}
 
-                {/* Track Your Order — anonymous order lookup (mobile) */}
+                {/* Track Your Order — anonymous order lookup (mobile).
+                    Only shown when this browser has ordered via a QR menu
+                    (recent orders persisted in localStorage). */}
+                {recentOrders.length > 0 && (
                 <div className="pt-4 border-t border-[#1A0D06]/10">
                   <p className="text-xs font-semibold uppercase tracking-wider text-secondary mb-2 flex items-center gap-1.5">
                     <PackageSearch size={14} /> Track Your Order
@@ -545,27 +559,26 @@ export default function Navbar({ logo, links, loginBtn, registerBtn, darkBg = fa
                       Track
                     </button>
                   </form>
-                  {recentOrders.length > 0 && (
-                    <div className="mt-3">
-                      <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-400 mb-1.5">Recent orders</p>
-                      <div className="flex flex-col gap-1">
-                        {recentOrders.map((o) => (
-                          <button
-                            key={o.id}
-                            type="button"
-                            onClick={() => goTrackOrder(String(o.id))}
-                            className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-sm text-gray-700 hover:bg-accent/10 transition-colors text-left"
-                          >
-                            <span className="min-w-0">Order #{o.id}</span>
-                            {o.status && (
-                              <span className="text-[11px] font-semibold capitalize text-secondary shrink-0">{o.status}</span>
-                            )}
-                          </button>
-                        ))}
-                      </div>
+                  <div className="mt-3">
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-400 mb-1.5">Recent orders</p>
+                    <div className="flex flex-col gap-1">
+                      {recentOrders.map((o) => (
+                        <button
+                          key={o.id}
+                          type="button"
+                          onClick={() => goTrackOrder(String(o.id))}
+                          className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-sm text-gray-700 hover:bg-accent/10 transition-colors text-left"
+                        >
+                          <span className="min-w-0">Order #{o.id}</span>
+                          {o.status && (
+                            <span className="text-[11px] font-semibold capitalize text-secondary shrink-0">{o.status}</span>
+                          )}
+                        </button>
+                      ))}
                     </div>
-                  )}
+                  </div>
                 </div>
+                )}
 
                 <div className="pt-4 border-t border-[#1A0D06]/10 flex flex-col gap-3">
                   {!isAuthenticated && (
