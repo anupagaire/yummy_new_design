@@ -97,46 +97,42 @@ function VerifyModal({ payment, action, onClose, onDone }: {
   const [error, setError]     = useState('');
   const isApprove = action === 'approve';
 
- 
-// Temporarily replace handleSubmit in VerifyModal with this:
-const handleSubmit = async () => {
-  setSaving(true);
-  setError('');
-  try {
-    const endpoint = isApprove
-      ? `/api/v1/subscription/payments/${payment.id}/admin-verify/`
-      : `/api/v1/subscription/payments/${payment.id}/admin-reject/`;
+  const handleSubmit = async () => {
+    setSaving(true);
+    setError('');
+    try {
+      const endpoint = isApprove
+        ? `/api/v1/subscription/payments/${payment.id}/admin-verify/`
+        : `/api/v1/subscription/payments/${payment.id}/admin-reject/`;
 
-    const res = await fetch(`${API}${endpoint}`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${token()}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ admin_notes: notes.trim() || '' }),
-    });
+      const res = await fetch(`${API}${endpoint}`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token()}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ admin_notes: notes.trim() || '' }),
+      });
 
-    const text = await res.text(); 
-    console.log('STATUS:', res.status);
-    
-    if (!res.ok) throw new Error(text);
-    onDone();
-    onClose();
-  } catch (e: any) {
-    setError(e.message);
-  } finally {
-    setSaving(false);
-  }
-};
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data?.detail ?? data?.message ?? 'Request failed');
+      onDone();
+      onClose();
+    } catch (e: any) {
+      setError(e.message);
+    } finally {
+      setSaving(false);
+    }
+  };
   return (
     <>
-      <div className="fixed inset-0 z-50 bg-secondary/50 backdrop-blur-sm" onClick={onClose} />
+      <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm" onClick={onClose} />
       <div className="fixed z-50 rounded-3xl w-full max-w-md bg-white overflow-y-auto"
         style={{ top: '50%', left: '50%', transform: 'translate(-50%,-50%)',
           maxHeight: '90vh', boxShadow: '0 24px 64px rgba(0,0,0,0.15)' }}>
         <div className="p-6">
           <div className="flex items-center justify-between mb-5">
-            <h2 className="font-bold text-xl text-secondary">
+            <h2 className="font-bold text-xl text-gray-500">
               {isApprove ? '✅ Approve Payment' : '❌ Reject Payment'}
             </h2>
-            <button onClick={onClose}><X size={20} className="text-secondary" /></button>
+            <button onClick={onClose}><X size={20} className="text-gray-500" /></button>
           </div>
 
           {/* Payment summary */}
@@ -144,31 +140,31 @@ const handleSubmit = async () => {
             style={{ background: '#f8f4f0', border: '1px solid rgba(184,147,106,0.25)' }}>
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <p className="text-xs text-secondary">Payment #</p>
+                <p className="text-xs text-gray-500">Payment #</p>
                 <p className="font-semibold">#{payment.id}</p>
               </div>
               <div>
-                <p className="text-xs text-secondary">Restaurant</p>
+                <p className="text-xs text-gray-500">Restaurant</p>
                 <p className="font-semibold">{payment.restaurant_name ?? `#${payment.restaurant}`}</p>
               </div>
               <div>
-                <p className="text-xs text-secondary">Plan</p>
+                <p className="text-xs text-gray-500">Plan</p>
                 <p className="font-semibold">{payment.plan_detail?.name ?? `Plan #${payment.plan}`}</p>
               </div>
               <div>
-                <p className="text-xs text-secondary">Amount</p>
+                <p className="text-xs text-gray-500">Amount</p>
                 <p className="font-bold" style={{ color: '#513012' }}>{fmtMoney(payment.final_amount)}</p>
               </div>
             </div>
             {payment.transaction_reference && (
               <div className="mt-2 pt-2 border-t border-gray-100">
-                <p className="text-xs text-secondary">TXN Reference</p>
+                <p className="text-xs text-gray-500">TXN Reference</p>
                 <p className="font-mono text-xs">{payment.transaction_reference}</p>
               </div>
             )}
             {payment.payment_note && (
               <div className="mt-2">
-                <p className="text-xs text-secondary">Customer Note</p>
+                <p className="text-xs text-gray-500">Customer Note</p>
                 <p className="text-xs">{payment.payment_note}</p>
               </div>
             )}
@@ -188,7 +184,7 @@ const handleSubmit = async () => {
   onClick={() => window.open(payment.proof_image_url!, '_blank')}
   unoptimized 
 />
-              <p className="text-xs text-secondary mt-1">Click to open full size</p>
+              <p className="text-xs text-gray-500 mt-1">Click to open full size</p>
             </div>
           ) : (
             <div className="mb-4 p-3 rounded-xl text-xs flex items-center gap-2"
@@ -286,16 +282,16 @@ function ManualActivateModal({ plans, restaurants, onClose, onDone }: {
 
   return (
     <>
-      <div className="fixed inset-0 z-50 bg-secondary/50 backdrop-blur-sm" onClick={onClose} />
+      <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm" onClick={onClose} />
       <div className="fixed z-50 rounded-3xl w-full max-w-md bg-white overflow-y-auto"
         style={{ top: '50%', left: '50%', transform: 'translate(-50%,-50%)',
           maxHeight: '90vh', boxShadow: '0 24px 64px rgba(0,0,0,0.15)' }}>
         <div className="p-6">
           <div className="flex items-center justify-between mb-5">
-            <h2 className="font-bold text-xl text-secondary">
+            <h2 className="font-bold text-xl text-gray-500">
               Manual Activation
             </h2>
-            <button onClick={onClose}><X size={20} className="text-secondary" /></button>
+            <button onClick={onClose}><X size={20} className="text-gray-500" /></button>
           </div>
 
           <div className="space-y-4">
@@ -372,7 +368,7 @@ function PaymentRow({ payment, onAction }: {
         onClick={() => setExpanded(p => !p)}>
         <td className="py-4 px-4">
           <p className="font-mono font-bold text-sm text-gray-700">#{payment.id}</p>
-          <p className="text-xs text-secondary">{fmtDate(payment.created_on)}</p>
+          <p className="text-xs text-gray-500">{fmtDate(payment.created_on)}</p>
         </td>
         <td className="py-4 px-4">
           <p className="font-semibold text-sm text-gray-800">
@@ -381,7 +377,7 @@ function PaymentRow({ payment, onAction }: {
         </td>
         <td className="py-4 px-4">
           <p className="text-sm text-gray-700">{payment.plan_detail?.name ?? `Plan #${payment.plan}`}</p>
-          <p className="text-xs text-secondary">{payment.plan_detail?.duration_days ?? '—'} days</p>
+          <p className="text-xs text-gray-500">{payment.plan_detail?.duration_days ?? '—'} days</p>
         </td>
         <td className="py-4 px-4">
           <p className="font-bold text-sm" style={{ color: '#513012' }}>{fmtMoney(payment.final_amount)}</p>
@@ -417,39 +413,39 @@ function PaymentRow({ payment, onAction }: {
             </div>
           )}
           {payment.admin_notes && payment.status !== 'pending' && (
-            <p className="text-xs text-secondary italic max-w-[160px] truncate" title={payment.admin_notes}>
+            <p className="text-xs text-gray-500 italic max-w-[160px] truncate" title={payment.admin_notes}>
               &quot;{payment.admin_notes}&quot;
             </p>
           )}
         </td>
         <td className="py-4 px-4">
-          {expanded ? <ChevronUp size={14} className="text-secondary" /> : <ChevronDown size={14} className="text-secondary" />}
+          {expanded ? <ChevronUp size={14} className="text-gray-500" /> : <ChevronDown size={14} className="text-gray-500" />}
         </td>
       </tr>
 
       {expanded && (
-        <tr style={{ background: '#fafaf9' }}>
+        <tr style={{ background: '#fdf6ec', borderLeft: '3px solid #e3b873' }}>
           <td colSpan={8} className="px-6 py-4">
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-sm">
               <div>
-                <p className="text-xs font-bold uppercase tracking-widest mb-1 text-secondary">TXN Reference</p>
+                <p className="text-xs font-bold uppercase tracking-widest mb-1 text-gray-500">TXN Reference</p>
                 <p className="text-gray-600 font-mono text-xs">{payment.transaction_reference || '—'}</p>
               </div>
               <div>
-                <p className="text-xs font-bold uppercase tracking-widest mb-1 text-secondary">Customer Note</p>
+                <p className="text-xs font-bold uppercase tracking-widest mb-1 text-gray-500">Customer Note</p>
                 <p className="text-gray-600 text-xs">{payment.payment_note || '—'}</p>
               </div>
               <div>
-                <p className="text-xs font-bold uppercase tracking-widest mb-1 text-secondary">Uploaded At</p>
+                <p className="text-xs font-bold uppercase tracking-widest mb-1 text-gray-500">Uploaded At</p>
                 <p className="text-gray-600 text-xs">{fmtDate(payment.uploaded_at)}</p>
               </div>
               <div>
-                <p className="text-xs font-bold uppercase tracking-widest mb-1 text-secondary">Admin Notes</p>
+                <p className="text-xs font-bold uppercase tracking-widest mb-1 text-gray-500">Admin Notes</p>
                 <p className="text-gray-600 text-xs italic">{payment.admin_notes || '—'}</p>
               </div>
               {payment.verified_at && (
                 <div>
-                  <p className="text-xs font-bold uppercase tracking-widest mb-1 text-secondary">Verified At</p>
+                  <p className="text-xs font-bold uppercase tracking-widest mb-1 text-gray-500">Verified At</p>
                   <p className="text-gray-600 text-xs">{fmtDate(payment.verified_at)}</p>
                 </div>
               )}
@@ -533,7 +529,7 @@ export default function SuperAdminPaymentsPage() {
           <h1 className="text-2xl sm:text-3xl font-bold text-primary">
             Payment Requests
           </h1>
-          <p className="text-secondary text-sm mt-1">Review and approve restaurant subscription payments</p>
+          <p className="text-gray-500 text-sm mt-1">Review and approve restaurant subscription payments</p>
         </div>
         <div className="flex gap-2">
           <button onClick={() => loadPayments(true)} disabled={refreshing}
@@ -568,7 +564,7 @@ export default function SuperAdminPaymentsPage() {
       { label: 'Revenue',  value: `Rs. ${approvedRevenue.toLocaleString()}`, color: '#7e22ce' },
     ].map(({ label, value, color }) => (
       <div key={label} className="bg-white rounded-2xl p-5 border border-gray-100 shadow-sm">
-        <p className="text-xs font-bold uppercase tracking-widest text-secondary mb-1">{label}</p>
+        <p className="text-xs font-bold uppercase tracking-widest text-gray-500 mb-1">{label}</p>
         <p className="text-2xl font-bold" style={{ color }}>{value}</p>
       </div>
     ))}
@@ -582,7 +578,7 @@ export default function SuperAdminPaymentsPage() {
       {/* Filters */}
       <div className="flex flex-col sm:flex-row gap-3">
         <div className="relative flex-1">
-          <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-secondary" />
+          <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500" />
           <input type="text" value={search}
             onChange={(e) => { setSearch(e.target.value); setPage(1); }}
             placeholder="Search payments…"
@@ -607,9 +603,9 @@ export default function SuperAdminPaymentsPage() {
         <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between">
           <h2 className="font-semibold text-gray-800">
             {filter === 'all' ? 'All Payments' : `${filter.charAt(0).toUpperCase() + filter.slice(1)} Payments`}
-            <span className="text-sm font-normal text-secondary ml-2">({total})</span>
+            <span className="text-sm font-normal text-gray-500 ml-2">({total})</span>
           </h2>
-          <p className="text-xs text-secondary">Click row to expand · View proof before approving</p>
+          <p className="text-xs text-gray-500">Click row to expand · View proof before approving</p>
         </div>
 
       {loading ? (
@@ -618,7 +614,7 @@ export default function SuperAdminPaymentsPage() {
       <thead>
         <tr style={{ borderBottom: '2px solid #f3f4f6' }}>
           {['ID / Date', 'Restaurant', 'Plan', 'Amount', 'Status', 'Proof', 'Actions', ''].map((h, i) => (
-            <th key={i} className="py-3 px-4 text-left text-xs font-bold uppercase tracking-wider text-secondary">
+            <th key={i} className="py-3 px-4 text-left text-xs font-bold uppercase tracking-wider text-gray-500">
               <Skeleton className="h-3 w-16 bg-gray-200" />
             </th>
           ))}
@@ -662,7 +658,7 @@ export default function SuperAdminPaymentsPage() {
     </table>
   </div>
 ) : payments.length === 0 ? (
-          <div className="text-center py-16 text-secondary">
+          <div className="text-center py-16 text-gray-500">
             <DollarSign size={40} className="mx-auto mb-3 opacity-20" />
             <p className="font-medium">No {filter === 'all' ? '' : filter} payments found</p>
           </div>
@@ -673,7 +669,7 @@ export default function SuperAdminPaymentsPage() {
                 <thead>
                   <tr style={{ borderBottom: '2px solid #f3f4f6' }}>
                     {['ID / Date', 'Restaurant', 'Plan', 'Amount', 'Status', 'Proof', 'Actions', ''].map(h => (
-                      <th key={h} className="py-3 px-4 text-left text-xs font-bold uppercase tracking-wider text-secondary">{h}</th>
+                      <th key={h} className="py-3 px-4 text-left text-xs font-bold uppercase tracking-wider text-gray-500">{h}</th>
                     ))}
                   </tr>
                 </thead>
@@ -690,7 +686,7 @@ export default function SuperAdminPaymentsPage() {
   const totalPages = Math.ceil(total / PAGE_SIZE);
   return (
     <div className="flex items-center justify-between px-5 py-4 border-t border-gray-100 flex-wrap gap-2">
-      <p className="text-xs text-secondary">
+      <p className="text-xs text-gray-500">
         Page {page} of {totalPages} · {total} results
       </p>
       <div className="flex items-center gap-1">

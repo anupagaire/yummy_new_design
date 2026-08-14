@@ -64,6 +64,7 @@ export interface PromoCode {
   max_usage: number;
   used_count: number;
   active: boolean;
+  show_on_site: boolean;
   one_time_per_user: boolean;
   stackable: boolean;
   applicable_plans: number[];

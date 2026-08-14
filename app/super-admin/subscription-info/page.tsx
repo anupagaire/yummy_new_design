@@ -159,7 +159,7 @@ function SubscriptionRow({ detail }: { detail: RestaurantSubscriptionDetail }) {
         onClick={() => setExpanded(p => !p)}>
         <td className="py-4 px-4">
           <p className="font-semibold text-sm text-gray-800">{detail.name}</p>
-          <p className="text-xs text-secondary">{detail.city || '—'} · ID #{detail.id}</p>
+          <p className="text-xs text-gray-500">{detail.city || '—'} · ID #{detail.id}</p>
         </td>
         <td className="py-4 px-4">
           <p className="text-sm text-gray-700">{getPlanName(detail.current_subscription)}</p>
@@ -173,7 +173,7 @@ function SubscriptionRow({ detail }: { detail: RestaurantSubscriptionDetail }) {
         </td>
         <td className="py-4 px-4">
           <p className="text-sm text-gray-700">{fmtDate(end)}</p>
-          {cur?.start_date && <p className="text-xs text-secondary">from {fmtDate(cur.start_date)}</p>}
+          {cur?.start_date && <p className="text-xs text-gray-500">from {fmtDate(cur.start_date)}</p>}
         </td>
         <td className="py-4 px-4">
           <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold"
@@ -183,19 +183,19 @@ function SubscriptionRow({ detail }: { detail: RestaurantSubscriptionDetail }) {
           </span>
         </td>
         <td className="py-4 px-4">
-          {expanded ? <ChevronUp size={14} className="text-secondary" /> : <ChevronDown size={14} className="text-secondary" />}
+          {expanded ? <ChevronUp size={14} className="text-gray-500" /> : <ChevronDown size={14} className="text-gray-500" />}
         </td>
       </tr>
       {expanded && (
-        <tr style={{ background: '#fafaf9' }}>
+        <tr style={{ background: '#fdf6ec', borderLeft: '3px solid #e3b873' }}>
           <td colSpan={6} className="px-6 py-4">
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 text-sm">
               <div>
-                <p className="text-xs font-bold uppercase tracking-widest mb-1 text-secondary">Restaurant status</p>
+                <p className="text-xs font-bold uppercase tracking-widest mb-1 text-gray-500">Restaurant status</p>
                 <p className="text-gray-600 text-xs">{detail.status ? 'Active business' : 'Inactive business'}</p>
               </div>
              <div>
-                <p className="text-xs font-bold uppercase tracking-widest mb-1 text-secondary">
+                <p className="text-xs font-bold uppercase tracking-widest mb-1 text-gray-500">
                   {detail.venue_type === 'hotel' ? 'Rooms' : 'Tables'}
                 </p>
                 <p className="text-gray-600 text-xs">
@@ -203,7 +203,7 @@ function SubscriptionRow({ detail }: { detail: RestaurantSubscriptionDetail }) {
                 </p>
               </div>
               <div>
-                <p className="text-xs font-bold uppercase tracking-widest mb-1 text-secondary">Latest subscription plan</p>
+                <p className="text-xs font-bold uppercase tracking-widest mb-1 text-gray-500">Latest subscription plan</p>
                 <p className="text-gray-600 text-xs">{getPlanName(detail.latest_subscription)}</p>
               </div>
             </div>
@@ -286,7 +286,7 @@ export default function SuperAdminSubscriptionsPage() {
           <h1 className="text-2xl sm:text-3xl font-bold text-primary">
             Subscriptions Overview
           </h1>
-          <p className="text-secondary text-sm mt-1">See which restaurants are expiring soon and act before they lose access</p>
+          <p className="text-gray-500 text-sm mt-1">See which restaurants are expiring soon and act before they lose access</p>
         </div>
         <button onClick={() => load(true)} disabled={refreshing}
           className="flex items-center gap-2 px-4 py-2 rounded-xl text-sm border border-gray-200 hover:bg-gray-50 w-fit">
@@ -304,7 +304,7 @@ export default function SuperAdminSubscriptionsPage() {
             { label: 'Expired',      value: expiredCount,   color: '#dc2626' },
           ].map(({ label, value, color }) => (
             <div key={label} className="bg-white rounded-2xl p-5 border border-gray-100 shadow-sm">
-              <p className="text-xs font-bold uppercase tracking-widest text-secondary mb-1">{label}</p>
+              <p className="text-xs font-bold uppercase tracking-widest text-gray-500 mb-1">{label}</p>
               <p className="text-2xl font-bold" style={{ color }}>{value}</p>
             </div>
           ))}
@@ -318,7 +318,7 @@ export default function SuperAdminSubscriptionsPage() {
       {/* Filters */}
       <div className="flex flex-col sm:flex-row gap-3">
         <div className="relative flex-1">
-          <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-secondary" />
+          <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500" />
           <input type="text" value={search}
             onChange={(e) => { setSearch(e.target.value); setPage(1); }}
             placeholder="Search restaurant…"
@@ -362,9 +362,9 @@ export default function SuperAdminSubscriptionsPage() {
         <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between">
           <h2 className="font-semibold text-gray-800">
             {tab === 'expiring' ? `Expiring within ${windowDays} days` : tab === 'all' ? 'All Subscriptions' : `${tab.charAt(0).toUpperCase() + tab.slice(1)} Subscriptions`}
-            <span className="text-sm font-normal text-secondary ml-2">({filtered.length})</span>
+            <span className="text-sm font-normal text-gray-500 ml-2">({filtered.length})</span>
           </h2>
-          <p className="text-xs text-secondary">Sorted by soonest expiry · Click row to expand</p>
+          <p className="text-xs text-gray-500">Sorted by soonest expiry · Click row to expand</p>
         </div>
 
         <div className="overflow-x-auto">
@@ -372,7 +372,7 @@ export default function SuperAdminSubscriptionsPage() {
             <thead>
               <tr style={{ borderBottom: '2px solid #f3f4f6' }}>
                 {['Restaurant', 'Plan', 'Status', 'Expiry Date', 'Urgency', ''].map(h => (
-                  <th key={h} className="py-3 px-4 text-left text-xs font-bold uppercase tracking-wider text-secondary">{h}</th>
+                  <th key={h} className="py-3 px-4 text-left text-xs font-bold uppercase tracking-wider text-gray-500">{h}</th>
                 ))}
               </tr>
             </thead>
@@ -381,7 +381,7 @@ export default function SuperAdminSubscriptionsPage() {
                 Array.from({ length: 8 }).map((_, i) => <SkeletonRow key={i} />)
               ) : filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="text-center py-16 text-secondary">
+                  <td colSpan={6} className="text-center py-16 text-gray-500">
                     <Clock size={40} className="mx-auto mb-3 opacity-20" />
                     <p className="font-medium">No subscriptions in this view</p>
                   </td>
@@ -397,7 +397,7 @@ export default function SuperAdminSubscriptionsPage() {
           const totalPages = Math.ceil(total / PAGE_SIZE);
           return (
             <div className="flex items-center justify-between px-5 py-4 border-t border-gray-100 flex-wrap gap-2">
-              <p className="text-xs text-secondary">Page {page} of {totalPages} · {total} restaurants</p>
+              <p className="text-xs text-gray-500">Page {page} of {totalPages} · {total} restaurants</p>
               <div className="flex items-center gap-1">
                 <button onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page === 1}
                   className="px-3 py-1.5 rounded-lg text-xs border border-gray-200 disabled:opacity-40">←</button>

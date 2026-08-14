@@ -65,11 +65,6 @@ function ExportButton({ orders }: { orders: Order[] }) {
       const roomIdx = headers.indexOf('Room Number');
       const venueIdx = headers.indexOf('Venue Type');
       
-      console.log('CSV Headers:', headers);
-      console.log('✅ Table Number column:', tableIdx);
-      console.log('✅ Room Number column:', roomIdx);
-      console.log('✅ Venue Type column:', venueIdx);
-      
       // Download file
       const blob = new Blob([csvText], { type: 'text/csv;charset=utf-8' });
       const url = window.URL.createObjectURL(blob);

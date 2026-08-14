@@ -140,13 +140,10 @@ longitude: restaurant?.longitude ?? '',
       method: 'DELETE',
     });
 
-    console.log('Delete response status:', res.status);
-
     if (res.status === 204 || res.status === 200) {
       setUsers(prev => prev.filter(u => u.id !== id));
     } else {
       const err = await res.json().catch(() => ({}));
-      console.log('Delete error:', err);
       alert(`Failed to delete: ${JSON.stringify(err)}`);
     }
   } catch (err) {

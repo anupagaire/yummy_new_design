@@ -270,7 +270,7 @@ if (restaurantForm.longitude?.trim()) restaurantPayload.longitude = restaurantFo
     <Dialog open={isOpen} onOpenChange={handleClose}>
       <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle className="text-secondary">Edit Restaurant Admin</DialogTitle>
+          <DialogTitle className="text-gray-900">Edit Restaurant Admin</DialogTitle>
           <DialogDescription>
             Update restaurant, admin account, and role.
           </DialogDescription>
@@ -279,10 +279,10 @@ if (restaurantForm.longitude?.trim()) restaurantPayload.longitude = restaurantFo
         <div className="flex items-center gap-2 mb-2">
           {sections.map((label, i) => (
             <div key={label} className="flex items-center gap-1 flex-1">
-              <div className="w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold shrink-0 bg-secondary text-white">
+              <div className="w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold shrink-0 bg-[#513012] text-white">
                 {i + 1}
               </div>
-              <span className="text-xs font-semibold text-secondary">{label}</span>
+              <span className="text-xs font-semibold text-gray-500">{label}</span>
               {i < sections.length - 1 && <div className="h-px flex-1 bg-gray-200 mx-1" />}
             </div>
           ))}
@@ -298,10 +298,10 @@ if (restaurantForm.longitude?.trim()) restaurantPayload.longitude = restaurantFo
 
           {/* ── 1. Restaurant ── */}
           <div className="space-y-3">
-            <p className="text-sm font-semibold text-secondary">
+            <p className="text-sm font-semibold text-gray-800">
               🍽️ Restaurant Details
               {fetchingDetails && (
-                <span className="text-xs text-secondary ml-2 font-normal">
+                <span className="text-xs text-gray-500 ml-2 font-normal">
                   <Loader2 className="inline h-3 w-3 animate-spin mr-1" />Loading…
                 </span>
               )}
@@ -372,7 +372,7 @@ if (restaurantForm.longitude?.trim()) restaurantPayload.longitude = restaurantFo
 
           {/* ── 2. Admin Account ── */}
           <div className="space-y-3">
-            <p className="text-sm font-semibold text-secondary">👤 Admin Account</p>
+            <p className="text-sm font-semibold text-gray-800">👤 Admin Account</p>
 
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
@@ -404,10 +404,10 @@ if (restaurantForm.longitude?.trim()) restaurantPayload.longitude = restaurantFo
 
           {/* ── 3. Role ── */}
           <div className="space-y-3">
-            <p className="text-sm font-semibold text-secondary">🎭 Role</p>
+            <p className="text-sm font-semibold text-gray-800">🎭 Role</p>
 
             {rolesLoading ? (
-              <div className="flex items-center gap-2 text-sm text-secondary py-2">
+              <div className="flex items-center gap-2 text-sm text-gray-500 py-2">
                 <Loader2 className="h-4 w-4 animate-spin" /> Loading roles…
               </div>
             ) : roles.length === 0 ? (
@@ -418,13 +418,13 @@ if (restaurantForm.longitude?.trim()) restaurantPayload.longitude = restaurantFo
                   <label key={role.id}
                     className={`flex items-center gap-3 p-3 rounded-xl cursor-pointer border transition-all ${
                       selectedRoleId === role.id
-                        ? 'border-secondary bg-secondary/5'
-                        : 'border-gray-200 hover:border-secondary/40'
+                        ? 'border-[#513012] bg-[#513012]/5'
+                        : 'border-gray-200 hover:border-[#513012]/40'
                     }`}>
                     <input type="radio" name="role" value={role.id}
                       checked={selectedRoleId === role.id}
                       onChange={() => setSelectedRoleId(role.id)}
-                      className="accent-secondary" />
+                      className="accent-[#513012]" />
                     <p className="font-semibold text-sm text-gray-800">{role.name}</p>
                   </label>
                 ))}
@@ -437,7 +437,7 @@ if (restaurantForm.longitude?.trim()) restaurantPayload.longitude = restaurantFo
               Cancel
             </Button>
             <Button type="submit" disabled={loading || fetchingDetails}
-              className="bg-secondary hover:bg-secondary">
+              className="bg-[#513012] hover:bg-[#513012]">
               {loading
                 ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving…</>
                 : '✓ Save Changes'}

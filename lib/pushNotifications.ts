@@ -78,6 +78,13 @@ function handleSubscriptionError(error: any) {
 export async function initPushNotifications() {
   if (!isPushSupported()) return;
 
+  // Don't subscribe when the user hasn't decided yet / denied permission.
+  // `default` is fine (subscribe() will prompt); `denied` can never work.
+  if (typeof Notification !== 'undefined' && Notification.permission === 'denied') {
+    console.log('[Push] Notification permission denied — cannot subscribe');
+    return;
+  }
+
   try {
     const registration = await navigator.serviceWorker.register('/sw.js');
 
@@ -86,15 +93,43 @@ export async function initPushNotifications() {
 
     let subscription = await registration.pushManager.getSubscription();
 
-    if (subscription) {
-      await sendSubscriptionToBackend(subscription);
-      return;
+    // If the push service has already expired this subscription, it can
+    // never deliver notifications again — replace it with a fresh one.
+    if (subscription && typeof subscription.expirationTime === 'number') {
+      if (subscription.expirationTime <= Date.now()) {
+        console.warn('[Push] Subscription expired — re-subscribing');
+        try {
+          await subscription.unsubscribe();
+        } catch {
+          // ignore
+        }
+        subscription = null;
+      }
     }
 
-  subscription = await registration.pushManager.subscribe({
-  userVisibleOnly: true,
-  applicationServerKey: urlBase64ToUint8Array(publicKey) as BufferSource,
-});
+    if (subscription) {
+      try {
+        // Re-sync the existing subscription with the backend (endpoint may
+        // have changed or the server may have dropped it).
+        await sendSubscriptionToBackend(subscription);
+        return;
+      } catch (e) {
+        // Backend rejected the old subscription (e.g. 410 Gone / stale
+        // endpoint) — drop it and subscribe fresh instead of re-registering
+        // the same dead endpoint forever.
+        console.warn('[Push] Existing subscription rejected — re-subscribing', e);
+        try {
+          await subscription.unsubscribe();
+        } catch {
+          // ignore — already dead
+        }
+      }
+    }
+
+    subscription = await registration.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: urlBase64ToUint8Array(publicKey) as BufferSource,
+    });
 
     await sendSubscriptionToBackend(subscription);
     console.log('[Push] Subscribed successfully');

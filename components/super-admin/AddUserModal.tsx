@@ -103,7 +103,6 @@ const list: Role[] = (d.data ?? d.results ?? []).map((r: any) => ({ id: r.id, na
         }),
       });
       const data = await res.json();
-      console.log('400 error body:', JSON.stringify(data, null, 2)); // <-- add this
 
       if (!res.ok) { setError('Restaurant creation failed: ' + formatError(data)); return; }
       setRestaurantId(data.id);
@@ -188,7 +187,7 @@ if (!res.ok || data.success === false) { setError(formatError(data.errors ?? dat
     <Dialog open={isOpen} onOpenChange={handleClose}>
       <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle className="text-secondary">Add Restaurant Admin</DialogTitle>
+          <DialogTitle className="text-gray-900">Add Restaurant Admin</DialogTitle>
           <DialogDescription>
             Creates a restaurant and links an admin account to it.
           </DialogDescription>
@@ -203,10 +202,10 @@ if (!res.ok || data.success === false) { setError(formatError(data.errors ?? dat
             return (
               <div key={label} className="flex items-center gap-1 flex-1">
                 <div className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold shrink-0
-                  ${done ? 'bg-green-500 text-white' : current ? 'bg-secondary text-white' : 'bg-gray-200 text-secondary'}`}>
+                  ${done ? 'bg-green-500 text-white' : current ? 'bg-[#513012] text-white' : 'bg-gray-200 text-gray-500'}`}>
                   {done ? '✓' : n}
                 </div>
-                <span className={`text-xs ${current ? 'font-semibold text-secondary' : 'text-secondary'}`}>{label}</span>
+                <span className={`text-xs ${current ? 'font-semibold text-gray-800' : 'text-gray-500'}`}>{label}</span>
                 {i < steps.length - 1 && <div className="h-px flex-1 bg-gray-200 mx-1" />}
               </div>
             );
@@ -222,7 +221,7 @@ if (!res.ok || data.success === false) { setError(formatError(data.errors ?? dat
         {/* ── Step 1: Restaurant ── */}
         {step === 1 && (
           <form onSubmit={handleCreateRestaurant} className="space-y-3">
-            <p className="text-sm font-semibold text-secondary">🍽️ Restaurant Details</p>
+            <p className="text-sm font-semibold text-gray-800">🍽️ Restaurant Details</p>
 
             <div className="space-y-1">
               <Label>Restaurant Name <span className="text-red-500">*</span></Label>
@@ -274,7 +273,7 @@ if (!res.ok || data.success === false) { setError(formatError(data.errors ?? dat
 
             <DialogFooter className="pt-2">
               <Button type="button" variant="outline" onClick={handleClose} disabled={loading}>Cancel</Button>
-              <Button type="submit" disabled={loading} className="bg-secondary hover:bg-secondary">
+              <Button type="submit" disabled={loading} className="bg-[#513012] hover:bg-[#513012]">
                 {loading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Creating…</> : 'Next: Admin Account →'}
               </Button>
             </DialogFooter>
@@ -284,8 +283,8 @@ if (!res.ok || data.success === false) { setError(formatError(data.errors ?? dat
         {/* ── Step 2: User ── */}
         {step === 2 && (
           <form onSubmit={handleCreateUser} className="space-y-3">
-            <p className="text-sm font-semibold text-secondary">👤 Admin Account</p>
-            <p className="text-xs text-secondary">
+            <p className="text-sm font-semibold text-gray-800">👤 Admin Account</p>
+            <p className="text-xs text-gray-500">
               Restaurant: <strong>{restaurantForm.name}</strong> (ID: {restaurantId})
             </p>
 
@@ -325,7 +324,7 @@ if (!res.ok || data.success === false) { setError(formatError(data.errors ?? dat
               <Button type="button" variant="outline" onClick={() => { setStep(1); setError(''); }} disabled={loading}>
                 ← Back
               </Button>
-              <Button type="submit" disabled={loading} className="bg-secondary hover:bg-secondary">
+              <Button type="submit" disabled={loading} className="bg-[#513012] hover:bg-[#513012]">
                 {loading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Creating…</> : 'Next: Assign Role →'}
               </Button>
             </DialogFooter>
@@ -335,13 +334,13 @@ if (!res.ok || data.success === false) { setError(formatError(data.errors ?? dat
         {/* ── Step 3: Assign Role ── */}
         {step === 3 && (
           <form onSubmit={handleAssignRole} className="space-y-4">
-            <p className="text-sm font-semibold text-secondary">🎭 Assign Role</p>
-            <p className="text-xs text-secondary">
+            <p className="text-sm font-semibold text-gray-800">🎭 Assign Role</p>
+            <p className="text-xs text-gray-500">
               User <strong>{userForm.email}</strong> created. Now assign a role.
             </p>
 
             {rolesLoading ? (
-              <div className="flex items-center gap-2 text-sm text-secondary py-4">
+              <div className="flex items-center gap-2 text-sm text-gray-500 py-4">
                 <Loader2 className="h-4 w-4 animate-spin" /> Loading roles…
               </div>
             ) : roles.length === 0 ? (
@@ -352,13 +351,13 @@ if (!res.ok || data.success === false) { setError(formatError(data.errors ?? dat
                   <label key={role.id}
                     className={`flex items-center gap-3 p-3 rounded-xl cursor-pointer border transition-all ${
                       selectedRoleId === role.id
-                        ? 'border-secondary bg-secondary/5'
-                        : 'border-gray-200 hover:border-secondary/40'
+                        ? 'border-[#513012] bg-[#513012]/5'
+                        : 'border-gray-200 hover:border-[#513012]/40'
                     }`}>
                     <input type="radio" name="role" value={role.id}
                       checked={selectedRoleId === role.id}
                       onChange={() => setSelectedRoleId(role.id)}
-                      className="accent-secondary" />
+                      className="accent-[#513012]" />
                     <div>
                       <p className="font-semibold text-sm text-gray-800">{role.name}</p>
                     </div>
@@ -371,7 +370,7 @@ if (!res.ok || data.success === false) { setError(formatError(data.errors ?? dat
               <Button type="button" variant="outline" onClick={() => { setStep(2); setError(''); }} disabled={loading}>
                 ← Back
               </Button>
-              <Button type="submit" disabled={loading || !selectedRoleId} className="bg-secondary hover:bg-secondary">
+              <Button type="submit" disabled={loading || !selectedRoleId} className="bg-[#513012] hover:bg-[#513012]">
                 {loading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Assigning…</> : '✓ Create Admin'}
               </Button>
             </DialogFooter>

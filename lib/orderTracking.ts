@@ -68,6 +68,37 @@ export function saveOrder(restaurantId: number, order: TrackedOrder): void {
 }
 
 /**
+ * All recent orders across every restaurant on this device, newest first.
+ * Used by the main-site "Track Your Order" entry so anonymous customers can
+ * jump straight back to any order they placed via a QR menu.
+ */
+export function getAllRecentOrders(): TrackedOrder[] {
+  const merged: TrackedOrder[] = [];
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (!key || !key.startsWith('my_orders_')) continue;
+      const raw = localStorage.getItem(key);
+      if (!raw) continue;
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) merged.push(...parsed);
+    }
+  } catch {
+    // storage unavailable — no recent orders to show
+  }
+  // Dedupe by id, newest first
+  const seen = new Set<number>();
+  return merged
+    .filter((o) => {
+      if (seen.has(o.id)) return false;
+      seen.add(o.id);
+      return true;
+    })
+    .sort((a, b) => new Date(b.created_on ?? 0).getTime() - new Date(a.created_on ?? 0).getTime())
+    .slice(0, MAX_ORDERS);
+}
+
+/**
  * Poll an order's status every `intervalMs` while the page is visible.
  * Stops polling when the tab is hidden and resumes on focus.
  * Returns an unsubscribe function.

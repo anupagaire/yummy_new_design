@@ -152,16 +152,16 @@ export default function TestimonialsAdminPage() {
       return { ...prev, testimonials_section: { ...prev.testimonials_section, restaurants } };
     });
 
-  if (!data || !data.testimonials_section) return <div className="p-6 text-secondary">Loading...</div>;
+  if (!data || !data.testimonials_section) return <div className="p-6 text-gray-500">Loading...</div>;
 
   const { title, description, restaurants } = data.testimonials_section;
 
   return (
     <div className="max-w-2xl mx-auto p-6 space-y-8">
-      <button onClick={() => router.back()} className="flex items-center gap-1 text-sm text-secondary hover:text-secondary mb-2">
+      <button onClick={() => router.back()} className="flex items-center gap-1 text-sm text-gray-500 hover:text-gray-700 mb-2">
         ← Back
       </button>
-      <h1 className="text-2xl font-bold text-secondary">Testimonials Content</h1>
+      <h1 className="text-2xl font-bold text-gray-900">Testimonials Content</h1>
 
       <section className="border border-gray-200 rounded-xl p-5 space-y-3">
         <h2 className="font-semibold text-lg mb-2">Section Header</h2>
@@ -222,7 +222,7 @@ export default function TestimonialsAdminPage() {
                   />
                 </label>
               </div>
-              {r.image && <p className="text-xs text-secondary mt-1 truncate max-w-xs">{r.image}</p>}
+              {r.image && <p className="text-xs text-gray-500 mt-1 truncate max-w-xs">{r.image}</p>}
             </div>
 
             {/* Name Field */}
@@ -274,7 +274,7 @@ export default function TestimonialsAdminPage() {
         ))}
         <button
           onClick={addRestaurant}
-          className="flex items-center gap-2 text-sm text-secondary hover:bg-secondary/5 px-3 py-2 rounded-lg transition"
+          className="flex items-center gap-2 text-sm text-gray-500 hover:bg-gray-100 px-3 py-2 rounded-lg transition"
         >
           <Plus className="w-4 h-4" /> Add Testimonial
         </button>
@@ -284,7 +284,7 @@ export default function TestimonialsAdminPage() {
         <button
           onClick={handleSave}
           disabled={saving}
-          className="bg-secondary text-white px-8 py-2.5 rounded-lg hover:opacity-90 disabled:opacity-50 transition font-medium"
+          className="bg-[#513012] text-white px-8 py-2.5 rounded-lg hover:opacity-90 disabled:opacity-50 transition font-medium"
         >
           {saving ? 'Saving...' : 'Save Changes'}
         </button>

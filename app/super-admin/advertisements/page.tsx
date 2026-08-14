@@ -26,15 +26,11 @@ const headers: Record<string, string> = {
     headers["Content-Type"] = "application/json";
   }
 
-  console.log(`📡 ${options.method || 'GET'} ${API}${path}`);
-
   const res = await fetch(`${API}${path}`, {
     ...options,
     headers,
     cache: "no-store",
   });
-
-  console.log(`📊 Status: ${res.status}`);
 
   if (!res.ok) {
     let errorMessage = `API error ${res.status}`;
@@ -227,24 +223,16 @@ function IllustrationForm({
       formData.append("external_link", externalLink);
       formData.append("advertiser", advertiserId);
 
-      console.log("📤 Sending FormData:");
-      for (let pair of formData.entries()) {
-        console.log(`  ${pair[0]}: ${pair[1] instanceof File ? `File: ${pair[1].name}` : pair[1]}`);
-      }
-
-      let response;
       if (initial) {
-        response = await apiFetch(`${ILLUSTRATION_ENDPOINT}${initial.id}/`, {
+        await apiFetch(`${ILLUSTRATION_ENDPOINT}${initial.id}/`, {
           method: "PUT",
           body: formData,
         });
-        console.log("✅ Updated successfully:", response);
       } else {
-        response = await apiFetch(ILLUSTRATION_ENDPOINT, {
+        await apiFetch(ILLUSTRATION_ENDPOINT, {
           method: "POST",
           body: formData,
         });
-        console.log("✅ Created successfully:", response);
       }
 
       onSave();

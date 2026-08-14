@@ -87,8 +87,8 @@ function EditReviewModal({ review, onClose, onSaved }: { review: MenuReview; onC
             <StarRating value={rating} onChange={setRating} />
           </div>
           <div className="space-y-1">
-            <Label>Review</Label>
-            <Textarea rows={4} value={text} onChange={e => setText(e.target.value)} placeholder="Share your experience…" className="resize-none" />
+            <Label htmlFor="review-text">Review</Label>
+            <Textarea id="review-text" name="review" rows={4} value={text} onChange={e => setText(e.target.value)} placeholder="Share your experience…" className="resize-none" />
           </div>
           <div className="flex gap-3">
             <Button type="button" variant="outline" className="flex-1" onClick={onClose} disabled={saving}>Cancel</Button>

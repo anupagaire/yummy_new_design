@@ -212,8 +212,10 @@ export default function LoginPage() {
 
         {/* Email */}
         <div className="space-y-1 sm:space-y-1.5">
-          <label className="text-xs sm:text-sm font-semibold text-primary/80">Email</label>
+          <label htmlFor="login-email" className="text-xs sm:text-sm font-semibold text-primary/80">Email</label>
           <input
+            id="login-email"
+            name="email"
             className="w-full border border-primary/10 p-2.5 sm:p-3 rounded-xl focus:outline-none focus:ring-2 focus:ring-accent/30 focus:border-accent transition-all text-primary text-sm sm:text-base placeholder:text-primary/30"
             type="email"
             placeholder="you@example.com"
@@ -225,9 +227,11 @@ export default function LoginPage() {
 
         {/* Password with eye toggle */}
         <div className="space-y-1 sm:space-y-1.5">
-          <label className="text-xs sm:text-sm font-semibold text-primary/80">Password</label>
+          <label htmlFor="login-password" className="text-xs sm:text-sm font-semibold text-primary/80">Password</label>
           <div className="relative">
             <input
+              id="login-password"
+              name="password"
               className="w-full border border-primary/10 p-2.5 sm:p-3 pr-10 sm:pr-11 rounded-xl focus:outline-none focus:ring-2 focus:ring-accent/30 focus:border-accent transition-all text-primary text-sm sm:text-base placeholder:text-primary/30"
               type={showPw ? "text" : "password"}
               placeholder="••••••••"

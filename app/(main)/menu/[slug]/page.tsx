@@ -450,7 +450,7 @@ function OrderDrawer({
                 Where should we deliver your order?
               </p>
 
-              <label className="text-sm font-semibold mb-1.5 block" style={{ color: '#513012' }}>
+              <label htmlFor="order-table-number" className="text-sm font-semibold mb-1.5 block" style={{ color: '#513012' }}>
                 {locationLabel} number <span style={{ color: '#c0392b' }}>*</span>
               </label>
 
@@ -468,6 +468,8 @@ function OrderDrawer({
                 <div className="relative">
                   <span className="absolute left-4 top-1/2 -translate-y-1/2" style={{ color: '#b8936a' }}>🏨</span>
                   <input
+                    id="order-table-number"
+                    name="table_number"
                     type="text"
                     maxLength={30}
                     value={tableNumber ?? ''}
@@ -501,10 +503,12 @@ function OrderDrawer({
 
               <div className="grid gap-4 mb-4" style={{ gridTemplateColumns: '1fr 1fr' }}>
                 <div>
-                  <label className="text-sm font-semibold mb-1.5 block" style={{ color: '#513012' }}>Name</label>
+                  <label htmlFor="order-name" className="text-sm font-semibold mb-1.5 block" style={{ color: '#513012' }}>Name</label>
                   <div className="relative">
                     <span className="absolute left-4 top-1/2 -translate-y-1/2" style={{ color: '#b8936a' }}>👤</span>
                     <input
+                      id="order-name"
+                      name="name"
                       type="text"
                       value={name}
                       onChange={(e) => setName(e.target.value)}
@@ -515,10 +519,12 @@ function OrderDrawer({
                   </div>
                 </div>
                 <div>
-                  <label className="text-sm font-semibold mb-1.5 block" style={{ color: '#513012' }}>Phone</label>
+                  <label htmlFor="order-phone" className="text-sm font-semibold mb-1.5 block" style={{ color: '#513012' }}>Phone</label>
                   <div className="relative">
                     <span className="absolute left-4 top-1/2 -translate-y-1/2" style={{ color: '#b8936a' }}>📞</span>
                     <input
+                      id="order-phone"
+                      name="phone"
                       type="tel"
                       value={phone}
                       onChange={(e) => {
@@ -537,10 +543,12 @@ function OrderDrawer({
               </div>
 
               <div className="mb-4">
-                <label className="text-sm font-semibold mb-1.5 block" style={{ color: '#513012' }}>Email</label>
+                <label htmlFor="order-email" className="text-sm font-semibold mb-1.5 block" style={{ color: '#513012' }}>Email</label>
                 <div className="relative">
                   <span className="absolute left-4 top-1/2 -translate-y-1/2" style={{ color: '#b8936a' }}>✉️</span>
                   <input
+                    id="order-email"
+                    name="email"
                     type="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
@@ -552,10 +560,12 @@ function OrderDrawer({
               </div>
 
               <div className="mb-2">
-                <label className="text-sm font-semibold mb-1.5 block" style={{ color: '#513012' }}>Special requests</label>
+                <label htmlFor="order-notes" className="text-sm font-semibold mb-1.5 block" style={{ color: '#513012' }}>Special requests</label>
                 <div className="relative">
                   <span className="absolute left-4 top-3.5" style={{ color: '#b8936a' }}>💬</span>
                   <textarea
+                    id="order-notes"
+                    name="notes"
                     value={notes}
                     onChange={(e) => setNotes(e.target.value)}
                     placeholder="Any special requests..."

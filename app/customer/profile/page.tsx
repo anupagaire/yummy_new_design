@@ -127,29 +127,28 @@ export default function CustomerProfilePage() {
         <CardContent className="space-y-4">
           {profileSuccess && <Alert type="success" msg={profileSuccess} />}
           {profileError   && <Alert type="error"   msg={profileError}   />}
-          <form onSubmit={handleProfileSave} className="space-y-4">
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1">
-                <Label>First Name</Label>
-                <Input value={profile.first_name} onChange={e => setProfile({ ...profile, first_name: e.target.value })} placeholder="First name" />
+          <form onSubmit={handleProfileSave} className="space-y-4">              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <Label htmlFor="profile-first-name">First Name</Label>
+                  <Input id="profile-first-name" name="first_name" value={profile.first_name} onChange={e => setProfile({ ...profile, first_name: e.target.value })} placeholder="First name" />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="profile-last-name">Last Name</Label>
+                  <Input id="profile-last-name" name="last_name" value={profile.last_name} onChange={e => setProfile({ ...profile, last_name: e.target.value })} placeholder="Last name" />
+                </div>
               </div>
               <div className="space-y-1">
-                <Label>Last Name</Label>
-                <Input value={profile.last_name} onChange={e => setProfile({ ...profile, last_name: e.target.value })} placeholder="Last name" />
+                <Label htmlFor="profile-email">Email Address <span className="text-red-500">*</span></Label>
+                <Input id="profile-email" name="email" type="email" required value={profile.email} onChange={e => setProfile({ ...profile, email: e.target.value })} placeholder="you@example.com" />
               </div>
-            </div>
-            <div className="space-y-1">
-              <Label>Email Address <span className="text-red-500">*</span></Label>
-              <Input type="email" required value={profile.email} onChange={e => setProfile({ ...profile, email: e.target.value })} placeholder="you@example.com" />
-            </div>
-            <div className="space-y-1">
-              <Label>Phone</Label>
-              <Input value={profile.contact_no} onChange={e => setProfile({ ...profile, contact_no: e.target.value })} placeholder="+977 98XXXXXXXX" />
-            </div>
-            <div className="space-y-1">
-              <Label>Address</Label>
-              <Input value={profile.address} onChange={e => setProfile({ ...profile, address: e.target.value })} placeholder="Your address" />
-            </div>
+              <div className="space-y-1">
+                <Label htmlFor="profile-phone">Phone</Label>
+                <Input id="profile-phone" name="contact_no" value={profile.contact_no} onChange={e => setProfile({ ...profile, contact_no: e.target.value })} placeholder="+977 98XXXXXXXX" />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="profile-address">Address</Label>
+                <Input id="profile-address" name="address" value={profile.address} onChange={e => setProfile({ ...profile, address: e.target.value })} placeholder="Your address" />
+              </div>
             <Button type="submit" disabled={profileSaving} className="w-full bg-secondary hover:bg-secondary">
               {profileSaving ? <><Loader2 className="mr-2 w-4 h-4 animate-spin" /> Saving…</> : 'Save Profile'}
             </Button>
@@ -168,9 +167,9 @@ export default function CustomerProfilePage() {
           {pwError   && <Alert type="error"   msg={pwError}   />}
           <form onSubmit={handlePasswordSave} className="space-y-4">
             <div className="space-y-1">
-              <Label>New Password <span className="text-red-500">*</span></Label>
+              <Label htmlFor="profile-new-password">New Password <span className="text-red-500">*</span></Label>
               <div className="relative">
-                <Input type={showPw1 ? 'text' : 'password'} required value={pw.password1} placeholder="Min 8 characters"
+                <Input id="profile-new-password" name="password1" type={showPw1 ? 'text' : 'password'} required value={pw.password1} placeholder="Min 8 characters"
                   onChange={e => setPw({ ...pw, password1: e.target.value })} className="pr-10" />
                 <button type="button" onClick={() => setShowPw1(p => !p)} className="absolute right-3 top-1/2 -translate-y-1/2 text-secondary hover:text-gray-600">
                   {showPw1 ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -178,9 +177,9 @@ export default function CustomerProfilePage() {
               </div>
             </div>
             <div className="space-y-1">
-              <Label>Confirm New Password <span className="text-red-500">*</span></Label>
+              <Label htmlFor="profile-confirm-password">Confirm New Password <span className="text-red-500">*</span></Label>
               <div className="relative">
-                <Input type={showPw2 ? 'text' : 'password'} required value={pw.confirm} placeholder="Repeat new password"
+                <Input id="profile-confirm-password" name="confirm_password" type={showPw2 ? 'text' : 'password'} required value={pw.confirm} placeholder="Repeat new password"
                   onChange={e => setPw({ ...pw, confirm: e.target.value })} className="pr-10" />
                 <button type="button" onClick={() => setShowPw2(p => !p)} className="absolute right-3 top-1/2 -translate-y-1/2 text-secondary hover:text-gray-600">
                   {showPw2 ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}

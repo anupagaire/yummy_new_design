@@ -165,7 +165,6 @@ export default function SearchAndFilterBar({
       (pos) => {
         const lat = pos.coords.latitude;
         const lng = pos.coords.longitude;
-        console.log('MY LOCATION:', lat, lng);
         setDetecting(false);
         setNearMeActive(true);
         onCityChange(''); // mutually exclusive with city filter

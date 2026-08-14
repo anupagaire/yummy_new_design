@@ -372,6 +372,8 @@ export default function TrackOrderPage() {
                 </div>
 
                 <input
+                  id="review-name"
+                  name="review_name"
                   type="text"
                   value={reviewName}
                   onChange={(e) => setReviewName(e.target.value)}
@@ -380,6 +382,8 @@ export default function TrackOrderPage() {
                   style={inputStyle}
                 />
                 <textarea
+                  id="review-text"
+                  name="review_text"
                   value={reviewText}
                   onChange={(e) => setReviewText(e.target.value)}
                   placeholder="Tell others about your experience…"

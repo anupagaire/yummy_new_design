@@ -5,8 +5,9 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Search, Menu, X } from 'lucide-react';
+import { Search, Menu, X, PackageSearch } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
+import { getAllRecentOrders } from '@/lib/orderTracking';
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL;
 
@@ -40,6 +41,12 @@ export default function Navbar({ logo, links, loginBtn, registerBtn, darkBg = fa
   const searchRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // "Track Your Order" — anonymous order tracking from the main site
+  const [isTrackOpen, setIsTrackOpen] = useState(false);
+  const [trackOrderId, setTrackOrderId] = useState('');
+  const [recentOrders, setRecentOrders] = useState<ReturnType<typeof getAllRecentOrders>>([]);
+  const trackRef = useRef<HTMLDivElement>(null);
+  const trackInputRef = useRef<HTMLInputElement>(null);
   const { currentUser, isAuthenticated, isLoading: isAuthLoading } = useAuth(); 
   const [scrolled, setScrolled] = useState(false);
   const [isLogoLoaded, setIsLogoLoaded] = useState(false);
@@ -65,16 +72,106 @@ export default function Navbar({ logo, links, loginBtn, registerBtn, darkBg = fa
 
   const closeMenu = () => setIsOpen(false);
 
+  // Load recent orders whenever the track dropdown opens (fresh from localStorage)
+  useEffect(() => {
+    if (isTrackOpen) setRecentOrders(getAllRecentOrders());
+  }, [isTrackOpen]);
+
   useEffect(() => {
     const handler = (e: MouseEvent) => {
       if (searchRef.current && !searchRef.current.contains(e.target as Node)) {
         setIsSearchDesktop(false);
         setSuggestions([]);
       }
+      if (trackRef.current && !trackRef.current.contains(e.target as Node)) {
+        setIsTrackOpen(false);
+      }
     };
-    if (isSearchDesktop) document.addEventListener('mousedown', handler);
+    if (isSearchDesktop || isTrackOpen) document.addEventListener('mousedown', handler);
     return () => document.removeEventListener('mousedown', handler);
-  }, [isSearchDesktop]);
+  }, [isSearchDesktop, isTrackOpen]);
+
+  useEffect(() => {
+    if (isTrackOpen && trackInputRef.current) {
+      const t = setTimeout(() => trackInputRef.current?.focus(), 80);
+      return () => clearTimeout(t);
+    }
+  }, [isTrackOpen]);
+
+  const goTrackOrder = (rawId?: string) => {
+    const value = (rawId ?? trackOrderId).trim();
+    if (!value || !/^\d+$/.test(value)) return;
+    setIsTrackOpen(false);
+    setTrackOrderId('');
+    if (isOpen) setIsOpen(false);
+    if (isSearchDesktop) setIsSearchDesktop(false);
+    if (isSearchMobile) setIsSearchMobile(false);
+    router.push(`/track-order/${value}`);
+  };
+
+  const renderTrackDropdown = (dark = false) => (
+    <div className={dark ? 'w-full' : 'w-80'}>
+      <p className={`text-xs mb-2 font-medium tracking-wide uppercase ${dark ? 'text-accent' : 'text-secondary'}`}>
+        Track Your Order
+      </p>
+      <form
+        onSubmit={(e) => { e.preventDefault(); goTrackOrder(); }}
+        className="flex items-center gap-2"
+      >
+        <input
+          ref={trackInputRef}
+          id="track-order-number"
+          name="order_number"
+          type="text"
+          inputMode="numeric"
+          pattern="\d*"
+          value={trackOrderId}
+          onChange={(e) => setTrackOrderId(e.target.value.replace(/\D/g, ''))}
+          placeholder="Enter order number"
+          autoComplete="off"
+          aria-label="Enter order number"
+          className={`flex-1 min-w-0 px-3 py-2.5 rounded-xl text-sm outline-none ${dark ? 'bg-white/10 text-white placeholder:text-white/40 border border-white/20' : 'bg-white border border-gray-200 text-gray-800 placeholder:text-gray-400'}`}
+        />
+        <button
+          type="submit"
+          disabled={!trackOrderId}
+          className="px-4 py-2.5 rounded-xl text-sm font-semibold bg-secondary text-white hover:bg-[#c9303c] disabled:opacity-40 transition-colors"
+        >
+          Track
+        </button>
+      </form>
+      <p className={`text-[11px] mt-2 ${dark ? 'text-white/40' : 'text-gray-400'}`}>
+        No account needed — track any order placed via a venue&apos;s QR menu.
+      </p>
+      {recentOrders.length > 0 && (
+        <div className={`mt-3 pt-3 border-t ${dark ? 'border-white/10' : 'border-gray-100'}`}>
+          <p className={`text-[11px] font-semibold uppercase tracking-wider mb-1.5 ${dark ? 'text-white/50' : 'text-gray-400'}`}>
+            Recent orders
+          </p>
+          <div className="flex flex-col gap-1">
+            {recentOrders.map((o) => (
+              <button
+                key={o.id}
+                type="button"
+                onClick={() => goTrackOrder(String(o.id))}
+                className={`flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-sm transition-colors ${dark ? 'text-white/80 hover:bg-white/10' : 'text-gray-700 hover:bg-accent/10'}`}
+              >
+                <span className="flex items-center gap-2 min-w-0">
+                  <PackageSearch size={14} className="shrink-0" />
+                  <span className="truncate">Order #{o.id}</span>
+                </span>
+                {o.status && (
+                  <span className={`text-[11px] font-semibold capitalize shrink-0 ${dark ? 'text-accent' : 'text-secondary'}`}>
+                    {o.status}
+                  </span>
+                )}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
 
   useEffect(() => {
     if ((isSearchDesktop || isSearchMobile) && inputRef.current) {
@@ -132,12 +229,15 @@ export default function Navbar({ logo, links, loginBtn, registerBtn, darkBg = fa
       <Search size={15} className={dark ? 'text-white/60' : 'text-gray-400'} />
       <input
         ref={inputRef}
+        id="site-search"
+        name="q"
         type="text"
         value={searchQuery}
         onChange={(e) => setSearchQuery(e.target.value)}
         onKeyDown={handleKeyDown}
         placeholder="Search restaurants, cities..."
         autoComplete="off"
+        aria-label="Search restaurants and cities"
         className={`flex-1 bg-transparent text-sm outline-none ${dark ? 'text-white placeholder:text-white/40' : 'text-gray-800 placeholder:text-gray-400'}`}
       />
       {searchQuery && (
@@ -253,6 +353,33 @@ export default function Navbar({ logo, links, loginBtn, registerBtn, darkBg = fa
                   >
                     <p className="text-xs mb-2 font-medium tracking-wide text-accent uppercase">Search venues</p>
                     {renderSearchBox(true)}
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+
+            {/* Track Your Order — anonymous order lookup */}
+            <div className="relative" ref={trackRef}>
+              <button
+                onClick={() => { setIsTrackOpen(!isTrackOpen); if (isSearchDesktop) setIsSearchDesktop(false); }}
+                className={`flex items-center gap-2 px-4 py-2 rounded-full border transition text-sm font-medium whitespace-nowrap ${
+                  isTrackOpen
+                    ? 'bg-secondary border-secondary text-white'
+                    : isTransparent
+                      ? 'border-[#F2E8D5]/40 text-[#F2E8D5] hover:bg-[#F2E8D5]/10'
+                      : 'border-[#1A0D06]/15 text-[#1A0D06] hover:bg-accent/10'
+                }`}
+              >
+                <PackageSearch size={15} /><span>Track Order</span>
+              </button>
+              <AnimatePresence>
+                {isTrackOpen && (
+                  <motion.div
+                    initial={{ opacity: 0, y: 8, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 8, scale: 0.97 }}
+                    transition={{ duration: 0.18 }}
+                    className="absolute right-0 top-[calc(100%+10px)] w-80 bg-white border border-gray-100 rounded-2xl p-4 shadow-2xl"
+                  >
+                    {renderTrackDropdown()}
                   </motion.div>
                 )}
               </AnimatePresence>
@@ -387,6 +514,59 @@ export default function Navbar({ logo, links, loginBtn, registerBtn, darkBg = fa
                     {link.name}
                   </Link>
                 ))}
+
+                {/* Track Your Order — anonymous order lookup (mobile) */}
+                <div className="pt-4 border-t border-[#1A0D06]/10">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-secondary mb-2 flex items-center gap-1.5">
+                    <PackageSearch size={14} /> Track Your Order
+                  </p>
+                  <form
+                    onSubmit={(e) => { e.preventDefault(); goTrackOrder(); }}
+                    className="flex items-center gap-2"
+                  >
+                    <input
+                      id="track-order-number-mobile"
+                      name="order_number"
+                      type="text"
+                      inputMode="numeric"
+                      pattern="\d*"
+                      value={trackOrderId}
+                      onChange={(e) => setTrackOrderId(e.target.value.replace(/\D/g, ''))}
+                      placeholder="Enter order number"
+                      autoComplete="off"
+                      aria-label="Enter order number"
+                      className="flex-1 min-w-0 px-3 py-2.5 rounded-xl text-sm border border-[#1A0D06]/15 text-[#1A0D06] placeholder:text-gray-400 outline-none focus:border-secondary transition-colors"
+                    />
+                    <button
+                      type="submit"
+                      disabled={!trackOrderId}
+                      className="px-4 py-2.5 rounded-xl text-sm font-semibold bg-secondary text-white hover:bg-[#c9303c] disabled:opacity-40 transition-colors"
+                    >
+                      Track
+                    </button>
+                  </form>
+                  {recentOrders.length > 0 && (
+                    <div className="mt-3">
+                      <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-400 mb-1.5">Recent orders</p>
+                      <div className="flex flex-col gap-1">
+                        {recentOrders.map((o) => (
+                          <button
+                            key={o.id}
+                            type="button"
+                            onClick={() => goTrackOrder(String(o.id))}
+                            className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-sm text-gray-700 hover:bg-accent/10 transition-colors text-left"
+                          >
+                            <span className="min-w-0">Order #{o.id}</span>
+                            {o.status && (
+                              <span className="text-[11px] font-semibold capitalize text-secondary shrink-0">{o.status}</span>
+                            )}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+
                 <div className="pt-4 border-t border-[#1A0D06]/10 flex flex-col gap-3">
                   {!isAuthenticated && (
                     <>

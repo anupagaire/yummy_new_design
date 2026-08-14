@@ -126,8 +126,6 @@ export default function RestaurantAboutAdminPage() {
                 alt: p.alt || '',
                 purpose: p.purpose || 'about',
               }));
-              
-              console.log('✅ Photos fetched:', jsonData.photos);
             }
           } catch (photoError) {
             console.error('Photo fetch error:', photoError);

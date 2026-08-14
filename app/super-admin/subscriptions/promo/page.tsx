@@ -31,6 +31,7 @@ interface PromoFormData {
   valid_until: string;
   max_usage: number;
   active: boolean;
+  show_on_site: boolean;
   one_time_per_user: boolean;
   stackable: boolean;
   applicable_plans: number[];
@@ -56,6 +57,7 @@ const EMPTY_FORM: PromoFormData = {
   valid_until: futureIso(30),
   max_usage: 100,
   active: true,
+  show_on_site: true,
   one_time_per_user: true,
   stackable: false,
   applicable_plans: [],
@@ -106,6 +108,7 @@ function PromoFormModal({
           valid_until:            initial.valid_until.slice(0, 16),
           max_usage:              initial.max_usage,
           active:                 initial.active,
+          show_on_site:           initial.show_on_site,
           one_time_per_user:      initial.one_time_per_user,
           stackable:              initial.stackable,
           applicable_plans:       initial.applicable_plans,
@@ -154,11 +157,11 @@ function PromoFormModal({
     }
   };
 
-  const inputCls = "w-full px-3 py-2.5 rounded-xl text-sm outline-none border border-gray-200 bg-white focus:border-secondary";
+  const inputCls = "w-full px-3 py-2.5 rounded-xl text-sm outline-none border border-gray-200 bg-white focus:border-gray-400";
 
   return (
     <>
-      <div className="fixed inset-0 z-50 bg-secondary/40 backdrop-blur-sm" onClick={onClose} />
+      <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm" onClick={onClose} />
       <div
         className="fixed z-50 rounded-3xl overflow-y-auto w-full max-w-lg bg-white"
         style={{
@@ -173,7 +176,7 @@ function PromoFormModal({
             <h2 className="font-bold text-xl" style={{ color: '#513012' }}>
               {initial ? 'Edit Promo Code' : 'Create Promo Code'}
             </h2>
-            <button onClick={onClose}><X size={20} className="text-secondary" /></button>
+            <button onClick={onClose}><X size={20} className="text-gray-500" /></button>
           </div>
 
           <div className="space-y-4">
@@ -232,9 +235,10 @@ function PromoFormModal({
 
             <div className="flex flex-wrap gap-4">
               {([
-                { key: 'active' as const,           label: 'Active'            },
-                { key: 'one_time_per_user' as const, label: 'One-time per user' },
-                { key: 'stackable' as const,         label: 'Stackable'         },
+                { key: 'active' as const,           label: 'Active'                    },
+                { key: 'show_on_site' as const,     label: 'Show on main site'         },
+                { key: 'one_time_per_user' as const, label: 'One-time per user'         },
+                { key: 'stackable' as const,         label: 'Stackable'                 },
               ]).map(({ key, label }) => (
                 <label key={key} className="flex items-center gap-2 cursor-pointer">
                   <button
@@ -358,6 +362,15 @@ export default function SuperAdminPromosPage() {
     }
   };
 
+  const handleToggleShowOnSite = async (promo: PromoCode) => {
+    try {
+      const updated = await promosApi.patch(promo.id, { show_on_site: !promo.show_on_site });
+      setPromos(prev => prev.map(p => p.id === promo.id ? updated : p));
+    } catch (e: any) {
+      alert(e.message || 'Update failed.');
+    }
+  };
+
   const visible = promos.filter(p => showExpired ? true : !isExpired(p.valid_until));
   const totalPages = Math.ceil(visible.length / PAGE_SIZE);
   const paginated = visible.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
@@ -378,7 +391,7 @@ export default function SuperAdminPromosPage() {
           <h1 className="text-2xl sm:text-3xl font-bold text-primary">
             Promo Codes
           </h1>
-          <p className="text-secondary text-sm mt-1">Create and manage discount codes</p>
+          <p className="text-gray-500 text-sm mt-1">Create and manage discount codes</p>
         </div>
         <div className="flex gap-2">
           <button
@@ -407,7 +420,7 @@ export default function SuperAdminPromosPage() {
           { label: 'Total Uses', value: stats.used,    color: '#7e22ce' },
         ].map(({ label, value, color }) => (
           <div key={label} className="bg-white rounded-2xl p-4 border border-gray-100 shadow-sm">
-            <p className="text-xs font-bold uppercase tracking-widest text-secondary mb-1">{label}</p>
+            <p className="text-xs font-bold uppercase tracking-widest text-gray-500 mb-1">{label}</p>
             <p className="text-2xl font-bold" style={{ color }}>{value}</p>
           </div>
         ))}
@@ -423,22 +436,21 @@ export default function SuperAdminPromosPage() {
         <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between flex-wrap gap-3">
           <h2 className="font-semibold text-gray-800">
             Promo Codes
-            <span className="text-sm font-normal text-secondary ml-2">({visible.length})</span>
+            <span className="text-sm font-normal text-gray-500 ml-2">({visible.length})</span>
           </h2>
           <button
             onClick={() => { setShowExpired(x => !x); setPage(1); }}
-            className="text-xs font-semibold underline text-secondary hover:text-gray-600"
+            className="text-xs font-semibold underline text-gray-500 hover:text-gray-600"
           >
             {showExpired ? 'Hide expired' : `Show expired (${stats.expired})`}
           </button>
         </div>
 
         {loading ? (
-          <div className="flex justify-center py-16">
-            <div className="w-8 h-8 border-4 border-secondary border-t-transparent rounded-full animate-spin" />
+          <div className="flex justify-center py-16">              <div className="w-8 h-8 border-4 border-gray-300 border-t-transparent rounded-full animate-spin" />
           </div>
         ) : visible.length === 0 ? (
-          <div className="text-center py-16 text-secondary">
+          <div className="text-center py-16 text-gray-500">
             <Tag size={40} className="mx-auto mb-3 opacity-20" />
             <p className="font-medium mb-4">No promo codes yet</p>
             <button
@@ -456,7 +468,7 @@ export default function SuperAdminPromosPage() {
                 <thead>
                   <tr className="border-b border-gray-100 bg-gray-50">
                     {['S.N.', 'Code', 'Discount', 'Validity', 'Usage', 'Plans', 'Flags', 'Status', 'Actions'].map(h => (
-                      <th key={h} className="py-3 px-4 text-left text-xs font-bold uppercase tracking-wider text-secondary whitespace-nowrap">
+                      <th key={h} className="py-3 px-4 text-left text-xs font-bold uppercase tracking-wider text-gray-500 whitespace-nowrap">
                         {h}
                       </th>
                     ))}
@@ -486,7 +498,7 @@ export default function SuperAdminPromosPage() {
                             {promo.code}
                           </p>
                           {promo.description && (
-                            <p className="text-xs text-secondary mt-0.5">{promo.description}</p>
+                            <p className="text-xs text-gray-500 mt-0.5">{promo.description}</p>
                           )}
                         </td>
 
@@ -501,7 +513,7 @@ export default function SuperAdminPromosPage() {
                         </td>
 
                         {/* Validity */}
-                        <td className="py-3 px-4 text-xs text-secondary">
+                        <td className="py-3 px-4 text-xs text-gray-500">
                           <div className="flex items-center gap-1 whitespace-nowrap">
                             <Calendar size={11} /> {fmtDate(promo.valid_from)}
                           </div>
@@ -512,7 +524,7 @@ export default function SuperAdminPromosPage() {
 
                         {/* Usage */}
                         <td className="py-3 px-4">
-                          <div className="flex items-center gap-1 text-xs text-secondary whitespace-nowrap">
+                          <div className="flex items-center gap-1 text-xs text-gray-500 whitespace-nowrap">
                             <Users size={11} />
                             <span>
                               <span className="font-semibold text-gray-700">{promo.used_count}</span>
@@ -553,13 +565,22 @@ export default function SuperAdminPromosPage() {
                         {/* Flags */}
                         <td className="py-3 px-4">
                           <div className="flex flex-col gap-1">
+                            {promo.show_on_site ? (
+                              <span className="px-1.5 py-0.5 rounded text-xs bg-blue-50 text-blue-600 whitespace-nowrap">
+                                public
+                              </span>
+                            ) : (
+                              <span className="px-1.5 py-0.5 rounded text-xs bg-amber-50 text-amber-600 whitespace-nowrap">
+                                private
+                              </span>
+                            )}
                             {promo.one_time_per_user && (
-                              <span className="px-1.5 py-0.5 rounded text-xs bg-gray-100 text-secondary whitespace-nowrap">
+                              <span className="px-1.5 py-0.5 rounded text-xs bg-gray-100 text-gray-500 whitespace-nowrap">
                                 1x/user
                               </span>
                             )}
                             {promo.stackable && (
-                              <span className="px-1.5 py-0.5 rounded text-xs bg-gray-100 text-secondary whitespace-nowrap">
+                              <span className="px-1.5 py-0.5 rounded text-xs bg-gray-100 text-gray-500 whitespace-nowrap">
                                 stackable
                               </span>
                             )}
@@ -594,11 +615,19 @@ export default function SuperAdminPromosPage() {
                                 {promo.active ? 'Deactivate' : 'Activate'}
                               </button>
                             )}
+                            {!expired && (
+                              <button
+                                onClick={() => handleToggleShowOnSite(promo)}
+                                className="px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-gray-200 hover:bg-gray-50 text-gray-600 whitespace-nowrap"
+                              >
+                                {promo.show_on_site ? 'Hide from site' : 'Show on site'}
+                              </button>
+                            )}
                             <button
                               onClick={() => setEditPromo(promo)}
                               className="p-1.5 rounded-lg border border-gray-200 hover:bg-gray-50"
                             >
-                              <Pencil size={13} className="text-secondary" />
+                              <Pencil size={13} className="text-gray-500" />
                             </button>
                             <button
                               onClick={() => handleDelete(promo)}
@@ -618,7 +647,7 @@ export default function SuperAdminPromosPage() {
             {/* Pagination */}
             {totalPages > 1 && (
               <div className="flex items-center justify-between px-5 py-4 border-t border-gray-100 flex-wrap gap-2">
-                <p className="text-xs text-secondary">
+                <p className="text-xs text-gray-500">
                   Page {page} of {totalPages} · {visible.length} results
                 </p>
                 <div className="flex items-center gap-1">

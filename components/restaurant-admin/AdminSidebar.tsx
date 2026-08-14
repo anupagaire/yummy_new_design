@@ -162,7 +162,21 @@ export default function AdminSidebar({ isOpen, onClose }: AdminSidebarProps) {
     if (item.href === '/restaurant-admin') {
       return pathname === item.href;
     }
-    return pathname.startsWith(item.href);
+    if (pathname === item.href) {
+      return true;
+    }
+    // Match sub-pages, but only the most specific menu item may be active —
+    // otherwise /restaurant-admin/menu/qr would also highlight Menu Management.
+    const base = item.href.endsWith('/') ? item.href : `${item.href}/`;
+    if (!pathname.startsWith(base)) {
+      return false;
+    }
+    return !menuItems.some(
+      (other) =>
+        other.href !== item.href &&
+        other.href.length > item.href.length &&
+        (pathname === other.href || pathname.startsWith(other.href.endsWith('/') ? other.href : `${other.href}/`))
+    );
   };
 
   const renderNavItem = (item: MenuItem, section: string) => {
@@ -245,8 +259,8 @@ export default function AdminSidebar({ isOpen, onClose }: AdminSidebarProps) {
               <Image
                 src="/logo.png"
                 alt="Yummy Nepal"
-                width={32}
-                height={32}
+                width={567}
+                height={208}
                 className="w-full h-full object-contain"
               />
             </div>

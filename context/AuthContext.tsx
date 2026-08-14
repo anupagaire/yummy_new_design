@@ -312,10 +312,18 @@ const [token, setToken] = useState<string | null>(null);
       setCurrentUser(null);
       setIsAuthenticated(false);
       setProfile(null);
-      
-      // ✅ Only redirect if on protected route
-      if (typeof window !== 'undefined' && window.location.pathname.includes('/restaurant-admin')) {
-        window.location.href = '/login';
+
+      // ✅ Redirect to login from any protected dashboard (restaurant-admin,
+      // super-admin, customer) — not just /restaurant-admin
+      if (typeof window !== 'undefined') {
+        const path = window.location.pathname;
+        const isProtected =
+          path.startsWith('/restaurant-admin') ||
+          path.startsWith('/super-admin') ||
+          path.startsWith('/customer');
+        if (isProtected) {
+          window.location.href = '/login';
+        }
       }
     }
   };

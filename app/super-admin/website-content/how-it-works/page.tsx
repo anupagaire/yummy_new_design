@@ -153,10 +153,10 @@ if (!data?.how_it_works_section) {
 
   return (
     <div className="max-w-2xl mx-auto p-6 space-y-8">
-      <button onClick={() => router.back()} className="flex items-center gap-1 text-sm text-secondary hover:text-secondary mb-2">
+      <button onClick={() => router.back()} className="flex items-center gap-1 text-sm text-gray-500 hover:text-gray-700 mb-2">
   ← Back
 </button>
-      <h1 className="text-2xl font-bold text-secondary">How It Works Content</h1>
+      <h1 className="text-2xl font-bold text-gray-900">How It Works Content</h1>
 
       {/* Section Header */}
       <section className="border border-gray-200 rounded-xl p-5 space-y-3">
@@ -164,7 +164,7 @@ if (!data?.how_it_works_section) {
         <div>
           <label className="block text-sm font-medium mb-1">Title</label>
           <input
-            className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-secondary/30"
+            className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-gray-300"
             value={title}
             onChange={e => updateSection('title', e.target.value)}
           />
@@ -173,7 +173,7 @@ if (!data?.how_it_works_section) {
           <label className="block text-sm font-medium mb-1">Description</label>
           {/* <textarea
             rows={2}
-            className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-secondary/30 resize-none"
+            className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-gray-300 resize-none"
             value={description}
             onChange={e => updateSection('description', e.target.value)}
           /> */}
@@ -200,7 +200,7 @@ if (!data?.how_it_works_section) {
             <div>
               <label className="block text-sm font-medium mb-1">Icon</label>
               <select
-                className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-secondary/30"
+                className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-gray-300"
                 value={step.icon}
                 onChange={e => updateStep(idx, 'icon', e.target.value)}
               >
@@ -213,7 +213,7 @@ if (!data?.how_it_works_section) {
             <div>
               <label className="block text-sm font-medium mb-1">Title</label>
               <input
-                className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-secondary/30"
+                className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-gray-300"
                 value={step.title}
                 onChange={e => updateStep(idx, 'title', e.target.value)}
               />
@@ -230,14 +230,14 @@ if (!data?.how_it_works_section) {
           </div>
         ))}
 
-        <button onClick={addStep} className="flex items-center gap-2 text-sm text-secondary hover:bg-secondary/5 px-3 py-2 rounded-lg transition">
+        <button onClick={addStep} className="flex items-center gap-2 text-sm text-gray-500 hover:bg-gray-100 px-3 py-2 rounded-lg transition">
           <Plus className="w-4 h-4" /> Add Step
         </button>
       </section>
 
       {/* Save */}
       <div className="flex items-center gap-4">
-        <button onClick={handleSave} disabled={saving} className="bg-secondary text-white px-8 py-2.5 rounded-lg hover:opacity-90 disabled:opacity-50 transition font-medium">
+        <button onClick={handleSave} disabled={saving} className="bg-[#513012] text-white px-8 py-2.5 rounded-lg hover:opacity-90 disabled:opacity-50 transition font-medium">
           {saving ? 'Saving...' : 'Save Changes'}
         </button>
         {message && <span className={`text-sm font-medium ${message.startsWith('✓') ? 'text-green-600' : 'text-red-500'}`}>{message}</span>}

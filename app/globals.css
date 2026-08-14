@@ -28,6 +28,16 @@
   --color-destructive: var(--destructive);
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: #FFB703;
+  --color-accent-50: #FFF8E6;
+  --color-accent-100: #FFF0CC;
+  --color-accent-200: #FFE6A3;
+  --color-accent-300: #FFDA70;
+  --color-accent-400: #FFC93D;
+  --color-accent-500: #FFB703;
+  --color-accent-600: #E6A300;
+  --color-accent-700: #B87F00;
+  --color-accent-800: #8F6200;
+  --color-accent-900: #6B4A00;
   --color-muted-foreground: var(--muted-foreground);
   --color-muted: var(--muted);
   --color-secondary-foreground: var(--secondary-foreground);

@@ -88,12 +88,6 @@ export default function LocationSettings({
     setSuccess(false);
 
     try {
-      console.log('📤 Updating location for restaurant:', restaurantId);
-      console.log('📤 Data:', {
-        latitude: latNum,
-        longitude: lngNum,
-      });
-
       const response = await apiFetch(
         `/api/v1/restaurant/${restaurantId}/`,
         {
@@ -105,16 +99,13 @@ export default function LocationSettings({
         }
       );
 
-      console.log('📥 Response status:', response.status);
-
       if (!response.ok) {
         const errorData = await response.json().catch(() => ({}));
         console.error('❌ Error response:', errorData);
         throw new Error(errorData.message || 'Failed to update location');
       }
 
-      const data = await response.json();
-      console.log('✅ Success:', data);
+      await response.json();
 
       setSuccess(true);
       if (onUpdate) onUpdate();

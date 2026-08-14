@@ -1,6 +1,7 @@
 "use client";
-import { useState, useEffect, useRef } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { getCaptchaToken } from "@/lib/captcha";
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL;
 
 interface FormData {
@@ -37,60 +38,6 @@ const RegisterRestaurant = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
-  const [siteKey, setSiteKey] = useState<string | null>(null);
-  const recaptchaLoaded = useRef(false);
-
-  useEffect(() => {
-    const fetchSiteKey = async () => {
-      try {
-        const res = await fetch(`${BASE_URL}/api/v1/captcha/site-key/`);
-        if (res.ok) {
-          const data = await res.json();
-          setSiteKey(data.site_key || data.key);
-        }
-      } catch (e) {
-        console.error("Failed to fetch captcha site key:", e);
-      }
-    };
-    fetchSiteKey();
-  }, []);
-
-  useEffect(() => {
-    if (!siteKey || recaptchaLoaded.current) return;
-    const script = document.createElement("script");
-    script.src = `https://www.google.com/recaptcha/api.js?render=${siteKey}`;
-    script.async = true;
-    script.defer = true;
-    script.onload = () => { recaptchaLoaded.current = true; };
-    document.body.appendChild(script);
-    return () => {
-      const s = document.querySelector(`script[src*="recaptcha/api.js"]`);
-      if (s && s.parentNode) s.parentNode.removeChild(s);
-    };
-  }, [siteKey]);
-
-  const executeRecaptcha = (): Promise<string> =>
-    new Promise((resolve, reject) => {
-      if (!siteKey) return reject(new Error("reCAPTCHA not initialized"));
-      const attempt = () => {
-        if (typeof window.grecaptcha === "undefined") return setTimeout(attempt, 200);
-        window.grecaptcha.ready(() => {
-          window.grecaptcha.execute(siteKey, { action: "register_restaurant" }).then(resolve).catch(reject);
-        });
-      };
-      attempt();
-    });
-
-  const verifyCaptcha = async (recaptchaToken: string): Promise<string> => {
-    const res = await fetch(`${BASE_URL}/api/v1/captcha/verify/`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ recaptcha_token: recaptchaToken }),
-    });
-    if (!res.ok) throw new Error("Captcha verification failed.");
-    const data = await res.json();
-    return data.captcha_token;
-  };
 
   const handleChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>
@@ -104,21 +51,16 @@ const RegisterRestaurant = () => {
     setError(null);
 
     try {
-      let captchaToken: string | undefined;
-      if (siteKey) {
-        try {
-          const recaptchaToken = await executeRecaptcha();
-          captchaToken = await verifyCaptcha(recaptchaToken);
-        } catch {
-        }
-      }
+      // getCaptchaToken() handles provider discovery (reCAPTCHA / Turnstile),
+      // token acquisition, backend verification, and 5-minute caching.
+      const captchaToken = await getCaptchaToken("register_restaurant");
 
       const res = await fetch(`${BASE_URL}/api/v1/register-restaurant/`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...form,
-          ...(captchaToken ? { captcha_token: captchaToken } : {}),
+          captcha_token: captchaToken,
         }),
       });
 

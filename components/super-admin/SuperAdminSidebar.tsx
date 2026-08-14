@@ -4,6 +4,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { usePathname } from 'next/navigation';
 import {
 LayoutDashboard,
@@ -125,8 +126,14 @@ return (
     {/* Header */}
     <div className="p-6 border-b border-primary/10 flex items-center justify-between">
       <div className="flex items-center gap-3">
-        <div className="w-10 h-10 bg-gradient-to-br from-primary to-primary rounded-xl flex items-center justify-center">
-          <span className="text-white font-bold text-xl">F</span>
+        <div className="w-36 h-10 flex items-center justify-center shrink-0">
+          <Image
+            src="/logo.png"
+            alt="Yummy Nepal"
+            width={567}
+            height={208}
+            className="w-full h-full object-contain"
+          />
         </div>
 
         <div>

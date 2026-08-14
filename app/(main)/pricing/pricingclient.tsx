@@ -48,8 +48,14 @@ const FEATURE_LABELS: Record<string, string> = {
   custom_contract: 'Custom enterprise contract',
 };
 
+// Premium/Enterprise is priced per contract — show "Custom" instead of a number.
+function isPremiumPlan(plan: Plan): boolean {
+  return plan.code === 'premium';
+}
+
 function planIcon(plan: Plan) {
   if (plan.is_trial) return <Gift size={22} />;
+  if (isPremiumPlan(plan)) return <Crown size={22} />;
   const p = parseFloat(plan.price);
   if (p < 2000) return <Zap size={22} />;
   return <Crown size={22} />;
@@ -57,6 +63,7 @@ function planIcon(plan: Plan) {
 
 function planAccent(plan: Plan) {
   if (plan.is_trial) return '#16a34a';
+  if (isPremiumPlan(plan)) return '#7e22ce';
   const p = parseFloat(plan.price);
   if (p < 2000) return '#1d4ed8';
   return '#7e22ce';
@@ -143,7 +150,10 @@ function LimitsGrid({ limits, accent }: { limits: PlanLimits; accent: string }) 
 function PlanCard({ plan, onSelect }: { plan: Plan; onSelect: (plan: Plan) => void }) {
   const accent = planAccent(plan);
   const price = parseFloat(plan.price);
-  const isFree = price === 0 || plan.is_trial;
+  const isPremium = isPremiumPlan(plan);
+  // Genuinely free plans show "Free"; the premium/enterprise plan shows
+  // "Custom"; plans with a real price show the amount.
+  const isFree = !isPremium && (price === 0 || plan.is_trial);
 
   const includedFeatures = Object.entries(plan.features)
     .filter(([, v]) => v === true)
@@ -172,7 +182,11 @@ function PlanCard({ plan, onSelect }: { plan: Plan; onSelect: (plan: Plan) => vo
           {plan.description}</p>
 
         <div className="flex items-end gap-2 mb-1">
-          {isFree ? (
+          {isPremium ? (
+            <span className="text-2xl sm:text-3xl lg:text-4xl font-bold" style={{ color: accent }}>
+              Custom
+            </span>
+          ) : isFree ? (
 <span className="text-2xl sm:text-3xl lg:text-4xl font-bold" style={{ color: accent }}>
               Free</span>
           ) : (
@@ -182,17 +196,17 @@ function PlanCard({ plan, onSelect }: { plan: Plan; onSelect: (plan: Plan) => vo
           )}
         </div>
 <p className="text-[10px] sm:text-xs text-secondary mb-4 sm:mb-5">
-          {isFree ? 'No credit card required' : `for ${durationLabel(plan.duration_days)}`}
+          {isPremium ? 'Contact us for a tailored plan' : isFree ? 'No credit card required' : `for ${durationLabel(plan.duration_days)}`}
         </p>
 
 <button onClick={() => onSelect(plan)} className="w-full py-2.5 sm:py-3 rounded-2xl font-bold text-xs sm:text-sm transition-all hover:opacity-90"
           style={{
-            background: isFree ? '#f0faf4' : accent,
-            color: isFree ? '#16a34a' : '#fff',
+            background: isPremium ? accent : isFree ? '#f0faf4' : accent,
+            color: isPremium ? '#fff' : isFree ? '#16a34a' : '#fff',
             border: isFree ? '1.5px solid #16a34a' : 'none',
           }}
         >
-          {isFree ? 'Start Free Trial' : `Get ${plan.name}`}
+          {isPremium ? 'Contact Us' : isFree ? 'Start Free Trial' : `Get ${plan.name}`}
           <ArrowRight size={14} className="inline ml-2" />
         </button>
       </div>
@@ -229,7 +243,8 @@ function PlanCard({ plan, onSelect }: { plan: Plan; onSelect: (plan: Plan) => vo
 function RegisterModal({ plan, onClose }: { plan: Plan; onClose: () => void }) {
   const router = useRouter();
   const accent = planAccent(plan);
-  const isFree = parseFloat(plan.price) === 0 || plan.is_trial;
+  const isPremium = isPremiumPlan(plan);
+  const isFree = !isPremium && (parseFloat(plan.price) === 0 || plan.is_trial);
 
   return (
     <>

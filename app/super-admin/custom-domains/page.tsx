@@ -75,7 +75,7 @@ const [reverifying, setReverifying] = useState<number | null>(null)
 const handleReverify = async (r: RestaurantDomain) => {
   setReverifying(r.id)
   try {
-    const res = await apiFetch(`/api/v1/restaurant/admin-domains/${r.id}/reverify-domain/`, {
+    const res = await apiFetch(`/api/v1/admin/restaurant-domain/${r.id}/reverify-domain/`, {
       method: 'POST',
     })
     if (res.ok) {
@@ -104,7 +104,7 @@ const handleReverify = async (r: RestaurantDomain) => {
       const params = new URLSearchParams({ page_size: '1000' })
       if (searchTerm) params.set('search', searchTerm)
       
-    const res = await apiFetch(`/api/v1/restaurant/admin-domains/?${params}`)
+    const res = await apiFetch(`/api/v1/admin/restaurant-domain/?${params}`)
 
       if (res.ok) {
         setRestaurants(res.data?.results ?? [])
@@ -291,7 +291,7 @@ const paginated = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
               key={f}
               onClick={() => { setFilter(f); setPage(1); }}
               className={`px-4 py-2 rounded-xl text-sm font-medium transition-colors capitalize ${
-                filter === f ? 'bg-accent-500 text-red' : 'border border-gray-200 text-gray-600 hover:bg-gray-50'
+                filter === f ? 'bg-accent-500 text-white' : 'border border-gray-200 text-gray-600 hover:bg-gray-50'
               }`}
             >
               {f === 'none' ? 'No Domain' : f}
