@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import { Globe, CheckCircle2, Clock, XCircle, Copy, RefreshCw, Trash2, ExternalLink, AlertCircle } from 'lucide-react'
+import DnsHealthWarning from '@/components/restaurant-admin/DnsHealthWarning'
 
 const API = process.env.NEXT_PUBLIC_API_URL ?? ''
 
@@ -233,6 +234,11 @@ export default function CustomDomainSettings() {
         <div className="flex items-start gap-2 bg-green-50 border border-green-100 rounded-xl p-3 text-sm text-green-700">
           <CheckCircle2 size={16} className="shrink-0 mt-0.5" /> {success}
         </div>
+      )}
+
+      {/* DNS health warning — verified domain stopped resolving */}
+      {isVerified && data?.custom_domain && (
+        <DnsHealthWarning customDomain={data.custom_domain} />
       )}
 
       {/* NEW: proactive block — no domain yet, and current plan doesn't support setting one up */}

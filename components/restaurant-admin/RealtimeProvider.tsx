@@ -111,9 +111,13 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
         });
         if (!res.ok) return null;
         const data = await res.json();
-        if (data.access) {
-          localStorage.setItem('access_token', data.access);
-          return data.access as string;
+        const payload = data.data ?? data;
+        if (payload.access) {
+          localStorage.setItem('access_token', payload.access);
+          if (payload.refresh) {
+            localStorage.setItem('refresh_token', payload.refresh);
+          }
+          return payload.access as string;
         }
         return null;
       } catch {

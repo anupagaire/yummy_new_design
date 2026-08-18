@@ -12,7 +12,7 @@ interface Order {
   status: string;
   total_price: string;
   created_on: string;
-  table_number?: number | null;
+  table_number?: string | number | null;
   room_number?: string | null;
   items?: { menu_name: string; quantity: number }[];
 }

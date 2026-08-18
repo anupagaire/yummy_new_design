@@ -35,7 +35,7 @@ interface Order {
   id: number;
   restaurant?: number;
   restaurant_name?: string;
-  table_number: number | null;
+  table_number: string | number | null;
   room_number: string | null;        // 🆕 ADD
   venue_type: 'restaurant' | 'hotel'; // 🆕 ADD
   location_type: 'table' | 'room';    // 🆕 ADD

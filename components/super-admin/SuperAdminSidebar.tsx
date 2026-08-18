@@ -15,6 +15,7 @@ CreditCard,
 Globe,
 FileText,
 Tag,
+ShieldCheck,
 X,
 ChevronDown,
 ChevronRight,
@@ -52,6 +53,7 @@ items: [
 title: 'System',
 items: [
   { title: 'Advertisement', href: '/super-admin/advertisements', icon: Settings },
+  { title: 'Roles & Permissions', href: '/super-admin/roles', icon: ShieldCheck },
 
 { title: 'Settings', href: '/super-admin/settings', icon: Settings },
 ],
@@ -124,7 +126,14 @@ return (
     {/* Header */}
     <div className="p-6 border-b border-primary/10 flex items-center justify-between">
       <div className="flex items-center gap-3">
-        <div className="w-36 h-10 flex items-center justify-center shrink-0">
+        {/* Logo links to the public main website */}
+        <Link
+          href={process.env.NEXT_PUBLIC_SITE_URL || '/'}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="w-36 h-10 flex items-center justify-center shrink-0"
+          title="Go to main website"
+        >
           <Image
             src="/logo.png"
             alt="Yummy Nepal"
@@ -132,7 +141,7 @@ return (
             height={208}
             className="w-full h-full object-contain"
           />
-        </div>
+        </Link>
 
         <div>
           <p className="text-xs text-primary -mt-1">

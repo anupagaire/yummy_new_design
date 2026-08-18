@@ -6,6 +6,7 @@ import {
    ExternalLink, AlertCircle, ArrowRight, Shield
 } from 'lucide-react'
 import { Skeleton } from '@/components/ui/skeleton'
+import DnsHealthWarning from '@/components/restaurant-admin/DnsHealthWarning'
 const API = process.env.NEXT_PUBLIC_API_URL ?? ''
 
 function token() {
@@ -313,6 +314,11 @@ export default function CustomDomainPage() {
         <div className="flex items-start gap-2 bg-green-50 border border-green-100 rounded-xl p-3.5 text-sm text-green-700">
           <CheckCircle2 size={16} className="shrink-0 mt-0.5" /> {success}
         </div>
+      )}
+
+      {/* DNS health warning — verified domain stopped resolving */}
+      {domain?.custom_domain && domain.custom_domain_verified && (
+        <DnsHealthWarning customDomain={domain.custom_domain} />
       )}
 
       {/* ── STEP 1 — idle or changing ── */}

@@ -33,7 +33,7 @@ interface Order {
   status_display: string;
   total_price: string;
   items: OrderItem[];
-  table_number: number | null;
+  table_number: string | number | null;
   room_number: string | null;
   venue_type?: 'restaurant' | 'hotel';
   customer_name: string;

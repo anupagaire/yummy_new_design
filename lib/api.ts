@@ -49,13 +49,22 @@ async function doRefresh(): Promise<string | null> {
     });
     if (!res.ok) return null;
     const data = await res.json();
-    if (!data.access) return null;
+    // Some endpoints wrap responses in { data: ... }; accept both shapes.
+    const payload = data.data ?? data;
+    if (!payload.access) return null;
 
-    localStorage.setItem('access_token', data.access);
-    document.cookie = `access_token=${data.access}; path=/; max-age=86400; SameSite=Lax`;
+    localStorage.setItem('access_token', payload.access);
+    document.cookie = `access_token=${payload.access}; path=/; max-age=86400; SameSite=Lax`;
+
+    // If the backend rotates refresh tokens, persist the new one — otherwise
+    // the next refresh uses the now-invalidated old token and force-logs-out.
+    if (payload.refresh) {
+      localStorage.setItem('refresh_token', payload.refresh);
+    }
+
     // A new token invalidates anything cached under the old one.
     getCache.clear();
-    return data.access;
+    return payload.access;
   } catch {
     return null;
   }
@@ -128,7 +137,10 @@ async function rawFetch(url: string, options: RequestInit = {}): Promise<Respons
     // Prevent multiple simultaneous refresh attempts
     if (isRefreshing && refreshPromise) {
       console.log('Already refreshing, waiting...');
-      await refreshPromise;
+      // Use the token produced by the in-flight refresh, not the expired one
+      // this call started with.
+      const waitedToken = await refreshPromise;
+      if (waitedToken) token = waitedToken;
     } else {
       isRefreshing = true;
 
@@ -143,15 +155,15 @@ async function rawFetch(url: string, options: RequestInit = {}): Promise<Respons
         document.cookie = 'access_token=; path=/; max-age=0';
         document.cookie = 'role=; path=/; max-age=0';
 
-  if (typeof window !== 'undefined') {
-    const p = window.location.pathname;
-    const isProtected = p.startsWith('/restaurant-admin') || p.startsWith('/super-admin') || p.startsWith('/customer');
-    if (isProtected) {
-      window.location.href = '/login';
-    }
-  }
-  return new Response(null, { status: 401 });
-}
+        if (typeof window !== 'undefined') {
+          const p = window.location.pathname;
+          const isProtected = p.startsWith('/restaurant-admin') || p.startsWith('/super-admin') || p.startsWith('/customer');
+          if (isProtected) {
+            window.location.href = '/login';
+          }
+        }
+        return new Response(null, { status: 401 });
+      }
 
       token = newToken;
     }

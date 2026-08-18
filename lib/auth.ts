@@ -55,20 +55,21 @@ export async function apiRefreshToken(refreshToken?: string): Promise<string | n
       }
 
       const data = await res.json();
-      if (!data.access) {
+      const payload = data.data ?? data;
+      if (!payload.access) {
         console.error('❌ No access token in refresh response');
         clearAuth();
         return null;
       }
 
-      // Update stored auth with new access token
+      // Update stored auth with new tokens (handle rotation too)
       const existing = getAuth();
       if (existing) {
-        saveAuth({ ...existing, access: data.access });
+        saveAuth({ ...existing, access: payload.access, refresh: payload.refresh ?? existing.refresh });
       }
 
       console.log('✅ QR token refreshed successfully');
-      return data.access;
+      return payload.access;
       
     } catch (error) {
       console.error('❌ QR refresh error:', error);

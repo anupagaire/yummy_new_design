@@ -2,7 +2,6 @@
 const nextConfig = {
   images: {
     unoptimized: process.env.NODE_ENV === "development",
-    domains: ['picsum.photos'],
     qualities: [75, 90], 
     remotePatterns: [
        {

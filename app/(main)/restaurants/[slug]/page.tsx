@@ -5,10 +5,11 @@ import RestaurantTabs from '@/components/home/RestaurantTabs';
 import type { Metadata } from 'next';
 import RestaurantAbout from '@/components/restaurant/RestaurantAbout';
 import RestaurantHero from '@/components/restaurant/RestaurantHero';
-import { notFound, redirect } from 'next/navigation';
+import { notFound } from 'next/navigation';
 import ScrollToTop from '@/components/ScrollToTop';
 import RestaurantLocation from '@/components/restaurant/RestaurantLocation';
 import TopRatedSection from '@/components/menu/TopRatedSection';
+import { Globe } from 'lucide-react';
 
 interface PageProps {
   params: Promise<{ slug: string }>;
@@ -121,10 +122,6 @@ export default async function RestaurantPage({ params }: PageProps) {
   const result = await getRestaurantBySlug(slug);
   if (!result) return notFound();
 
-  if (result.custom_domain && result.custom_domain_verified === true) {
-    redirect(`https://${result.custom_domain}`);
-  }
-
   const restaurant = (await getRestaurantDetail(result.id)) as ApiRestaurant | null;
   if (!restaurant) return notFound();
 
@@ -160,6 +157,27 @@ export default async function RestaurantPage({ params }: PageProps) {
   return (
     <div className="min-h-screen bg-[#fafafa]">
       <ScrollToTop />
+      {/* A verified custom domain no longer redirects here (DNS/CNAME can be
+          broken, which turned this page into a dead end). Show the branded
+          site as an optional link instead — the page always opens. */}
+      {result.custom_domain && result.custom_domain_verified === true && (
+        <div className="bg-gradient-to-r from-accent-50 via-secondary/10 to-accent-50 border-b border-accent-100">
+          <div className="max-w-325 mx-auto px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-center gap-2 text-xs sm:text-sm text-gray-700">
+            <Globe size={14} className="text-accent-600 shrink-0" />
+            <span>
+              This restaurant also has its own website:{' '}
+              <a
+                href={`https://${result.custom_domain}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-semibold text-accent-700 hover:underline"
+              >
+                {result.custom_domain}
+              </a>
+            </span>
+          </div>
+        </div>
+      )}
       {restaurant.seo?.json_ld && (
         <script
           type="application/ld+json"

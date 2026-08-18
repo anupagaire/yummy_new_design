@@ -156,11 +156,24 @@ const [token, setToken] = useState<string | null>(null);
       }
 
       const refreshData = await refreshRes.json();
-      const newAccess = refreshData.access;
-      
-      // ✅ New token save
+      const refreshPayload = refreshData.data ?? refreshData;
+      const newAccess = refreshPayload.access;
+
+      if (!newAccess) {
+        console.log('❌ Refresh returned no access token, logging out');
+        clearAuthStorage();
+        setCurrentUser(null);
+        setIsAuthenticated(false);
+        setProfile(null);
+        return;
+      }
+
+      // ✅ New token save (also persist a rotated refresh token)
       localStorage.setItem('access_token', newAccess);
       document.cookie = `access_token=${newAccess}; path=/; max-age=86400; SameSite=Lax`;
+      if (refreshPayload.refresh) {
+        localStorage.setItem('refresh_token', refreshPayload.refresh);
+      }
 
       // ✅ Retry /me/ with new token
       res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1/user/me/`, {
@@ -267,8 +280,13 @@ const [token, setToken] = useState<string | null>(null);
         }
 
         const data = await res.json();
-        localStorage.setItem('access_token', data.access);
-        document.cookie = `access_token=${data.access}; path=/; max-age=86400; SameSite=Lax`;
+        const payload = data.data ?? data;
+        if (!payload.access) return;
+        localStorage.setItem('access_token', payload.access);
+        document.cookie = `access_token=${payload.access}; path=/; max-age=86400; SameSite=Lax`;
+        if (payload.refresh) {
+          localStorage.setItem('refresh_token', payload.refresh);
+        }
         console.log('✅ Token proactively refreshed!');
       }
     } catch (e) {

@@ -762,9 +762,8 @@ function PublicMenuPageContent() {
 
   const tableFromUrl = searchParams.get('table_number');
   const roomFromUrl = searchParams.get('room_number');
-  const locationFromQR: string | number | null = tableFromUrl
-    ? Number(tableFromUrl)
-    : roomFromUrl ?? null;
+  // Keep the raw label — table labels may be non-numeric (e.g. 'T99', 'VIP').
+  const locationFromQR: string | null = tableFromUrl ?? roomFromUrl ?? null;
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [activeCategory, setActiveCategory] = useState('');
@@ -808,7 +807,9 @@ function PublicMenuPageContent() {
 
         if (!res.ok) {
           const errData = await res.json().catch(() => ({}));
-          throw new Error(errData.detail || `Invalid QR Code (${res.status})`);
+          // The backend reports QR failures as {error: "Invalid or expired token"}
+          // (403) — surface that real reason instead of a bare status code.
+          throw new Error(errData.detail || errData.error || `Invalid QR Code (${res.status})`);
         }
 
         const data = await res.json();

@@ -23,7 +23,7 @@ interface TrackOrder {
   status_display?: string;
   total_price?: string;
   items?: TrackOrderItem[];
-  table_number?: number | null;
+  table_number?: string | number | null;
   room_number?: string | null;
   venue_type?: string;
   restaurant?: number | { id?: number };

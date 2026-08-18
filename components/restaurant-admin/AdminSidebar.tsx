@@ -254,7 +254,14 @@ export default function AdminSidebar({ isOpen, onClose }: AdminSidebarProps) {
       `}>
         
         <div className="p-3 border-b border-gray-100 flex items-center justify-between bg-white shrink-0">
-          <Link href="/restaurant-admin" className="flex items-center gap-2">
+          {/* Logo links to the public main website, not the admin dashboard */}
+          <Link
+            href={process.env.NEXT_PUBLIC_SITE_URL || '/'}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center gap-2"
+            title="Go to main website"
+          >
             <div className="w-48 h-12 flex items-center justify-center">
               <Image
                 src="/logo.png"

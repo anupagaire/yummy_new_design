@@ -15,7 +15,10 @@ import {
 
 interface OrderItem {
   id: number;
-  menu_name: string;
+  // Admin orders API nests the menu as an object; keep menu_name as a
+  // fallback for other serializers that flatten it.
+  menu?: { id: number; name: string; price?: string } | null;
+  menu_name?: string;
   quantity: number;
   subtotal: string;
 }
@@ -25,7 +28,7 @@ interface Order {
   status: string;
   total_price: string;
   items: OrderItem[];
-  table_number: number | null;
+  table_number: string | number | null;
   room_number: string | null;        // 🆕
   venue_type: 'restaurant' | 'hotel'; // 🆕
   location_type: 'table' | 'room';    // 🆕
@@ -186,7 +189,9 @@ function shapeTopItems(orders: Order[], limit = 5) {
   const counts = new Map<string, number>();
   orders.forEach((o) => {
     o.items.forEach((item) => {
-      counts.set(item.menu_name, (counts.get(item.menu_name) || 0) + item.quantity);
+      // Admin orders API nests the menu as { id, name } — not a flat menu_name.
+      const name = item.menu?.name ?? item.menu_name ?? 'Unknown item';
+      counts.set(name, (counts.get(name) || 0) + item.quantity);
     });
   });
   return [...counts.entries()]
