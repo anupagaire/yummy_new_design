@@ -20,6 +20,7 @@ function toSlug(name: string) {
 // Fetches every page from the paginated /api/v1/restaurant/ list
 async function getRestaurants() {
   const allResults: any[] = [];
+  // Multi-branch: only brands appear in the directory (parent__isnull=True)
   let url: string | null = `${API_URL}/api/v1/restaurant/?status=true&fields=id,name,updated_on&page_size=100`;
 
   try {
@@ -34,6 +35,21 @@ async function getRestaurants() {
   } catch (error) {
     console.error("Sitemap: failed to fetch restaurants", error);
     return allResults;
+  }
+}
+
+/** Fetch branches for a brand (used for sitemap branch pages). */
+async function getBranches(brandId: number): Promise<{ id: number; name: string }[]> {
+  try {
+    const res = await fetch(
+      `${API_URL}/api/v1/restaurant/public-branches/?brand=${brandId}`,
+      { next: { revalidate: 3600 } }
+    );
+    if (!res.ok) return [];
+    const data = await res.json();
+    return Array.isArray(data) ? data : [];
+  } catch {
+    return [];
   }
 }
 

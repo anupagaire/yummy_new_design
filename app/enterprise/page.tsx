@@ -146,7 +146,7 @@ const res = await fetch(
         restaurant={restaurant}
         coverPhotoUrl={sliderPhotos[0]?.photo_url ?? null}
       />
-       <EnterpriseLocation restaurant={restaurant} />
+       <EnterpriseLocation restaurant={restaurant} branches={(restaurant as any).branches ?? []} />
 
       {galleryPhotos.length > 0 && (
         <EnterpriseGalleryCarousel

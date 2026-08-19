@@ -3,6 +3,7 @@ import { headers } from 'next/headers'
 import { fetchRestaurantById } from '@/lib/restaurant'
 import EnterpriseNavbar from './_components/EnterpriseNavbar'
 import EnterpriseFooter from './_components/EnterpriseFooter'
+import BranchLocationPicker from './_components/BranchLocationPicker'
 interface EnterpriseLayoutProps {
   children: ReactNode;
 }
@@ -17,9 +18,12 @@ export default async function EnterpriseLayout({
   const restaurant = await fetchRestaurantById(restaurantId)
   if (!restaurant) return <div>Restaurant not found</div>
 
+  // Multi-branch: branches come from the lookup response
+  const branches = (restaurant as any).branches ?? []
+
   return (
     <>
-      <EnterpriseNavbar restaurant={restaurant} />
+      <EnterpriseNavbar restaurant={restaurant} branches={branches} />
       <main>{children}</main>
       <EnterpriseFooter restaurant={restaurant} />
     </>

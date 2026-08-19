@@ -12,7 +12,8 @@ import { apiFetch } from '@/lib/api';
 import { useRequirePermission } from '@/hooks/usePermission';
 import StaffModal from '@/components/restaurant-admin/StaffModal';
 import { useAuth } from '@/context/AuthContext';
-import { Skeleton } from '@/components/ui/skeleton'
+import { Skeleton } from '@/components/ui/skeleton';
+import { fetchBranches, planSupportsBranches, type Branch } from '@/lib/branches';
 interface Role {
   id: number;
   name: string;
@@ -39,7 +40,9 @@ export default function StaffsPage() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingStaff, setEditingStaff] = useState<Staff | null>(null);
   const [submitting, setSubmitting]   = useState(false);
-const { profile } = useAuth()
+const { profile, isBrandOwner } = useAuth();
+  const [branches, setBranches] = useState<Branch[]>([]);
+  const [branchesEnabled, setBranchesEnabled] = useState(false);
   useRequirePermission('manageStaff');
   const fetchStaff = useCallback(async () => {
     setLoading(true);
@@ -51,10 +54,14 @@ const { profile } = useAuth()
       const list: Staff[] = data.data ?? data.results ?? [];
 
       const staffOnly = list.filter(u =>
-        u.roles?.some(r => r.name.toLowerCase().includes('staff')) &&
+        u.roles?.some(r => {
+          const n = r.name.toLowerCase();
+          return n.includes('staff') || n.includes('manager') || n.includes('branch');
+        }) &&
         !u.roles?.some(r =>
           r.name.toLowerCase().includes('admin') ||
-          r.name.toLowerCase().includes('customer')
+          r.name.toLowerCase().includes('customer') ||
+          r.name.toLowerCase().includes('super')
         )
       );
 
@@ -67,6 +74,9 @@ const { profile } = useAuth()
     }
   }, []);
 
+  // Build a lookup map from branch id to name for display
+  const branchMap = Object.fromEntries(branches.map(b => [b.id, b.name]));
+
   const fetchRoles = useCallback(async () => {
     try {
       const res  = await apiFetch('/api/v1/roles/?page_size=50');
@@ -75,12 +85,14 @@ const { profile } = useAuth()
         id: r.id, name: r.name,
       }));
       // Only show Staff-related roles
-setRoles(list.filter(r =>
-  r.name.toLowerCase().includes('staff') &&
-  !r.name.toLowerCase().includes('admin') &&
-  !r.name.toLowerCase().includes('customer') &&
-  !r.name.toLowerCase().includes('super')
-));    } catch {
+setRoles(list.filter(r => {
+  const n = r.name.toLowerCase();
+  // Show staff-level roles: Staff, Branch Manager, Manager, or any custom
+  // role that doesn't look like a high-privilege or customer role.
+  return (
+    n.includes('staff') || n.includes('manager') || n.includes('branch')
+  ) && !n.includes('admin') && !n.includes('customer') && !n.includes('super');
+}));    } catch {
       setRoles([]);
     }
   }, []);
@@ -88,6 +100,13 @@ setRoles(list.filter(r =>
   useEffect(() => {
     fetchStaff();
     fetchRoles();
+    // Load branches for the branch selector
+    planSupportsBranches().then(enabled => {
+      setBranchesEnabled(enabled);
+      if (enabled) {
+        fetchBranches().then(setBranches).catch(() => {});
+      }
+    }).catch(() => {});
   }, [fetchStaff, fetchRoles]);
 
   const handleDelete = async (id: number) => {
@@ -148,7 +167,7 @@ setRoles(list.filter(r =>
             first_name: formData.first_name,
             last_name:  formData.last_name || '',
             ...(formData.contact_no && { contact_no: formData.contact_no }),
-            restaurant: restaurantId,
+            restaurant: formData.branch_id || restaurantId,
           }),
         });
         const data = await res.json();
@@ -239,6 +258,7 @@ setRoles(list.filter(r =>
                   <TableHead>Email</TableHead>
                   <TableHead>Phone</TableHead>
                   <TableHead>Role</TableHead>
+                  {branchesEnabled && <TableHead>Branch</TableHead>}
                   <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
@@ -271,6 +291,17 @@ setRoles(list.filter(r =>
                           )}
                         </div>
                       </TableCell>
+                      {branchesEnabled && (
+                        <TableCell>
+                          {branchMap[staff.restaurant] ? (
+                            <Badge variant="secondary" className="bg-blue-50 text-blue-700">
+                              {branchMap[staff.restaurant]}
+                            </Badge>
+                          ) : (
+                            <span className="text-xs text-gray-400">Brand</span>
+                          )}
+                        </TableCell>
+                      )}
                       <TableCell className="text-right">
                         <div className="flex justify-end gap-2">
                           <Button variant="ghost" size="sm"
@@ -301,6 +332,7 @@ setRoles(list.filter(r =>
         onSubmit={handleSubmitStaff}
         submitting={submitting}
         roles={roles}
+        branches={isBrandOwner && branchesEnabled ? branches : []}
       />
     </div>
   );

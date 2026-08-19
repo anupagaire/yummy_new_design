@@ -40,7 +40,16 @@ interface AuthContextType {
   isAuthenticated: boolean;
   isLoading: boolean;
   refetchProfile: () => Promise<void>;
-  token: string | null; 
+  token: string | null;
+  /**
+   * Multi-branch: the currently-selected branch id.  When null the brand
+   * (top-level restaurant) is the active scope.  Persisted in localStorage
+   * so a page reload keeps the selected branch.
+   */
+  branchId: number | null;
+  setBranchId: (id: number | null) => void;
+  /** True when the user's restaurant IS the brand (no parent). */
+  isBrandOwner: boolean;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -84,7 +93,8 @@ function buildUserFromProfile(me: any): CurrentUser {
       editMenuItems:  isOwnerOrAdmin || isStaff || hasPerm('change_menuitem'),
       menuSettings:   isOwnerOrAdmin || isStaff,
       globalSettings: isOwnerOrAdmin,
-      manageStaff:    isOwnerOrAdmin,
+      // Branch managers can manage staff for their branch (scoped by backend)
+      manageStaff:    isOwnerOrAdmin || isStaff,
     },
   };
 }
@@ -95,7 +105,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [isLoading, setIsLoading] = useState(true);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [profileLoading, setProfileLoading] = useState(false);
-const [token, setToken] = useState<string | null>(null);
+  const [token, setToken] = useState<string | null>(null);
+  // Multi-branch: persisted in localStorage so the selection survives reloads
+  const [branchId, setBranchIdState] = useState<number | null>(() => {
+    if (typeof window === 'undefined') return null;
+    const stored = localStorage.getItem('branch_id');
+    return stored ? Number(stored) : null;
+  });
+  // True when the logged-in user's restaurant row IS the brand (no parent).
+  // Branch managers/staff have a parent and thus false.
+  const [isBrandOwner, setIsBrandOwner] = useState<boolean>(false);
+
+  const setBranchId = (id: number | null) => {
+    setBranchIdState(id);
+    if (id === null) {
+      localStorage.removeItem('branch_id');
+    } else {
+      localStorage.setItem('branch_id', String(id));
+    }
+  };
 
  useEffect(() => {
     const checkToken = () => {
@@ -208,6 +236,19 @@ const [token, setToken] = useState<string | null>(null);
 
     if (data.restaurant) {
       localStorage.setItem('restaurant_id', String(data.restaurant));
+      // Multi-branch: determine if the user is on a brand row or branch row
+      try {
+        const restRes = await fetch(
+          `${process.env.NEXT_PUBLIC_API_URL}/api/v1/restaurant/${data.restaurant}/?fields=id,parent`,
+          { headers: { Authorization: `Bearer ${token}` } },
+        );
+        if (restRes.ok) {
+          const restData = await restRes.json();
+          setIsBrandOwner(!restData.parent);
+        }
+      } catch {
+        // Silently fail — default to false (safer: shows fewer brand-only items)
+      }
     }
   } catch (e) {
     console.error('Profile fetch error:', e);
@@ -222,6 +263,7 @@ const [token, setToken] = useState<string | null>(null);
     localStorage.removeItem('access_token');
     localStorage.removeItem('refresh_token');
     localStorage.removeItem('restaurant_id');
+    localStorage.removeItem('branch_id');
   };
 
  useEffect(() => {
@@ -356,7 +398,10 @@ const [token, setToken] = useState<string | null>(null);
       isAuthenticated,
       isLoading,
       refetchProfile: fetchProfile,
-       token,
+      token,
+      branchId,
+      setBranchId,
+      isBrandOwner,
     }}>
       {children}
     </AuthContext.Provider>

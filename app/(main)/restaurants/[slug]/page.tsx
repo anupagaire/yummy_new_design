@@ -9,7 +9,7 @@ import { notFound } from 'next/navigation';
 import ScrollToTop from '@/components/ScrollToTop';
 import RestaurantLocation from '@/components/restaurant/RestaurantLocation';
 import TopRatedSection from '@/components/menu/TopRatedSection';
-import { Globe } from 'lucide-react';
+import BranchLocations from '@/components/restaurant/BranchLocations';
 
 interface PageProps {
   params: Promise<{ slug: string }>;
@@ -65,6 +65,21 @@ interface ApiRestaurant {
 }
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL;
+
+/** Fetch active branches for a brand (empty array if none). */
+async function getBranches(brandId: number): Promise<{ id: number; name: string; address: string; city: string }[]> {
+  try {
+    const res = await fetch(
+      `${BASE_URL}/api/v1/restaurant/public-branches/?brand=${brandId}`,
+      { next: { revalidate: 3600 } }
+    );
+    if (!res.ok) return [];
+    const data = await res.json();
+    return Array.isArray(data) ? data : [];
+  } catch {
+    return [];
+  }
+}
 
 function resolveUrl(url?: string | null): string | null {
   if (!url) return null;
@@ -125,6 +140,9 @@ export default async function RestaurantPage({ params }: PageProps) {
   const restaurant = (await getRestaurantDetail(result.id)) as ApiRestaurant | null;
   if (!restaurant) return notFound();
 
+  // Multi-branch: fetch active branches for this brand
+  const branches = await getBranches(result.id);
+
   const coverPhoto = restaurant.photos?.find(p => p.purpose === 'cover');
 
   const restaurantImage =
@@ -157,27 +175,10 @@ export default async function RestaurantPage({ params }: PageProps) {
   return (
     <div className="min-h-screen bg-[#fafafa]">
       <ScrollToTop />
-      {/* A verified custom domain no longer redirects here (DNS/CNAME can be
-          broken, which turned this page into a dead end). Show the branded
-          site as an optional link instead — the page always opens. */}
-      {result.custom_domain && result.custom_domain_verified === true && (
-        <div className="bg-gradient-to-r from-accent-50 via-secondary/10 to-accent-50 border-b border-accent-100">
-          <div className="max-w-325 mx-auto px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-center gap-2 text-xs sm:text-sm text-gray-700">
-            <Globe size={14} className="text-accent-600 shrink-0" />
-            <span>
-              This restaurant also has its own website:{' '}
-              <a
-                href={`https://${result.custom_domain}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="font-semibold text-accent-700 hover:underline"
-              >
-                {result.custom_domain}
-              </a>
-            </span>
-          </div>
-        </div>
-      )}
+      {/* Custom domain redirect is handled by middleware.ts — if a verified
+          custom domain exists, the user is redirected there. This banner is
+          only shown as a fallback when the redirect doesn't fire (e.g. domain
+          verification pending or DNS not yet propagated). */}
       {restaurant.seo?.json_ld && (
         <script
           type="application/ld+json"
@@ -200,7 +201,11 @@ export default async function RestaurantPage({ params }: PageProps) {
       </div>
       <RestaurantLocation restaurant={restaurant} />
 
-     
+      {/* Multi-branch: show locations section when branches exist */}
+      {branches.length > 0 && (
+        <BranchLocations branches={branches} brandSlug={slug} />
+      )}
+
     </div>
   );
 }

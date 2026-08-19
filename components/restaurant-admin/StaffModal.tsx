@@ -26,6 +26,12 @@ interface Staff {
   restaurant: number;
 }
 
+interface Branch {
+  id: number;
+  name: string;
+  city: string;
+}
+
 interface StaffModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -33,10 +39,14 @@ interface StaffModalProps {
   onSubmit: (data: any) => void;
   submitting: boolean;
   roles: Role[];
+  /** When provided, shows a branch selector (brand owner creating staff for a branch). */
+  branches?: Branch[];
+  /** Pre-selected branch id (for branch-scoped staff creation). */
+  defaultBranchId?: number | null;
 }
 
 export default function StaffModal({
-  isOpen, onClose, editingStaff, onSubmit, submitting, roles,
+  isOpen, onClose, editingStaff, onSubmit, submitting, roles, branches, defaultBranchId,
 }: StaffModalProps) {
   const [formData, setFormData] = useState({
     first_name: '',
@@ -45,6 +55,7 @@ export default function StaffModal({
     contact_no: '',
     password1: '',
     role_id: null as number | null,
+    branch_id: null as number | null,
   });
 
   useEffect(() => {
@@ -57,14 +68,16 @@ export default function StaffModal({
         contact_no: editingStaff.contact_no || '',
         password1:  '',
         role_id:    editingStaff.roles?.[0]?.id ?? null,
+        branch_id:  editingStaff.restaurant ?? defaultBranchId ?? null,
       });
     } else {
       setFormData({
         first_name: '', last_name: '', email: '',
         contact_no: '', password1: '', role_id: null,
+        branch_id: defaultBranchId ?? null,
       });
     }
-  }, [isOpen, editingStaff]);
+  }, [isOpen, editingStaff, defaultBranchId]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -129,6 +142,7 @@ export default function StaffModal({
             </Label>
             <Input type="password" value={formData.password1}
               placeholder={editingStaff ? 'Leave blank to keep current' : 'Min 8 characters'}
+              minLength={!editingStaff ? 8 : undefined}
               required={!editingStaff}
               onChange={e => setFormData({ ...formData, password1: e.target.value })} />
           </div>
@@ -157,6 +171,24 @@ export default function StaffModal({
               </div>
             )}
           </div>
+
+          {/* Branch selector (only when branches are provided and user is brand owner) */}
+          {branches && branches.length > 0 && (
+            <div className="space-y-1">
+              <Label>Assign to Branch</Label>
+              <select
+                value={formData.branch_id ?? ''}
+                onChange={e => setFormData({ ...formData, branch_id: e.target.value ? Number(e.target.value) : null })}
+                className="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-secondary/20 focus:border-secondary/40"
+              >
+                <option value="">Brand (main restaurant)</option>
+                {branches.map(b => (
+                  <option key={b.id} value={b.id}>{b.name} — {b.city}</option>
+                ))}
+              </select>
+              <p className="text-[11px] text-gray-400">Leave as Brand if this staff should manage all locations.</p>
+            </div>
+          )}
 
           <DialogFooter className="pt-2">
             <Button type="button" variant="outline" onClick={onClose} disabled={submitting}>

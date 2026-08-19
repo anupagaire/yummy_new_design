@@ -7,7 +7,7 @@ import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from '@/components/ui/table';
 
-import { Plus, Pencil, Trash2, Image as ImageIcon, RefreshCw, ScanLine, UtensilsCrossed, X, Search, ChevronLeft, ChevronRight, Loader2 } from 'lucide-react';
+import { Plus, Pencil, Trash2, Image as ImageIcon, RefreshCw, ScanLine, UtensilsCrossed, X, Search, ChevronLeft, ChevronRight, Loader2, Building2 } from 'lucide-react';
 import MenuModal from '@/components/restaurant-admin/MenuModal';
 import { apiFetch } from '@/lib/api';
 import { Badge } from '@/components/ui/badge';
@@ -19,6 +19,8 @@ import SubscriptionGuard from '@/components/restaurant-admin/SubscriptionGuard';
 import { useAuth } from '@/context/AuthContext';
 import { Skeleton } from '@/components/ui/skeleton'
 import BulkMenuOcrModal from '@/components/restaurant-admin/BulkMenuOcrModal';
+import BranchAvailabilityModal from '@/components/restaurant-admin/BranchAvailabilityModal';
+import { planSupportsBranches } from '@/lib/branches';
 
 interface MenuItem {
   id: number;
@@ -87,6 +89,13 @@ const [categoryCreateError, setCategoryCreateError] = useState('');
 const { profile } = useAuth();
   useRequirePermission(null);
   const isHotel = restaurant?.venue_type === 'hotel';
+  // Multi-branch: per-branch availability toggles (Enterprise only)
+  const [branchesEnabled, setBranchesEnabled] = useState(false);
+  const [availabilityModal, setAvailabilityModal] = useState<{ menuId: number; menuName: string } | null>(null);
+
+  useEffect(() => {
+    planSupportsBranches().then(setBranchesEnabled);
+  }, []);
   const locationLabel = isHotel ? 'rooms' : 'tables';
   const locationLabelSingular = isHotel ? 'room' : 'table';
   const [savingVenueType, setSavingVenueType] = useState(false);
@@ -518,6 +527,7 @@ const handleSetVenueType = async (type: 'restaurant' | 'hotel') => {
   }
 
   return (
+    <>
     <SubscriptionGuard>
 <div className="px-2 sm:px-6 lg:px-8 py-3 sm:py-6 space-y-4 sm:space-y-6">
          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
@@ -708,6 +718,16 @@ const handleSetVenueType = async (type: 'restaurant' | 'hotel') => {
                             </Badge>
                           </TableCell>
                           <TableCell className="text-right">
+                            {branchesEnabled && (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => setAvailabilityModal({ menuId: item.id, menuName: item.name })}
+                                title="Branch availability"
+                              >
+                                <Building2 className="h-4 w-4 text-primary/60" />
+                              </Button>
+                            )}
                             <Button variant="ghost" size="sm" onClick={() => handleEdit(item)}>
                               <Pencil className="h-4 w-4" />
                             </Button>
@@ -862,5 +882,15 @@ const handleSetVenueType = async (type: 'restaurant' | 'hotel') => {
   </div>
 )}
     </SubscriptionGuard>
+
+    {/* Branch availability modal (Enterprise only) */}
+    {availabilityModal && (
+      <BranchAvailabilityModal
+        menuId={availabilityModal.menuId}
+        menuName={availabilityModal.menuName}
+        onClose={() => setAvailabilityModal(null)}
+      />
+    )}
+    </>
   );
 }

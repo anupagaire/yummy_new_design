@@ -1,9 +1,17 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { Menu, X, MapPin, UtensilsCrossed, ChevronDown  } from 'lucide-react'
 import Image from 'next/image'
+import BranchLocationPicker from './BranchLocationPicker'
+
+interface Branch {
+  id: number
+  name: string
+  address: string
+  city: string
+}
 
 interface Restaurant {
   id: number
@@ -15,8 +23,14 @@ interface Restaurant {
   photos?: { id: number; photo_url: string; purpose: string }[]
 }
 
-export default function EnterpriseNavbar({ restaurant }: { restaurant: Restaurant }) {
+export default function EnterpriseNavbar({ restaurant, branches = [] }: { restaurant: Restaurant; branches?: Branch[] }) {
   const [open, setOpen] = useState(false)
+  // Multi-branch: carry selected branch in Order Now links
+  const [orderHref, setOrderHref] = useState('/menu')
+  useEffect(() => {
+    const stored = localStorage.getItem('enterprise_branch_id')
+    if (stored) setOrderHref(`/menu?branch=${stored}`)
+  }, [])
   
   if (!restaurant) return null
   
@@ -84,9 +98,9 @@ export default function EnterpriseNavbar({ restaurant }: { restaurant: Restauran
 
           {/* Desktop CTA */}
           <div className="hidden md:flex items-center gap-3">
-           
+            <BranchLocationPicker branches={branches} brandName={restaurant.name} />
             <Link
-              href="/menu"
+              href={orderHref}
               className="inline-flex items-center gap-2 bg-primary hover:bg-primary/90 text-white text-sm font-semibold px-6 py-2.5 rounded-full transition-all duration-300 shadow-md hover:shadow-lg hover:-translate-y-0.5"
             >
               Order Now
@@ -131,7 +145,7 @@ export default function EnterpriseNavbar({ restaurant }: { restaurant: Restauran
               Contact Us
             </Link>
             <Link
-              href="/menu"
+              href={orderHref}
               onClick={() => setOpen(false)}
               className="bg-primary text-white text-sm font-semibold px-6 py-3 rounded-xl text-center hover:bg-primary/90 transition-all duration-300"
             >

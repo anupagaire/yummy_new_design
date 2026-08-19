@@ -3,6 +3,7 @@
 import { motion, Variants } from 'framer-motion'
 import { Ticket, CalendarCheck, Crown, ChevronRight } from 'lucide-react'
 import Link from 'next/link'
+import { useEffect, useState } from 'react'
 
 const fadeUp: Variants = {
   hidden: {
@@ -20,6 +21,12 @@ const fadeUp: Variants = {
 };
 
 export default function EnterpriseCta({ restaurant }: { restaurant: { name?: string; city?: string } | null }) {
+  // Multi-branch: append ?branch=<id> to the menu link when a branch is selected
+  const [menuHref, setMenuHref] = useState('/menu')
+  useEffect(() => {
+    const stored = localStorage.getItem('enterprise_branch_id')
+    if (stored) setMenuHref(`/menu?branch=${stored}`)
+  }, [])
   return (
     <section className="px-5 sm:px-10 lg:px-20 pb-14 lg:pb-20 pt-4">
       <div className="max-w-6xl mx-auto">
@@ -74,7 +81,7 @@ export default function EnterpriseCta({ restaurant }: { restaurant: { name?: str
               Tear off and reserve — seats fill quickly on weekends.
             </p>
             <Link
-              href="/menu"
+              href={menuHref}
               className="group relative inline-flex items-center justify-center gap-2 px-9 py-3.5 rounded-full text-sm font-semibold text-primary bg-accent-500 transition-all duration-300 hover:scale-[1.04] hover:shadow-lg hover:shadow-accent-500/30"
             >
               <Crown className="w-4 h-4" />

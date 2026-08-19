@@ -185,7 +185,35 @@ async function rawFetch(url: string, options: RequestInit = {}): Promise<Respons
   return res;
 }
 
+/**
+ * Append the current branch id as a query parameter so the backend
+ * resolves the request scope to the selected branch.
+ *
+ * Only applies to admin-panel calls (URLs starting with /api/v1/ that
+ * are NOT public menu / QR / restaurant-list endpoints).
+ */
+function appendBranchParam(url: string): string {
+  if (typeof window === 'undefined') return url;
+  const branchId = localStorage.getItem('branch_id');
+  if (!branchId || branchId === 'null') return url;
+  // Skip branch param for public endpoints that must never be scoped.
+  // 'restaurant\/' only matches the base list (/api/v1/restaurant/ or
+  // /api/v1/restaurant?) — admin sub-paths like /branches/ still receive it.
+  const skip = [
+    /\/qr-menu\//,
+    /\/menu\/search\//,
+    /\/restaurant\/(?:\?|$)/,
+    /\/enterprise/, 
+    /\/restaurant\/lookup\//,
+    /\/restaurant\/public-branches\//,
+  ];
+  if (skip.some(re => re.test(url))) return url;
+  const separator = url.includes('?') ? '&' : '?';
+  return `${url}${separator}branch=${branchId}`;
+}
+
 export async function apiFetch(url: string, options: RequestInit = {}) {
-  return cachedFetch(url, options, () => rawFetch(url, options));
+  const scopedUrl = appendBranchParam(url);
+  return cachedFetch(scopedUrl, options, () => rawFetch(scopedUrl, options));
 }
 // export { doRefresh };

@@ -1,7 +1,7 @@
 'use client'
 import { MapPin, Navigation, Copy, Check, ExternalLink, ChefHat, Leaf, HeartHandshake } from 'lucide-react'
 import { motion, Variants } from 'framer-motion'
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 
 const fadeUp: Variants = {
   hidden: { opacity: 0, y: 30 },
@@ -17,6 +17,15 @@ const scaleIn: Variants = {
   show: { opacity: 1, scale: 1, transition: { duration: 0.9, ease: [0.22, 1, 0.36, 1] } },
 }
 
+interface BranchData {
+  id: number
+  name: string
+  address: string
+  city: string
+  latitude?: string | number | null
+  longitude?: string | number | null
+}
+
 interface RestaurantLocationProps {
   restaurant: {
     name: string
@@ -26,6 +35,7 @@ interface RestaurantLocationProps {
     latitude?: string | number | null
     longitude?: string | number | null
   }
+  branches?: BranchData[]
   isLoading?: boolean
 }
 
@@ -149,14 +159,36 @@ function WhyUsSection({ restaurant, isLoading }: { restaurant: { name: string };
   )
 }
 
-export default function RestaurantLocation({ restaurant, isLoading }: RestaurantLocationProps) {
+export default function RestaurantLocation({ restaurant, branches = [], isLoading }: RestaurantLocationProps) {
   const [copied, setCopied] = useState(false)
 
-  const lat = restaurant.latitude != null ? parseFloat(String(restaurant.latitude)) : NaN
-  const lng = restaurant.longitude != null ? parseFloat(String(restaurant.longitude)) : NaN
+  // Multi-branch: resolve which location to show based on localStorage selection
+  const [activeBranch, setActiveBranch] = useState<BranchData | null>(null)
+  useEffect(() => {
+    if (typeof window === 'undefined' || !branches.length) return
+    const stored = localStorage.getItem('enterprise_branch_id')
+    if (stored) {
+      const branch = branches.find(b => b.id === Number(stored))
+      if (branch) setActiveBranch(branch)
+    }
+  }, [branches])
+
+  // Use the selected branch's data, or fall back to the brand
+  const displayData = activeBranch
+    ? {
+        name: activeBranch.name,
+        address: activeBranch.address,
+        city: activeBranch.city,
+        latitude: activeBranch.latitude,
+        longitude: activeBranch.longitude,
+      }
+    : restaurant
+
+  const lat = displayData.latitude != null ? parseFloat(String(displayData.latitude)) : NaN
+  const lng = displayData.longitude != null ? parseFloat(String(displayData.longitude)) : NaN
   const hasCoords = !Number.isNaN(lat) && !Number.isNaN(lng)
 
-  const locationParts = [restaurant.address, restaurant.city, restaurant.zip].filter(Boolean)
+  const locationParts = [displayData.address, displayData.city].filter(Boolean)
   const fullAddress = locationParts.join(', ')
 
   const handleCopy = async () => {

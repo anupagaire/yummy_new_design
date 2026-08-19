@@ -81,6 +81,34 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(new URL('/not-found', request.url));
   }
 
+  // ── Main domain: redirect /restaurants/<slug> to verified custom domain ──
+  const restaurantMatch = pathname.match(/^\/restaurants\/([^/]+)/);
+  if (restaurantMatch && restaurantMatch[1]) {
+    try {
+      const slug = restaurantMatch[1];
+      const apiUrl = `${API_URL}/api/v1/restaurant/?status=true&search=${encodeURIComponent(slug.replace(/-/g, ' '))}&fields=id,custom_domain,custom_domain_verified&page_size=5`;
+      const res = await fetch(apiUrl, { next: { revalidate: 300 } });
+      if (res.ok) {
+        const data = await res.json();
+        const results = data.results ?? [];
+        const restaurant = results.find((r: any) => {
+          const s = r.name.toLowerCase().trim().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
+          return s === slug;
+        });
+        if (restaurant?.custom_domain && restaurant.custom_domain_verified) {
+          // Domain already verified by super-admin via DNS TXT record.
+          // Redirect to the custom domain (enterprise site).
+          return NextResponse.redirect(
+            `https://${restaurant.custom_domain}`,
+            { status: 302 }
+          );
+        }
+      }
+    } catch {
+      // Silently fall through — page renders normally
+    }
+  }
+
   const isAdminRoute    = pathname.startsWith("/super-admin") || pathname.startsWith("/restaurant-admin");
   const isCustomerRoute = pathname.startsWith("/customer");
 

@@ -20,7 +20,8 @@ import {
   Utensils,
   Award,
   Sparkles,
-  Crown
+  Crown,
+  Building2,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useState } from 'react';
@@ -32,6 +33,9 @@ interface MenuItem {
   permissionKey: null | 'viewOrders' | 'manageStaff' | 'menuSettings' | 'globalSettings';
   exact?: boolean;
   premium?: boolean;
+  /** When true, only the brand owner (user on the brand row) sees this item.
+   *  Branch managers and staff never see brand-only pages. */
+  brandOnly?: boolean;
 }
 
 const menuItems: MenuItem[] = [
@@ -54,12 +58,14 @@ const menuItems: MenuItem[] = [
     icon: Camera,
     permissionKey: null,
     premium: true,
+    brandOnly: true,
   },
   { 
     title: 'Menu Management', 
     href: '/restaurant-admin/menu', 
     icon: MenuIcon,
     permissionKey: null,
+    brandOnly: true,
   },
   { 
     title: 'QR Codes', 
@@ -68,10 +74,18 @@ const menuItems: MenuItem[] = [
     permissionKey: 'menuSettings',
   },
   { 
+    title: 'Branches', 
+    href: '/restaurant-admin/branches', 
+    icon: Building2,
+    permissionKey: 'globalSettings',
+    brandOnly: true,
+  },
+  { 
     title: 'Staff Management', 
     href: '/restaurant-admin/staffs', 
     icon: Users,
     permissionKey: 'manageStaff',
+    // Not brandOnly — branch managers can manage staff for their branch
   },
   { 
     title: 'Gallery', 
@@ -90,18 +104,21 @@ const menuItems: MenuItem[] = [
     href: '/restaurant-admin/subscription/history', 
     icon: History,
     permissionKey: 'globalSettings',
+    brandOnly: true,
   },
   { 
     title: 'About Page', 
     href: '/restaurant-admin/about', 
     icon: FileText,
     permissionKey: null,
+    brandOnly: true,
   },
   { 
     title: 'Service Page', 
     href: '/restaurant-admin/services', 
     icon: FileText,
     permissionKey: null,
+    brandOnly: true,
   },
   { 
     title: 'Custom Domain', 
@@ -109,12 +126,14 @@ const menuItems: MenuItem[] = [
     icon: Globe,
     permissionKey: null,
     premium: true,
+    brandOnly: true,
   },
   { 
     title: 'Settings', 
     href: '/restaurant-admin/settings', 
     icon: Settings,
     permissionKey: 'globalSettings',
+    brandOnly: true,
   },
 ];
 
@@ -125,9 +144,11 @@ interface AdminSidebarProps {
 
 export default function AdminSidebar({ isOpen, onClose }: AdminSidebarProps) {
   const pathname = usePathname();
-  const { currentUser, logout } = useAuth();
+  const { currentUser, logout, isBrandOwner } = useAuth();
 
   const visibleMenuItems = menuItems.filter((item) => {
+    // brandOnly items are hidden from branch managers and staff
+    if (item.brandOnly && !isBrandOwner) return false;
     if (item.permissionKey === null) return true;
     if (!currentUser) return false;
     const role = currentUser.role?.toLowerCase();
@@ -139,19 +160,25 @@ export default function AdminSidebar({ isOpen, onClose }: AdminSidebarProps) {
     await logout();
   };
 
-  // Group menu items into sections with proper ordering
+  // Group menu items into logical sections
   const groupedItems = {
-    main: visibleMenuItems.filter(item => 
-      ['/restaurant-admin', '/restaurant-admin/orders'].includes(item.href)
+    overview: visibleMenuItems.filter(item => 
+      ['/restaurant-admin'].includes(item.href)
     ),
-    management: visibleMenuItems.filter(item => 
-      ['/restaurant-admin/menu', '/restaurant-admin/menu/qr', '/restaurant-admin/staffs', '/restaurant-admin/gallery', '/restaurant-admin/review'].includes(item.href)
+    orders: visibleMenuItems.filter(item => 
+      ['/restaurant-admin/orders', '/restaurant-admin/menu/qr'].includes(item.href)
     ),
-    premium: visibleMenuItems.filter(item => 
-      ['/restaurant-admin/heroslider', '/restaurant-admin/custom-domain'].includes(item.href)
+    content: visibleMenuItems.filter(item => 
+      ['/restaurant-admin/menu', '/restaurant-admin/heroslider', '/restaurant-admin/gallery', '/restaurant-admin/review'].includes(item.href)
     ),
-    settings: visibleMenuItems.filter(item => 
-      ['/restaurant-admin/subscription/history', '/restaurant-admin/about', '/restaurant-admin/services', '/restaurant-admin/settings'].includes(item.href)
+    location: visibleMenuItems.filter(item => 
+      ['/restaurant-admin/branches', '/restaurant-admin/staffs'].includes(item.href)
+    ),
+    website: visibleMenuItems.filter(item => 
+      ['/restaurant-admin/about', '/restaurant-admin/services', '/restaurant-admin/custom-domain'].includes(item.href)
+    ),
+    account: visibleMenuItems.filter(item => 
+      ['/restaurant-admin/subscription/history', '/restaurant-admin/settings'].includes(item.href)
     ),
   };
 
@@ -285,10 +312,12 @@ export default function AdminSidebar({ isOpen, onClose }: AdminSidebarProps) {
         {/* Navigation - Compact with scroll */}
         <nav className="flex-1 px-2 py-3 overflow-y-auto scrollbar-thin scrollbar-thumb-primary/10 scrollbar-track-transparent">
           <div className="space-y-3">
-            {renderSection('Main', groupedItems.main)}
-            {renderSection('Management', groupedItems.management, <Utensils className="w-3 h-3" />)}
-            {renderSection('Premium', groupedItems.premium, <Sparkles className="w-3 h-3" />)}
-            {renderSection('Settings', groupedItems.settings)}
+            {renderSection('Overview', groupedItems.overview, <LayoutDashboard className="w-3 h-3" />)}
+            {renderSection('Orders & QR', groupedItems.orders, <Store className="w-3 h-3" />)}
+            {renderSection('Content', groupedItems.content, <Utensils className="w-3 h-3" />)}
+            {renderSection('Locations', groupedItems.location, <Building2 className="w-3 h-3" />)}
+            {renderSection('Website', groupedItems.website, <Globe className="w-3 h-3" />)}
+            {renderSection('Account', groupedItems.account, <Settings className="w-3 h-3" />)}
           </div>
         </nav>
 
