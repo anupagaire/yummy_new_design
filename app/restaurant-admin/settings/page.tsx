@@ -2,13 +2,16 @@
 
 import { useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Upload, Trash2, Loader2, MapPin, CheckCircle2, AlertCircle } from 'lucide-react';
+import { Upload, Trash2, Loader2, MapPin, CheckCircle2, AlertCircle, Save } from 'lucide-react';
 import Image from 'next/image';
 import { apiFetch } from '@/lib/api';
 import { useRequirePermission } from '@/hooks/usePermission';
-import CustomDomainSettings from '@/components/restaurant-admin/CustomDomainSettings';
 import { Skeleton } from '@/components/ui/skeleton';
 import LocationSettings from '@/components/restaurant-admin/LocationSettings';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import { Button } from '@/components/ui/button';
 
 interface RestaurantData {
   id: number;
@@ -97,6 +100,11 @@ export default function GlobalSettingsPage() {
   const logoPhoto = restaurant?.photos?.find(p => p.purpose === 'logo');
   const [isEnterprisePlan, setIsEnterprisePlan] = useState(false);
 
+  // Restaurant info form
+  const [restaurantForm, setRestaurantForm] = useState({ name: '', address: '', city: '', zip: '' });
+  const [isSavingInfo, setIsSavingInfo] = useState(false);
+  const [infoSuccess, setInfoSuccess] = useState('');
+
   useRequirePermission('globalSettings');
 
   const handleLocationUpdate = () => {
@@ -114,6 +122,18 @@ export default function GlobalSettingsPage() {
     fetchRestaurant();
   }, []);
 
+  // Populate restaurant form when data loads
+  useEffect(() => {
+    if (restaurant) {
+      setRestaurantForm({
+        name: restaurant.name ?? '',
+        address: restaurant.address ?? '',
+        city: restaurant.city ?? '',
+        zip: restaurant.zip ?? '',
+      });
+    }
+  }, [restaurant]);
+
   useEffect(() => {
     const checkPlan = async () => {
       try {
@@ -125,6 +145,33 @@ export default function GlobalSettingsPage() {
     }
     checkPlan()
   }, [])
+
+  const handleSaveRestaurantInfo = async () => {
+    if (!restaurantId) return;
+    setIsSavingInfo(true);
+    setError('');
+    setInfoSuccess('');
+    try {
+      const res = await apiFetch(`/api/v1/restaurant/${restaurantId}/`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          name: restaurantForm.name,
+          address: restaurantForm.address,
+          city: restaurantForm.city,
+          zip: restaurantForm.zip || null,
+        }),
+      });
+      if (!res.ok) { setError('Failed to save restaurant info.'); return; }
+      const raw = await res.json();
+      setRestaurant(raw.data ?? raw);
+      setInfoSuccess('✅ Restaurant info saved successfully!');
+      setTimeout(() => setInfoSuccess(''), 3000);
+    } catch {
+      setError('Network error while saving.');
+    } finally {
+      setIsSavingInfo(false);
+    }
+  };
 
   const fetchRestaurant = async () => {
     try {
@@ -279,15 +326,44 @@ export default function GlobalSettingsPage() {
 
   return (
     <div className="px-4 sm:px-6 lg:px-8 py-6 space-y-8">
-      {isEnterprisePlan && <CustomDomainSettings />}
-
       <div>
         <h2 className="text-3xl font-bold text-secondary">Global Settings</h2>
-        <p className="text-gray-600 mt-1">Manage your restaurant logo, cover photo, and location</p>
+        <p className="text-gray-600 mt-1">Manage your restaurant information, logo, cover photo, and location</p>
       </div>
 
       {error && <Alert type="error" msg={error} />}
       {successMsg && <Alert type="success" msg={successMsg} />}
+      {infoSuccess && <Alert type="success" msg={infoSuccess} />}
+
+      {/* Restaurant Information */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-secondary font-bold">Restaurant Information</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="space-y-1">
+            <Label>Restaurant Name <span className="text-red-500">*</span></Label>
+            <Input value={restaurantForm.name} onChange={e => setRestaurantForm({ ...restaurantForm, name: e.target.value })} placeholder="Restaurant name" />
+          </div>
+          <div className="space-y-1">
+            <Label>Address <span className="text-red-500">*</span></Label>
+            <Textarea value={restaurantForm.address} rows={3} onChange={e => setRestaurantForm({ ...restaurantForm, address: e.target.value })} placeholder="Full address" />
+          </div>
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-1">
+              <Label>City <span className="text-red-500">*</span></Label>
+              <Input value={restaurantForm.city} onChange={e => setRestaurantForm({ ...restaurantForm, city: e.target.value })} placeholder="Kathmandu" />
+            </div>
+            <div className="space-y-1">
+              <Label>ZIP Code</Label>
+              <Input value={restaurantForm.zip} onChange={e => setRestaurantForm({ ...restaurantForm, zip: e.target.value })} placeholder="44600" />
+            </div>
+          </div>
+          <Button onClick={handleSaveRestaurantInfo} disabled={isSavingInfo} className="w-full bg-secondary hover:bg-secondary/90">
+            {isSavingInfo ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving...</> : <><Save className="mr-2 h-4 w-4" /> Save Restaurant Info</>}
+          </Button>
+        </CardContent>
+      </Card>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
 

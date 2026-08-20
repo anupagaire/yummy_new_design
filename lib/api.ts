@@ -206,6 +206,7 @@ function appendBranchParam(url: string): string {
     /\/enterprise/, 
     /\/restaurant\/lookup\//,
     /\/restaurant\/public-branches\//,
+    /\/restaurant\/public-branch-detail\//,
   ];
   if (skip.some(re => re.test(url))) return url;
   const separator = url.includes('?') ? '&' : '?';

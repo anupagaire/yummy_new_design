@@ -58,6 +58,7 @@ export default function CustomDomainPage() {
 
   const [showVerifyConfirm, setShowVerifyConfirm] = useState(false)
   const [showChangeWarning, setShowChangeWarning] = useState(false)
+  const [dnsOk, setDnsOk] = useState<boolean | null>(null)
 
   const showMsg = (type: 'error' | 'success', msg: string) => {
     if (type === 'error') { setError(msg); setSuccess('') }
@@ -247,10 +248,13 @@ export default function CustomDomainPage() {
           const isDone =
             (s.key === 'idle' && (step === 'dns' || step === 'done')) ||
             (s.key === 'dns' && step === 'done')
+          // When DNS is not resolving, the "Live!" step should not appear green
+          const liveStepBroken = s.key === 'done' && step === 'done' && dnsOk === false
           return (
             <div key={s.key} className="flex items-center flex-1">
               <div className={`flex items-center gap-2 flex-1 ${i > 0 ? 'pl-3' : ''}`}>
                 <div className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${
+                  liveStepBroken ? 'bg-yellow-500 text-white' :
                   isDone ? 'bg-green-500 text-white' :
                   isActive ? 'bg-accent-500 text-white' :
                   'bg-gray-100 text-gray-400'
@@ -258,6 +262,7 @@ export default function CustomDomainPage() {
                   {isDone ? <CheckCircle2 size={14} /> : i + 1}
                 </div>
                 <span className={`text-xs font-medium ${
+                  liveStepBroken ? 'text-yellow-600' :
                   isActive ? 'text-accent-600' : isDone ? 'text-green-600' : 'text-gray-400'
                 }`}>
                   {s.label}
@@ -318,7 +323,7 @@ export default function CustomDomainPage() {
 
       {/* DNS health warning — verified domain stopped resolving */}
       {domain?.custom_domain && domain.custom_domain_verified && (
-        <DnsHealthWarning customDomain={domain.custom_domain} />
+        <DnsHealthWarning customDomain={domain.custom_domain} onStatusChange={setDnsOk} />
       )}
 
       {/* ── STEP 1 — idle or changing ── */}

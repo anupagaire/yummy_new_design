@@ -64,6 +64,18 @@ export default async function EnterpriseHomePage() {
 
   const restaurant = await fetchRestaurantById(restaurantId)
 
+  // Fetch branches for this brand
+  let branches: { id: number; name: string; address: string; city: string; latitude?: string | number | null; longitude?: string | number | null }[] = [];
+  try {
+    const branchRes = await fetch(
+      `${process.env.NEXT_PUBLIC_API_URL}/api/v1/restaurant/public-branches/?brand=${restaurantId}`,
+      { cache: 'no-store' }
+    );
+    if (branchRes.ok) {
+      branches = await branchRes.json();
+    }
+  } catch {}
+
   const BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? ''
   let sliderPhotos: { id: number; photo_url: string; alt: string }[] = []
   try {
@@ -146,7 +158,7 @@ const res = await fetch(
         restaurant={restaurant}
         coverPhotoUrl={sliderPhotos[0]?.photo_url ?? null}
       />
-       <EnterpriseLocation restaurant={restaurant} branches={(restaurant as any).branches ?? []} />
+       <EnterpriseLocation restaurant={restaurant} branches={branches} />
 
       {galleryPhotos.length > 0 && (
         <EnterpriseGalleryCarousel

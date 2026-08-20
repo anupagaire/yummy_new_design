@@ -123,6 +123,18 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const aboutUsRoutes = buildRestaurantRoutes("/about-us", 0.4);
   const servicesRoutes = buildRestaurantRoutes("/services", 0.4); 
 
+  // Branch routes — for each brand, fetch branches and add their pages
+  const branchRoutes: MetadataRoute.Sitemap = [];
+  for (const restaurant of restaurants) {
+    const branches = await getBranches(restaurant.id);
+    for (const branch of branches) {
+      const branchSlug = toSlug(branch.name);
+      branchRoutes.push(
+        { url: `${BASE_URL}/restaurants/${toSlug(restaurant.name)}/branch/${branch.id}`, lastModified: new Date(), changeFrequency: "weekly", priority: 0.6 },
+      );
+    }
+  }
+
   return [
     ...staticRoutes,
     ...restaurantRoutes,
@@ -131,5 +143,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...galleryRoutes,
     ...aboutUsRoutes,
     ...servicesRoutes,
+    ...branchRoutes,
   ];
 }

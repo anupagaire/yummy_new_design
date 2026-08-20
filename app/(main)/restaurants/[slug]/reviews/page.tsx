@@ -108,9 +108,9 @@ export default async function ReviewPage({
          
       <p className="text-white/70 text-xl text-center mb-8">
                 ⭐ Customer Reviews
-                 <p className="text-base text-secondary mt-0.5">
+                 <span className="block text-base text-secondary mt-0.5">
                 What people are saying
-              </p>
+              </span>
              </p>
 
           </div>

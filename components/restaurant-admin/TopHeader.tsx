@@ -1,6 +1,6 @@
 'use client';
 
-import { Menu, LogOut, ChevronDown, User } from 'lucide-react';
+import { Menu, LogOut, ChevronDown, User, PanelLeftClose, PanelLeft } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
@@ -11,16 +11,17 @@ import BranchSwitcher from './BranchSwitcher';
 interface TopHeaderProps {
   title: string;
   onMenuClick?: () => void;
+  onToggleSidebar?: () => void;
+  sidebarCollapsed?: boolean;
 }
 
-export default function TopHeader({ title, onMenuClick }: TopHeaderProps) {
+export default function TopHeader({ title, onMenuClick, onToggleSidebar, sidebarCollapsed }: TopHeaderProps) {
   const router = useRouter();
   const { logout, profile, currentUser, refetchProfile } = useAuth(); 
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   const [restaurantName, setRestaurantName] = useState<string>('Loading...');
   const [restaurantLogo, setRestaurantLogo] = useState<string | null>(null);
-const [loading, setLoading] = useState(false);
- useEffect(() => {
+const [loading, setLoading] = useState(false);  useEffect(() => {
     const loadRestaurantName = async () => {
       setLoading(true);
       
@@ -31,7 +32,7 @@ const [loading, setLoading] = useState(false);
       }
 
       try {
-        
+        // First try the standard endpoint (works for brand owners)
         const res = await apiFetch(`/api/v1/restaurant/${profile.restaurant}/`);
         if (res.ok) {
          const restaurant = await res.json();
@@ -46,10 +47,38 @@ const logo = restaurant?.photos?.find(
 
 setRestaurantLogo(logo || null);
         } else {
-          setRestaurantName(`Restaurant #${profile.restaurant}`);
+          // Branch users: fetch via public-branch-detail, then use brand name
+          try {
+            const branchRes = await apiFetch(`/api/v1/restaurant/public-branch-detail/?id=${profile.restaurant}`);
+            if (branchRes.ok) {
+              const branch = await branchRes.json();
+              const brandName = branch.parent?.name || branch.name || `Restaurant #${profile.restaurant}`;
+              setRestaurantName(brandName);
+              const logo = branch.parent?.logo?.photo_url || branch.photos?.find((p: any) => p.purpose === 'logo')?.photo_url || null;
+              setRestaurantLogo(logo);
+            } else {
+              setRestaurantName(`Restaurant #${profile.restaurant}`);
+            }
+          } catch {
+            setRestaurantName(`Restaurant #${profile.restaurant}`);
+          }
         }
       } catch {
-        setRestaurantName(`Restaurant #${profile.restaurant}`);
+        // Fallback: try branch detail for branch users
+        try {
+          const branchRes = await apiFetch(`/api/v1/restaurant/public-branch-detail/?id=${profile.restaurant}`);
+          if (branchRes.ok) {
+            const branch = await branchRes.json();
+            const brandName = branch.parent?.name || branch.name || `Restaurant #${profile.restaurant}`;
+            setRestaurantName(brandName);
+            const logo = branch.parent?.logo?.photo_url || branch.photos?.find((p: any) => p.purpose === 'logo')?.photo_url || null;
+            setRestaurantLogo(logo);
+          } else {
+            setRestaurantName(`Restaurant #${profile.restaurant}`);
+          }
+        } catch {
+          setRestaurantName(`Restaurant #${profile.restaurant}`);
+        }
       } finally {
         setLoading(false);
       }
@@ -75,12 +104,26 @@ setRestaurantLogo(logo || null);
 
         {/* LEFT */}
         <div className="flex items-center gap-3 min-w-0">
+          {/* Mobile hamburger */}
           {onMenuClick && (
             <button
               onClick={onMenuClick}
               className="lg:hidden p-2 rounded-lg hover:bg-primary/5 shrink-0"
             >
               <Menu className="w-6 h-6 text-primary" />
+            </button>
+          )}
+          {/* Desktop sidebar toggle */}
+          {onToggleSidebar && (
+            <button
+              onClick={onToggleSidebar}
+              className="hidden lg:flex p-2 rounded-lg hover:bg-primary/5 shrink-0"
+              title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            >
+              {sidebarCollapsed
+                ? <PanelLeft className="w-5 h-5 text-primary" />
+                : <PanelLeftClose className="w-5 h-5 text-primary" />
+              }
             </button>
           )}
           <div className="min-w-0">

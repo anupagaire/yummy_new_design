@@ -1,27 +1,25 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { Save, Loader2, Lock, CheckCircle2, AlertCircle } from 'lucide-react';
+import { Save, Loader2, Lock, CheckCircle2, AlertCircle, Camera, User } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
 import { useRequirePermission } from '@/hooks/usePermission';
+import { useAuth } from '@/context/AuthContext';
 import { Skeleton } from '@/components/ui/skeleton';
 
-interface RestaurantData {
+interface UserProfile {
   id: number;
-  name: string;
+  email: string;
+  first_name: string;
+  last_name: string;
+  contact_no: string;
   address: string;
-  city: string;
-  zip: string;
-  availability: string | null;
-  status: boolean;
-  photos: { id: number; photo_url: string; purpose: string }[];
-  latitude?: string | number | null;
-  longitude?: string | number | null;
+  avatar: string | null;
 }
 
 function Alert({ type, msg }: { type: 'success' | 'error'; msg: string }) {
@@ -40,79 +38,109 @@ function Alert({ type, msg }: { type: 'success' | 'error'; msg: string }) {
 }
 
 export default function ProfilePage() {
-  const [restaurant, setRestaurant]       = useState<RestaurantData | null>(null);
-  const [form, setForm]                   = useState({ name: '', address: '', city: '', zip: '' });
-  const [loadingPage, setLoadingPage]     = useState(true);
-  const [isSaving, setIsSaving]           = useState(false);
-
-  const [error, setError]                 = useState('');
-  const [successMsg, setSuccessMsg]       = useState('');
+  const { refetchProfile } = useAuth();
+  const [profile, setProfile]           = useState<UserProfile | null>(null);
+  const [form, setForm]                 = useState({ first_name: '', last_name: '', contact_no: '', address: '' });
+  const [loadingPage, setLoadingPage]   = useState(true);
+  const [isSaving, setIsSaving]         = useState(false);
+  const [error, setError]               = useState('');
+  const [successMsg, setSuccessMsg]     = useState('');
 
   const [pw, setPw]             = useState({ password1: '', confirm: '' });
   const [pwSaving, setPwSaving] = useState(false);
   const [pwSuccess, setPwSuccess] = useState('');
   const [pwError, setPwError]   = useState('');
 
-  useRequirePermission('globalSettings');
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const restaurantId =
-    typeof window !== 'undefined' ? localStorage.getItem('restaurant_id') : null;
+  useRequirePermission('manageStaff');
 
   useEffect(() => {
-    if (!restaurantId) {
-      setError('Restaurant ID not found. Please login again.');
-      setLoadingPage(false);
-      return;
-    }
-    fetchRestaurant();
+    fetchProfile();
   }, []);
 
-  const fetchRestaurant = async () => {
+  const fetchProfile = async () => {
     try {
       setLoadingPage(true);
-      const res  = await apiFetch(`/api/v1/restaurant/${restaurantId}/`);
-      if (!res.ok) { setError('Failed to load restaurant data.'); return; }
-      const raw  = await res.json();
-      const data: RestaurantData = raw.data ?? raw;
-      setRestaurant(data);
+      const res = await apiFetch('/api/v1/user/me/');
+      if (!res.ok) { setError('Failed to load profile.'); return; }
+      const raw = await res.json();
+      const data: UserProfile = raw.data ?? raw;
+      setProfile(data);
       setForm({
-        name:    data.name    ?? '',
-        address: data.address ?? '',
-        city:    data.city    ?? '',
-        zip:     data.zip     ?? '',
+        first_name: data.first_name ?? '',
+        last_name:  data.last_name  ?? '',
+        contact_no: data.contact_no ?? '',
+        address:    data.address    ?? '',
       });
     } catch {
-      setError('Network error loading restaurant.');
+      setError('Network error loading profile.');
     } finally {
       setLoadingPage(false);
     }
   };
 
-  const handleSaveInfo = async () => {
-    if (!restaurantId) return;
+  const handleSaveProfile = async () => {
     setIsSaving(true);
     setError('');
     setSuccessMsg('');
     try {
-      const res = await apiFetch(`/api/v1/restaurant/${restaurantId}/`, {
+      const res = await apiFetch('/api/v1/user/me/', {
         method: 'PATCH',
         body:   JSON.stringify({
-          name:    form.name,
-          address: form.address,
-          city:    form.city,
-          zip:     form.zip || null,
+          first_name: form.first_name,
+          last_name:  form.last_name,
+          contact_no: form.contact_no,
+          address:    form.address,
         }),
       });
-      if (!res.ok) { setError('Failed to save.'); return; }
-      const raw  = await res.json();
+      if (!res.ok) {
+        const data = await res.json();
+        setError(data?.detail ?? data?.message ?? 'Failed to save profile.');
+        return;
+      }
+      const raw = await res.json();
       const data = raw.data ?? raw;
-      setRestaurant(data);
-      setSuccessMsg('✅ Restaurant info saved successfully!');
+      setProfile(data);
+      setSuccessMsg('✅ Profile updated successfully!');
+      refetchProfile().catch(() => {});
       setTimeout(() => setSuccessMsg(''), 3000);
     } catch {
       setError('Network error while saving.');
     } finally {
       setIsSaving(false);
+    }
+  };
+
+  const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingAvatar(true);
+    setError('');
+    try {
+      const formData = new FormData();
+      formData.append('avatar', file);
+      const res = await apiFetch('/api/v1/user/me/', {
+        method: 'PATCH',
+        body: formData,
+      });
+      if (!res.ok) {
+        const data = await res.json();
+        setError(data?.detail ?? data?.avatar?.[0] ?? 'Failed to upload avatar.');
+        return;
+      }
+      const raw = await res.json();
+      const data = raw.data ?? raw;
+      setProfile(data);
+      setSuccessMsg('✅ Profile picture updated!');
+      refetchProfile().catch(() => {});
+      setTimeout(() => setSuccessMsg(''), 3000);
+    } catch {
+      setError('Network error uploading avatar.');
+    } finally {
+      setUploadingAvatar(false);
+      if (fileInputRef.current) fileInputRef.current.value = '';
     }
   };
 
@@ -208,11 +236,13 @@ export default function ProfilePage() {
     );
   }
 
+  const initials = (profile?.first_name?.charAt(0) || profile?.email?.charAt(0) || 'U').toUpperCase();
+
   return (
     <div className="px-4 sm:px-6 lg:px-8 py-6 space-y-8">
       <div>
         <h2 className="text-3xl font-bold text-secondary">Profile</h2>
-        <p className="text-gray-600 mt-1">Manage your restaurant information and account password</p>
+        <p className="text-gray-600 mt-1">Manage your personal information and account password</p>
       </div>
 
       {error && <Alert type="error" msg={error} />}
@@ -223,29 +253,58 @@ export default function ProfilePage() {
         <div className="lg:col-span-2">
           <Card>
             <CardHeader>
-              <CardTitle className="text-secondary font-bold">Restaurant Information</CardTitle>
+              <CardTitle className="flex items-center gap-2 text-secondary font-bold">
+                <User className="w-5 h-5" /> Personal Information
+              </CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div className="space-y-1">
-                <Label>Restaurant Name <span className="text-red-500">*</span></Label>
-                <Input value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="Restaurant name" />
+              {/* Avatar Upload */}
+              <div className="flex items-center gap-4 pb-4 border-b border-gray-100">
+                <div className="relative group">
+                  {profile?.avatar ? (
+                    <img src={profile.avatar} alt="Profile" className="w-20 h-20 rounded-full object-cover border-2 border-gray-200" />
+                  ) : (
+                    <div className="w-20 h-20 rounded-full bg-gradient-to-br from-secondary to-secondary/70 flex items-center justify-center text-white text-2xl font-bold border-2 border-gray-200">
+                      {initials}
+                    </div>
+                  )}
+                  <button onClick={() => fileInputRef.current?.click()} disabled={uploadingAvatar}
+                    className="absolute inset-0 rounded-full bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                    {uploadingAvatar ? <Loader2 className="w-5 h-5 text-white animate-spin" /> : <Camera className="w-5 h-5 text-white" />}
+                  </button>
+                </div>
+                <div>
+                  <p className="text-sm font-medium text-gray-700">Profile Picture</p>
+                  <p className="text-xs text-gray-400">Click to upload a new photo</p>
+                  <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={handleAvatarUpload} disabled={uploadingAvatar} />
+                </div>
               </div>
-              <div className="space-y-1">
-                <Label>Address <span className="text-red-500">*</span></Label>
-                <Textarea value={form.address} rows={3} onChange={e => setForm({ ...form, address: e.target.value })} placeholder="Full address" />
-              </div>
+
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-1">
-                  <Label>City <span className="text-red-500">*</span></Label>
-                  <Input value={form.city} onChange={e => setForm({ ...form, city: e.target.value })} placeholder="Kathmandu" />
+                  <Label>First Name <span className="text-red-500">*</span></Label>
+                  <Input value={form.first_name} onChange={e => setForm({ ...form, first_name: e.target.value })} placeholder="First name" />
                 </div>
                 <div className="space-y-1">
-                  <Label>ZIP Code</Label>
-                  <Input value={form.zip} onChange={e => setForm({ ...form, zip: e.target.value })} placeholder="44600" />
+                  <Label>Last Name</Label>
+                  <Input value={form.last_name} onChange={e => setForm({ ...form, last_name: e.target.value })} placeholder="Last name" />
                 </div>
               </div>
-              <Button onClick={handleSaveInfo} disabled={isSaving} className="w-full bg-secondary hover:bg-secondary/90">
-                {isSaving ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving...</> : <><Save className="mr-2 h-4 w-4" /> Save Changes</>}
+              <div className="space-y-1">
+                <Label>Email</Label>
+                <Input value={profile?.email ?? ''} disabled className="bg-gray-50" />
+                <p className="text-xs text-gray-400">Email cannot be changed from here</p>
+              </div>
+              <div className="space-y-1">
+                <Label>Phone Number</Label>
+                <Input value={form.contact_no} onChange={e => setForm({ ...form, contact_no: e.target.value })} placeholder="+977 98XXXXXXXX" />
+              </div>
+              <div className="space-y-1">
+                <Label>Address</Label>
+                <Textarea value={form.address} rows={3} onChange={e => setForm({ ...form, address: e.target.value })} placeholder="Your address" />
+              </div>
+              <Button onClick={handleSaveProfile} disabled={isSaving} className="w-full bg-secondary hover:bg-secondary/90">
+                {isSaving ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving...</> : <><Save className="mr-2 h-4 w-4" /> Save Profile</>}
               </Button>
             </CardContent>
           </Card>

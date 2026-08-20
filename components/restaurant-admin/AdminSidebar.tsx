@@ -24,7 +24,8 @@ import {
   Building2,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { apiFetch } from '@/lib/api';
 
 interface MenuItem {
   title: string;
@@ -36,6 +37,9 @@ interface MenuItem {
   /** When true, only the brand owner (user on the brand row) sees this item.
    *  Branch managers and staff never see brand-only pages. */
   brandOnly?: boolean;
+  /** Subscription plan feature key — if set, the Pro tag shows when
+   *  the user's current plan doesn't include this feature. */
+  featureKey?: string;
 }
 
 const menuItems: MenuItem[] = [
@@ -59,6 +63,7 @@ const menuItems: MenuItem[] = [
     permissionKey: null,
     premium: true,
     brandOnly: true,
+    featureKey: 'hero_slider',
   },
   { 
     title: 'Menu Management', 
@@ -79,6 +84,7 @@ const menuItems: MenuItem[] = [
     icon: Building2,
     permissionKey: 'globalSettings',
     brandOnly: true,
+    featureKey: 'max_branches',
   },
   { 
     title: 'Staff Management', 
@@ -127,6 +133,7 @@ const menuItems: MenuItem[] = [
     permissionKey: null,
     premium: true,
     brandOnly: true,
+    featureKey: 'custom_domain',
   },
   { 
     title: 'Settings', 
@@ -140,11 +147,35 @@ const menuItems: MenuItem[] = [
 interface AdminSidebarProps {
   isOpen: boolean;
   onClose: () => void;
+  collapsed?: boolean;
+  onToggleCollapse?: () => void;
 }
 
-export default function AdminSidebar({ isOpen, onClose }: AdminSidebarProps) {
+export default function AdminSidebar({ isOpen, onClose, collapsed = false, onToggleCollapse }: AdminSidebarProps) {
   const pathname = usePathname();
   const { currentUser, logout, isBrandOwner } = useAuth();
+
+  // Subscription plan features
+  const [planFeatures, setPlanFeatures] = useState<Record<string, any>>({});
+  useEffect(() => {
+    const loadPlan = async () => {
+      try {
+        const res = await apiFetch('/api/v1/subscription/subscriptions/current/');
+        const data = await res.json();
+        const limits = data?.current_subscription?.plan?.limits;
+        if (limits && typeof limits === 'object') setPlanFeatures(limits);
+      } catch { /* ignore */ }
+    };
+    loadPlan();
+  }, []);
+
+  /** Does the user's current plan include this feature? */
+  const planHasFeature = (feature: string): boolean => {
+    const val = planFeatures[feature];
+    if (val === null || val === undefined) return val === null; // null = unlimited = supported
+    if (typeof val === 'number') return val > 0;
+    return Boolean(val);
+  };
 
   const visibleMenuItems = menuItems.filter((item) => {
     // brandOnly items are hidden from branch managers and staff
@@ -208,15 +239,22 @@ export default function AdminSidebar({ isOpen, onClose }: AdminSidebarProps) {
 
   const renderNavItem = (item: MenuItem, section: string) => {
     const isActive = isItemActive(item);
+    // Show Pro tag when: (a) item is marked premium AND
+    // (b) if it has a featureKey, the plan doesn't include it; otherwise always show
+    const needsUpgrade = item.premium && (
+      item.featureKey ? !planHasFeature(item.featureKey) : true
+    );
     
     return (
       <li key={item.href}>
         <Link
           href={item.href}
           onClick={onClose}
+          title={collapsed ? item.title : undefined}
           className={`
             flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm 
             transition-all duration-200 group relative
+            ${collapsed ? 'justify-center px-2' : ''}
             ${isActive 
               ? 'bg-gradient-to-r from-primary/10 to-primary/5 text-primary font-medium shadow-sm' 
               : 'text-gray-600 hover:bg-primary/5 hover:text-primary'
@@ -228,17 +266,17 @@ export default function AdminSidebar({ isOpen, onClose }: AdminSidebarProps) {
             ${isActive ? 'text-primary' : 'text-gray-400 group-hover:text-primary'}
           `} />
           
-          <span className="flex-1 truncate">{item.title}</span>
+          {!collapsed && <span className="flex-1 truncate">{item.title}</span>}
           
-          {item.premium && (
+          {!collapsed && needsUpgrade && (
             <span className="flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-gradient-to-r from-amber-400 to-orange-400 text-white text-[8px] font-bold uppercase tracking-wider shrink-0">
               <Crown className="w-2.5 h-2.5" />
               Pro
             </span>
           )}
           
-          {isActive && !item.premium && (
-            <span className="absolute right-2 w-1 h-6 rounded-full bg-primary" />
+          {isActive && !needsUpgrade && (
+            <span className={`absolute w-1 h-6 rounded-full bg-primary ${collapsed ? 'right-0' : 'right-2'}`} />
           )}
         </Link>
       </li>
@@ -250,12 +288,14 @@ export default function AdminSidebar({ isOpen, onClose }: AdminSidebarProps) {
     
     return (
       <div className="space-y-0.5">
-        <div className="flex items-center gap-1.5 px-3 py-1.5">
-          {icon && <span className="text-primary/40">{icon}</span>}
-          <p className="text-[9px] font-bold text-primary/30 uppercase tracking-wider">
-            {title}
-          </p>
-        </div>
+        {!collapsed && (
+          <div className="flex items-center gap-1.5 px-3 py-1.5">
+            {icon && <span className="text-primary/40">{icon}</span>}
+            <p className="text-[9px] font-bold text-primary/30 uppercase tracking-wider">
+              {title}
+            </p>
+          </div>
+        )}
         <ul className="space-y-0.5">
           {items.map(item => renderNavItem(item, title))}
         </ul>
@@ -274,9 +314,11 @@ export default function AdminSidebar({ isOpen, onClose }: AdminSidebarProps) {
     
       <div className={`
         fixed lg:static inset-y-0 left-0 z-50 
-        w-56 bg-white border-r border-gray-100 
-        flex flex-col transition-transform duration-300 ease-in-out
+        bg-white border-r border-gray-100 
+        flex flex-col transition-all duration-300 ease-in-out
         shadow-xl lg:shadow-sm
+        ${collapsed ? 'lg:w-16' : 'lg:w-56'}
+        w-56
         ${isOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}
       `}>
         
@@ -289,16 +331,27 @@ export default function AdminSidebar({ isOpen, onClose }: AdminSidebarProps) {
             className="flex items-center gap-2"
             title="Go to main website"
           >
-            <div className="w-48 h-12 flex items-center justify-center">
-              <Image
-                src="/logo.png"
-                alt="Yummy Nepal"
-                width={567}
-                height={208}
-                className="w-full h-full object-contain"
-              />
-            </div>
-            
+            {collapsed ? (
+              <div className="w-10 h-10 flex items-center justify-center mx-auto">
+                <Image
+                  src="/logo.png"
+                  alt="YN"
+                  width={567}
+                  height={208}
+                  className="w-full h-full object-contain"
+                />
+              </div>
+            ) : (
+              <div className="w-48 h-12 flex items-center justify-center">
+                <Image
+                  src="/logo.png"
+                  alt="Yummy Nepal"
+                  width={567}
+                  height={208}
+                  className="w-full h-full object-contain"
+                />
+              </div>
+            )}
           </Link>
 
           <button 
@@ -326,28 +379,32 @@ export default function AdminSidebar({ isOpen, onClose }: AdminSidebarProps) {
           {currentUser && (
             <Link
               href="/restaurant-admin/profile"
-              className="flex items-center gap-2 px-2 py-1.5 rounded-lg bg-primary/5 mb-2 cursor-pointer hover:bg-primary/10 transition-colors"
+              title={collapsed ? `${currentUser.name || 'User'}` : undefined}
+              className={`flex items-center gap-2 px-2 py-1.5 rounded-lg bg-primary/5 mb-2 cursor-pointer hover:bg-primary/10 transition-colors ${collapsed ? 'justify-center' : ''}`}
             >
               <div className="w-7 h-7 rounded-full bg-gradient-to-br from-primary to-primary/70 flex items-center justify-center text-white font-bold text-xs shrink-0">
                 {currentUser.name?.charAt(0)?.toUpperCase() || 'U'}
               </div>
-              <div className="flex-1 min-w-0">
-                <p className="text-xs font-semibold text-primary truncate">
-                  {currentUser.name || 'User'}
-                </p>
-                <p className="text-[10px] text-primary/50 truncate">
-                  {currentUser.email || 'user@restaurant.com'}
-                </p>
-              </div>
+              {!collapsed && (
+                <div className="flex-1 min-w-0">
+                  <p className="text-xs font-semibold text-primary truncate">
+                    {currentUser.name || 'User'}
+                  </p>
+                  <p className="text-[10px] text-primary/50 truncate">
+                    {currentUser.email || 'user@restaurant.com'}
+                  </p>
+                </div>
+              )}
             </Link>
           )}
           
           <button 
             onClick={handleLogout}
-            className="flex items-center gap-2 px-2 py-1.5 w-full text-red-500 hover:bg-red-50 rounded-lg text-xs font-medium transition-all duration-200 group"
+            title={collapsed ? 'Logout' : undefined}
+            className={`flex items-center gap-2 px-2 py-1.5 w-full text-red-500 hover:bg-red-50 rounded-lg text-xs font-medium transition-all duration-200 group ${collapsed ? 'justify-center' : ''}`}
           >
             <LogOut className="w-3.5 h-3.5 transition-transform group-hover:scale-110" />
-            <span>Logout</span>
+            {!collapsed && <span>Logout</span>}
           </button>
         </div>
       </div>

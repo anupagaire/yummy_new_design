@@ -4,6 +4,20 @@ import { getRestaurantBySlug, getRestaurantDetail } from '@/lib/restaurant';
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL || '';
 
+async function getBranchCount(brandId: number): Promise<number> {
+  try {
+    const res = await fetch(
+      `${BASE_URL}/api/v1/restaurant/public-branches/?brand=${brandId}`,
+      { next: { revalidate: 3600 } }
+    );
+    if (!res.ok) return 0;
+    const data = await res.json();
+    return Array.isArray(data) ? data.length : 0;
+  } catch {
+    return 0;
+  }
+}
+
 // 🔽 Helper function - यहाँ पनि राख्न सक्नुहुन्छ
 async function checkPageExists(restaurantId: number, type: 'about' | 'services') {
   try {
@@ -33,10 +47,11 @@ export default async function RestaurantSlugLayout({
   const restaurant = await getRestaurantDetail(result.id);
   if (!restaurant) return notFound();
 
-  // 🔽 Check both pages
-  const [hasAbout, hasServices] = await Promise.all([
+  // 🔽 Check both pages + branch count
+  const [hasAbout, hasServices, branchCount] = await Promise.all([
     checkPageExists(result.id, 'about'),
     checkPageExists(result.id, 'services'),
+    getBranchCount(result.id),
   ]);
 
   return (
@@ -46,6 +61,7 @@ export default async function RestaurantSlugLayout({
         slug={slug}
         hasAbout={hasAbout}
         hasServices={hasServices}
+        branchCount={branchCount}
       />
       
       {children}

@@ -23,7 +23,7 @@ interface DnsStatus {
  * always-working main-domain page until DNS is fixed. Renders nothing
  * when the domain is healthy (or no domain is connected).
  */
-export default function DnsHealthWarning({ customDomain }: { customDomain: string | null }) {
+export default function DnsHealthWarning({ customDomain, onStatusChange }: { customDomain: string | null; onStatusChange?: (ok: boolean | null) => void }) {
   const [status, setStatus] = useState<DnsStatus | null>(null)
   const [checking, setChecking] = useState(false)
   const [copied, setCopied] = useState(false)
@@ -37,7 +37,11 @@ export default function DnsHealthWarning({ customDomain }: { customDomain: strin
         `${API}/api/v1/restaurant/custom-domain/dns-check/${refresh ? '?refresh=1' : ''}`,
         { headers: { Authorization: `Bearer ${token}` } }
       )
-      if (res.ok) setStatus(await res.json())
+      if (res.ok) {
+        const d = await res.json()
+        setStatus(d)
+        onStatusChange?.(d.dns_ok)
+      }
     } catch {
       // Best-effort — never block the admin page on a DNS check.
     } finally {
@@ -50,7 +54,9 @@ export default function DnsHealthWarning({ customDomain }: { customDomain: strin
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [customDomain])
 
-  if (!customDomain || !status || status.dns_ok || status.custom_domain !== customDomain) return null
+  if (!customDomain || !status || status.custom_domain !== customDomain) return null
+  // If DNS is healthy, notify parent and render nothing
+  if (status.dns_ok) { onStatusChange?.(true); return null }
 
   const fallbackPath = `/restaurants/${toSlug(status.restaurant_name)}`
   const fallbackUrl = `${SITE_URL}${fallbackPath}`

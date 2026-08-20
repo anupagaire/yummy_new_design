@@ -81,6 +81,12 @@ const [categoryCreateError, setCategoryCreateError] = useState('');
   const [hasPrevious, setHasPrevious] = useState(false);
 
   const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
+  // Inline editing state
+  const [togglingStatus, setTogglingStatus] = useState<number | null>(null);
+  const [editingPriceId, setEditingPriceId] = useState<number | null>(null);
+  const [editingPriceValue, setEditingPriceValue] = useState('');
+  const [savingPriceId, setSavingPriceId] = useState<number | null>(null);
+
   const [restaurant, setRestaurant] = useState<Restaurant | null>(null);
   const [tableCountInput, setTableCountInput] = useState('');
   const [savingTableCount, setSavingTableCount] = useState(false);
@@ -383,6 +389,36 @@ const handleSetVenueType = async (type: 'restaurant' | 'hotel') => {
       image: photo?.photo_url || item.image || '',
     });
     setIsModalOpen(true);
+  };
+
+  const handleToggleStatus = async (item: MenuItem) => {
+    setTogglingStatus(item.id);
+    try {
+      const res = await apiFetch(`/api/v1/menu/${item.id}/`, {
+        method: 'PATCH',
+        body: JSON.stringify({ status: !item.status }),
+      });
+      if (res.ok) {
+        setMenuItems(prev => prev.map(m => m.id === item.id ? { ...m, status: !m.status } : m));
+      }
+    } catch { /* ignore */ }
+    finally { setTogglingStatus(null); }
+  };
+
+  const handleInlinePriceSave = async (item: MenuItem) => {
+    const newPrice = editingPriceValue.trim();
+    if (!newPrice || newPrice === item.price) { setEditingPriceId(null); return; }
+    setSavingPriceId(item.id);
+    try {
+      const res = await apiFetch(`/api/v1/menu/${item.id}/`, {
+        method: 'PATCH',
+        body: JSON.stringify({ price: newPrice }),
+      });
+      if (res.ok) {
+        setMenuItems(prev => prev.map(m => m.id === item.id ? { ...m, price: newPrice } : m));
+      }
+    } catch { /* ignore */ }
+    finally { setSavingPriceId(null); setEditingPriceId(null); }
   };
 
   const handleDelete = async (id: number) => {
@@ -711,11 +747,44 @@ const handleSetVenueType = async (type: 'restaurant' | 'hotel') => {
                               || categories.find((c) => c.id === item.category)?.name
                               || '-'}
                           </TableCell>
-                          <TableCell>Rs. {item.price}</TableCell>
                           <TableCell>
-                            <Badge variant={item.status ? 'default' : 'secondary'}>
-                              {item.status ? 'Active' : 'Inactive'}
-                            </Badge>
+                            {editingPriceId === item.id ? (
+                              <div className="flex items-center gap-1">
+                                <span className="text-xs text-gray-400">Rs.</span>
+                                <input
+                                  autoFocus
+                                  type="text"
+                                  value={editingPriceValue}
+                                  onChange={e => setEditingPriceValue(e.target.value)}
+                                  onBlur={() => handleInlinePriceSave(item)}
+                                  onKeyDown={e => { if (e.key === 'Enter') handleInlinePriceSave(item); if (e.key === 'Escape') setEditingPriceId(null); }}
+                                  className="w-20 border border-secondary rounded px-2 py-1 text-sm focus:outline-none focus:ring-1 focus:ring-secondary"
+                                  disabled={savingPriceId === item.id}
+                                />
+                              </div>
+                            ) : (
+                              <button
+                                onClick={() => { setEditingPriceId(item.id); setEditingPriceValue(item.price); }}
+                                className="text-sm hover:text-secondary hover:underline cursor-pointer"
+                                title="Click to edit price"
+                              >
+                                Rs. {savingPriceId === item.id ? '...' : item.price}
+                              </button>
+                            )}
+                          </TableCell>
+                          <TableCell>
+                            <button
+                              onClick={() => handleToggleStatus(item)}
+                              disabled={togglingStatus === item.id}
+                              className={`relative w-11 h-6 rounded-full transition-colors ${
+                                item.status ? 'bg-green-500' : 'bg-gray-300'
+                              } ${togglingStatus === item.id ? 'opacity-50' : ''}`}
+                              title={item.status ? 'Click to mark unavailable' : 'Click to mark available'}
+                            >
+                              <span className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform ${
+                                item.status ? 'translate-x-5' : 'translate-x-0'
+                              }`} />
+                            </button>
                           </TableCell>
                           <TableCell className="text-right">
                             {branchesEnabled && (

@@ -1,8 +1,10 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import MenuSection from '@/components/menu/MenuSection';
 import ReviewSection from '@/components/home/ReviewSection';
+import { MapPin, Building2, ExternalLink } from 'lucide-react';
 
 interface MenuItem {
   id: string | number;
@@ -14,16 +16,27 @@ interface MenuItem {
   rating?: { avg: number; count: number };
 }
 
+interface Branch {
+  id: number;
+  name: string;
+  address: string;
+  city: string;
+}
+
 interface Props {
   menuItems: MenuItem[];
   restaurantId: number;
   reviewCount?: number;
+  branches?: Branch[];
+  brandSlug?: string;
 }
 
 const INITIAL_VISIBLE = 10;
 
-export default function RestaurantTabs({ menuItems, restaurantId, reviewCount = 0 }: Props) {
-  const [activeTab, setActiveTab] = useState<'menu' | 'reviews'>('menu');
+type TabKey = 'menu' | 'branches' | 'reviews';
+
+export default function RestaurantTabs({ menuItems, restaurantId, reviewCount = 0, branches = [], brandSlug }: Props) {
+  const [activeTab, setActiveTab] = useState<TabKey>('menu');
   const [visibleCount, setVisibleCount] = useState(INITIAL_VISIBLE);
 
   const visibleItems = menuItems.slice(0, visibleCount);
@@ -46,7 +59,7 @@ export default function RestaurantTabs({ menuItems, restaurantId, reviewCount = 
         border: '1px solid #eee',
         marginBottom: 24,
       }}>
-        {(['menu', 'reviews'] as const).map(tab => (
+        {(['menu', ...(branches.length > 0 ? ['branches'] : []), 'reviews'] as TabKey[]).map(tab => (
           <button
             key={tab}
             onClick={() => setActiveTab(tab)}
@@ -63,7 +76,9 @@ export default function RestaurantTabs({ menuItems, restaurantId, reviewCount = 
               transition: 'all 0.2s',
             }}
           >
-            {tab === 'menu' ? `Menu (${menuItems.length})` : `Reviews${reviewCount > 0 ? ` (${reviewCount})` : ''}`}
+            {tab === 'menu' && `Menu (${menuItems.length})`}
+            {tab === 'branches' && `Branches (${branches.length})`}
+            {tab === 'reviews' && `Reviews${reviewCount > 0 ? ` (${reviewCount})` : ''}`}
           </button>
         ))}
       </div>
@@ -102,6 +117,30 @@ export default function RestaurantTabs({ menuItems, restaurantId, reviewCount = 
             )}
           </>
         )
+      ) : activeTab === 'branches' ? (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {branches.map(branch => (
+            <Link
+              key={branch.id}
+              href={`/restaurants/${brandSlug}/branch/${branch.id}`}
+              className="bg-white rounded-2xl border border-gray-100 p-5 hover:shadow-md transition-shadow group"
+            >
+              <div className="flex items-start gap-3 mb-3">
+                <div className="w-8 h-8 rounded-lg bg-accent-50 flex items-center justify-center shrink-0">
+                  <MapPin className="w-4 h-4 text-accent-600" />
+                </div>
+                <div className="min-w-0">
+                  <h3 className="font-semibold text-gray-900 truncate group-hover:text-accent-600 transition-colors">{branch.name}</h3>
+                  <p className="text-xs text-gray-400 truncate">{branch.city}</p>
+                </div>
+              </div>
+              <p className="text-sm text-gray-500 mb-4 line-clamp-2">{branch.address}</p>
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-accent-600 group-hover:text-accent-700 transition-colors">
+                View Branch <ExternalLink className="w-3 h-3" />
+              </span>
+            </Link>
+          ))}
+        </div>
       ) : (
         <ReviewSection restaurantId={restaurantId} />
       )}

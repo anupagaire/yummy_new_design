@@ -89,7 +89,7 @@ export default function SubscriptionBanner() {
     if (manual) setRefreshing(true);
     try {
       const [subData, payData, graceData] = await Promise.all([
-        get<CurrentSub>('/api/v1/subscription/subscriptions/current/'),
+        get<CurrentSub>('/api/v1/subscription/subscriptions/current/').catch(() => null),
         get<{ results: PaymentStatus[] } | PaymentStatus[]>('/api/v1/subscription/payments/status/').catch(() => ({ results: [] })),
         // Not every account will have a grace period record — fail quietly.
         get<GracePeriodStatus>('/api/v1/subscription/subscriptions/grace_period/').catch(() => null),
@@ -108,7 +108,7 @@ export default function SubscriptionBanner() {
 
   useEffect(() => { load(); }, []);
 
-  if (loading || dismissed) return null;
+  if (loading || dismissed || !sub) return null;
   const activeSub    = sub?.current_subscription;
   const latestPay    = payments[0] ?? null;
   const isPending    = latestPay?.status === 'pending';

@@ -50,6 +50,7 @@ export default function Navbar({ logo, links, loginBtn, registerBtn, darkBg = fa
   const { currentUser, isAuthenticated, isLoading: isAuthLoading } = useAuth(); 
   const [scrolled, setScrolled] = useState(false);
   const [isLogoLoaded, setIsLogoLoaded] = useState(false);
+  const [userAvatar, setUserAvatar] = useState<string | null>(null);
   useEffect(() => {
     const handleScroll = () => setScrolled(window.scrollY > 50);
     window.addEventListener('scroll', handleScroll);
@@ -205,6 +206,26 @@ export default function Navbar({ logo, links, loginBtn, registerBtn, darkBg = fa
     }, 300);
     return () => { if (debounceRef.current) clearTimeout(debounceRef.current); };
   }, [searchQuery]);
+
+  // Fetch user avatar on mount
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    const fetchAvatar = async () => {
+      try {
+        const token = localStorage.getItem('access_token');
+        if (!token) return;
+        const res = await fetch(`${BASE_URL}/api/v1/user/me/`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (res.ok) {
+          const raw = await res.json();
+          const data = raw.data ?? raw;
+          if (data.avatar) setUserAvatar(data.avatar);
+        }
+      } catch { /* ignore */ }
+    };
+    fetchAvatar();
+  }, [isAuthenticated]);
 
   const handleProfileClick = () => {
     const role = currentUser?.role?.toLowerCase();
@@ -394,27 +415,26 @@ export default function Navbar({ logo, links, loginBtn, registerBtn, darkBg = fa
                 )}
               </AnimatePresence>
             </div>
-            )}
-
-           {isAuthLoading ? (
+            )}           {isAuthLoading ? (
   // Skeleton for Auth State
   <div className="flex items-center gap-3">
-    <div className={`w-24 h-4 animate-pulse rounded ${isTransparent ? 'bg-white/20' : 'bg-gray-200'}`} />
     <div className={`w-9 h-9 animate-pulse rounded-full ${isTransparent ? 'bg-white/20' : 'bg-gray-200'}`} />
   </div>
 ) : isAuthenticated && currentUser ? (
-              <>
               <button
   onClick={handleProfileClick}
-  className={`px-4 py-2 rounded-full border text-sm font-medium transition whitespace-nowrap ${
+  title="Go to Dashboard"
+  className={`w-9 h-9 rounded-full flex items-center justify-center text-sm font-bold transition-all overflow-hidden ${
     isTransparent 
-      ? 'border-[#F2E8D5]/40 bg-secondary text-[#F2E8D5] hover:bg-primary hover:text-white' 
-      : 'bg-secondary text-white border-secondary hover:bg-primary hover:border-primary'
-  }`}
->
-  Go to Dashboard
+      ? 'bg-secondary text-white hover:bg-primary' 
+      : 'bg-secondary text-white hover:bg-primary'
+  }`}>
+  {userAvatar ? (
+    <img src={userAvatar} alt="Profile" className="w-full h-full object-cover" />
+  ) : (
+    currentUser.name?.charAt(0)?.toUpperCase() || currentUser.email?.charAt(0)?.toUpperCase() || 'U'
+  )}
 </button>
-              </>
             ) : (
               <>
                 <Link
@@ -468,22 +488,21 @@ export default function Navbar({ logo, links, loginBtn, registerBtn, darkBg = fa
 >
   <Search size={16} />
   <span>Search</span>
-</button>
-
-            {isAuthenticated && currentUser && (
-              <>
-               <button
+</button>            {isAuthenticated && currentUser && (
+              <button
   onClick={handleProfileClick}
-  className={`px-3 py-1.5 rounded-full border text-xs font-medium transition ${
+  title="Go to Dashboard"
+  className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold transition-all overflow-hidden ${
     isTransparent 
-      ? 'border-[#F2E8D5]/40 text-[#F2E8D5] hover:bg-primary/10' 
-      : 'border-primary/20 text-primary hover:bg-primary'
-  }`}
->
-  Go to Dashboard
+      ? 'bg-secondary text-white hover:bg-primary' 
+      : 'bg-secondary text-white hover:bg-primary'
+  }`}>
+  {userAvatar ? (
+    <img src={userAvatar} alt="Profile" className="w-full h-full object-cover" />
+  ) : (
+    currentUser.name?.charAt(0)?.toUpperCase() || currentUser.email?.charAt(0)?.toUpperCase() || 'U'
+  )}
 </button>
-                
-              </>
             )}
 
             <button

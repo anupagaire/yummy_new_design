@@ -30,8 +30,6 @@ interface Staff {
   restaurant: number;
 }
 
-const CUSTOMER_ROLE_ID = 7; 
-
 export default function StaffsPage() {
   const [staffList, setStaffList]     = useState<Staff[]>([]);
   const [roles, setRoles]             = useState<Role[]>([]);
@@ -43,6 +41,7 @@ export default function StaffsPage() {
 const { profile, isBrandOwner } = useAuth();
   const [branches, setBranches] = useState<Branch[]>([]);
   const [branchesEnabled, setBranchesEnabled] = useState(false);
+  const [customerRoleId, setCustomerRoleId] = useState<number | null>(null);
   useRequirePermission('manageStaff');
   const fetchStaff = useCallback(async () => {
     setLoading(true);
@@ -84,6 +83,10 @@ const { profile, isBrandOwner } = useAuth();
       const list: Role[] = (data.data ?? data.results ?? []).map((r: any) => ({
         id: r.id, name: r.name,
       }));
+      // Find the Customer role id so we can remove it from newly created staff
+      const cust = list.find(r => r.name.toLowerCase() === 'customer');
+      if (cust) setCustomerRoleId(cust.id);
+
       // Only show Staff-related roles
 setRoles(list.filter(r => {
   const n = r.name.toLowerCase();
@@ -175,10 +178,13 @@ setRoles(list.filter(r => {
 
         const newUserId = data.data?.id ?? data.id;
 
-        await apiFetch(`/api/v1/user/${newUserId}/remove-role/`, {
-          method: 'POST',
-          body:   JSON.stringify({ role_id: CUSTOMER_ROLE_ID }),
-        }).catch(() => {}); // silent — may not have Customer role
+        // Remove the Customer role (dynamically looked up, not hardcoded)
+        if (customerRoleId && newUserId) {
+          await apiFetch(`/api/v1/user/${newUserId}/remove-role/`, {
+            method: 'POST',
+            body:   JSON.stringify({ role_id: customerRoleId }),
+          }).catch(() => {}); // silent — may not have Customer role
+        }
 
         if (formData.role_id && newUserId) {
           await apiFetch(`/api/v1/user/${newUserId}/assign-role/`, {

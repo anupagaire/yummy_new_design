@@ -1,5 +1,6 @@
 'use client'
-import { MapPin, Navigation, Copy, Check, ExternalLink, ChefHat, Leaf, HeartHandshake } from 'lucide-react'
+import Link from 'next/link'
+import { MapPin, Navigation, Copy, Check, ExternalLink, ChefHat, Leaf, HeartHandshake, Building2 } from 'lucide-react'
 import { motion, Variants } from 'framer-motion'
 import { useState, useEffect } from 'react'
 
@@ -357,6 +358,60 @@ export default function RestaurantLocation({ restaurant, branches = [], isLoadin
           </div>
         </div>
       </section>
+
+      {/* Branch Locations */}
+      {branches.length > 0 && (
+        <section className="px-5 sm:px-10 lg:px-20 py-12 lg:py-16">
+          <div className="max-w-7xl mx-auto">
+            <motion.div
+              variants={fadeUp} initial="hidden" whileInView="show" viewport={{ once: true }} custom={0}
+              className="flex items-center gap-3 mb-8"
+            >
+              <div className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
+                style={{ background: 'rgba(200,145,74,0.1)' }}>
+                <Building2 className="w-4 h-4 text-accent" />
+              </div>
+              <div>
+                <p className="text-xs font-bold tracking-widest uppercase opacity-50 mb-1">Our Locations</p>
+                <h2 className="text-3xl sm:text-4xl font-light leading-tight"
+                  style={{ fontFamily: '"Playfair Display", Georgia, serif' }}>
+                  Find Us Near You
+                </h2>
+              </div>
+            </motion.div>
+
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {branches.map((branch, i) => (
+                <motion.div
+                  key={branch.id}
+                  variants={fadeUp} initial="hidden" whileInView="show" viewport={{ once: true }} custom={i + 1}
+                >
+                  <Link
+                    href={`/branch/${branch.id}`}
+                    className="block rounded-3xl p-5 transition-all duration-300 hover:-translate-y-1 group"
+                    style={{ border: '1px solid rgba(200,145,74,0.12)' }}
+                  >
+                    <div className="flex items-start gap-3 mb-3">
+                      <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
+                        style={{ background: 'rgba(200,145,74,0.1)' }}>
+                        <MapPin className="w-4 h-4 text-accent" />
+                      </div>
+                      <div className="min-w-0">
+                        <h3 className="font-semibold group-hover:text-accent transition-colors truncate">{branch.name}</h3>
+                        <p className="text-xs opacity-50 truncate">{branch.city}</p>
+                      </div>
+                    </div>
+                    <p className="text-sm opacity-60 mb-4 line-clamp-2">{branch.address}</p>
+                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-accent">
+                      View Branch <ExternalLink className="w-3 h-3" />
+                    </span>
+                  </Link>
+                </motion.div>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
 
       <WhyUsSection restaurant={restaurant} isLoading={isLoading} />
     </>

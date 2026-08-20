@@ -10,22 +10,25 @@ export default function RestaurantNavbar({
   slug,
   hasAbout = false,
   hasServices = false,
+  branchCount = 0,
 }: {
   restaurant: any;
   slug: string;
   hasAbout?: boolean;
   hasServices?: boolean;
+  branchCount?: number;
 }) {
   const [open, setOpen] = useState(false);
   const base = `/restaurants/${slug}`;
 
   const logo = restaurant.photos?.find((p: any) => p.purpose === 'logo')?.photo_url;
 
-  // 🔽 Desktop links - About र Services conditional
+  // 🔽 Desktop links - About, Services, and Branches conditional
   const desktopLinks = [
     { href: base, label: 'Home' },
     ...(hasAbout ? [{ href: `${base}/about-us`, label: 'About Us' }] : []),
     { href: `${base}/menu`, label: 'Menu' },
+    ...(branchCount > 0 ? [{ href: `${base}#branches`, label: 'Branches' }] : []),
     { href: `${base}/reviews`, label: 'Reviews' },
     { href: `${base}/gallery`, label: 'Gallery' },
     ...(hasServices ? [{ href: `${base}/services`, label: 'Services' }] : []),
@@ -36,6 +39,7 @@ export default function RestaurantNavbar({
     { href: base, label: 'Home' },
     ...(hasAbout ? [{ href: `${base}/about-us`, label: 'About Us' }] : []),
     { href: `${base}/menu`, label: 'Menu' },
+    ...(branchCount > 0 ? [{ href: `${base}#branches`, label: 'Branches' }] : []),
     { href: `${base}/reviews`, label: 'Reviews' },
     { href: `${base}/gallery`, label: 'Gallery' },
     ...(hasServices ? [{ href: `${base}/services`, label: 'Services' }] : []),
