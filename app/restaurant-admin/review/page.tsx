@@ -5,7 +5,7 @@ import { useSearchParams } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Star, Eye, Loader2, ChevronLeft, ChevronRight, User, Calendar, Image as ImageIcon, X } from 'lucide-react';
+import { Star, Eye, Loader2, ChevronLeft, ChevronRight, User, Calendar, Image as ImageIcon, X, UtensilsCrossed, MessageSquare } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
 import Image from "next/image";
 import { Skeleton } from '@/components/ui/skeleton';
@@ -20,6 +20,21 @@ interface Review {
   created_on: string;
 }
 
+interface MenuReview {
+  id: number;
+  user: any;
+  menu: number;
+  menu_name: string;
+  menu_price?: string;
+  menu_photo_url?: string | null;
+  rating: number;
+  review: string;
+  is_published: boolean;
+  photos: any[];
+  created_on: string;
+  replies?: MenuReview[];
+}
+
 function RestaurantReviewsContent() {
   const searchParams = useSearchParams();
   const highlightId = searchParams.get('highlight');
@@ -30,6 +45,11 @@ function RestaurantReviewsContent() {
   const [restaurantName, setRestaurantName] = useState('');
   const [selectedReview, setSelectedReview] = useState<Review | null>(null);
   const [highlightLoading, setHighlightLoading] = useState(false);
+  const [activeTab, setActiveTab] = useState<'restaurant' | 'menu'>('restaurant');
+  const [menuReviews, setMenuReviews] = useState<MenuReview[]>([]);
+  const [menuLoading, setMenuLoading] = useState(false);
+  const [menuTotalPages, setMenuTotalPages] = useState(1);
+  const [selectedMenuReview, setSelectedMenuReview] = useState<MenuReview | null>(null);
 
   // Pagination
   const [currentPage, setCurrentPage] = useState(1);
@@ -40,6 +60,7 @@ function RestaurantReviewsContent() {
 
   useEffect(() => {
     if (restaurantId) fetchReviews();
+    if (restaurantId) fetchMenuReviews();
   }, [restaurantId, currentPage]);
 
   useEffect(() => {
@@ -62,6 +83,25 @@ function RestaurantReviewsContent() {
 
     fetchHighlightedReview();
   }, [highlightId]);
+
+  const fetchMenuReviews = async () => {
+    if (!restaurantId) return;
+    try {
+      setMenuLoading(true);
+      const res = await apiFetch(
+        `/api/v1/menu-reviews/?restaurant=${restaurantId}&parent=null&page=${currentPage}&page_size=${reviewsPerPage}`
+      );
+      if (res.ok) {
+        const data = await res.json();
+        setMenuReviews(data.results || []);
+        setMenuTotalPages(Math.ceil((data.count || 0) / reviewsPerPage) || 1);
+      }
+    } catch {
+      // silent
+    } finally {
+      setMenuLoading(false);
+    }
+  };
 
   const fetchReviews = async () => {
     try {
@@ -99,6 +139,18 @@ function RestaurantReviewsContent() {
         body: JSON.stringify({ is_published: !current }),
       });
       fetchReviews();
+    } catch {
+      alert('Failed to update status');
+    }
+  };
+
+  const toggleMenuReviewPublish = async (id: number, current: boolean) => {
+    try {
+      await apiFetch(`/api/v1/menu-reviews/${id}/`, {
+        method: 'PATCH',
+        body: JSON.stringify({ is_published: !current }),
+      });
+      fetchMenuReviews();
     } catch {
       alert('Failed to update status');
     }
@@ -145,8 +197,36 @@ function RestaurantReviewsContent() {
           )}
         </div>
         <Badge variant="outline" className="text-sm px-4 py-1.5">
-          Total: {reviews.length}
+          Total: {activeTab === 'restaurant' ? reviews.length : menuReviews.length}
         </Badge>
+      </div>
+
+      {/* Tab Navigation */}
+      <div className="flex items-center gap-2 mb-6 bg-gray-100 p-1 rounded-xl w-fit">
+        <button
+          onClick={() => setActiveTab('restaurant')}
+          className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all ${
+            activeTab === 'restaurant'
+              ? 'bg-white text-primary shadow-sm'
+              : 'text-gray-600 hover:text-gray-800'
+          }`}
+        >
+          <MessageSquare className="w-4 h-4" />
+          Restaurant Reviews
+          <span className="text-xs bg-gray-100 px-1.5 py-0.5 rounded-full">{reviews.length}</span>
+        </button>
+        <button
+          onClick={() => setActiveTab('menu')}
+          className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all ${
+            activeTab === 'menu'
+              ? 'bg-white text-primary shadow-sm'
+              : 'text-gray-600 hover:text-gray-800'
+          }`}
+        >
+          <UtensilsCrossed className="w-4 h-4" />
+          Menu Reviews
+          <span className="text-xs bg-gray-100 px-1.5 py-0.5 rounded-full">{menuReviews.length}</span>
+        </button>
       </div>
 
       {highlightLoading && (
@@ -162,9 +242,11 @@ function RestaurantReviewsContent() {
         </div>
       )}
 
-      {/* Table View */}
-      {loading ? (
-        <TableSkeleton />
+      {/* Restaurant Reviews Tab */}
+      {activeTab === 'restaurant' && (
+        <>
+          {loading ? (
+            <TableSkeleton />
       ) : reviews.length === 0 ? (
         <Card className="py-16 text-center">
           <div className="flex flex-col items-center gap-3">
@@ -392,8 +474,205 @@ function RestaurantReviewsContent() {
           )}
         </>
       )}
+        </>
+      )}
 
-      {/* Review Detail Modal */}
+      {/* Menu Reviews Tab */}
+      {activeTab === 'menu' && (
+        <>
+          {menuLoading ? (
+            <TableSkeleton />
+          ) : menuReviews.length === 0 ? (
+            <Card className="py-16 text-center">
+              <div className="flex flex-col items-center gap-3">
+                <UtensilsCrossed className="w-12 h-12 text-gray-300" />
+                <p className="text-gray-500 text-lg">No menu reviews yet</p>
+                <p className="text-sm text-gray-400">Menu reviews will appear here once customers rate their food</p>
+              </div>
+            </Card>
+          ) : (
+            <>
+              {/* Desktop Table */}
+              <div className="hidden md:block bg-white rounded-xl border border-gray-200 overflow-hidden shadow-sm">
+                <div className="overflow-x-auto">
+                  <table className="w-full">
+                    <thead className="bg-gray-50 border-b border-gray-200">
+                      <tr>
+                        <th className="text-left text-xs font-semibold text-gray-600 uppercase tracking-wider px-4 py-3">Customer</th>
+                        <th className="text-left text-xs font-semibold text-gray-600 uppercase tracking-wider px-4 py-3">Menu Item</th>
+                        <th className="text-left text-xs font-semibold text-gray-600 uppercase tracking-wider px-4 py-3">Rating</th>
+                        <th className="text-left text-xs font-semibold text-gray-600 uppercase tracking-wider px-4 py-3">Review</th>
+                        <th className="text-left text-xs font-semibold text-gray-600 uppercase tracking-wider px-4 py-3">Date</th>
+                        <th className="text-left text-xs font-semibold text-gray-600 uppercase tracking-wider px-4 py-3">Status</th>
+                        <th className="text-left text-xs font-semibold text-gray-600 uppercase tracking-wider px-4 py-3">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-gray-100">
+                      {menuReviews.map((review) => (
+                        <tr key={review.id} className="hover:bg-gray-50 transition-colors">
+                          <td className="px-4 py-3">
+                            <div className="flex items-center gap-2">
+                              <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-primary font-semibold text-sm flex-shrink-0">
+                                {review.user ? `${review.user.first_name?.[0] || ''}${review.user.last_name?.[0] || ''}`.toUpperCase() : 'A'}
+                              </div>
+                              <span className="text-sm font-medium text-gray-700 truncate max-w-[120px]">
+                                {review.user ? `${review.user.first_name} ${review.user.last_name || ''}`.trim() : 'Anonymous'}
+                              </span>
+                            </div>
+                          </td>
+                          <td className="px-4 py-3">
+                            <span className="text-sm font-medium text-gray-700">{review.menu_name}</span>
+                          </td>
+                          <td className="px-4 py-3">
+                            {renderStars(review.rating)}
+                            <span className="text-sm font-semibold text-gray-700 ml-1">{review.rating}/5</span>
+                          </td>
+                          <td className="px-4 py-3">
+                            <p className="text-sm text-gray-600 line-clamp-2 max-w-[250px]">{review.review}</p>
+                          </td>
+                          <td className="px-4 py-3">
+                            <div className="flex items-center gap-1.5 text-sm text-gray-500">
+                              <Calendar className="w-3.5 h-3.5" />
+                              {formatDate(review.created_on)}
+                            </div>
+                          </td>
+                          <td className="px-4 py-3">
+                            <button
+                              onClick={() => toggleMenuReviewPublish(review.id, review.is_published)}
+                              className={`px-2.5 py-1 rounded-full text-xs font-medium transition-colors ${
+                                review.is_published ? 'bg-green-100 text-green-700 hover:bg-green-200' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                              }`}
+                            >
+                              {review.is_published ? 'Published' : 'Hidden'}
+                            </button>
+                          </td>
+                          <td className="px-4 py-3">
+                            <Button variant="ghost" size="sm" onClick={() => setSelectedMenuReview(review)} className="text-primary hover:text-primary/80 hover:bg-primary/5">
+                              <Eye className="w-4 h-4 mr-1" />
+                              View
+                            </Button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              {/* Mobile Cards */}
+              <div className="md:hidden space-y-3">
+                {menuReviews.map((review) => (
+                  <Card key={review.id}>
+                    <CardContent className="p-4 space-y-3">
+                      <div className="flex items-start justify-between">
+                        <div className="flex items-center gap-2">
+                          <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-primary font-semibold text-sm flex-shrink-0">
+                            {review.user ? `${review.user.first_name?.[0] || ''}${review.user.last_name?.[0] || ''}`.toUpperCase() : 'A'}
+                          </div>
+                          <div>
+                            <p className="text-sm font-semibold text-gray-700">
+                              {review.user ? `${review.user.first_name} ${review.user.last_name || ''}`.trim() : 'Anonymous'}
+                            </p>
+                            <div className="flex items-center gap-1">
+                              {renderStars(review.rating)}
+                              <span className="text-xs font-semibold text-gray-700">{review.rating}/5</span>
+                            </div>
+                          </div>
+                        </div>
+                        <button
+                          onClick={() => toggleMenuReviewPublish(review.id, review.is_published)}
+                          className={`px-2 py-0.5 rounded-full text-xs font-medium transition-colors ${
+                            review.is_published ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-600'
+                          }`}
+                        >
+                          {review.is_published ? 'Published' : 'Hidden'}
+                        </button>
+                      </div>
+                      <p className="text-sm font-medium text-gray-800">🍽️ {review.menu_name}</p>
+                      <p className="text-sm text-gray-600 line-clamp-2">{review.review}</p>
+                      <div className="flex items-center justify-between pt-2 border-t border-gray-100">
+                        <div className="flex items-center gap-1.5 text-xs text-gray-500">
+                          <Calendar className="w-3.5 h-3.5" />
+                          {formatDate(review.created_on)}
+                        </div>
+                        <Button variant="ghost" size="sm" onClick={() => setSelectedMenuReview(review)} className="text-primary hover:text-primary/80 hover:bg-primary/5 p-1 h-auto">
+                          <Eye className="w-4 h-4" />
+                        </Button>
+                      </div>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+
+              {/* Menu Reviews Pagination */}
+              {menuTotalPages > 1 && (
+                <div className="flex flex-col sm:flex-row justify-center items-center gap-3 mt-8">
+                  <div className="flex items-center gap-2">
+                    <Button variant="outline" size="sm" onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))} disabled={currentPage === 1} className="w-9 h-9 p-0">
+                      <ChevronLeft className="w-4 h-4" />
+                    </Button>
+                    <span className="text-sm text-gray-600 font-medium px-2">Page {currentPage} of {menuTotalPages}</span>
+                    <Button variant="outline" size="sm" onClick={() => setCurrentPage(prev => Math.min(menuTotalPages, prev + 1))} disabled={currentPage === menuTotalPages} className="w-9 h-9 p-0">
+                      <ChevronRight className="w-4 h-4" />
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </>
+          )}
+        </>
+      )}
+
+      {/* Menu Review Detail Modal */}
+      {selectedMenuReview && (
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4" onClick={() => setSelectedMenuReview(null)}>
+          <div className="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-2xl" onClick={(e) => e.stopPropagation()}>
+            <div className="sticky top-0 bg-white border-b border-gray-100 p-4 flex items-center justify-between rounded-t-2xl">
+              <h3 className="text-lg font-bold text-primary">Menu Review Details</h3>
+              <button onClick={() => setSelectedMenuReview(null)} className="p-1 hover:bg-gray-100 rounded-lg transition-colors">
+                <X className="w-5 h-5 text-gray-500" />
+              </button>
+            </div>
+            <div className="p-6 space-y-6">
+              <div className="flex items-start justify-between">
+                <div className="flex items-center gap-3">
+                  <div className="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold text-lg">
+                    {selectedMenuReview.user ? `${selectedMenuReview.user.first_name?.[0] || ''}${selectedMenuReview.user.last_name?.[0] || ''}`.toUpperCase() : 'A'}
+                  </div>
+                  <div>
+                    <p className="font-semibold text-gray-800 text-lg">
+                      {selectedMenuReview.user ? `${selectedMenuReview.user.first_name} ${selectedMenuReview.user.last_name || ''}`.trim() : 'Anonymous'}
+                    </p>
+                    <div className="flex items-center gap-2">
+                      {renderStars(selectedMenuReview.rating)}
+                      <span className="font-bold text-gray-700">{selectedMenuReview.rating}/5</span>
+                    </div>
+                  </div>
+                </div>
+                <Badge variant={selectedMenuReview.is_published ? 'default' : 'secondary'}>
+                  {selectedMenuReview.is_published ? 'Published' : 'Hidden'}
+                </Badge>
+              </div>
+              <div className="bg-gray-50 rounded-xl p-4">
+                <p className="text-sm font-semibold text-gray-700 mb-2">🍽️ {selectedMenuReview.menu_name}</p>
+                <p className="text-gray-700 leading-relaxed whitespace-pre-wrap">{selectedMenuReview.review}</p>
+              </div>
+              <div className="flex items-center gap-2 text-sm text-gray-500">
+                <Calendar className="w-4 h-4" />
+                {formatDate(selectedMenuReview.created_on)}
+              </div>
+              <div className="flex gap-3 pt-4 border-t border-gray-100">
+                <Button onClick={() => toggleMenuReviewPublish(selectedMenuReview.id, selectedMenuReview.is_published)} variant={selectedMenuReview.is_published ? 'outline' : 'default'} className="flex-1">
+                  {selectedMenuReview.is_published ? 'Hide Review' : 'Publish Review'}
+                </Button>
+                <Button variant="ghost" onClick={() => setSelectedMenuReview(null)}>Close</Button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Restaurant Review Detail Modal */}
       {selectedReview && (
         <div 
           className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4"

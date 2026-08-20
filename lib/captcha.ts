@@ -108,12 +108,29 @@ export async function getCaptchaToken(action: string = 'submit'): Promise<string
   // Prefer Turnstile if available (unlimited quota), fall back to reCAPTCHA
   if (providers.turnstile_site_key) {
     await loadTurnstileScript();
-    providerToken = await new Promise<string>((resolve) => {
-      window.turnstile!.render(document.createElement('div'), {
-        sitekey: providers.turnstile_site_key!,
-        // action,
-        callback: (token: string) => resolve(token),
-      });
+    providerToken = await new Promise<string>((resolve, reject) => {
+      const container = document.createElement('div');
+      container.style.cssText = 'position:fixed;left:-9999px;width:1px;height:1px;opacity:0;pointer-events:none;';
+      document.body.appendChild(container);
+      // Timeout after 8 seconds
+      const timeoutId = setTimeout(() => {
+        try { document.body.removeChild(container); } catch {}
+        reject(new Error('Turnstile timed out'));
+      }, 8000);
+      try {
+        window.turnstile!.render(container, {
+          sitekey: providers.turnstile_site_key!,
+          callback: (token: string) => {
+            clearTimeout(timeoutId);
+            try { document.body.removeChild(container); } catch {}
+            resolve(token);
+          },
+        });
+      } catch (err) {
+        clearTimeout(timeoutId);
+        try { document.body.removeChild(container); } catch {}
+        reject(err);
+      }
     });
   } else if (providers.recaptcha_site_key) {
     await loadRecaptchaScript(providers.recaptcha_site_key);

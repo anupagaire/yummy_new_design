@@ -63,6 +63,7 @@ function buildUserFromProfile(me: any): CurrentUser {
     );
     if (roleNames.some(r => r.includes('super')))         role = 'super_admin';
     else if (roleNames.some(r => r.includes('admin')))    role = 'admin';
+    else if (roleNames.some(r => r.includes('branch') && r.includes('manager')))  role = 'branch_manager';
     else if (roleNames.some(r => r.includes('staff')))    role = 'staff';
     else if (roleNames.some(r => r.includes('customer'))) role = 'customer';
     else role = 'staff';
@@ -72,6 +73,7 @@ function buildUserFromProfile(me: any): CurrentUser {
 
   const r = role.toLowerCase();
   const isOwnerOrAdmin = r === 'owner' || r === 'admin' || r === 'super_admin';
+  const isBranchManager = r === 'branch_manager';
   const isStaff = r === 'staff';
 
   const backendPerms: string[] = (me?.roles ?? []).flatMap((role: any) =>
@@ -79,7 +81,7 @@ function buildUserFromProfile(me: any): CurrentUser {
   );
 
   const hasPerm = (codename: string) =>
-    isOwnerOrAdmin || backendPerms.includes(codename) || false;
+    isOwnerOrAdmin || isBranchManager || isStaff || backendPerms.includes(codename) || false;
 
   return {
     id: me.id,
@@ -87,14 +89,14 @@ function buildUserFromProfile(me: any): CurrentUser {
     email: me.email,
     role,
     permissions: {
-      viewOrders:     isOwnerOrAdmin || isStaff || hasPerm('view_order'),
-      manageOrders:   isOwnerOrAdmin || isStaff || hasPerm('change_order'),
-      addMenuItems:   isOwnerOrAdmin || isStaff || hasPerm('add_menuitem'),
-      editMenuItems:  isOwnerOrAdmin || isStaff || hasPerm('change_menuitem'),
-      menuSettings:   isOwnerOrAdmin || isStaff,
+      viewOrders:     isOwnerOrAdmin || isBranchManager || isStaff || hasPerm('view_order'),
+      manageOrders:   isOwnerOrAdmin || isBranchManager || isStaff || hasPerm('change_order'),
+      addMenuItems:   isOwnerOrAdmin || isBranchManager || hasPerm('add_menuitem'),
+      editMenuItems:  isOwnerOrAdmin || isBranchManager || hasPerm('change_menuitem'),
+      menuSettings:   isOwnerOrAdmin || isBranchManager,
       globalSettings: isOwnerOrAdmin,
       // Branch managers can manage staff for their branch (scoped by backend)
-      manageStaff:    isOwnerOrAdmin || isStaff,
+      manageStaff:    isOwnerOrAdmin || isBranchManager,
     },
   };
 }
@@ -410,6 +412,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
 export const useAuth = () => {
   const context = useContext(AuthContext);
-  if (!context) throw new Error('useAuth must be used inside an AuthProvider');
+  // Return safe defaults when outside AuthProvider (e.g. SSR streaming)
+  if (!context) {
+    return {
+      currentUser: null,
+      profile: null,
+      profileLoading: false,
+      login: () => {},
+      logout: async () => {},
+      isAuthenticated: false,
+      isLoading: true,
+      refetchProfile: async () => {},
+      token: null,
+      branchId: null,
+      setBranchId: () => {},
+      isBrandOwner: false,
+    };
+  }
   return context;
 };

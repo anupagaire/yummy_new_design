@@ -54,7 +54,8 @@ export default function ProfilePage() {
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  useRequirePermission('manageStaff');
+  // Profile page is accessible to all authenticated users
+  // No specific permission required - users can always edit their own profile
 
   useEffect(() => {
     fetchProfile();

@@ -5,7 +5,7 @@ import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Plus, QrCode, Settings, Menu, Eye } from 'lucide-react';
+import { Plus, QrCode, Settings, Menu, Eye, Building2 } from 'lucide-react';
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from '@/components/ui/table';
@@ -37,11 +37,19 @@ import { Skeleton } from '@/components/ui/skeleton';
 import type { MenuItem, Category } from '@/types/menu';
 
 export default function RestaurantAdminDashboard() {
-  const { currentUser, profile } = useAuth();
+  const { currentUser, profile, isBrandOwner } = useAuth();
   const isAdmin = currentUser?.role?.toLowerCase() === 'admin';
+  const isStaff = currentUser?.role === 'staff';
   const canViewOrders = isAdmin || currentUser?.permissions?.viewOrders;
   const canManageMenu = isAdmin || currentUser?.permissions?.menuSettings;
   const canViewSettings = isAdmin || currentUser?.permissions?.globalSettings;
+
+  // Redirect staff to orders page - they shouldn't access the dashboard
+  useEffect(() => {
+    if (isStaff) {
+      window.location.href = '/restaurant-admin/orders';
+    }
+  }, [isStaff]);
 
   const [restaurant, setRestaurant] = useState<any>(null);
   const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
@@ -52,6 +60,7 @@ export default function RestaurantAdminDashboard() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<MenuItem | null>(null);
   const [orders, setOrders] = useState<any[]>([]);
+  const [branches, setBranches] = useState<{id: number; name: string}[]>([]);
 
   const [locationUpdated, setLocationUpdated] = useState(false);
 
@@ -94,6 +103,20 @@ export default function RestaurantAdminDashboard() {
         setOrders(Array.isArray(ordersData) ? ordersData : ordersData.results || []);
       } else {
         setOrders([]);
+      }
+
+      // Fetch branches for brand owners
+      if (isBrandOwner) {
+        try {
+          const branchRes = await apiFetch('/api/v1/restaurant/branches/');
+          if (branchRes.ok) {
+            const branchData = await branchRes.json();
+            const branchList = Array.isArray(branchData) ? branchData : branchData.results ?? [];
+            setBranches(branchList.map((b: any) => ({ id: b.id, name: b.name })));
+          }
+        } catch {
+          // Silent fail
+        }
       }
 
     } catch (err) {
@@ -343,6 +366,34 @@ export default function RestaurantAdminDashboard() {
           <p className="text-secondary text-sm py-4">No quick actions available for your role.</p>
         )}
       </div>
+
+      {/* Branch Overview for Brand Owners */}
+      {isBrandOwner && branches.length > 0 && (
+        <div className="mb-10">
+          <div className="flex items-center gap-2 mb-4">
+            <Building2 className="h-5 w-5 text-secondary" />
+            <h2 className="text-xl font-semibold">Branch Overview</h2>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+            {branches.map(branch => {
+              const branchOrders = orders.filter(o => {
+                const name = (o as any).restaurant_name || '';
+                return name.toLowerCase().includes(branch.name.toLowerCase());
+              });
+              const branchRevenue = branchOrders.reduce((s: number, o: any) => s + parseFloat(o.total_price || '0'), 0);
+              return (
+                <Card key={branch.id} className="hover:shadow-md transition-shadow cursor-pointer">
+                  <CardContent className="p-4">
+                    <p className="text-xs font-semibold text-secondary truncate">{branch.name}</p>
+                    <p className="text-2xl font-bold text-secondary mt-1">{branchOrders.length}</p>
+                    <p className="text-xs text-gray-400">Rs. {branchRevenue.toFixed(0)}</p>
+                  </CardContent>
+                </Card>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       <div className="mb-10">
         <h2 className="text-xl font-semibold mb-4">Analytics</h2>

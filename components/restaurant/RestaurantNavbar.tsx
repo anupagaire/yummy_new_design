@@ -2,8 +2,10 @@
 
 import Link from 'next/link';
 import Image from 'next/image';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import { Menu, X } from 'lucide-react';
+import { useAuth } from '@/context/AuthContext';
 
 export default function RestaurantNavbar({
   restaurant,
@@ -19,16 +21,51 @@ export default function RestaurantNavbar({
   branchCount?: number;
 }) {
   const [open, setOpen] = useState(false);
+  const router = useRouter();
+  const { currentUser, isAuthenticated, isLoading: isAuthLoading } = useAuth();
+  const [userAvatar, setUserAvatar] = useState<string | null>(null);
   const base = `/restaurants/${slug}`;
+
+  // Fetch user avatar
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    const fetchAvatar = async () => {
+      try {
+        const token = localStorage.getItem('access_token');
+        if (!token) return;
+        const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1/user/me/`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (res.ok) {
+          const raw = await res.json();
+          const data = raw.data ?? raw;
+          if (data.avatar) setUserAvatar(data.avatar);
+        }
+      } catch { /* ignore */ }
+    };
+    fetchAvatar();
+  }, [isAuthenticated]);
+
+  const handleProfileClick = () => {
+    const role = currentUser?.role?.toLowerCase();
+    if (role === 'super_admin') router.push('/super-admin');
+    else if (role === 'customer') router.push('/customer');
+    else router.push('/restaurant-admin');
+  };
 
   const logo = restaurant.photos?.find((p: any) => p.purpose === 'logo')?.photo_url;
 
-  // 🔽 Desktop links - About, Services, and Branches conditional
+  const handleNavClick = (href: string) => {
+    router.push(href);
+    setOpen(false);
+  };
+
+  // 🔽 Desktop links
   const desktopLinks = [
     { href: base, label: 'Home' },
     ...(hasAbout ? [{ href: `${base}/about-us`, label: 'About Us' }] : []),
     { href: `${base}/menu`, label: 'Menu' },
-    ...(branchCount > 0 ? [{ href: `${base}#branches`, label: 'Branches' }] : []),
+    ...(branchCount > 0 ? [{ href: `${base}/branches`, label: 'Branches' }] : []),
     { href: `${base}/reviews`, label: 'Reviews' },
     { href: `${base}/gallery`, label: 'Gallery' },
     ...(hasServices ? [{ href: `${base}/services`, label: 'Services' }] : []),
@@ -39,7 +76,7 @@ export default function RestaurantNavbar({
     { href: base, label: 'Home' },
     ...(hasAbout ? [{ href: `${base}/about-us`, label: 'About Us' }] : []),
     { href: `${base}/menu`, label: 'Menu' },
-    ...(branchCount > 0 ? [{ href: `${base}#branches`, label: 'Branches' }] : []),
+    ...(branchCount > 0 ? [{ href: `${base}/branches`, label: 'Branches' }] : []),
     { href: `${base}/reviews`, label: 'Reviews' },
     { href: `${base}/gallery`, label: 'Gallery' },
     ...(hasServices ? [{ href: `${base}/services`, label: 'Services' }] : []),
@@ -70,30 +107,47 @@ export default function RestaurantNavbar({
         {/* Desktop Menu */}
         <div className="hidden md:flex items-center gap-4">
           {desktopLinks.map((link) => (
-            <Link
-              key={link.href}
-              href={link.href}
+            <button
+              key={link.label}
+              onClick={() => handleNavClick(link.href)}
               className="text-base font-bold text-primary/70 hover:text-primary transition-colors"
             >
               {link.label}
-            </Link>
+            </button>
           ))}
 
           {/* CTA Buttons */}
           <div className="flex items-center gap-3 ml-2">
-            <Link
-              href="/register-restaurant"
-              className="px-4 py-2 rounded-full border-2 border-primary text-primary text-sm font-semibold hover:bg-primary hover:text-accent transition-all"
-            >
-              List Your Venue
-            </Link>
-
-            <Link
-              href="/login"
-              className="px-4 py-2 rounded-full bg-primary text-white text-sm font-semibold hover:bg-secondary transition-all shadow-sm"
-            >
-              Login
-            </Link>
+            {isAuthLoading ? (
+              <div className="w-9 h-9 animate-pulse rounded-full bg-gray-200" />
+            ) : isAuthenticated && currentUser ? (
+              <button
+                onClick={handleProfileClick}
+                title="Go to Dashboard"
+                className="w-9 h-9 rounded-full flex items-center justify-center text-sm font-bold transition-all overflow-hidden bg-primary text-white hover:bg-secondary"
+              >
+                {userAvatar ? (
+                  <img src={userAvatar} alt="Profile" className="w-full h-full object-cover" />
+                ) : (
+                  currentUser.name?.charAt(0)?.toUpperCase() || currentUser.email?.charAt(0)?.toUpperCase() || 'U'
+                )}
+              </button>
+            ) : (
+              <>
+                <Link
+                  href="/register-restaurant"
+                  className="px-4 py-2 rounded-full border-2 border-primary text-primary text-sm font-semibold hover:bg-primary hover:text-accent transition-all"
+                >
+                  List Your Venue
+                </Link>
+                <Link
+                  href="/login"
+                  className="px-4 py-2 rounded-full bg-primary text-white text-sm font-semibold hover:bg-secondary transition-all shadow-sm"
+                >
+                  Login
+                </Link>
+              </>
+            )}
           </div>
         </div>
 
@@ -104,20 +158,49 @@ export default function RestaurantNavbar({
         >
           {open ? <X className="w-6 h-6 text-primary" /> : <Menu className="w-6 h-6 text-primary" />}
         </button>
-      </div>
-
-      {/* Mobile menu */}
+      </div>        {/* Mobile menu */}
       {open && (
         <div className="md:hidden bg-white border-t border-primary/10 px-4 py-3 space-y-2">
+          {isAuthenticated && currentUser ? (
+            <button
+              onClick={() => { handleProfileClick(); setOpen(false); }}
+              className="flex items-center gap-3 w-full py-2.5 px-3 rounded-lg hover:bg-accent/20 transition-colors"
+            >
+              <div className="w-9 h-9 rounded-full flex items-center justify-center text-sm font-bold overflow-hidden bg-primary text-white">
+                {userAvatar ? (
+                  <img src={userAvatar} alt="Profile" className="w-full h-full object-cover" />
+                ) : (
+                  currentUser.name?.charAt(0)?.toUpperCase() || currentUser.email?.charAt(0)?.toUpperCase() || 'U'
+                )}
+              </div>
+              <span className="text-sm font-medium text-primary">Dashboard</span>
+            </button>
+          ) : (
+            <>
+              <Link
+                href="/login"
+                onClick={() => setOpen(false)}
+                className="block py-2.5 text-sm font-medium text-primary hover:bg-accent/20 px-3 rounded-lg transition-colors"
+              >
+                Login
+              </Link>
+              <Link
+                href="/register-restaurant"
+                onClick={() => setOpen(false)}
+                className="block py-2.5 text-sm font-medium text-primary hover:bg-accent/20 px-3 rounded-lg transition-colors"
+              >
+                List Your Venue
+              </Link>
+            </>
+          )}
           {mobileLinks.map(l => (
-            <Link
-              key={l.href}
-              href={l.href}
-              onClick={() => setOpen(false)}
-              className="block py-2 text-sm font-medium text-primary hover:text-primary hover:bg-accent/20 px-3 rounded-lg transition-colors"
+            <button
+              key={l.label}
+              onClick={() => handleNavClick(l.href)}
+              className="block w-full text-left py-2 text-sm font-medium text-primary hover:text-primary hover:bg-accent/20 px-3 rounded-lg transition-colors"
             >
               {l.label}
-            </Link>
+            </button>
           ))}
         </div>
       )}

@@ -6,12 +6,14 @@ import { Button } from "@/components/ui/button";
 import Image from "next/image";
 import {
   Clock, User, RefreshCw, AlertCircle, Calendar,
-  Truck, UtensilsCrossed, ChevronDown, ChevronUp, Phone, Mail, FileText,
+  Truck, UtensilsCrossed, ChevronDown, ChevronUp, Phone, Mail, FileText, Timer, Star,
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { useRealtimeStream } from "@/components/restaurant-admin/RealtimeProvider";
 import { useRequirePermission } from "@/hooks/usePermission";
+import { useAuth } from '@/context/AuthContext';
 import SubscriptionGuard from '@/components/restaurant-admin/SubscriptionGuard';
+import OrderReviewModal from '@/components/restaurant-admin/OrderReviewModal';
 import { Skeleton } from '@/components/ui/skeleton';
 interface OrderItem {
   id: number;
@@ -44,7 +46,7 @@ interface Order {
 }
 
 const REFRESH_INTERVAL = 60_000;
-type TabType = "all" | "online" | "table";
+type TabType = "all" | "online" | "table" | "pending";
 
 const STATUS_CONFIG: Record<string, { label: string; bg: string; color: string; border: string }> = {
   pending:    { label: "Pending",     bg: "#fef9c3", color: "#854d0e", border: "rgba(133,77,14,0.3)" },
@@ -273,12 +275,14 @@ function OrderRow({
   highlighted,
   onToggle,
   onStatusChanged,
+  onReviewClick,
 }: {
   order: Order;
   expanded: boolean;
   highlighted: boolean;
   onToggle: (orderId: number) => void;
   onStatusChanged: (orderId: number, newStatus: string) => void;
+  onReviewClick?: (order: Order) => void;
 }) {
   const online = isOnlineOrder(order);
   const firstItem = order.items[0];
@@ -412,6 +416,7 @@ function OrderRow({
               deliveryAddress={deliveryAddress}
               otherNotes={otherNotes}
               onStatusChanged={onStatusChanged}
+              onReviewClick={onReviewClick}
             />
           </td>
         </tr>
@@ -428,12 +433,14 @@ function OrderDetails({
   deliveryAddress,
   otherNotes,
   onStatusChanged,
+  onReviewClick,
 }: {
   order: Order;
   online: boolean;
   deliveryAddress: string | undefined;
   otherNotes: string;
   onStatusChanged: (orderId: number, newStatus: string) => void;
+  onReviewClick?: (order: Order) => void;
 }) {
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
@@ -489,6 +496,25 @@ function OrderDetails({
         </div>
 
         <StatusChanger order={order} onStatusChanged={onStatusChanged} />
+        
+        {/* Review Button for Delivered Orders */}
+        {order.status === 'delivered' && onReviewClick && (
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              onReviewClick(order);
+            }}
+            className="mt-3 flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-all"
+            style={{
+              background: '#fef3c7',
+              color: '#b45309',
+              border: '1.5px solid rgba(180,83,9,0.3)',
+            }}
+          >
+            <Star size={14} className="fill-current" />
+            Leave Review
+          </button>
+        )}
       </div>
 
       <div className="space-y-3">
@@ -559,12 +585,14 @@ function MobileOrderCard({
   highlighted,
   onToggle,
   onStatusChanged,
+  onReviewClick,
 }: {
   order: Order;
   expanded: boolean;
   highlighted: boolean;
   onToggle: (orderId: number) => void;
   onStatusChanged: (orderId: number, newStatus: string) => void;
+  onReviewClick?: (order: Order) => void;
 }) {
   const online = isOnlineOrder(order);
   const firstImg = order.items.length > 0 ? getItemImage(order.items[0]) : null;
@@ -639,6 +667,7 @@ function MobileOrderCard({
             deliveryAddress={deliveryAddress}
             otherNotes={otherNotes}
             onStatusChanged={onStatusChanged}
+            onReviewClick={onReviewClick}
           />
         </div>
       )}
@@ -657,6 +686,7 @@ export default function OrdersPage() {
 function OrdersPageContent() {
   const searchParams = useSearchParams();
   const highlightId = searchParams.get("highlight");
+  const { isBrandOwner, currentUser } = useAuth();
 
   const [orders,        setOrders]        = useState<Order[]>([]);
   const [token,         setToken]         = useState<string>("");
@@ -668,6 +698,15 @@ function OrdersPageContent() {
   const [activeTab,     setActiveTab]     = useState<TabType>("all");
   const [expandedIds,   setExpandedIds]   = useState<Set<number>>(new Set());
   const hasScrolledToHighlight = useRef(false);
+  
+  // Branch filtering for brand owners
+  const [branches, setBranches] = useState<{id: number; name: string}[]>([]);
+  const [selectedBranch, setSelectedBranch] = useState<number | null>(null);
+  const [branchesLoading, setBranchesLoading] = useState(false);
+  
+  // Review modal state
+  const [reviewModalOpen, setReviewModalOpen] = useState(false);
+  const [reviewOrder, setReviewOrder] = useState<Order | null>(null);
 
   useRequirePermission("viewOrders");
   const currentMonth = new Date().getMonth();
@@ -690,6 +729,11 @@ function OrdersPageContent() {
     );
   }, []);
 
+  const handleReviewClick = useCallback((order: Order) => {
+    setReviewOrder(order);
+    setReviewModalOpen(true);
+  }, []);
+
   const toggleExpanded = useCallback((orderId: number) => {
     setExpandedIds(prev => {
       const next = new Set(prev);
@@ -699,6 +743,21 @@ function OrdersPageContent() {
     });
   }, []);
 
+  // Fetch branches for brand owners
+  useEffect(() => {
+    if (isBrandOwner) {
+      setBranchesLoading(true);
+      apiFetch('/api/v1/restaurant/branches/')
+        .then(res => res.json())
+        .then(data => {
+          const branchList = Array.isArray(data) ? data : data.results ?? [];
+          setBranches(branchList.map((b: any) => ({ id: b.id, name: b.name })));
+        })
+        .catch(() => {})
+        .finally(() => setBranchesLoading(false));
+    }
+  }, [isBrandOwner]);
+
   const fetchOrders = useCallback(async (currentToken: string, isManual = false) => {
     if (isManual) setRefreshing(true);
     try {
@@ -706,8 +765,9 @@ function OrdersPageContent() {
 
       if (currentToken) {
         try {
+          const branchParam = selectedBranch ? `&branch=${selectedBranch}` : '';
           const tokenRes = await apiFetch(
-            `/api/v1/admin/orders/?token=${encodeURIComponent(currentToken)}&page_size=100`,
+            `/api/v1/admin/orders/?token=${encodeURIComponent(currentToken)}&page_size=100${branchParam}`,
           );
           if (tokenRes.ok) {
             const data = await tokenRes.json();
@@ -718,7 +778,8 @@ function OrdersPageContent() {
       }
 
       try {
-        const jwtRes = await apiFetch(`/api/v1/admin/orders/?page_size=100`);
+        const branchParam = selectedBranch ? `&branch=${selectedBranch}` : '';
+        const jwtRes = await apiFetch(`/api/v1/admin/orders/?page_size=100${branchParam}`);
         if (jwtRes.ok) {
           const data = await jwtRes.json();
           const list: Order[] = Array.isArray(data) ? data : (data.results ?? []);
@@ -730,7 +791,10 @@ function OrdersPageContent() {
       } catch { /* silent */ }
 
       if (results.length === 0 && !currentToken) {
-        setError("NO_TOKEN");
+        // No QR token and no orders via JWT — show empty state, not loading
+        setOrders([]);
+        setError("");
+        setLastRefreshed(new Date());
         return;
       }
 
@@ -747,7 +811,7 @@ function OrdersPageContent() {
       setLoading(false);
       setRefreshing(false);
     }
-  }, []);
+  }, [selectedBranch]);
 
   useEffect(() => {
     fetchQRToken().then((t) => {
@@ -814,14 +878,20 @@ function OrdersPageContent() {
     return orders.filter((o) => new Date(o.created_on).toISOString().split("T")[0] === today);
   }, [orders, showTodayOnly]);
 
+  const pendingOrders = useMemo(() => {
+    return todayOrders.filter(o => ['pending', 'confirmed', 'preparing'].includes(o.status));
+  }, [todayOrders]);
+
   const filteredOrders = useMemo(() => {
     if (activeTab === "online") return todayOrders.filter(isOnlineOrder);
     if (activeTab === "table")  return todayOrders.filter((o) => !isOnlineOrder(o));
+    if (activeTab === "pending") return pendingOrders;
     return todayOrders;
-  }, [todayOrders, activeTab]);
+  }, [todayOrders, activeTab, pendingOrders]);
 
   const onlineCount   = todayOrders.filter(isOnlineOrder).length;
   const tableCount    = todayOrders.filter((o) => !isOnlineOrder(o)).length;
+  const pendingCount  = pendingOrders.length;
   const totalRevenue  = todayOrders.reduce((s, o) => s + parseFloat(o.total_price || "0"), 0);
   const onlineRevenue = todayOrders.filter(isOnlineOrder).reduce((s, o) => s + parseFloat(o.total_price || "0"), 0);
   const tableRevenue  = todayOrders.filter((o) => !isOnlineOrder(o)).reduce((s, o) => s + parseFloat(o.total_price || "0"), 0);
@@ -916,6 +986,23 @@ if (loading) return (
             </p>
           </div>
           <div className="flex items-center gap-2 flex-wrap">
+            {/* Branch filter for brand owners */}
+            {isBrandOwner && branches.length > 0 && (
+              <div className="flex items-center gap-2">
+                <label className="text-sm font-medium text-gray-600 whitespace-nowrap">Branch:</label>
+                <select
+                  value={selectedBranch ?? ''}
+                  onChange={(e) => setSelectedBranch(e.target.value ? Number(e.target.value) : null)}
+                  className="px-3 py-2 rounded-xl border border-gray-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                  disabled={branchesLoading}
+                >
+                  <option value="">All Branches</option>
+                  {branches.map(b => (
+                    <option key={b.id} value={b.id}>{b.name}</option>
+                  ))}
+                </select>
+              </div>
+            )}
             <Button
               variant={showTodayOnly ? "default" : "outline"}
               onClick={() => setShowTodayOnly(true)}
@@ -953,10 +1040,10 @@ if (loading) return (
           </div>
         )}
 
-        {!token && (
-          <div className="flex items-center gap-3 p-4  border border-accent rounded-xl text-primary text-sm">
+        {!token && currentUser?.role !== 'staff' && (
+          <div className="flex items-center gap-3 p-4 border border-accent rounded-xl text-primary text-sm">
             <AlertCircle className="w-5 h-5 shrink-0" />
-            <span>QR token not found — table orders won&apos;t appear. <a href="/dashboard/qr" className="underline font-semibold">Generate a QR code →</a></span>
+            <span>QR token not found — table orders won&apos;t appear. <a href="/restaurant-admin/menu/qr" className="underline font-semibold">Generate a QR code →</a></span>
           </div>
         )}
 
@@ -972,11 +1059,40 @@ if (loading) return (
           </div>
         </div>
 
+        {/* Branch Summary for Brand Owners */}
+        {isBrandOwner && branches.length > 0 && !selectedBranch && (
+          <div className="rounded-2xl border border-gray-100 bg-white p-4 sm:p-5" style={{ boxShadow: '0 2px 8px rgba(0,0,0,0.04)' }}>
+            <h3 className="text-sm font-bold text-gray-700 mb-3">Branch Summary</h3>
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+              {branches.map(branch => {
+                const branchOrders = orders.filter(o => {
+                  // Match by restaurant_name or restaurant_id if available
+                  const name = (o as any).restaurant_name || '';
+                  return name.toLowerCase().includes(branch.name.toLowerCase());
+                });
+                const branchRevenue = branchOrders.reduce((s, o) => s + parseFloat(o.total_price || '0'), 0);
+                return (
+                  <button
+                    key={branch.id}
+                    onClick={() => setSelectedBranch(branch.id)}
+                    className="text-left p-3 rounded-xl border border-gray-100 hover:border-secondary/30 hover:bg-secondary/5 transition-all"
+                  >
+                    <p className="text-xs font-semibold text-gray-500 truncate">{branch.name}</p>
+                    <p className="text-lg font-bold text-secondary">{branchOrders.length}</p>
+                    <p className="text-xs text-gray-400">Rs. {branchRevenue.toFixed(0)}</p>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
      
         <div className="flex flex-wrap gap-1 p-1 rounded-2xl w-fit" style={{ background: "#f3f4f6" }}>
           {(
             [
               { key: "all",    label: "All",             icon: null },
+              { key: "pending", label: "Pending",         icon: <Timer size={13} /> },
               { key: "online", label: "Online",          icon: <Truck size={13} /> },
               { key: "table",  label: "Table / Dine-in", icon: <UtensilsCrossed size={13} /> },
             ] as { key: TabType; label: string; icon: React.ReactNode }[]
@@ -988,7 +1104,7 @@ if (loading) return (
               style={
                 activeTab === key
                   ? {
-                      background: key === "online" ? "#16a34a" : key === "table" ? "#b45309" : "#513012",
+                      background: key === "pending" ? "#b45309" : key === "online" ? "#16a34a" : key === "table" ? "#b45309" : "#513012",
                       color: "#fff",
                       boxShadow: "0 2px 8px rgba(0,0,0,0.12)",
                     }
@@ -1003,7 +1119,7 @@ if (loading) return (
                   color: activeTab === key ? "#fff" : "#374151",
                 }}
               >
-                {key === "all" ? todayOrders.length : key === "online" ? onlineCount : tableCount}
+                {key === "all" ? todayOrders.length : key === "pending" ? pendingCount : key === "online" ? onlineCount : tableCount}
               </span>
             </button>
           ))}
@@ -1056,6 +1172,7 @@ if (loading) return (
                           highlighted={highlightId === String(order.id)}
                           onToggle={toggleExpanded}
                           onStatusChanged={handleStatusChanged}
+                          onReviewClick={handleReviewClick}
                         />
                       ))}
                     </tbody>
@@ -1072,6 +1189,7 @@ if (loading) return (
                       highlighted={highlightId === String(order.id)}
                       onToggle={toggleExpanded}
                       onStatusChanged={handleStatusChanged}
+                      onReviewClick={handleReviewClick}
                     />
                   ))}
                 </div>
@@ -1080,6 +1198,23 @@ if (loading) return (
           </CardContent>
         </Card>
       </div>
+
+      {/* Review Modal */}
+      {reviewOrder && (
+        <OrderReviewModal
+          isOpen={reviewModalOpen}
+          onClose={() => {
+            setReviewModalOpen(false);
+            setReviewOrder(null);
+          }}
+          orderId={reviewOrder.id}
+          items={reviewOrder.items}
+          onSuccess={() => {
+            // Refresh orders after review submission
+            fetchOrders(token);
+          }}
+        />
+      )}
     </SubscriptionGuard>
   );
 }

@@ -135,6 +135,7 @@ export default function LoginPage() {
         const isAdmin = roleNames.some(r =>
           r.includes('admin') && !r.includes('super')
         );
+        const isBranchManager = roleNames.some(r => r.includes('branch') && r.includes('manager'));
         const isStaff = roleNames.some(r => r.includes('staff'));
         const isCustomer = roleNames.some(r =>
           r.includes('customer') || r.includes('customergroup')
@@ -142,6 +143,8 @@ export default function LoginPage() {
 
         if (isAdmin) {
           primaryRole = 'admin';
+        } else if (isBranchManager) {
+          primaryRole = 'branch_manager';
         } else if (isStaff) {
           primaryRole = 'staff';
         } else if (isCustomer) {
@@ -160,6 +163,7 @@ export default function LoginPage() {
       }
 
       const isAdmin = primaryRole === 'admin';
+      const isBranchManager = primaryRole === 'branch_manager';
       const isStaff = primaryRole === 'staff';
 
       login({
@@ -168,13 +172,13 @@ export default function LoginPage() {
         email: me.email,
         role: primaryRole,
         permissions: {
-          viewOrders: isAdmin || isStaff,
-          manageOrders: isAdmin || isStaff,
-          addMenuItems: isAdmin || isStaff,
-          editMenuItems: isAdmin || isStaff,
-          menuSettings: isAdmin,
+          viewOrders: isAdmin || isBranchManager || isStaff,
+          manageOrders: isAdmin || isBranchManager || isStaff,
+          addMenuItems: isAdmin || isBranchManager,
+          editMenuItems: isAdmin || isBranchManager,
+          menuSettings: isAdmin || isBranchManager,
           globalSettings: isAdmin,
-          manageStaff: isAdmin,
+          manageStaff: isAdmin || isBranchManager,
         },
       });
 
@@ -184,6 +188,9 @@ export default function LoginPage() {
         window.location.href = "/super-admin";
       } else if (primaryRole === 'customer') {
         window.location.href = "/customer";
+      } else if (primaryRole === 'staff') {
+        // Staff can only access orders and notifications
+        window.location.href = "/restaurant-admin/orders";
       } else {
         window.location.href = "/restaurant-admin";
       }

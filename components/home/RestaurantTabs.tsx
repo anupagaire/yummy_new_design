@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import MenuSection from '@/components/menu/MenuSection';
 import ReviewSection from '@/components/home/ReviewSection';
@@ -37,6 +37,24 @@ type TabKey = 'menu' | 'branches' | 'reviews';
 
 export default function RestaurantTabs({ menuItems, restaurantId, reviewCount = 0, branches = [], brandSlug }: Props) {
   const [activeTab, setActiveTab] = useState<TabKey>('menu');
+
+  // Auto-switch tab based on URL hash (e.g. #branches from navbar)
+  useEffect(() => {
+    const handleHashChange = () => {
+      const hash = window.location.hash.replace('#', '');
+      if (hash === 'branches' && branches.length > 0) {
+        setActiveTab('branches');
+      } else if (hash === 'reviews') {
+        setActiveTab('reviews');
+      } else if (hash === 'menu') {
+        setActiveTab('menu');
+      }
+    };
+    // Check on mount
+    handleHashChange();
+    window.addEventListener('hashchange', handleHashChange);
+    return () => window.removeEventListener('hashchange', handleHashChange);
+  }, [branches.length]);
   const [visibleCount, setVisibleCount] = useState(INITIAL_VISIBLE);
 
   const visibleItems = menuItems.slice(0, visibleCount);

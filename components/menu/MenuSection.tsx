@@ -483,13 +483,16 @@ function MenuCard({ item, restaurantId, qty, onAdd, onUpdate, rating }: {
 
 export default function MenuSection({ menuItems, restaurantId, acceptsOnlineOrders, ratingsById }: MenuSectionProps) {
   const [activeCategory, setActiveCategory] = useState('All');
-  // ✅ Initialize cart from localStorage
-  const [cart, setCart] = useState<CartItem[]>(() => loadCart());
+  // ✅ Start with empty cart to avoid SSR hydration mismatch, load from localStorage on client
+  const [cart, setCart] = useState<CartItem[]>([]);
+  const [cartLoaded, setCartLoaded] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [orderSuccess, setOrderSuccess] = useState(false);
   const [auth, setAuth] = useState<AuthData | null>(null);
-  useEffect(() => { 
-    setAuth(getAuth()); 
+  useEffect(() => {
+    setCart(loadCart());
+    setCartLoaded(true);
+    setAuth(getAuth());
   }, []);
 
     useEffect(() => {

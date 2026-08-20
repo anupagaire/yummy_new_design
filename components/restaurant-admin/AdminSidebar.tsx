@@ -22,6 +22,7 @@ import {
   Sparkles,
   Crown,
   Building2,
+  Bell,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useState, useEffect } from 'react';
@@ -106,6 +107,12 @@ const menuItems: MenuItem[] = [
     permissionKey: null,
   },
   { 
+    title: 'Notifications', 
+    href: '/restaurant-admin/notifications', 
+    icon: Bell,
+    permissionKey: null,
+  },
+  { 
     title: 'Subscription History', 
     href: '/restaurant-admin/subscription/history', 
     icon: History,
@@ -153,7 +160,7 @@ interface AdminSidebarProps {
 
 export default function AdminSidebar({ isOpen, onClose, collapsed = false, onToggleCollapse }: AdminSidebarProps) {
   const pathname = usePathname();
-  const { currentUser, logout, isBrandOwner } = useAuth();
+  const { currentUser, logout, isBrandOwner, isLoading } = useAuth();
 
   // Subscription plan features
   const [planFeatures, setPlanFeatures] = useState<Record<string, any>>({});
@@ -177,13 +184,19 @@ export default function AdminSidebar({ isOpen, onClose, collapsed = false, onTog
     return Boolean(val);
   };
 
-  const visibleMenuItems = menuItems.filter((item) => {
+  const visibleMenuItems = isLoading ? [] : menuItems.filter((item) => {
     // brandOnly items are hidden from branch managers and staff
     if (item.brandOnly && !isBrandOwner) return false;
+    
+    // Staff can ONLY see Orders and Notifications
+    if (currentUser?.role === 'staff') {
+      return ['/restaurant-admin/orders', '/restaurant-admin/notifications'].includes(item.href);
+    }
+    
     if (item.permissionKey === null) return true;
     if (!currentUser) return false;
     const role = currentUser.role?.toLowerCase();
-    if (role === 'owner' || role === 'admin') return true;
+    if (role === 'owner' || role === 'admin' || role === 'branch_manager') return true;
     return currentUser.permissions?.[item.permissionKey] === true;
   });
 
@@ -197,7 +210,7 @@ export default function AdminSidebar({ isOpen, onClose, collapsed = false, onTog
       ['/restaurant-admin'].includes(item.href)
     ),
     orders: visibleMenuItems.filter(item => 
-      ['/restaurant-admin/orders', '/restaurant-admin/menu/qr'].includes(item.href)
+      ['/restaurant-admin/orders', '/restaurant-admin/menu/qr', '/restaurant-admin/notifications'].includes(item.href)
     ),
     content: visibleMenuItems.filter(item => 
       ['/restaurant-admin/menu', '/restaurant-admin/heroslider', '/restaurant-admin/gallery', '/restaurant-admin/review'].includes(item.href)

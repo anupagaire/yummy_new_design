@@ -1,9 +1,9 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import Image from 'next/image';
-// 👇 Import shared captcha service
-import { getCaptchaToken, clearCaptchaSession } from "@/lib/captcha"; 
+import { useAuth } from '@/context/AuthContext';
+import { getCaptchaToken, clearCaptchaSession } from "@/lib/captcha";
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL;
 const MAX_DEPTH = 3;
@@ -18,26 +18,48 @@ interface Review {
 interface Props { restaurantId: number; }
 
 // ── Captcha Helper ──────────────────────────────────────────
-async function apiPostWithCaptcha(url: string, body: BodyInit, action: string, isJson: boolean = true) {
+// Get captcha token with a timeout so we don't hang forever
+async function getCaptchaTokenWithTimeout(action: string, timeoutMs = 10000): Promise<string | null> {
+  try {
+    const tokenPromise = getCaptchaToken(action);
+    const timeoutPromise = new Promise<never>((_, reject) =>
+      setTimeout(() => reject(new Error('Captcha timed out')), timeoutMs)
+    );
+    return await Promise.race([tokenPromise, timeoutPromise]);
+  } catch {
+    return null;
+  }
+}
+
+// Authenticated users skip captcha entirely (backend allows it)
+async function apiPostWithCaptcha(
+  url: string, body: BodyInit, action: string, authToken?: string | null, isJson: boolean = true
+) {
   const headers: Record<string, string> = {};
   if (isJson) headers['Content-Type'] = 'application/json';
+  if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
 
-  const execute = async (token: string) => {
-    return fetch(url, {
-      method: 'POST',
-      headers: { ...headers, 'X-Captcha-Token': token },
-      body,
-    });
-  };
+  // Authenticated users: skip captcha entirely — just POST directly
+  if (authToken) {
+    return fetch(url, { method: 'POST', headers, body });
+  }
 
-  let token = await getCaptchaToken(action);
-  let res = await execute(token);
+  // Anonymous users: try captcha with timeout
+  const captchaToken = await getCaptchaTokenWithTimeout(action);
+  if (captchaToken) {
+    headers['X-Captcha-Token'] = captchaToken;
+  }
 
-  // If 403 Forbidden, token might be expired. Clear cache and retry once.
+  const res = await fetch(url, { method: 'POST', headers, body });
+
+  // If 403 and we had a captcha token, retry once with fresh token
   if (res.status === 403) {
     clearCaptchaSession();
-    token = await getCaptchaToken(action);
-    res = await execute(token);
+    const retryToken = await getCaptchaTokenWithTimeout(action);
+    if (retryToken) {
+      const retryHeaders = { ...headers, 'X-Captcha-Token': retryToken };
+      return fetch(url, { method: 'POST', headers: retryHeaders, body });
+    }
   }
 
   return res;
@@ -73,13 +95,12 @@ function timeAgo(iso: string): string {
   return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
-async function uploadPhoto(reviewId: number, file: File) {
+async function uploadPhoto(reviewId: number, file: File, authToken?: string | null) {
   const fd = new FormData();
   fd.append('type', 'review');
   fd.append('object_id', String(reviewId));
   fd.append('photo', file);
-  // isJson = false because it's FormData
-  const res = await apiPostWithCaptcha(`${BASE_URL}/api/v1/photo/`, fd, 'photo_upload', false);
+  const res = await apiPostWithCaptcha(`${BASE_URL}/api/v1/photo/`, fd, 'photo_upload', authToken, false);
   if (!res.ok) throw new Error('Photo upload failed');
 }
 
@@ -150,7 +171,61 @@ function ReviewSkeleton() {
   );
 }
 
-// ── Compose Box ──────────────────────────────────────────────
+// ── Emoji Picker ──────────────────────────────────────────────
+const EMOJI_CATEGORIES = [
+  { label: 'Smileys', icon: '😊', emojis: ['😊', '😄', '😍', '🥰', '😋', '🤤', '😂', '🤣', '😎', '🤩', '😇', '🥳', '😏', '😌', '🤗', '😋', '🤑', '🤭', '🤫', '🤔'] },
+  { label: 'Food', icon: '🍕', emojis: ['🍕', '🍔', '🍣', '🍜', '🍝', '🌮', '🌯', '🥗', '🍣', '🍰', '🍩', '🍪', '☕', '🍺', '🍷', '🧃', '🥤', '🍦', '🧁', '🍳'] },
+  { label: 'Hearts', icon: '❤️', emojis: ['❤️', '🧡', '💛', '💚', '💙', '💜', '🖤', '🤍', '💕', '💖', '💗', '💘', '💝', '♥️', '💯', '🔥', '✨', '🌟', '⭐', '🎉'] },
+  { label: 'Hands', icon: '👍', emojis: ['👍', '👎', '👏', '🙌', '💪', '🤝', '👋', '✌️', '🤞', '🤟', '🫶', '🤲', '🫡', '🫰', '✊', '👊', '🤛', '🤜', '🙏', '👐'] },
+  { label: 'Places', icon: '🏠', emojis: ['🏠', '🏢', '🗼', '🏰', '🎪', '🎭', '🎨', '🎬', '🎤', '🎧', '🎵', '🎶', '🎮', '🎯', '🏆', '🎪', '🌟', '💎', '🎈', '🎁'] },
+];
+
+function EmojiPicker({ onSelect, onClose }: { onSelect: (emoji: string) => void; onClose: () => void }) {
+  const [activeCategory, setActiveCategory] = useState(0);
+
+  return (
+    <div className="absolute bottom-full left-0 mb-2 bg-white border border-gray-200 rounded-2xl shadow-2xl z-50 w-80" onClick={(e) => e.stopPropagation()}>
+      {/* Header */}
+      <div className="px-3 pt-3 pb-2 border-b border-gray-100">
+        <div className="flex items-center justify-between mb-2">
+          <span className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Emoji</span>
+          <button onClick={onClose} className="text-gray-400 hover:text-gray-600 p-0.5">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M18 6L6 18M6 6l12 12" /></svg>
+          </button>
+        </div>
+        {/* Category Tabs */}
+        <div className="flex gap-0.5 overflow-x-auto">
+          {EMOJI_CATEGORIES.map((cat, i) => (
+            <button
+              key={i}
+              onClick={() => setActiveCategory(i)}
+              className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-colors ${
+                activeCategory === i ? 'bg-secondary/10 text-secondary' : 'text-gray-500 hover:bg-gray-100'
+              }`}
+            >
+              <span className="text-sm">{cat.icon}</span>
+              <span className="hidden sm:inline">{cat.label}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+      {/* Emoji Grid */}
+      <div className="p-3 grid grid-cols-8 gap-0.5 max-h-48 overflow-y-auto">
+        {EMOJI_CATEGORIES[activeCategory].emojis.map((emoji, i) => (
+          <button
+            key={`${emoji}-${i}`}
+            onClick={() => onSelect(emoji)}
+            className="text-xl p-1.5 rounded-lg hover:bg-gray-100 transition-colors text-center active:scale-90"
+          >
+            {emoji}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ── Compose Box (Facebook-style) ──────────────────────────────
 function ComposeBox({
   placeholder, onSubmit, onCancel, showName = false, showRating = false, compact = false,
 }: {
@@ -168,6 +243,48 @@ function ComposeBox({
   const [previews, setPreviews] = useState<string[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+  const [showEmojiPicker, setShowEmojiPicker] = useState(false);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const RATING_LABELS: Record<number, { label: string; color: string }> = {
+    1: { label: 'Poor', color: '#dc2626' },
+    2: { label: 'Fair', color: '#ea580c' },
+    3: { label: 'Good', color: '#d97706' },
+    4: { label: 'Very Good', color: '#16a34a' },
+    5: { label: 'Excellent', color: '#059669' },
+  };
+
+  const handleEmojiSelect = (emoji: string) => {
+    const textarea = textareaRef.current;
+    if (textarea) {
+      const start = textarea.selectionStart;
+      const end = textarea.selectionEnd;
+      const newText = text.slice(0, start) + emoji + text.slice(end);
+      setText(newText);
+      setTimeout(() => {
+        textarea.selectionStart = textarea.selectionEnd = start + emoji.length;
+        textarea.focus();
+      }, 0);
+    } else {
+      setText(prev => prev + emoji);
+    }
+  };
+
+  const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files ?? []);
+    const newPhotos = [...photos, ...files].slice(0, 6);
+    const newPreviews = newPhotos.map(f => URL.createObjectURL(f));
+    setPhotos(newPhotos);
+    setPreviews(newPreviews);
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  };
+
+  const removePhoto = (index: number) => {
+    URL.revokeObjectURL(previews[index]);
+    setPhotos(p => p.filter((_, j) => j !== index));
+    setPreviews(p => p.filter((_, j) => j !== index));
+  };
 
   const handleSubmit = async () => {
     if (showRating && rating === 0) { setError('Please select a rating.'); return; }
@@ -176,7 +293,8 @@ function ComposeBox({
     setSubmitting(true);
     try {
       await onSubmit({ name, text, rating, photos });
-      setName(''); setText(''); setRating(0); setPhotos([]); setPreviews([]);
+      setName(''); setText(''); setRating(0);
+      setPhotos([]); setPreviews([]);
       if (compact) setFocused(false);
     } catch (e: any) {
       setError(e?.message ?? 'Something went wrong.');
@@ -185,84 +303,218 @@ function ComposeBox({
     }
   };
 
+  const hasContent = text.trim() || photos.length > 0;
+  const canSubmit = hasContent && (!showRating || rating > 0);
+
   return (
     <div className="w-full">
-      <div className="bg-white border border-gray-200 rounded-2xl p-3 sm:p-4 shadow-sm transition-all focus-within:border-secondary focus-within:shadow-md">
-        
+      <div className="bg-white border border-gray-200 rounded-2xl shadow-sm transition-all duration-200 focus-within:border-secondary/40 focus-within:shadow-md">
+        {/* Top section: Name input (shown when focused) */}
         {focused && showName && (
-          <input
-            value={name} onChange={e => setName(e.target.value)} placeholder="Your name (optional)"
-            className="w-full text-sm px-0 py-1.5 border-b border-gray-200 outline-none focus:border-secondary mb-3 bg-transparent text-gray-700 placeholder:text-gray-400 transition-colors"
-          />
+          <div className="px-4 pt-3">
+            <input
+              value={name}
+              onChange={e => setName(e.target.value)}
+              placeholder="Your name (optional)"
+              className="w-full text-sm px-3 py-2 bg-gray-50 rounded-xl outline-none focus:bg-white focus:ring-2 focus:ring-secondary/20 text-gray-700 placeholder:text-gray-400 transition-all"
+            />
+          </div>
         )}
 
+        {/* Star Rating (shown when focused) */}
         {focused && showRating && (
-          <div className="flex gap-1 mb-3">
-            {[1,2,3,4,5].map(i => (
-              <button key={i} type="button" onClick={() => setRating(i)}
-                onMouseEnter={() => setHovered(i)} onMouseLeave={() => setHovered(0)}
-                className="transition-transform hover:scale-110 focus:outline-none">
-                <svg width="24" height="24" viewBox="0 0 24 24" fill={i <= (hovered || rating) ? "#f59e0b" : "none"} stroke={i <= (hovered || rating) ? "#f59e0b" : "#d1d5db"} strokeWidth="2">
-                  <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
-                </svg>
-              </button>
-            ))}
-          </div>
-        )}
-
-        <textarea
-          value={text} onChange={e => setText(e.target.value)} onFocus={() => setFocused(true)}
-          placeholder={placeholder} rows={focused ? 3 : 1}
-          className="w-full resize-none bg-transparent outline-none text-sm text-gray-800 placeholder:text-gray-400 py-1.5 transition-all"
-          style={{ minHeight: focused ? 72 : 32 }}
-        />
-
-        {previews.length > 0 && (
-          <div className="flex gap-2 flex-wrap mt-3">
-            {previews.map((src, i) => (
-              <div key={i} className="relative">
-                <Image src={src} alt="review" width={200} height={200} className="w-16 h-16 object-cover rounded-lg border border-gray-100" />
-                <button
-                  onClick={() => { setPhotos(p => p.filter((_, j) => j !== i)); setPreviews(p => p.filter((_, j) => j !== i)); }}
-                  className="absolute -top-1.5 -right-1.5 w-5 h-5 bg-gray-800 text-white rounded-full text-[10px] flex items-center justify-center shadow-md">✕</button>
+          <div className="px-4 pt-3">
+            <div className="flex items-center gap-3">
+              <div className="flex gap-1">
+                {[1, 2, 3, 4, 5].map(i => (
+                  <button
+                    key={i}
+                    type="button"
+                    onClick={() => setRating(i)}
+                    onMouseEnter={() => setHovered(i)}
+                    onMouseLeave={() => setHovered(0)}
+                    className="transition-all hover:scale-125 focus:outline-none active:scale-95"
+                  >
+                    <svg width="28" height="28" viewBox="0 0 24 24" fill={i <= (hovered || rating) ? '#f59e0b' : 'none'} stroke={i <= (hovered || rating) ? '#f59e0b' : '#d1d5db'} strokeWidth="2">
+                      <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+                    </svg>
+                  </button>
+                ))}
               </div>
-            ))}
-          </div>
-        )}
-
-        {focused && (
-          <div className="flex items-center justify-between mt-3 pt-3 border-t border-gray-100">
-            <label className="flex items-center gap-1.5 text-xs text-gray-500 hover:text-secondary cursor-pointer transition-colors">
-              <span>📎</span> <span className="hidden sm:inline">Photo</span>
-              <input type="file" accept="image/*" multiple className="hidden"
-                onChange={e => {
-                  const files = Array.from(e.target.files ?? []);
-                  setPhotos(files);
-                  setPreviews(files.map(f => URL.createObjectURL(f)));
-                }} />
-            </label>
-            <div className="flex gap-2">
-              {onCancel && (
-                <button onClick={() => { onCancel(); if (compact) setFocused(false); }}
-                  className="px-4 py-1.5 rounded-full text-xs font-semibold text-gray-600 hover:bg-gray-100 transition-colors">Cancel</button>
+              {(hovered || rating) > 0 && (
+                <span
+                  className="text-sm font-semibold px-2.5 py-0.5 rounded-full"
+                  style={{
+                    color: RATING_LABELS[hovered || rating].color,
+                    backgroundColor: `${RATING_LABELS[hovered || rating].color}15`,
+                  }}
+                >
+                  {RATING_LABELS[hovered || rating].label}
+                </span>
               )}
-              <button onClick={handleSubmit} disabled={submitting || !text.trim()}
-                className="px-5 py-1.5 rounded-full text-xs font-semibold bg-secondary text-white hover:bg-[#3d2209] disabled:opacity-40 transition-colors shadow-sm">
-                {submitting ? 'Posting...' : 'Submit'}
-              </button>
             </div>
           </div>
         )}
 
-        {/* Google reCAPTCHA Required Legal Text */}
-        <p className="text-[10px] text-gray-400 text-center mt-3 leading-relaxed">
-          Protected by reCAPTCHA —{" "}
-          <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer" className="underline hover:text-gray-600">Privacy</a>{" "}
-          &amp;{" "}
-          <a href="https://policies.google.com/terms" target="_blank" rel="noopener noreferrer" className="underline hover:text-gray-600">Terms</a> apply.
-        </p>
+        {/* Textarea */}
+        <div className="px-4 py-3">
+          <textarea
+            ref={textareaRef}
+            value={text}
+            onChange={e => setText(e.target.value)}
+            onFocus={() => setFocused(true)}
+            placeholder={focused ? placeholder : 'Share your experience...'}
+            rows={focused ? 4 : 2}
+            className="w-full resize-none bg-transparent outline-none text-sm text-gray-800 placeholder:text-gray-400 transition-all leading-relaxed"
+          />
+        </div>
+
+        {/* Photo Previews */}
+        {previews.length > 0 && (
+          <div className="px-4 pb-2">
+            <div className="relative bg-gray-50 rounded-xl p-3 border border-gray-100">
+              <div className="flex gap-2 overflow-x-auto pb-1">
+                {previews.map((src, i) => (
+                  <div key={i} className="relative shrink-0 group">
+                    <img
+                      src={src}
+                      alt="Upload preview"
+                      className="w-20 h-20 object-cover rounded-xl border border-gray-200"
+                    />
+                    <button
+                      onClick={() => removePhoto(i)}
+                      className="absolute top-1 right-1 w-6 h-6 bg-red-500 text-white rounded-full text-xs flex items-center justify-center shadow-lg opacity-0 group-hover:opacity-100 transition-opacity hover:bg-red-600 z-10"
+                    >
+                      ✕
+                    </button>
+                    <div className="absolute bottom-0 left-0 right-0 h-1 bg-gray-200 rounded-b-xl overflow-hidden">
+                      <div className="h-full bg-green-500 w-full" />
+                    </div>
+                  </div>
+                ))}
+                {photos.length < 6 && (
+                  <button
+                    onClick={() => fileInputRef.current?.click()}
+                    className="w-20 h-20 shrink-0 rounded-xl border-2 border-dashed border-gray-300 flex items-center justify-center text-gray-400 hover:border-secondary hover:text-secondary transition-colors"
+                  >
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                      <path d="M12 5v14M5 12h14" />
+                    </svg>
+                  </button>
+                )}
+              </div>
+              <p className="text-[10px] text-gray-400 mt-2 text-center">
+                {photos.length}/6 photos max
+              </p>
+            </div>
+          </div>
+        )}
+
+        {/* Toolbar */}
+        {focused && (
+          <div className="px-4 py-3 border-t border-gray-100 bg-gray-50/50">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-1">
+                {/* Photo Upload Button */}
+                <button
+                  onClick={() => fileInputRef.current?.click()}
+                  className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm text-gray-600 hover:bg-white hover:shadow-sm transition-all"
+                  title="Add photos"
+                >
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-green-600">
+                    <rect x="3" y="3" width="18" height="18" rx="2" />
+                    <circle cx="8.5" cy="8.5" r="1.5" fill="currentColor" stroke="none" />
+                    <path d="M21 15l-5-5L5 21" />
+                  </svg>
+                  <span className="hidden sm:inline text-xs font-medium">Photo</span>
+                </button>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  className="hidden"
+                  onChange={handlePhotoUpload}
+                />
+
+                {/* Emoji Button */}
+                <div className="relative">
+                  <button
+                    onClick={() => setShowEmojiPicker(!showEmojiPicker)}
+                    className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm transition-all ${
+                      showEmojiPicker
+                        ? 'bg-secondary/10 text-secondary shadow-sm'
+                        : 'text-gray-600 hover:bg-white hover:shadow-sm'
+                    }`}
+                    title="Add emoji"
+                  >
+                    <span className="text-lg">😊</span>
+                    <span className="hidden sm:inline text-xs font-medium">Emoji</span>
+                  </button>
+                  {showEmojiPicker && (
+                    <EmojiPicker
+                      onSelect={handleEmojiSelect}
+                      onClose={() => setShowEmojiPicker(false)}
+                    />
+                  )}
+                </div>
+
+                {/* Character count */}
+                <span className="text-[10px] text-gray-400 ml-2 hidden sm:inline">
+                  {text.length > 0 ? `${text.length} characters` : ''}
+                </span>
+              </div>
+
+              <div className="flex items-center gap-2">
+                {onCancel && (
+                  <button
+                    onClick={() => { onCancel(); if (compact) setFocused(false); }}
+                    className="px-4 py-2 rounded-xl text-sm font-medium text-gray-600 hover:bg-gray-200 transition-colors"
+                  >
+                    Cancel
+                  </button>
+                )}
+                <button
+                  onClick={handleSubmit}
+                  disabled={submitting || !canSubmit}
+                  className="px-5 py-2 rounded-xl text-sm font-semibold bg-gradient-to-r from-secondary to-[#8B4513] text-white hover:from-[#3d2209] hover:to-[#8B4513] disabled:opacity-40 disabled:cursor-not-allowed transition-all shadow-sm hover:shadow-md active:scale-95"
+                >
+                  {submitting ? (
+                    <span className="flex items-center gap-2">
+                      <svg className="animate-spin h-4 w-4" viewBox="0 0 24 24">
+                        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
+                        <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                      </svg>
+                      Posting...
+                    </span>
+                  ) : (
+                    'Post Review'
+                  )}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
-      {error && <p className="text-red-500 text-xs mt-2 text-center">{error}</p>}
+
+      {/* Error */}
+      {error && (
+        <div className="flex items-center gap-2 text-red-500 text-xs mt-2 px-2">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+            <circle cx="12" cy="12" r="10" />
+            <path d="M12 8v4M12 16h.01" />
+          </svg>
+          {error}
+        </div>
+      )}
+
+      {/* reCAPTCHA */}
+      <p className="text-[10px] text-gray-400 text-center mt-3 leading-relaxed">
+        Protected by reCAPTCHA —{" "}
+        <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer" className="underline hover:text-gray-600">Privacy</a>{" "}
+        &amp;{" "}
+        <a href="https://policies.google.com/terms" target="_blank" rel="noopener noreferrer" className="underline hover:text-gray-600">Terms</a> apply.
+      </p>
     </div>
   );
 }
@@ -277,6 +529,8 @@ function ReviewCard({
   const [showReplies, setShowReplies] = useState(true);
   const directReplies = allReviews.filter(r => Number(r.parent) === Number(review.id));
 
+  const { token } = useAuth();
+
   const handleReply = async ({ name, text }: { name: string; text: string; rating: number; photos: File[] }) => {
     const namePrefix = name.trim() ? `[${name.trim()}] ` : '[Anonymous] ';
     const payload = JSON.stringify({
@@ -284,9 +538,10 @@ function ReviewCard({
       review: `${namePrefix}${text.trim()}`, is_published: true,
     });
     
-    const res = await apiPostWithCaptcha
-    (`${BASE_URL}/api/v1/restaurant-reviews/`,
-       payload, 'review_reply');
+    const res = await apiPostWithCaptcha(
+      `${BASE_URL}/api/v1/restaurant-reviews/`,
+      payload, 'review_reply', token
+    );
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
       throw new Error(err?.detail ?? 'Failed to post reply.');
@@ -359,16 +614,18 @@ function ReviewCard({
 
 // ── Main ─────────────────────────────────────────────────────
 export default function ReviewSection({ restaurantId }: Props) {
+  const { token } = useAuth();
   const [reviews, setReviews] = useState<Review[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [initialLoading, setInitialLoading] = useState(true);
   const [showAll, setShowAll] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [sortBy, setSortBy] = useState<'newest' | 'top'>('newest');
 
-  const fetchReviews = useCallback(async () => {
+  const fetchReviews = useCallback(async (bustCache = false) => {
     try {
-      setLoading(true);
-      const res = await fetch(`${BASE_URL}/api/v1/restaurant-reviews/?restaurant=${restaurantId}&page_size=200`, { cache: 'no-store' });
+      if (!bustCache) setInitialLoading(true);
+      const ts = bustCache ? `&_t=${Date.now()}` : '';
+      const res = await fetch(`${BASE_URL}/api/v1/restaurant-reviews/?restaurant=${restaurantId}&page_size=200${ts}`, { cache: 'no-store' });
       if (!res.ok) return;
       const data = await res.json();
       // The list response already embeds nested replies (prefetched server-side),
@@ -385,7 +642,7 @@ export default function ReviewSection({ restaurantId }: Props) {
     } catch (e) {
       console.error(e);
     } finally {
-      setLoading(false);
+      setInitialLoading(false);
     }
   }, [restaurantId]);
 
@@ -407,7 +664,7 @@ export default function ReviewSection({ restaurantId }: Props) {
       review: `${namePrefix}${text.trim()}`, is_published: true,
     });
 
-    const res = await apiPostWithCaptcha(`${BASE_URL}/api/v1/restaurant-reviews/`, payload, 'review_submit');
+    const res = await apiPostWithCaptcha(`${BASE_URL}/api/v1/restaurant-reviews/`, payload, 'review_submit', token);
     
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
@@ -416,15 +673,15 @@ export default function ReviewSection({ restaurantId }: Props) {
     
     const created = await res.json();
     if (photos.length > 0) {
-      for (const file of photos) await uploadPhoto(created.id, file);
+      await Promise.all(photos.map(file => uploadPhoto(created.id, file, token)));
     }
     
     setSubmitted(true);
     setTimeout(() => setSubmitted(false), 3000);
-    fetchReviews();
+    fetchReviews(true);
   };
 
-  if (loading) return <div className="mt-12"><ReviewSkeleton /></div>;
+  if (initialLoading) return <div className="mt-12"><ReviewSkeleton /></div>;
 
   return (
     <div className="mt-12">
@@ -474,7 +731,7 @@ export default function ReviewSection({ restaurantId }: Props) {
           <div className="divide-y divide-gray-100">
             {visible.map(r => (
               <ReviewCard key={r.id} review={r} allReviews={reviews}
-                restaurantId={restaurantId} depth={0} onReplyPosted={fetchReviews} />
+                restaurantId={restaurantId} depth={0}                onReplyPosted={() => fetchReviews(true)} />
             ))}
           </div>
 
