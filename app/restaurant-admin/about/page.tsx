@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Upload, Loader2, Save, Trash2, Plus } from 'lucide-react';
+import { Upload, Loader2, Save, Trash2, Plus, Image as ImageIcon, Globe, Eye, EyeOff } from 'lucide-react';
 import Image from 'next/image';
 import dynamic from 'next/dynamic';
 import { apiFetch } from '@/lib/api';
@@ -75,6 +75,88 @@ interface AboutData {
   photos: Photo[];
 }
 
+// Mobile Photo Card Component
+function PhotoMobileCard({
+  photo,
+  index,
+  uploading,
+  onUpload,
+  onRemove,
+  onUpdateAlt,
+}: {
+  photo: Photo;
+  index: number;
+  uploading: number | null;
+  onUpload: (index: number, e: React.ChangeEvent<HTMLInputElement>) => void;
+  onRemove: (index: number) => void;
+  onUpdateAlt: (index: number, field: keyof Photo, value: string) => void;
+
+}) {
+  return (
+    <div className="bg-white border border-gray-200 rounded-xl p-3 sm:p-4 space-y-3">
+      <div className="flex items-start justify-between">
+        <span className="text-xs sm:text-sm font-semibold text-gray-500">Photo #{index + 1}</span>
+        <button
+          onClick={() => onRemove(index)}
+          className="p-1.5 text-red-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition"
+        >
+          <Trash2 className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+        </button>
+      </div>
+
+      <div className="flex flex-col xs:flex-row items-start xs:items-center gap-3">
+        {photo.photo_url ? (
+          <div className="relative w-full xs:w-20 h-48 xs:h-20 rounded-lg overflow-hidden border border-gray-200 bg-gray-50 flex-shrink-0">
+            <Image
+              src={photo.photo_url}
+              alt={photo.alt || 'Photo'}
+              fill
+              className="object-cover"
+            />
+          </div>
+        ) : (
+          <div className="w-full xs:w-20 h-32 xs:h-20 rounded-lg border-2 border-dashed border-gray-200 flex items-center justify-center bg-gray-50 flex-shrink-0">
+            <ImageIcon className="w-6 h-6 text-gray-300" />
+          </div>
+        )}
+        
+        <div className="flex-1 w-full">
+          <label className="cursor-pointer flex items-center justify-center xs:justify-start gap-1.5 text-xs sm:text-sm bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-2 rounded-lg transition w-full xs:w-auto">
+            {uploading === index ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <Upload className="w-3.5 h-3.5" />
+            )}
+            {uploading === index ? 'Uploading...' : photo.photo_url ? 'Replace' : 'Upload'}
+            <input
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={(e) => onUpload(index, e)}
+              disabled={uploading !== null}
+            />
+          </label>
+        </div>
+      </div>
+
+      <div>
+        <label className="block text-xs font-medium text-gray-600 mb-1">Alt Text</label>
+        <input
+          type="text"
+          value={photo.alt}
+onChange={e => onUpdateAlt(index, 'alt', e.target.value)}
+          className="w-full border border-gray-200 rounded-lg px-3 py-1.5 sm:py-2 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#513012]/20 focus:border-[#513012]"
+          placeholder="Describe this image"
+        />
+      </div>
+
+      {photo.photo_url && (
+        <p className="text-[10px] sm:text-xs text-gray-400 truncate">{photo.photo_url}</p>
+      )}
+    </div>
+  );
+}
+
 export default function RestaurantAboutAdminPage() {
   const { profile } = useAuth();
   const router = useRouter();
@@ -112,9 +194,9 @@ export default function RestaurantAboutAdminPage() {
         if (jsonData.id) {
           try {
             const photosRes = await fetch(
-  `${process.env.NEXT_PUBLIC_API_URL}/api/v1/photo/?type=restaurant_website_section&purpose=about&object_id=${jsonData.id}`,
-  { cache: 'no-store' }
-);
+              `${process.env.NEXT_PUBLIC_API_URL}/api/v1/photo/?type=restaurant_website_section&purpose=about&object_id=${jsonData.id}`,
+              { cache: 'no-store' }
+            );
             
             if (photosRes.ok) {
               const photosData = await photosRes.json();
@@ -143,51 +225,51 @@ export default function RestaurantAboutAdminPage() {
     }
   };
 
- const handleImageUpload = async (index: number, e: React.ChangeEvent<HTMLInputElement>) => {
-  const rawFile = e.target.files?.[0];
-  if (!rawFile || !profile?.restaurant) return;
+  const handleImageUpload = async (index: number, e: React.ChangeEvent<HTMLInputElement>) => {
+    const rawFile = e.target.files?.[0];
+    if (!rawFile || !profile?.restaurant) return;
 
-  if (!data.id) {
-    alert('⚠️ Please save the about page FIRST before uploading photos!');
-    return;
-  }
-
-  setUploading(index);
-  try {
-    const file = await compressImage(rawFile); 
-
-    const formData = new FormData();
-    formData.append('photo', file); 
-    formData.append('type', 'restaurant_website_section');
-    formData.append('purpose', 'about');
-    formData.append('object_id', String(data.id));
-
-    const token = localStorage.getItem('access_token');
-    if (!token) {
-      alert('Authentication required.');
+    if (!data.id) {
+      alert('⚠️ Please save the about page FIRST before uploading photos!');
       return;
     }
 
-    const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1/photo/`, {
-      method: 'POST',
-      headers: { 'Authorization': `Bearer ${token}` },
-      body: formData,
-    });
+    setUploading(index);
+    try {
+      const file = await compressImage(rawFile); 
 
-    if (res.ok) {
-      setMessage('✓ Image uploaded successfully!');
-      await fetchAboutData();
-    } else {
-      const errorData = await res.json().catch(() => ({}));
-      alert(`Upload failed: ${JSON.stringify(errorData)}`);
+      const formData = new FormData();
+      formData.append('photo', file); 
+      formData.append('type', 'restaurant_website_section');
+      formData.append('purpose', 'about');
+      formData.append('object_id', String(data.id));
+
+      const token = localStorage.getItem('access_token');
+      if (!token) {
+        alert('Authentication required.');
+        return;
+      }
+
+      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1/photo/`, {
+        method: 'POST',
+        headers: { 'Authorization': `Bearer ${token}` },
+        body: formData,
+      });
+
+      if (res.ok) {
+        setMessage('✓ Image uploaded successfully!');
+        await fetchAboutData();
+      } else {
+        const errorData = await res.json().catch(() => ({}));
+        alert(`Upload failed: ${JSON.stringify(errorData)}`);
+      }
+    } catch (error) {
+      console.error('Upload error:', error);
+      alert('Network error during upload.');
+    } finally {
+      setUploading(null);
     }
-  } catch (error) {
-    console.error('Upload error:', error);
-    alert('Network error during upload.');
-  } finally {
-    setUploading(null);
-  }
-};
+  };
 
   const addPhoto = () => {
     setData(prev => ({
@@ -255,285 +337,257 @@ export default function RestaurantAboutAdminPage() {
     }
   };
 
-if (loading) {
-  return (
-    <div className="max-w-4xl mx-auto px-2 sm:px-6 lg:px-8 py-4 sm:py-6 space-y-6">
-      {/* Header Skeleton */}
-      <div className="flex items-center justify-between">
-        <div>
-          <Skeleton className="h-9 w-40 bg-gray-200" />
-          <Skeleton className="h-5 w-64 mt-1 bg-gray-200" />
-        </div>
-        <Skeleton className="h-10 w-32 bg-gray-200 rounded-lg" />
-      </div>
-
-      {/* Basic Info Card Skeleton */}
-      <div className="bg-white border border-gray-200 rounded-xl p-6 space-y-4">
-        <Skeleton className="h-7 w-48 bg-gray-200" />
-        
-        <div>
-          <Skeleton className="h-4 w-16 mb-2 bg-gray-200" />
-          <Skeleton className="h-10 w-full bg-gray-200" />
-        </div>
-
-        <div>
-          <Skeleton className="h-4 w-20 mb-2 bg-gray-200" />
-          <Skeleton className="h-10 w-full bg-gray-200" />
-        </div>
-
-        <div>
-          <Skeleton className="h-4 w-20 mb-2 bg-gray-200" />
-          <Skeleton className="h-32 w-full bg-gray-200" />
-        </div>
-
-        <div className="flex items-center gap-3">
-          <Skeleton className="w-4 h-4 bg-gray-200" />
-          <Skeleton className="h-4 w-48 bg-gray-200" />
-        </div>
-      </div>
-
-      {/* SEO Card Skeleton */}
-      <div className="bg-white border border-gray-200 rounded-xl p-6 space-y-4">
-        <Skeleton className="h-7 w-40 bg-gray-200" />
-        
-        <div>
-          <Skeleton className="h-4 w-24 mb-2 bg-gray-200" />
-          <Skeleton className="h-10 w-full bg-gray-200" />
-        </div>
-
-        <div>
-          <Skeleton className="h-4 w-32 mb-2 bg-gray-200" />
-          <Skeleton className="h-20 w-full bg-gray-200" />
-        </div>
-      </div>
-
-      {/* Photos Card Skeleton */}
-      <div className="bg-white border border-gray-200 rounded-xl p-6 space-y-4">
-        <div className="flex items-center justify-between">
-          <Skeleton className="h-7 w-40 bg-gray-200" />
-          <Skeleton className="h-9 w-28 bg-gray-200" />
-        </div>
-
-        {[...Array(2)].map((_, i) => (
-          <div key={i} className="border border-gray-200 rounded-lg p-4 space-y-3">
-            <div className="flex items-start justify-between">
-              <Skeleton className="h-5 w-24 bg-gray-200" />
-              <Skeleton className="h-7 w-7 bg-gray-200" />
-            </div>
-
-            <div className="flex items-center gap-4">
-              <Skeleton className="w-24 h-24 rounded-lg bg-gray-200" />
-              <Skeleton className="h-9 w-32 bg-gray-200" />
-            </div>
-
-            <div>
-              <Skeleton className="h-4 w-16 mb-1 bg-gray-200" />
-              <Skeleton className="h-9 w-full bg-gray-200" />
-            </div>
+  if (loading) {
+    return (
+      <div className="max-w-4xl mx-auto px-3 sm:px-4 md:px-6 lg:px-8 py-4 sm:py-6 space-y-4 sm:space-y-6">
+        {/* Header Skeleton */}
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+          <div className="space-y-1.5">
+            <Skeleton className="h-6 sm:h-9 w-32 sm:w-40 bg-gray-200" />
+            <Skeleton className="h-3 sm:h-5 w-48 sm:w-64 bg-gray-200" />
           </div>
-        ))}
-      </div>
+          <Skeleton className="h-9 sm:h-10 w-full sm:w-32 bg-gray-200 rounded-lg" />
+        </div>
 
-      {/* Bottom Save Button Skeleton */}
-      <div className="flex justify-end">
-        <Skeleton className="h-12 w-44 bg-gray-200 rounded-lg" />
+        {/* Basic Info Card Skeleton */}
+        <div className="bg-white border border-gray-200 rounded-xl p-4 sm:p-6 space-y-3 sm:space-y-4">
+          <Skeleton className="h-5 sm:h-7 w-32 sm:w-48 bg-gray-200" />
+          
+          <div className="space-y-1.5">
+            <Skeleton className="h-3 sm:h-4 w-12 sm:w-16 bg-gray-200" />
+            <Skeleton className="h-9 sm:h-10 w-full bg-gray-200" />
+          </div>
+
+          <div className="space-y-1.5">
+            <Skeleton className="h-3 sm:h-4 w-16 sm:w-20 bg-gray-200" />
+            <Skeleton className="h-9 sm:h-10 w-full bg-gray-200" />
+          </div>
+
+          <div className="space-y-1.5">
+            <Skeleton className="h-3 sm:h-4 w-16 sm:w-20 bg-gray-200" />
+            <Skeleton className="h-28 sm:h-32 w-full bg-gray-200" />
+          </div>
+
+          <div className="flex items-center gap-2">
+            <Skeleton className="w-4 h-4 bg-gray-200" />
+            <Skeleton className="h-3 sm:h-4 w-32 sm:w-48 bg-gray-200" />
+          </div>
+        </div>
+
+        {/* SEO Card Skeleton */}
+        <div className="bg-white border border-gray-200 rounded-xl p-4 sm:p-6 space-y-3 sm:space-y-4">
+          <Skeleton className="h-5 sm:h-7 w-28 sm:w-40 bg-gray-200" />
+          
+          <div className="space-y-1.5">
+            <Skeleton className="h-3 sm:h-4 w-20 sm:w-24 bg-gray-200" />
+            <Skeleton className="h-9 sm:h-10 w-full bg-gray-200" />
+          </div>
+
+          <div className="space-y-1.5">
+            <Skeleton className="h-3 sm:h-4 w-28 sm:w-32 bg-gray-200" />
+            <Skeleton className="h-16 sm:h-20 w-full bg-gray-200" />
+          </div>
+        </div>
+
+        {/* Photos Card Skeleton */}
+        <div className="bg-white border border-gray-200 rounded-xl p-4 sm:p-6 space-y-3 sm:space-y-4">
+          <div className="flex items-center justify-between">
+            <Skeleton className="h-5 sm:h-7 w-32 sm:w-40 bg-gray-200" />
+            <Skeleton className="h-8 sm:h-9 w-24 sm:w-28 bg-gray-200" />
+          </div>
+
+          {[...Array(2)].map((_, i) => (
+            <div key={i} className="border border-gray-200 rounded-lg p-3 sm:p-4 space-y-3">
+              <div className="flex items-start justify-between">
+                <Skeleton className="h-4 w-16 sm:w-20 bg-gray-200" />
+                <Skeleton className="h-6 w-6 bg-gray-200" />
+              </div>
+
+              <div className="flex flex-col xs:flex-row items-start xs:items-center gap-3">
+                <Skeleton className="w-full xs:w-20 h-32 xs:h-20 rounded-lg bg-gray-200" />
+                <Skeleton className="h-8 w-full xs:w-24 bg-gray-200" />
+              </div>
+
+              <div className="space-y-1">
+                <Skeleton className="h-3 w-12 sm:w-16 bg-gray-200" />
+                <Skeleton className="h-8 sm:h-9 w-full bg-gray-200" />
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {/* Bottom Save Button Skeleton */}
+        <div className="flex justify-end">
+          <Skeleton className="h-10 sm:h-12 w-full sm:w-44 bg-gray-200 rounded-lg" />
+        </div>
       </div>
-    </div>
-  );
-}
+    );
+  }
 
   return (
-    <div className="max-w-4xl mx-auto px-2 sm:px-6 lg:px-8 py-4 sm:py-6 space-y-6">
-      <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-4">
+    <div className="max-w-4xl mx-auto px-3 sm:px-4 md:px-6 lg:px-8 py-4 sm:py-6 space-y-4 sm:space-y-6">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-3">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-bold text-primary">About Page</h1>
-          <p className="text-gray-600 mt-1 text-sm sm:text-base">Manage your restaurant&apos;s about page content</p>
+          <h1 className="text-xl sm:text-2xl md:text-3xl font-bold text-[#513012] flex items-center gap-2">
+            <Globe className="w-5 h-5 sm:w-6 sm:h-6" /> About Page
+          </h1>
+          <p className="text-gray-500 text-xs sm:text-sm mt-0.5">Manage your restaurant&apos;s about page content</p>
         </div>
         <button
           onClick={handleSave}
           disabled={saving}
-          className="flex items-center justify-center gap-2 bg-primary text-white px-6 py-2.5 rounded-lg hover:bg-primary/90 disabled:opacity-50 transition w-full sm:w-auto shrink-0"
+          className="flex items-center justify-center gap-2 bg-[#513012] hover:bg-[#3f250e] text-white px-4 sm:px-6 py-2 sm:py-2.5 rounded-lg disabled:opacity-50 transition w-full sm:w-auto"
         >
           {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
           {saving ? 'Saving...' : 'Save Changes'}
         </button>
       </div>
 
+      {/* Message */}
       {message && (
-        <div className={`p-4 rounded-lg ${message.startsWith('✓') ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-700'}`}>
+        <div className={`p-3 sm:p-4 rounded-lg text-sm ${message.startsWith('✓') ? 'bg-green-50 text-green-700 border border-green-100' : 'bg-red-50 text-red-700 border border-red-100'}`}>
           {message}
         </div>
       )}
 
       {/* Basic Info */}
-      <div className="bg-white border border-gray-200 rounded-xl p-6 space-y-4">
-        <h2 className="text-xl font-semibold text-primary">Basic Information</h2>
+      <div className="bg-white border border-gray-200 rounded-xl p-4 sm:p-6 space-y-3 sm:space-y-4 shadow-sm hover:shadow-md transition-shadow">
+        <h2 className="text-base sm:text-lg md:text-xl font-semibold text-[#513012]">Basic Information</h2>
         
-        <div>
-          <label className="block text-sm font-medium mb-2">Title</label>
+        <div className="space-y-1.5">
+          <label className="block text-xs sm:text-sm font-medium text-gray-700">Title</label>
           <input
             type="text"
             value={data.title}
             onChange={e => setData(prev => ({ ...prev, title: e.target.value }))}
-            className="w-full border border-gray-300 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-primary/30"
+            className="w-full border border-gray-200 rounded-lg px-3 sm:px-4 py-1.5 sm:py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#513012]/20 focus:border-[#513012]"
             placeholder="About Our Restaurant"
           />
         </div>
 
-        <div>
-          <label className="block text-sm font-medium mb-2">Subtitle</label>
+        <div className="space-y-1.5">
+          <label className="block text-xs sm:text-sm font-medium text-gray-700">Subtitle</label>
           <input
             type="text"
             value={data.subtitle}
             onChange={e => setData(prev => ({ ...prev, subtitle: e.target.value }))}
-            className="w-full border border-gray-300 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-primary/30"
+            className="w-full border border-gray-200 rounded-lg px-3 sm:px-4 py-1.5 sm:py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#513012]/20 focus:border-[#513012]"
             placeholder="A brief tagline"
           />
         </div>
 
-        <div>
-          <label className="block text-sm font-medium mb-2">Content</label>
-          <ReactQuill
-            value={data.content}
-            onChange={value => setData(prev => ({ ...prev, content: value }))}
-            theme="snow"
-            className="bg-white rounded-lg"
-            placeholder="Write your restaurant's story..."
-          />
+        <div className="space-y-1.5">
+          <label className="block text-xs sm:text-sm font-medium text-gray-700">Content</label>
+          <div className="prose prose-sm max-w-none">
+            <ReactQuill
+              value={data.content}
+              onChange={value => setData(prev => ({ ...prev, content: value }))}
+              theme="snow"
+              className="bg-white rounded-lg"
+              placeholder="Write your restaurant's story..."
+            />
+          </div>
         </div>
 
-        <div className="flex items-center gap-3">
-          <input
-            type="checkbox"
-            id="is_published"
-            checked={data.is_published}
-            onChange={e => setData(prev => ({ ...prev, is_published: e.target.checked }))}
-            className="w-4 h-4"
-          />
-          <label htmlFor="is_published" className="text-sm font-medium">
-            Published (visible to customers)
-          </label>
+        <div className="flex items-center gap-2 pt-1">
+          <button
+            type="button"
+            onClick={() => setData(prev => ({ ...prev, is_published: !prev.is_published }))}
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition ${
+              data.is_published 
+                ? 'bg-green-50 text-green-700 hover:bg-green-100' 
+                : 'bg-gray-100 text-gray-500 hover:bg-gray-200'
+            }`}
+          >
+            {data.is_published ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+            {data.is_published ? 'Published' : 'Draft'}
+          </button>
+          <span className="text-xs text-gray-400">
+            {data.is_published ? 'Visible to customers' : 'Hidden from customers'}
+          </span>
         </div>
       </div>
 
       {/* SEO */}
-      <div className="bg-white border border-gray-200 rounded-xl p-6 space-y-4">
-        <h2 className="text-xl font-semibold text-primary">SEO Settings</h2>
+      <div className="bg-white border border-gray-200 rounded-xl p-4 sm:p-6 space-y-3 sm:space-y-4 shadow-sm hover:shadow-md transition-shadow">
+        <h2 className="text-base sm:text-lg md:text-xl font-semibold text-[#513012]">SEO Settings</h2>
         
-        <div>
-          <label className="block text-sm font-medium mb-2">Meta Title</label>
+        <div className="space-y-1.5">
+          <label className="block text-xs sm:text-sm font-medium text-gray-700">Meta Title</label>
           <input
             type="text"
             value={data.meta_title}
             onChange={e => setData(prev => ({ ...prev, meta_title: e.target.value }))}
-            className="w-full border border-gray-300 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-primary/30"
+            className="w-full border border-gray-200 rounded-lg px-3 sm:px-4 py-1.5 sm:py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#513012]/20 focus:border-[#513012]"
             placeholder="SEO title for search engines"
           />
         </div>
 
-        <div>
-          <label className="block text-sm font-medium mb-2">Meta Description</label>
+        <div className="space-y-1.5">
+          <label className="block text-xs sm:text-sm font-medium text-gray-700">Meta Description</label>
           <textarea
             value={data.meta_description}
             onChange={e => setData(prev => ({ ...prev, meta_description: e.target.value }))}
             rows={3}
-            className="w-full border border-gray-300 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-primary/30 resize-none"
+            className="w-full border border-gray-200 rounded-lg px-3 sm:px-4 py-1.5 sm:py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#513012]/20 focus:border-[#513012] resize-none"
             placeholder="Brief description for search engines"
           />
         </div>
       </div>
 
       {/* Photos */}
-      <div className="bg-white border border-gray-200 rounded-xl p-6 space-y-4">
-        <div className="flex items-center justify-between">
-          <h2 className="text-xl font-semibold text-primary">Photos ({data.photos.length})</h2>
+      <div className="bg-white border border-gray-200 rounded-xl p-4 sm:p-6 space-y-3 sm:space-y-4 shadow-sm hover:shadow-md transition-shadow">
+        <div className="flex flex-col xs:flex-row items-start xs:items-center justify-between gap-2">
+          <h2 className="text-base sm:text-lg md:text-xl font-semibold text-[#513012] flex items-center gap-2">
+            <ImageIcon className="w-4 h-4 sm:w-5 sm:h-5" /> Photos ({data.photos.length})
+          </h2>
           <button
             onClick={addPhoto}
             disabled={!data.id}
-            className="flex items-center gap-2 text-sm text-primary hover:bg-primary/5 px-3 py-2 rounded-lg transition disabled:opacity-50 disabled:cursor-not-allowed"
+            className="flex items-center gap-1.5 text-xs sm:text-sm text-[#513012] hover:bg-[#513012]/5 px-3 py-1.5 rounded-lg transition disabled:opacity-50 disabled:cursor-not-allowed w-full xs:w-auto justify-center"
           >
-            <Plus className="w-4 h-4" /> Add Photo
+            <Plus className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> Add Photo
           </button>
         </div>
 
         {!data.id && (
-          <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4 text-sm text-yellow-800">
+          <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-3 sm:p-4 text-xs sm:text-sm text-yellow-800">
             ⚠️ Please save the about page first before adding photos.
           </div>
         )}
 
         {data.photos.length === 0 ? (
-          <p className="text-primary text-center py-8">No photos yet. Click &quot;Add Photo&quot; to get started.</p>
+          <div className="text-center py-8 sm:py-12">
+            <ImageIcon className="w-10 h-10 sm:w-12 sm:h-12 mx-auto text-gray-200 mb-2" />
+            <p className="text-gray-400 text-sm">No photos yet. Click &quot;Add Photo&quot; to get started.</p>
+          </div>
         ) : (
-          <div className="space-y-4">
+          <div className="grid grid-cols-1 gap-3 sm:gap-4">
             {data.photos.map((photo, index) => (
-              <div key={photo.id || index} className="border border-gray-200 rounded-lg p-4 space-y-3">
-                <div className="flex items-start justify-between">
-                  <span className="text-sm font-semibold text-gray-600">Photo #{index + 1}</span>
-                  <button
-                    onClick={() => removePhoto(index)}
-                    className="p-1.5 text-red-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                </div>
-
-                <div className="flex items-center gap-4">
-                  {photo.photo_url && (
-                    <div className="relative w-24 h-24 rounded-lg overflow-hidden border border-gray-300">
-                      <Image
-                        src={photo.photo_url}
-                        alt={photo.alt || 'Photo'}
-                        fill
-                        className="object-cover"
-                      />
-                    </div>
-                  )}
-                  <label className="cursor-pointer flex items-center gap-2 text-sm bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-2 rounded-lg transition">
-                    {uploading === index ? (
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                    ) : (
-                      <Upload className="w-4 h-4" />
-                    )}
-                    {uploading === index ? 'Uploading...' : photo.photo_url ? 'Replace Image' : 'Upload Image'}
-                    <input
-                      type="file"
-                      accept="image/*"
-                      className="hidden"
-                      onChange={(e) => handleImageUpload(index, e)}
-                      disabled={uploading !== null}
-                    />
-                  </label>
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium mb-1">Alt Text</label>
-                  <input
-                    type="text"
-                    value={photo.alt}
-                    onChange={e => updatePhoto(index, 'alt', e.target.value)}
-                    className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
-                    placeholder="Describe this image"
-                  />
-                </div>
-
-                {photo.photo_url && (
-                  <p className="text-xs text-primary truncate">{photo.photo_url}</p>
-                )}
-              </div>
+              <PhotoMobileCard
+                key={photo.id || index}
+                photo={photo}
+                index={index}
+                uploading={uploading}
+                onUpload={handleImageUpload}
+                onRemove={removePhoto}
+                onUpdateAlt={updatePhoto}
+                
+              />
             ))}
           </div>
         )}
       </div>
 
       {/* Bottom Save Button */}
-      <div className="flex justify-end">
+      <div className="flex justify-end pt-2">
         <button
           onClick={handleSave}
           disabled={saving}
-          className="flex items-center gap-2 bg-primary text-white px-8 py-3 rounded-lg hover:bg-primary/90 disabled:opacity-50 transition font-medium"
+          className="flex items-center gap-2 bg-[#513012] hover:bg-[#3f250e] text-white px-6 sm:px-8 py-2.5 sm:py-3 rounded-lg disabled:opacity-50 transition font-medium w-full sm:w-auto justify-center"
         >
-          {saving ? <Loader2 className="w-5 h-5 animate-spin" /> : <Save className="w-5 h-5" />}
+          {saving ? <Loader2 className="w-4 h-4 sm:w-5 sm:h-5 animate-spin" /> : <Save className="w-4 h-4 sm:w-5 sm:h-5" />}
           {saving ? 'Saving...' : 'Save All Changes'}
         </button>
       </div>

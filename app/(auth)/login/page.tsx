@@ -280,7 +280,7 @@ export default function LoginPage() {
         <p className="text-center text-xs sm:text-sm text-primary/60 mt-1 sm:mt-2">
           Don&apos;t have an account?{" "}
           <a
-            href="/register"
+            href="/user-register"
             className="text-secondary font-semibold hover:text-[#c9303c] hover:underline transition-colors"
           >
             Register

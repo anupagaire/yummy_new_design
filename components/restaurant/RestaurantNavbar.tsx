@@ -80,7 +80,7 @@ export default function RestaurantNavbar({
     { href: `${base}/reviews`, label: 'Reviews' },
     { href: `${base}/gallery`, label: 'Gallery' },
     ...(hasServices ? [{ href: `${base}/services`, label: 'Services' }] : []),
-    { href: `/register-restaurant`, label: 'List Your Venue' },
+    { href: `/register`, label: 'List Your Venue' },
     { href: `/login`, label: 'Login' },
   ];
 
@@ -135,7 +135,7 @@ export default function RestaurantNavbar({
             ) : (
               <>
                 <Link
-                  href="/register-restaurant"
+                  href="/register"
                   className="px-4 py-2 rounded-full border-2 border-primary text-primary text-sm font-semibold hover:bg-primary hover:text-accent transition-all"
                 >
                   List Your Venue
@@ -185,7 +185,7 @@ export default function RestaurantNavbar({
                 Login
               </Link>
               <Link
-                href="/register-restaurant"
+                href="/register"
                 onClick={() => setOpen(false)}
                 className="block py-2.5 text-sm font-medium text-primary hover:bg-accent/20 px-3 rounded-lg transition-colors"
               >

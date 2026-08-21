@@ -7,7 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from '@/components/ui/table';
-import { Users, Building2, RefreshCw, AlertTriangle, Clock } from 'lucide-react';
+import { Users, Building2, RefreshCw, AlertTriangle, Clock, ChevronRight } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
 
 interface Restaurant {
@@ -85,7 +85,6 @@ async function fetchAllRestaurantSubscriptions(
     '/api/v1/subscription/admin/restaurant-subscriptions/?page_size=100';
   let pages = 0;
 
-  // The backend clamps page_size to 100, so follow the pagination links.
   while (nextPath && pages < maxPages) {
     const res = await apiFetch(nextPath, { cache });
     if (!res.ok) break;
@@ -118,8 +117,6 @@ export default function SuperAdminDashboard() {
   const fetchDashboardData = async (bypassCache = false) => {
     setLoading(true);
     try {
-      // Single bulk endpoint replaces the old N+1 pattern (one request per
-      // restaurant), cutting dozens/hundreds of round-trips down to a few.
       const subs = await fetchAllRestaurantSubscriptions(20, bypassCache ? 'no-store' : 'default');
 
       setRestaurants(
@@ -143,7 +140,6 @@ export default function SuperAdminDashboard() {
 
   const totalRestaurants = restaurants.length;
 
-  // Calculate subscription stats
   const WINDOW_DAYS = 7;
   const activeCount = subscriptions.filter(d => getIsActive(d)).length;
   const expiringCount = subscriptions.filter(d => {
@@ -155,7 +151,6 @@ export default function SuperAdminDashboard() {
     return !getIsActive(d) || (days !== null && days < 0);
   }).length;
 
-  // Get expiring restaurants (sorted by soonest expiry)
   const expiringRestaurants = subscriptions
     .filter(d => {
       const days = daysLeft(getEndDate(d));
@@ -169,171 +164,252 @@ export default function SuperAdminDashboard() {
     })
     .slice(0, 5);
 
+  // Mobile card view for expiring restaurants
+  const ExpiringMobileCard = ({ sub }: { sub: RestaurantSubscriptionDetail }) => {
+    const end = getEndDate(sub);
+    const days = daysLeft(end);
+    return (
+      <div className="bg-white border border-orange-100 rounded-xl p-4 mb-3 shadow-sm">
+        <div className="flex justify-between items-start mb-2">
+          <div>
+            <h4 className="font-semibold text-gray-900 text-sm">{sub.name}</h4>
+            <p className="text-xs text-gray-500">{getPlanName(sub.current_subscription)}</p>
+          </div>
+          <span 
+            className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold ${
+              days !== null && days <= 3 
+                ? 'bg-red-100 text-red-700' 
+                : 'bg-orange-100 text-orange-700'
+            }`}
+          >
+            {days !== null ? `${days}d left` : '—'}
+          </span>
+        </div>
+        <div className="flex justify-between text-xs text-gray-600">
+          <span>Expires: {fmtDate(end)}</span>
+          <span className="text-orange-600 font-medium">⚠️ Expiring soon</span>
+        </div>
+      </div>
+    );
+  };
+
   return (
-    <div className="px-2 sm:px-6 lg:px-8 py-5 sm:py-8 space-y-6 sm:space-y-8">
-      <div>
-        <h2 className="text-2xl sm:text-3xl font-bold text-gray-900 cinzel">
+    <div className="px-3 sm:px-4 md:px-6 lg:px-8 py-4 sm:py-6 md:py-8 space-y-4 sm:space-y-6 md:space-y-8">
+      {/* Header */}
+      <div className="space-y-2">
+        <h2 className="text-xl sm:text-2xl md:text-3xl font-bold text-gray-900">
           Welcome back, Super Admin
         </h2>
-        <p className="text-gray-600 mt-2">
+        <p className="text-sm sm:text-base text-gray-600 max-w-2xl">
           Here&apos;s what&apos;s happening across all venues you manage. Keep an eye on the latest stats and updates.
         </p>
       </div>
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6">
-        <Card size="sm">
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium text-gray-600">Total Restaurants</CardTitle>
-            <Building2 className="h-5 w-5 text-gray-400" />
+      {/* Stats Cards */}
+      <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 md:gap-6">
+        <Card className="shadow-sm hover:shadow-md transition-shadow">
+          <CardHeader className="flex flex-row items-center justify-between pb-2 px-4 pt-4">
+            <CardTitle className="text-xs sm:text-sm font-medium text-gray-600">Total Restaurants</CardTitle>
+            <Building2 className="h-4 w-4 sm:h-5 sm:w-5 text-gray-400 flex-shrink-0" />
           </CardHeader>
-          <CardContent>
-            <p className="text-2xl sm:text-4xl font-bold text-gray-900">{totalRestaurants}</p>
+          <CardContent className="px-4 pb-4">
+            <p className="text-xl sm:text-2xl md:text-4xl font-bold text-gray-900">{totalRestaurants}</p>
           </CardContent>
         </Card>
 
-        <Card size="sm">
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium text-gray-600">Active Subscriptions</CardTitle>
-            <Clock className="h-5 w-5 text-green-600" />
+        <Card className="shadow-sm hover:shadow-md transition-shadow">
+          <CardHeader className="flex flex-row items-center justify-between pb-2 px-4 pt-4">
+            <CardTitle className="text-xs sm:text-sm font-medium text-gray-600">Active Subscriptions</CardTitle>
+            <Clock className="h-4 w-4 sm:h-5 sm:w-5 text-green-600 flex-shrink-0" />
           </CardHeader>
-          <CardContent>
-            <p className="text-2xl sm:text-4xl font-bold text-green-600">{activeCount}</p>
+          <CardContent className="px-4 pb-4">
+            <p className="text-xl sm:text-2xl md:text-4xl font-bold text-green-600">{activeCount}</p>
           </CardContent>
         </Card>
 
-        <Card size="sm">
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium text-gray-600">Expiring in 7 days</CardTitle>
-            <AlertTriangle className="h-5 w-5 text-orange-600" />
+        <Card className="shadow-sm hover:shadow-md transition-shadow">
+          <CardHeader className="flex flex-row items-center justify-between pb-2 px-4 pt-4">
+            <CardTitle className="text-xs sm:text-sm font-medium text-gray-600">Expiring in 7 days</CardTitle>
+            <AlertTriangle className="h-4 w-4 sm:h-5 sm:w-5 text-orange-600 flex-shrink-0" />
           </CardHeader>
-          <CardContent>
-            <p className="text-2xl sm:text-4xl font-bold text-orange-600">{expiringCount}</p>
+          <CardContent className="px-4 pb-4">
+            <p className="text-xl sm:text-2xl md:text-4xl font-bold text-orange-600">{expiringCount}</p>
+          </CardContent>
+        </Card>
+
+        <Card className="shadow-sm hover:shadow-md transition-shadow hidden sm:block">
+          <CardHeader className="flex flex-row items-center justify-between pb-2 px-4 pt-4">
+            <CardTitle className="text-xs sm:text-sm font-medium text-gray-600">Expired</CardTitle>
+            <AlertTriangle className="h-4 w-4 sm:h-5 sm:w-5 text-red-600 flex-shrink-0" />
+          </CardHeader>
+          <CardContent className="px-4 pb-4">
+            <p className="text-xl sm:text-2xl md:text-4xl font-bold text-red-600">{expiredCount}</p>
           </CardContent>
         </Card>
       </div>
 
-      <div className="flex gap-4 flex-wrap">
-        <Button asChild variant="outline">
+      {/* Action Buttons */}
+      <div className="flex flex-wrap gap-2 sm:gap-3">
+        <Button asChild variant="outline" size="sm" className="text-xs sm:text-sm">
           <Link href="/super-admin/users">
-            <Users className="mr-2 h-5 w-5" />
+            <Users className="mr-1.5 sm:mr-2 h-4 w-4 sm:h-5 sm:w-5" />
             Manage Admins
           </Link>
         </Button>
 
-        <Button asChild variant="outline">
+        <Button asChild variant="outline" size="sm" className="text-xs sm:text-sm">
           <Link href="/super-admin/subscription-info">
-            <AlertTriangle className="mr-2 h-5 w-5" />
-            View All Subscriptions
+            <AlertTriangle className="mr-1.5 sm:mr-2 h-4 w-4 sm:h-5 sm:w-5" />
+            View All Subs
           </Link>
         </Button>
 
         <Button 
           onClick={() => fetchDashboardData(true)} 
           variant="outline"
+          size="sm"
           disabled={loading}
+          className="text-xs sm:text-sm"
         >
-          <RefreshCw className={`mr-2 h-5 w-5 ${loading ? 'animate-spin' : ''}`} />
+          <RefreshCw className={`mr-1.5 sm:mr-2 h-4 w-4 sm:h-5 sm:w-5 ${loading ? 'animate-spin' : ''}`} />
           Refresh
         </Button>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+      {/* Main Content Grid */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6 md:gap-8">
         {/* Recent Restaurants */}
-        <Card>
-          <CardHeader className="flex flex-row justify-between items-center">
-            <CardTitle>Recent Restaurants</CardTitle>
-            <Button variant="ghost" size="sm" asChild>
-              <Link href="/super-admin/restaurants">View All</Link>
+        <Card className="shadow-sm hover:shadow-md transition-shadow">
+          <CardHeader className="flex flex-row justify-between items-center px-4 sm:px-6 pt-4 sm:pt-6">
+            <CardTitle className="text-sm sm:text-base font-semibold">Recent Restaurants</CardTitle>
+            <Button variant="ghost" size="sm" asChild className="text-xs sm:text-sm">
+              <Link href="/super-admin/restaurants" className="flex items-center gap-1">
+                View All <ChevronRight className="h-3 w-3 sm:h-4 sm:w-4" />
+              </Link>
             </Button>
           </CardHeader>
-          <CardContent>
+          <CardContent className="px-2 sm:px-6 pb-4 sm:pb-6">
             {loading ? (
-              <p className="text-center py-8 text-gray-500">Loading...</p>
+              <div className="text-center py-8">
+                <RefreshCw className="h-8 w-8 mx-auto text-gray-300 animate-spin" />
+                <p className="mt-2 text-gray-500 text-sm">Loading...</p>
+              </div>
             ) : restaurants.length > 0 ? (
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Restaurant Name</TableHead>
-                    <TableHead>City</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {restaurants.slice(0, 6).map((r) => (
-                    <TableRow key={r.id}>
-                      <TableCell className="font-medium">{r.name}</TableCell>
-                      <TableCell>{r.city || '-'}</TableCell>
+              <div className="overflow-x-auto -mx-2 sm:mx-0">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="text-xs sm:text-sm">Restaurant Name</TableHead>
+                      <TableHead className="text-xs sm:text-sm hidden sm:table-cell">City</TableHead>
                     </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+                  </TableHeader>
+                  <TableBody>
+                    {restaurants.slice(0, 6).map((r) => (
+                      <TableRow key={r.id} className="hover:bg-gray-50">
+                        <TableCell className="font-medium text-xs sm:text-sm py-2 sm:py-3">
+                          {r.name}
+                          <span className="block sm:hidden text-xs text-gray-500 mt-0.5">
+                            {r.city || '-'}
+                          </span>
+                        </TableCell>
+                        <TableCell className="text-xs sm:text-sm hidden sm:table-cell">
+                          {r.city || '-'}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
             ) : (
-              <p className="text-gray-500 py-8 text-center">No restaurants found.</p>
+              <div className="text-center py-8">
+                <Building2 className="h-12 w-12 mx-auto mb-2 text-gray-300" />
+                <p className="text-gray-500 text-sm">No restaurants found.</p>
+              </div>
             )}
           </CardContent>
         </Card>
 
         {/* Expiring Soon */}
-        <Card className="border-orange-200">
-          <CardHeader className="flex flex-row justify-between items-center">
-            <div className="flex items-center gap-2">
-              <AlertTriangle className="h-5 w-5 text-orange-600" />
-              <CardTitle className="text-orange-900">Expiring Soon (Next 7 days)</CardTitle>
+        <Card className="border-orange-200 shadow-sm hover:shadow-md transition-shadow">
+          <CardHeader className="flex flex-row justify-between items-center px-4 sm:px-6 pt-4 sm:pt-6">
+            <div className="flex items-center gap-1.5 sm:gap-2">
+              <AlertTriangle className="h-4 w-4 sm:h-5 sm:w-5 text-orange-600 flex-shrink-0" />
+              <CardTitle className="text-sm sm:text-base font-semibold text-orange-900">
+                Expiring Soon
+              </CardTitle>
             </div>
-            <Button variant="ghost" size="sm" asChild>
-              <Link href="/super-admin/subscription-info">View All</Link>
-
-
-
+            <Button variant="ghost" size="sm" asChild className="text-xs sm:text-sm">
+              <Link href="/super-admin/subscription-info" className="flex items-center gap-1">
+                View All <ChevronRight className="h-3 w-3 sm:h-4 sm:w-4" />
+              </Link>
             </Button>
           </CardHeader>
-          <CardContent>
+          <CardContent className="px-3 sm:px-6 pb-4 sm:pb-6">
             {loading ? (
-              <p className="text-center py-8 text-gray-500">Loading...</p>
+              <div className="text-center py-8">
+                <RefreshCw className="h-8 w-8 mx-auto text-gray-300 animate-spin" />
+                <p className="mt-2 text-gray-500 text-sm">Loading...</p>
+              </div>
             ) : expiringRestaurants.length > 0 ? (
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Restaurant</TableHead>
-                    <TableHead>Plan</TableHead>
-                    <TableHead>Expires</TableHead>
-                    <TableHead>Days Left</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {expiringRestaurants.map((sub) => {
-                    const end = getEndDate(sub);
-                    const days = daysLeft(end);
-                    return (
-                      <TableRow key={sub.id}>
-                        <TableCell className="font-medium">{sub.name}</TableCell>
-                        <TableCell>{getPlanName(sub.current_subscription)}</TableCell>
-                        <TableCell>{fmtDate(end)}</TableCell>
-                        <TableCell>
-                          <span 
-                            className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-semibold ${
-                              days !== null && days <= 3 
-                                ? 'bg-red-100 text-red-700' 
-                                : 'bg-orange-100 text-orange-700'
-                            }`}
-                          >
-                            {days !== null ? `${days}d` : '—'}
-                          </span>
-                        </TableCell>
+              <>
+                {/* Desktop Table View */}
+                <div className="hidden sm:block overflow-x-auto">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead className="text-xs sm:text-sm">Restaurant</TableHead>
+                        <TableHead className="text-xs sm:text-sm hidden md:table-cell">Plan</TableHead>
+                        <TableHead className="text-xs sm:text-sm">Expires</TableHead>
+                        <TableHead className="text-xs sm:text-sm text-right">Days Left</TableHead>
                       </TableRow>
-                    );
-                  })}
-                </TableBody>
-              </Table>
+                    </TableHeader>
+                    <TableBody>
+                      {expiringRestaurants.map((sub) => {
+                        const end = getEndDate(sub);
+                        const days = daysLeft(end);
+                        return (
+                          <TableRow key={sub.id} className="hover:bg-orange-50">
+                            <TableCell className="font-medium text-xs sm:text-sm py-2 sm:py-3">
+                              {sub.name}
+                            </TableCell>
+                            <TableCell className="text-xs sm:text-sm hidden md:table-cell">
+                              {getPlanName(sub.current_subscription)}
+                            </TableCell>
+                            <TableCell className="text-xs sm:text-sm">{fmtDate(end)}</TableCell>
+                            <TableCell className="text-right">
+                              <span 
+                                className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-semibold ${
+                                  days !== null && days <= 3 
+                                    ? 'bg-red-100 text-red-700' 
+                                    : 'bg-orange-100 text-orange-700'
+                                }`}
+                              >
+                                {days !== null ? `${days}d` : '—'}
+                              </span>
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })}
+                    </TableBody>
+                  </Table>
+                </div>
+
+                {/* Mobile Card View */}
+                <div className="sm:hidden space-y-3">
+                  {expiringRestaurants.map((sub) => (
+                    <ExpiringMobileCard key={sub.id} sub={sub} />
+                  ))}
+                </div>
+              </>
             ) : (
               <div className="text-center py-8">
-                <Clock className="h-12 w-12 mx-auto mb-2 text-gray-300" />
-                <p className="text-gray-500">No subscriptions expiring in the next 7 days</p>
+                <Clock className="h-10 w-10 sm:h-12 sm:w-12 mx-auto mb-2 text-gray-300" />
+                <p className="text-gray-500 text-sm">No subscriptions expiring in the next 7 days</p>
               </div>
             )}
           </CardContent>
         </Card>
       </div>
-
     </div>
   );
 }
