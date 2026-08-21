@@ -71,6 +71,7 @@ function getCleanErrorMessage(error: unknown): string {
   }
   return 'An unexpected error occurred. Please try again.';
 }
+
 function getCategoryEmoji(category?: string): string {
   const map: Record<string, string> = {
     pizza: '🍕', burger: '🍔', drink: '🥤', drinks: '🥤', coffee: '☕',
@@ -106,17 +107,17 @@ function CartBar({ cart, onOpen }: { cart: CartItem[]; onOpen: () => void }) {
   const totalPrice = cart.reduce((s, c) => s + parseFloat(c.menuItem.price) * c.quantity, 0);
   if (totalItems === 0) return null;
   return (
-    <div className="fixed bottom-0 left-0 right-0 z-50 px-4 pb-5 pointer-events-none">
+    <div className="fixed bottom-0 left-0 right-0 z-50 px-3 sm:px-4 pb-4 sm:pb-5 pointer-events-none">
       <button
         onClick={onOpen}
-        className="pointer-events-auto w-full max-w-2xl mx-auto flex items-center justify-between px-6 py-4 rounded-2xl shadow-2xl"
+        className="pointer-events-auto w-full max-w-2xl mx-auto flex items-center justify-between px-4 sm:px-6 py-3 sm:py-4 rounded-2xl shadow-2xl"
         style={{ background: '#513012', color: '#fdf6ec', display: 'flex' }}
       >
-        <span className="w-7 h-7 rounded-full flex items-center justify-center font-bold text-sm" style={{ background: '#b8936a' }}>
+        <span className="w-6 h-6 sm:w-7 sm:h-7 rounded-full flex items-center justify-center font-bold text-xs sm:text-sm" style={{ background: '#b8936a' }}>
           {totalItems}
         </span>
-        <span className="font-bold tracking-wide" style={{ fontFamily: 'Lato, sans-serif' }}>View Order</span>
-        <span className="font-bold">Rs. {totalPrice.toFixed(0)}</span>
+        <span className="font-bold tracking-wide text-sm sm:text-base" style={{ fontFamily: 'Lato, sans-serif' }}>View Order</span>
+        <span className="font-bold text-sm sm:text-base">Rs. {totalPrice.toFixed(0)}</span>
       </button>
     </div>
   );
@@ -129,16 +130,16 @@ function LocationPicker({ count, selected, onSelect }: {
 }) {
   const items = Array.from({ length: count }, (_, i) => i + 1);
   return (
-    <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(52px, 1fr))' }}>
+    <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(48px, 1fr))' }}>
       {items.map((n) => (
         <button
           key={n}
           onClick={() => onSelect(n)}
           style={{
-            padding: '10px 0',
+            padding: '8px 0',
             borderRadius: 12,
             fontWeight: 700,
-            fontSize: 14,
+            fontSize: 13,
             border: selected === n ? '2px solid #513012' : '1.5px solid rgba(184,147,106,0.4)',
             background: selected === n ? '#513012' : '#fdf6ec',
             color: selected === n ? '#fdf6ec' : '#513012',
@@ -173,7 +174,6 @@ function OrderDrawer({
   const [tableNumber, setTableNumber] = useState<string | number | null>(presetTableNumber ?? null);
   const locationLabel = isHotel ? 'Room' : 'Table';
   const locationCount = isHotel ? (restaurant.room_count ?? 0) : (restaurant.table_count ?? 0);
-  // Pre-fill from the customer's last order on this device
   const [name, setName] = useState(() => getCustomerDetails().name);
   const [phone, setPhone] = useState(() => getCustomerDetails().phone);
   const [email, setEmail] = useState(() => getCustomerDetails().email);
@@ -211,7 +211,6 @@ function OrderDrawer({
         customer_email: email.trim() || null,
         notes: notes.trim() || null,
         items: cart.map((c) => ({ menu_id: c.menuItem.id, quantity: c.quantity })),
-        // ...(captchaToken ? { captcha_token: captchaToken } : {}),
       };
 
       const doSubmit = (capToken: string) =>
@@ -250,8 +249,6 @@ function OrderDrawer({
         throw new Error(errorMsg);
       }
 
-      // Capture the created order so the customer can track it (if the API
-      // returns the order object). If it doesn't, tracking is simply skipped.
       let createdOrderId: number | null = null;
       try {
         const created = JSON.parse(responseText);
@@ -293,29 +290,29 @@ function OrderDrawer({
     <>
       {/* Overlay */}
       <div
-        className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6"
+        className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 md:p-6"
         style={{ background: 'rgba(30,15,2,0.6)', backdropFilter: 'blur(3px)' }}
         onClick={onClose}
       >
         {/* Card */}
         <div
           onClick={(e) => e.stopPropagation()}
-          className="relative w-full overflow-hidden rounded-3xl shadow-2xl"
+          className="relative w-full overflow-y-auto rounded-2xl sm:rounded-3xl shadow-2xl"
           style={{
             background: '#fffdf8',
             maxWidth: 980,
-            maxHeight: '92vh',
-            display: 'grid',
-            gridTemplateColumns: '1fr',
+            maxHeight: '95vh',
           }}
         >
           <button
             onClick={onClose}
             aria-label="Close"
-            className="absolute top-4 right-4 z-10 flex items-center justify-center"
+            className="absolute top-3 right-3 sm:top-4 sm:right-4 z-10 flex items-center justify-center"
             style={{
-              width: 34, height: 34, borderRadius: '50%', color: '#513012',
-              fontSize: 18, background: 'rgba(184,147,106,0.12)', border: 'none', cursor: 'pointer',
+              width: 30, height: 30, sm: { width: 34, height: 34 },
+              borderRadius: '50%', color: '#513012',
+              fontSize: 16, sm: { fontSize: 18 },
+              background: 'rgba(184,147,106,0.12)', border: 'none', cursor: 'pointer',
             }}
           >
             ✕
@@ -323,34 +320,39 @@ function OrderDrawer({
 
           <div
             className="order-modal-grid"
-            style={{ display: 'grid', gridTemplateColumns: '1fr', maxHeight: '92vh', overflowY: 'auto' }}
+            style={{ 
+              display: 'flex', 
+              flexDirection: 'column',
+              maxHeight: '95vh', 
+              overflowY: 'auto',
+            }}
           >
             {/* ---------------- LEFT: Order Summary ---------------- */}
             <div
               className="order-modal-left"
               style={{
-                padding: '32px 28px 0',
-                borderRight: '1px solid rgba(184,147,106,0.2)',
+                padding: '24px 16px 16px',
+                sm: { padding: '32px 28px 0' },
                 display: 'flex',
                 flexDirection: 'column',
                 position: 'relative',
               }}
             >
               <h2
-                className="font-bold"
-                style={{ fontSize: 26, color: '#513012', fontFamily: 'Playfair Display, serif', letterSpacing: '0.02em' }}
+                className="font-bold text-xl sm:text-2xl"
+                style={{ color: '#513012', fontFamily: 'Playfair Display, serif', letterSpacing: '0.02em' }}
               >
                 YOUR ORDER
               </h2>
               <OrnamentDivider />
-              <p className="text-sm mb-5" style={{ color: '#9a7458' }}>Complete your order details</p>
+              <p className="text-xs sm:text-sm mb-3 sm:mb-5" style={{ color: '#9a7458' }}>Complete your order details</p>
 
               <div
-                className="rounded-2xl"
-                style={{ border: '1px solid rgba(184,147,106,0.25)', background: '#fffdf8', padding: '18px 18px 6px' }}
+                className="rounded-xl sm:rounded-2xl"
+                style={{ border: '1px solid rgba(184,147,106,0.25)', background: '#fffdf8', padding: '12px 12px 4px', sm: { padding: '18px 18px 6px' } }}
               >
                 <p
-                  className="text-[11px] font-bold uppercase tracking-widest mb-3 flex items-center gap-1.5"
+                  className="text-[10px] sm:text-[11px] font-bold uppercase tracking-widest mb-2 sm:mb-3 flex items-center gap-1.5"
                   style={{ color: '#b8936a' }}
                 >
                   🛍️ Order Summary
@@ -362,74 +364,75 @@ function OrderDrawer({
                   return (
                     <div
                       key={c.menuItem.id}
-                      className="flex items-center gap-3 py-3"
+                      className="flex items-center gap-2 sm:gap-3 py-2 sm:py-3"
                       style={{ borderBottom: '1px dashed rgba(184,147,106,0.28)' }}
                     >
                       <div
                         className="relative flex-shrink-0 flex items-center justify-center overflow-hidden"
                         style={{
-                          width: 52, height: 52, borderRadius: 12,
+                          width: 40, height: 40, sm: { width: 52, height: 52 },
+                          borderRadius: 10, sm: { borderRadius: 12 },
                           background: 'linear-gradient(135deg, #fdf6ec 0%, #f0e6d3 100%)',
                           border: '1px solid rgba(184,147,106,0.2)',
                         }}
                       >
                         {imageUrl ? (
-                          <Image src={imageUrl} alt={c.menuItem.name} fill sizes="52px" className="object-cover" />
+                          <Image src={imageUrl} alt={c.menuItem.name} fill sizes="40px" className="object-cover" />
                         ) : (
-                          <span style={{ fontSize: 20 }}>{getCategoryEmoji(c.categoryName)}</span>
+                          <span style={{ fontSize: 18, sm: { fontSize: 20 } }}>{getCategoryEmoji(c.categoryName)}</span>
                         )}
                       </div>
 
                       <div className="flex-1 min-w-0">
-                        <p className="font-bold text-sm capitalize" style={{ color: '#513012', fontFamily: 'Playfair Display, serif' }}>
+                        <p className="font-bold text-xs sm:text-sm capitalize truncate" style={{ color: '#513012', fontFamily: 'Playfair Display, serif' }}>
                           {c.menuItem.name}
                         </p>
-                        <p className="text-xs" style={{ color: '#9a7458' }}>{c.categoryName}</p>
+                        <p className="text-[10px] sm:text-xs" style={{ color: '#9a7458' }}>{c.categoryName}</p>
                       </div>
 
-                      <div className="flex items-center gap-1.5 flex-shrink-0">
+                      <div className="flex items-center gap-1 flex-shrink-0">
                         <button
                           onClick={() => onUpdateQty(c.menuItem.id, -1)}
-                          className="w-7 h-7 rounded-lg flex items-center justify-center font-bold"
+                          className="w-5 h-5 sm:w-7 sm:h-7 rounded-lg flex items-center justify-center font-bold text-xs sm:text-sm"
                           style={{ background: 'transparent', color: '#513012', border: '1px solid rgba(184,147,106,0.4)', cursor: 'pointer' }}
                         >−</button>
-                        <span className="w-4 text-center font-bold text-sm" style={{ color: '#513012' }}>{c.quantity}</span>
+                        <span className="w-4 text-center font-bold text-xs sm:text-sm" style={{ color: '#513012' }}>{c.quantity}</span>
                         <button
                           onClick={() => onUpdateQty(c.menuItem.id, 1)}
-                          className="w-7 h-7 rounded-lg flex items-center justify-center font-bold"
+                          className="w-5 h-5 sm:w-7 sm:h-7 rounded-lg flex items-center justify-center font-bold text-xs sm:text-sm"
                           style={{ background: 'transparent', color: '#513012', border: '1px solid rgba(184,147,106,0.4)', cursor: 'pointer' }}
                         >+</button>
                       </div>
 
-                      <span className="font-bold text-sm flex-shrink-0" style={{ color: '#513012', width: 64, textAlign: 'right' }}>
+                      <span className="font-bold text-xs sm:text-sm flex-shrink-0" style={{ color: '#513012', width: 48, sm: { width: 64 }, textAlign: 'right' }}>
                         Rs. {(parseFloat(c.menuItem.price) * c.quantity).toFixed(0)}
                       </span>
                     </div>
                   );
                 })}
 
-                <div className="flex justify-between items-center py-4 mt-1">
-                  <span className="font-bold uppercase tracking-widest text-sm" style={{ color: '#513012' }}>Total</span>
-                  <span className="font-bold text-xl" style={{ color: '#513012' }}>Rs. {totalPrice.toFixed(0)}</span>
+                <div className="flex justify-between items-center py-3 sm:py-4 mt-1">
+                  <span className="font-bold uppercase tracking-widest text-xs sm:text-sm" style={{ color: '#513012' }}>Total</span>
+                  <span className="font-bold text-base sm:text-xl" style={{ color: '#513012' }}>Rs. {totalPrice.toFixed(0)}</span>
                 </div>
               </div>
 
               <div
-                className="flex items-start gap-2.5 rounded-xl mt-4"
-                style={{ background: 'rgba(184,147,106,0.12)', padding: '12px 14px' }}
+                className="flex items-start gap-2 rounded-xl mt-3 sm:mt-4"
+                style={{ background: 'rgba(184,147,106,0.12)', padding: '10px 12px', sm: { padding: '12px 14px' } }}
               >
-                <span style={{ fontSize: 15, color: '#8a6040', lineHeight: '18px' }}>🛡️</span>
-                <p className="text-xs leading-snug" style={{ color: '#8a6040' }}>
+                <span style={{ fontSize: 13, sm: { fontSize: 15 }, color: '#8a6040', lineHeight: '18px' }}>🛡️</span>
+                <p className="text-[10px] sm:text-xs leading-snug" style={{ color: '#8a6040' }}>
                   Your information is secure and used only to process your order.
                 </p>
               </div>
 
-              {/* Mountain illustration footer */}
+              {/* Mountain illustration footer - hidden on very small screens */}
               <div
-                className="mt-auto -mx-7"
+                className="hidden sm:block mt-auto -mx-7"
                 style={{
-                  minHeight: 140,
-                  backgroundImage: 'url(/himal.png)',
+                  minHeight: 100,
+                  backgroundImage: 'url(/himal1.png)',
                   backgroundRepeat: 'no-repeat',
                   backgroundPosition: 'bottom center',
                   backgroundSize: 'contain',
@@ -439,24 +442,24 @@ function OrderDrawer({
             </div>
 
             {/* ---------------- RIGHT: Details form ---------------- */}
-            <div className="order-modal-right" style={{ padding: '32px 28px 28px' }}>
+            <div className="order-modal-right" style={{ padding: '16px 16px 20px', sm: { padding: '32px 28px 28px' } }}>
               <p
-                className="text-[13px] font-bold uppercase tracking-widest mb-1 flex items-center gap-1.5"
+                className="text-[11px] sm:text-[13px] font-bold uppercase tracking-widest mb-1 flex items-center gap-1.5"
                 style={{ color: '#513012' }}
               >
                 🏨 {locationLabel.toUpperCase()} DETAILS
               </p>
-              <p className="text-xs mb-4" style={{ color: '#9a7458' }}>
+              <p className="text-[10px] sm:text-xs mb-3 sm:mb-4" style={{ color: '#9a7458' }}>
                 Where should we deliver your order?
               </p>
 
-              <label htmlFor="order-table-number" className="text-sm font-semibold mb-1.5 block" style={{ color: '#513012' }}>
+              <label htmlFor="order-table-number" className="text-xs sm:text-sm font-semibold mb-1.5 block" style={{ color: '#513012' }}>
                 {locationLabel} number <span style={{ color: '#c0392b' }}>*</span>
               </label>
 
               {presetTableNumber ? (
                 <div
-                  className="flex items-center gap-2 px-4 py-3 rounded-xl text-sm"
+                  className="flex items-center gap-2 px-3 sm:px-4 py-2 sm:py-3 rounded-xl text-xs sm:text-sm"
                   style={{ ...inputStyle, background: '#f5ead9' }}
                 >
                   <span>🏨</span>
@@ -466,7 +469,7 @@ function OrderDrawer({
                 </div>
               ) : isHotel ? (
                 <div className="relative">
-                  <span className="absolute left-4 top-1/2 -translate-y-1/2" style={{ color: '#b8936a' }}>🏨</span>
+                  <span className="absolute left-3 sm:left-4 top-1/2 -translate-y-1/2" style={{ color: '#b8936a' }}>🏨</span>
                   <input
                     id="order-table-number"
                     name="table_number"
@@ -475,7 +478,7 @@ function OrderDrawer({
                     value={tableNumber ?? ''}
                     onChange={(e) => setTableNumber(e.target.value)}
                     placeholder="e.g. 100A, 1001"
-                    className="w-full pl-11 pr-4 py-3 rounded-xl text-sm outline-none"
+                    className="w-full pl-9 sm:pl-11 pr-3 sm:pr-4 py-2 sm:py-3 rounded-xl text-xs sm:text-sm outline-none"
                     style={inputStyle}
                   />
                 </div>
@@ -486,26 +489,26 @@ function OrderDrawer({
                   onSelect={setTableNumber}
                 />
               ) : (
-                <p className="text-sm text-center py-3" style={{ color: '#9a7458' }}>
+                <p className="text-xs sm:text-sm text-center py-2 sm:py-3" style={{ color: '#9a7458' }}>
                   No {locationLabel.toLowerCase()}s configured. Please ask staff for help.
                 </p>
               )}
 
-              <div className="my-5" style={{ borderTop: '1px solid rgba(184,147,106,0.2)' }} />
+              <div className="my-3 sm:my-5" style={{ borderTop: '1px solid rgba(184,147,106,0.2)' }} />
 
               <p
-                className="text-[13px] font-bold uppercase tracking-widest mb-1 flex items-center gap-1.5"
+                className="text-[11px] sm:text-[13px] font-bold uppercase tracking-widest mb-1 flex items-center gap-1.5"
                 style={{ color: '#513012' }}
               >
-                🙍 GUEST DETAILS <span className="normal-case font-medium" style={{ color: '#b8936a' }}>(optional)</span>
+                🙍 GUEST DETAILS <span className="normal-case font-medium text-[10px] sm:text-xs" style={{ color: '#b8936a' }}>(optional)</span>
               </p>
-              <p className="text-xs mb-4" style={{ color: '#9a7458' }}>Optional — help us serve you better</p>
+              <p className="text-[10px] sm:text-xs mb-3 sm:mb-4" style={{ color: '#9a7458' }}>Optional — help us serve you better</p>
 
-              <div className="grid gap-4 mb-4" style={{ gridTemplateColumns: '1fr 1fr' }}>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 mb-3 sm:mb-4">
                 <div>
-                  <label htmlFor="order-name" className="text-sm font-semibold mb-1.5 block" style={{ color: '#513012' }}>Name</label>
+                  <label htmlFor="order-name" className="text-xs sm:text-sm font-semibold mb-1.5 block" style={{ color: '#513012' }}>Name</label>
                   <div className="relative">
-                    <span className="absolute left-4 top-1/2 -translate-y-1/2" style={{ color: '#b8936a' }}>👤</span>
+                    <span className="absolute left-3 sm:left-4 top-1/2 -translate-y-1/2" style={{ color: '#b8936a' }}>👤</span>
                     <input
                       id="order-name"
                       name="name"
@@ -513,15 +516,15 @@ function OrderDrawer({
                       value={name}
                       onChange={(e) => setName(e.target.value)}
                       placeholder="Your name"
-                      className="w-full pl-11 pr-4 py-3 rounded-xl text-sm outline-none"
+                      className="w-full pl-8 sm:pl-11 pr-3 sm:pr-4 py-2 sm:py-3 rounded-xl text-xs sm:text-sm outline-none"
                       style={inputStyle}
                     />
                   </div>
                 </div>
                 <div>
-                  <label htmlFor="order-phone" className="text-sm font-semibold mb-1.5 block" style={{ color: '#513012' }}>Phone</label>
+                  <label htmlFor="order-phone" className="text-xs sm:text-sm font-semibold mb-1.5 block" style={{ color: '#513012' }}>Phone</label>
                   <div className="relative">
-                    <span className="absolute left-4 top-1/2 -translate-y-1/2" style={{ color: '#b8936a' }}>📞</span>
+                    <span className="absolute left-3 sm:left-4 top-1/2 -translate-y-1/2" style={{ color: '#b8936a' }}>📞</span>
                     <input
                       id="order-phone"
                       name="phone"
@@ -535,17 +538,17 @@ function OrderDrawer({
                       }}
                       onFocus={() => { if (!phone || phone === '+977') setPhone('+977 '); }}
                       placeholder="+977 98XXXXXXXX"
-                      className="w-full pl-11 pr-4 py-3 rounded-xl text-sm outline-none"
+                      className="w-full pl-8 sm:pl-11 pr-3 sm:pr-4 py-2 sm:py-3 rounded-xl text-xs sm:text-sm outline-none"
                       style={inputStyle}
                     />
                   </div>
                 </div>
               </div>
 
-              <div className="mb-4">
-                <label htmlFor="order-email" className="text-sm font-semibold mb-1.5 block" style={{ color: '#513012' }}>Email</label>
+              <div className="mb-3 sm:mb-4">
+                <label htmlFor="order-email" className="text-xs sm:text-sm font-semibold mb-1.5 block" style={{ color: '#513012' }}>Email</label>
                 <div className="relative">
-                  <span className="absolute left-4 top-1/2 -translate-y-1/2" style={{ color: '#b8936a' }}>✉️</span>
+                  <span className="absolute left-3 sm:left-4 top-1/2 -translate-y-1/2" style={{ color: '#b8936a' }}>✉️</span>
                   <input
                     id="order-email"
                     name="email"
@@ -553,16 +556,16 @@ function OrderDrawer({
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="you@email.com"
-                    className="w-full pl-11 pr-4 py-3 rounded-xl text-sm outline-none"
+                    className="w-full pl-8 sm:pl-11 pr-3 sm:pr-4 py-2 sm:py-3 rounded-xl text-xs sm:text-sm outline-none"
                     style={inputStyle}
                   />
                 </div>
               </div>
 
               <div className="mb-2">
-                <label htmlFor="order-notes" className="text-sm font-semibold mb-1.5 block" style={{ color: '#513012' }}>Special requests</label>
+                <label htmlFor="order-notes" className="text-xs sm:text-sm font-semibold mb-1.5 block" style={{ color: '#513012' }}>Special requests</label>
                 <div className="relative">
-                  <span className="absolute left-4 top-3.5" style={{ color: '#b8936a' }}>💬</span>
+                  <span className="absolute left-3 sm:left-4 top-2.5 sm:top-3.5" style={{ color: '#b8936a' }}>💬</span>
                   <textarea
                     id="order-notes"
                     name="notes"
@@ -570,20 +573,20 @@ function OrderDrawer({
                     onChange={(e) => setNotes(e.target.value)}
                     placeholder="Any special requests..."
                     rows={2}
-                    className="w-full pl-11 pr-4 py-3 rounded-xl text-sm outline-none resize-none"
+                    className="w-full pl-8 sm:pl-11 pr-3 sm:pr-4 py-2 sm:py-3 rounded-xl text-xs sm:text-sm outline-none resize-none"
                     style={inputStyle}
                   />
                 </div>
               </div>
 
               {error && (
-                <p className="mt-3 text-sm text-center" style={{ color: '#c0392b' }}>{error}</p>
+                <p className="mt-2 sm:mt-3 text-xs sm:text-sm text-center" style={{ color: '#c0392b' }}>{error}</p>
               )}
 
               <button
                 onClick={handleSubmit}
                 disabled={submitting || cart.length === 0 || !tableNumber}
-                className="mt-4 w-full py-4 rounded-2xl font-bold text-base tracking-wide flex items-center justify-center gap-2"
+                className="mt-3 sm:mt-4 w-full py-3 sm:py-4 rounded-2xl font-bold text-xs sm:text-base tracking-wide flex items-center justify-center gap-2"
                 style={{
                   background: submitting || !tableNumber ? '#b8936a' : '#513012',
                   color: '#fdf6ec',
@@ -606,7 +609,7 @@ function OrderDrawer({
                 )}
               </button>
 
-              <p className="mt-4 text-[11px] leading-relaxed text-center" style={{ color: '#b09080' }}>
+              <p className="mt-3 sm:mt-4 text-[10px] sm:text-[11px] leading-relaxed text-center" style={{ color: '#b09080' }}>
                 🔒 This site is protected by reCAPTCHA/Turnstile —{' '}
                 <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer" style={{ color: '#9a7458', textDecoration: 'underline' }}>
                   Privacy Policy
@@ -623,9 +626,16 @@ function OrderDrawer({
       </div>
 
       <style jsx>{`
-        @media (min-width: 768px) {
+        @media (min-width: 640px) {
           .order-modal-grid {
+            display: grid !important;
             grid-template-columns: 1fr 1fr !important;
+          }
+        }
+        @media (max-width: 639px) {
+          .order-modal-grid {
+            display: flex !important;
+            flex-direction: column !important;
           }
         }
       `}</style>
@@ -645,25 +655,25 @@ function OrderSuccess({
   const locationLabel = isHotel ? 'Room' : 'Table';
   return (
     <div
-      className="fixed inset-0 z-50 flex flex-col items-center justify-center text-center px-6"
+      className="fixed inset-0 z-50 flex flex-col items-center justify-center text-center px-4 sm:px-6"
       style={{ background: '#fdf6ec', fontFamily: 'Lato, sans-serif' }}
     >
-      <div className="text-7xl mb-6">🎉</div>
-      <h2 className="font-bold text-3xl mb-1" style={{ color: '#513012', fontFamily: 'Playfair Display, serif' }}>
+      <div className="text-5xl sm:text-7xl mb-4 sm:mb-6">🎉</div>
+      <h2 className="font-bold text-2xl sm:text-3xl mb-1" style={{ color: '#513012', fontFamily: 'Playfair Display, serif' }}>
         Order Placed!
       </h2>
-      <p className="text-base font-bold mb-1" style={{ color: '#b8936a' }}>{locationLabel} {tableNumber}</p>
+      <p className="text-sm sm:text-base font-bold mb-1" style={{ color: '#b8936a' }}>{locationLabel} {tableNumber}</p>
       {orderId && (
-        <p className="text-sm" style={{ color: '#9a7458' }}>Order #{orderId}</p>
+        <p className="text-xs sm:text-sm" style={{ color: '#9a7458' }}>Order #{orderId}</p>
       )}
       <OrnamentDivider />
-      <p className="text-sm mt-4 mb-8 max-w-sm" style={{ color: '#9a7458' }}>
+      <p className="text-xs sm:text-sm mt-3 sm:mt-4 mb-6 sm:mb-8 max-w-sm" style={{ color: '#9a7458' }}>
         Your order has been sent to {restaurantName}. Staff will serve you at {locationLabel} {tableNumber} shortly.
       </p>
       {orderId && (
         <a
           href={`/track-order/${orderId}`}
-          className="px-8 py-3.5 rounded-2xl font-bold mb-3"
+          className="px-6 sm:px-8 py-3 sm:py-3.5 rounded-2xl font-bold text-sm sm:text-base mb-3"
           style={{ background: '#b8936a', color: '#fdf6ec', textDecoration: 'none', display: 'inline-block' }}
         >
           Track Your Order
@@ -671,7 +681,7 @@ function OrderSuccess({
       )}
       <button
         onClick={onBack}
-        className="px-8 py-3 rounded-2xl font-bold text-sm"
+        className="px-6 sm:px-8 py-2.5 sm:py-3 rounded-2xl font-bold text-xs sm:text-sm"
         style={{ background: '#513012', color: '#fdf6ec', border: 'none', cursor: 'pointer' }}
       >
         Back to Menu
@@ -700,31 +710,31 @@ function MenuItemCard({ item, categoryName, qty, onAdd, onUpdate }: {
             src={imageUrl}
             alt={item.name}
             fill
-            sizes="72px"
+            sizes="56px"
             className="object-cover"
             onError={() => setImgError(true)}
           />
         ) : (
-          <span style={{ fontSize: 26, lineHeight: 1 }}>{getCategoryEmoji(categoryName)}</span>
+          <span style={{ fontSize: 22, lineHeight: 1 }}>{getCategoryEmoji(categoryName)}</span>
         )}
       </div>
 
       <div className="menu-row-body">
-        <h4 className="menu-serif font-semibold leading-snug" style={{ fontSize: 14.5, color: '#513012' }}>
+        <h4 className="menu-serif font-semibold leading-snug" style={{ fontSize: 13.5, color: '#513012' }}>
           {item.name}
         </h4>
         {item.description && (
           <p
             className="leading-snug"
             style={{
-              fontSize: 11.5, color: '#9a7458', marginTop: 2,
+              fontSize: 11, color: '#9a7458', marginTop: 1,
               display: '-webkit-box', WebkitLineClamp: 1, WebkitBoxOrient: 'vertical', overflow: 'hidden',
             }}
           >
             {item.description}
           </p>
         )}
-        <span className="font-bold menu-serif" style={{ fontSize: 14, color: '#513012', marginTop: 4, display: 'block' }}>
+        <span className="font-bold menu-serif" style={{ fontSize: 13, color: '#513012', marginTop: 3, display: 'block' }}>
           Rs. {item.price}
         </span>
       </div>
@@ -733,9 +743,9 @@ function MenuItemCard({ item, categoryName, qty, onAdd, onUpdate }: {
         {qty === 0 ? (
           <button onClick={onAdd} className="qty-btn add-btn">+</button>
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3 }}>
             <button onClick={() => onUpdate(1)} className="qty-btn add-btn">+</button>
-            <span style={{ fontWeight: 700, fontSize: 13, color: '#513012' }}>{qty}</span>
+            <span style={{ fontWeight: 700, fontSize: 12, color: '#513012' }}>{qty}</span>
             <button onClick={() => onUpdate(-1)} className="qty-btn sub-btn">−</button>
           </div>
         )}
@@ -762,7 +772,6 @@ function PublicMenuPageContent() {
 
   const tableFromUrl = searchParams.get('table_number');
   const roomFromUrl = searchParams.get('room_number');
-  // Keep the raw label — table labels may be non-numeric (e.g. 'T99', 'VIP').
   const locationFromQR: string | null = tableFromUrl ?? roomFromUrl ?? null;
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -773,7 +782,7 @@ function PublicMenuPageContent() {
   const [orderedTable, setOrderedTable] = useState<string | number>(1);
   const [successOrderId, setSuccessOrderId] = useState<number | null>(null);
   const [recentOrders, setRecentOrders] = useState<TrackedOrder[]>([]);
-  const [visibleCount, setVisibleCount] = useState(50); // pagination — how many items to show at once
+  const [visibleCount, setVisibleCount] = useState(50);
   const [searchQuery, setSearchQuery] = useState('');
 
   const [tableNumber, setTableNumber] = useState<string | number | null>(locationFromQR ?? null);
@@ -781,7 +790,6 @@ function PublicMenuPageContent() {
 
   const isBadSlug = !slug || slug === '_enterprise' || slug.startsWith('_');
 
-  // Load this device's recent orders for the restaurant once it's known
   useEffect(() => {
     if (restaurant?.id) setRecentOrders(getRecentOrders(restaurant.id));
   }, [restaurant?.id]);
@@ -807,8 +815,6 @@ function PublicMenuPageContent() {
 
         if (!res.ok) {
           const errData = await res.json().catch(() => ({}));
-          // The backend reports QR failures as {error: "Invalid or expired token"}
-          // (403) — surface that real reason instead of a bare status code.
           throw new Error(errData.detail || errData.error || `Invalid QR Code (${res.status})`);
         }
 
@@ -976,37 +982,35 @@ function PublicMenuPageContent() {
         }
         .cat-pill {
           font-size: 10px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase;
-          border-radius: 999px; padding: 6px 16px; border: 1px solid #d4b896; color: #8a6040;
+          border-radius: 999px; padding: 6px 14px; border: 1px solid #d4b896; color: #8a6040;
           background: transparent; transition: all 0.2s; white-space: nowrap; cursor: pointer;
         }
         .cat-pill.active { background: #513012; color: #fdf6ec; border-color: #513012; }
 
-        /* Search bar */
         .search-wrap { position: relative; }
         .search-input {
-          width: 100%; padding: 11px 40px 11px 40px; border-radius: 999px;
+          width: 100%; padding: 10px 36px 10px 36px; border-radius: 999px;
           border: 1.5px solid rgba(184,147,106,0.4); background: #fffdf8;
-          color: #513012; font-size: 14px; font-family: 'Lato', sans-serif; outline: none;
+          color: #513012; font-size: 13px; font-family: 'Lato', sans-serif; outline: none;
           transition: border-color 0.15s;
         }
         .search-input:focus { border-color: #513012; }
         .search-input::placeholder { color: #b8a082; }
-        .search-icon { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); pointer-events: none; }
+        .search-icon { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); pointer-events: none; }
         .search-clear {
-          position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
-          width: 24px; height: 24px; border-radius: 50%; border: none; cursor: pointer;
-          background: #f0e6d3; color: #7a4820; font-size: 13px; display: flex;
+          position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
+          width: 22px; height: 22px; border-radius: 50%; border: none; cursor: pointer;
+          background: #f0e6d3; color: #7a4820; font-size: 12px; display: flex;
           align-items: center; justify-content: center;
         }
 
-        /* Compact list-style menu row (replaces the old big image cards) */
         .menu-row {
-          display: flex; align-items: center; gap: 12px; padding: 10px 4px;
+          display: flex; align-items: center; gap: 10px; padding: 8px 2px;
           border-bottom: 1px dashed rgba(184,147,106,0.25);
         }
         .menu-row:last-child { border-bottom: none; }
         .menu-row-thumb {
-          position: relative; width: 72px; height: 72px; border-radius: 14px;
+          position: relative; width: 56px; height: 56px; border-radius: 12px;
           overflow: hidden; flex-shrink: 0; display: flex; align-items: center; justify-content: center;
           background: linear-gradient(135deg, #fdf6ec 0%, #f0e6d3 100%);
           border: 1px solid rgba(184,147,106,0.2);
@@ -1015,53 +1019,59 @@ function PublicMenuPageContent() {
         .menu-row-action { flex-shrink: 0; }
 
         .qty-btn {
-          width: 26px; height: 26px; border-radius: 50%;
+          width: 24px; height: 24px; border-radius: 50%;
           display: flex; align-items: center; justify-content: center;
-          font-weight: 700; font-size: 15px; transition: all 0.15s;
+          font-weight: 700; font-size: 14px; transition: all 0.15s;
           cursor: pointer; border: none; flex-shrink: 0;
         }
         .add-btn { background: #513012; color: #fdf6ec; }
         .add-btn:hover { background: #7a4820; }
         .sub-btn { background: #f0e6d3; color: #513012; }
         .sub-btn:hover { background: #e8d5be; }
+
+        @media (min-width: 640px) {
+          .menu-row { gap: 12px; padding: 10px 4px; }
+          .menu-row-thumb { width: 72px; height: 72px; border-radius: 14px; }
+          .qty-btn { width: 26px; height: 26px; font-size: 15px; }
+        }
       `}</style>
 
-      <div className="paper-bg menu-sans" style={{ paddingBottom: 100 }}>
+      <div className="paper-bg menu-sans" style={{ paddingBottom: 90 }}>
 
-        {/* HERO — trimmed down so the useful content (search + menu) starts sooner */}
+        {/* HERO */}
         <div className="relative">
           {coverPhoto && (
-            <div className="relative w-full overflow-hidden" style={{ height: 150 }}>
+            <div className="relative w-full overflow-hidden" style={{ height: 120, sm: { height: 150 } }}>
               <Image src={coverPhoto} alt={restaurant.name} fill priority sizes="120vw" className="object-cover" />
               <div className="absolute inset-0" style={{ background: 'linear-gradient(to bottom, rgba(0,0,0,0.25), rgba(0,0,0,0.05) 50%, #fdf6ec 100%)' }} />
             </div>
           )}
-          <div className={`text-center px-5 ${coverPhoto ? '-mt-10 relative z-10' : 'pt-8'} pb-4`}>
+          <div className={`text-center px-4 sm:px-5 ${coverPhoto ? '-mt-8 sm:-mt-10 relative z-10' : 'pt-6 sm:pt-8'} pb-3 sm:pb-4`}>
             <div
-              className="mx-auto mb-3 w-14 h-14 rounded-full flex items-center justify-center ring-4 ring-white shadow-lg"
+              className="mx-auto mb-2 sm:mb-3 w-12 h-12 sm:w-14 sm:h-14 rounded-full flex items-center justify-center ring-4 ring-white shadow-lg"
               style={{ background: 'linear-gradient(135deg, #2d1600, #7a3f1a)' }}
             >
-              <span className="text-2xl font-bold text-white menu-serif">{restaurant.name?.[0] || '?'}</span>
+              <span className="text-xl sm:text-2xl font-bold text-white menu-serif">{restaurant.name?.[0] || '?'}</span>
             </div>
-            <h1 className="menu-serif font-bold leading-tight" style={{ fontSize: 'clamp(22px, 6vw, 32px)', color: '#513012' }}>
+            <h1 className="menu-serif font-bold leading-tight" style={{ fontSize: 'clamp(20px, 5vw, 32px)', color: '#513012' }}>
               {restaurant.name}
             </h1>
             {(restaurant.address || restaurant.city) && (
-              <p className="text-xs mt-1" style={{ color: '#9a7458' }}>
+              <p className="text-[10px] sm:text-xs mt-0.5" style={{ color: '#9a7458' }}>
                 📍 {[restaurant.address, restaurant.city].filter(Boolean).join(', ')}
               </p>
             )}
           </div>
         </div>
 
-        {/* SEARCH + CATEGORY NAV — sticky together so search is always reachable */}
+        {/* SEARCH + CATEGORY NAV */}
         <div
           className="sticky top-0 z-20 border-b"
           style={{ background: 'rgba(253,246,236,0.97)', backdropFilter: 'blur(8px)', borderColor: 'rgba(184,147,106,0.25)' }}
         >
-          <div className="px-4 pt-3 pb-2 max-w-2xl mx-auto">
+          <div className="px-3 sm:px-4 pt-2 sm:pt-3 pb-2 max-w-2xl mx-auto">
             <div className="search-wrap">
-              <svg className="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none">
+              <svg className="search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none">
                 <circle cx="11" cy="11" r="7" stroke="#b8936a" strokeWidth="2" />
                 <path d="M20 20L16.65 16.65" stroke="#b8936a" strokeWidth="2" strokeLinecap="round" />
               </svg>
@@ -1069,7 +1079,7 @@ function PublicMenuPageContent() {
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search for a dish, e.g. momo..."
+                placeholder="Search for a dish..."
                 className="search-input"
               />
               {isSearching && (
@@ -1079,7 +1089,7 @@ function PublicMenuPageContent() {
           </div>
 
           {!isSearching && categories.length > 0 && (
-            <div className="flex gap-2 px-4 pb-3 overflow-x-auto max-w-2xl mx-auto" style={{ scrollbarWidth: 'none' }}>
+            <div className="flex gap-1.5 sm:gap-2 px-3 sm:px-4 pb-2 sm:pb-3 overflow-x-auto max-w-2xl mx-auto" style={{ scrollbarWidth: 'none' }}>
               {categories.map((cat) => (
                 <button
                   key={cat.id}
@@ -1096,7 +1106,7 @@ function PublicMenuPageContent() {
           )}
 
           {isSearching && (
-            <p className="px-4 pb-3 text-xs max-w-2xl mx-auto" style={{ color: '#9a7458' }}>
+            <p className="px-3 sm:px-4 pb-2 sm:pb-3 text-[10px] sm:text-xs max-w-2xl mx-auto" style={{ color: '#9a7458' }}>
               {totalSearchResults > 0
                 ? `${totalSearchResults} dish${totalSearchResults > 1 ? 'es' : ''} found for "${searchQuery}"`
                 : `No dishes found for "${searchQuery}"`}
@@ -1105,16 +1115,16 @@ function PublicMenuPageContent() {
         </div>
 
         {recentOrders.length > 0 && (
-          <div className="max-w-2xl mx-auto px-4 pt-5">
-            <p className="text-xs font-bold uppercase tracking-widest mb-2" style={{ color: '#b8936a' }}>
+          <div className="max-w-2xl mx-auto px-3 sm:px-4 pt-4 sm:pt-5">
+            <p className="text-[10px] sm:text-xs font-bold uppercase tracking-widest mb-1.5 sm:mb-2" style={{ color: '#b8936a' }}>
               Track Your Order
             </p>
-            <div className="flex gap-2 overflow-x-auto pb-1" style={{ scrollbarWidth: 'none' }}>
+            <div className="flex gap-1.5 sm:gap-2 overflow-x-auto pb-1" style={{ scrollbarWidth: 'none' }}>
               {recentOrders.map((o) => (
                 <a
                   key={o.id}
                   href={`/track-order/${o.id}`}
-                  className="shrink-0 inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold shadow-sm"
+                  className="shrink-0 inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm font-semibold shadow-sm"
                   style={{
                     background: '#fffdf8',
                     color: '#513012',
@@ -1125,7 +1135,7 @@ function PublicMenuPageContent() {
                   <span aria-hidden>📦</span> Order #{o.id}
                   {o.status && (
                     <span
-                      className="text-[11px] font-bold px-2 py-0.5 rounded-full"
+                      className="text-[10px] sm:text-[11px] font-bold px-1.5 sm:px-2 py-0.5 rounded-full"
                       style={{ background: '#f0e6d3', color: '#7a4820' }}
                     >
                       {o.status}
@@ -1137,29 +1147,29 @@ function PublicMenuPageContent() {
           </div>
         )}
 
-        <div className="px-4 sm:px-5 py-5 max-w-2xl mx-auto" style={{ display: 'flex', flexDirection: 'column', gap: 28 }}>
+        <div className="px-3 sm:px-4 md:px-5 py-4 sm:py-5 max-w-2xl mx-auto" style={{ display: 'flex', flexDirection: 'column', gap: 24, sm: { gap: 28 } }}>
           {categories.length === 0 && (
-            <div className="text-center py-20">
-              <div className="text-5xl mb-4">🥗</div>
-              <p className="menu-serif italic text-xl" style={{ color: '#b8936a' }}>No menu items available yet.</p>
+            <div className="text-center py-16 sm:py-20">
+              <div className="text-4xl sm:text-5xl mb-3 sm:mb-4">🥗</div>
+              <p className="menu-serif italic text-lg sm:text-xl" style={{ color: '#b8936a' }}>No menu items available yet.</p>
             </div>
           )}
 
           {isSearching && totalSearchResults === 0 && (
-            <div className="text-center py-16">
-              <div className="text-5xl mb-4">🔍</div>
-              <p className="menu-serif italic text-lg" style={{ color: '#b8936a' }}>
+            <div className="text-center py-12 sm:py-16">
+              <div className="text-4xl sm:text-5xl mb-3 sm:mb-4">🔍</div>
+              <p className="menu-serif italic text-base sm:text-lg" style={{ color: '#b8936a' }}>
                 Couldn&apos;t find &quot;{searchQuery}&quot; on the menu.
               </p>
-              <p className="text-sm mt-2" style={{ color: '#9a7458' }}>Try a different word, or browse by category.</p>
+              <p className="text-xs sm:text-sm mt-1 sm:mt-2" style={{ color: '#9a7458' }}>Try a different word, or browse by category.</p>
             </div>
           )}
 
           {visibleCategories.map(({ category, items }) => (
-            <div key={category.id} id={`cat-${category.id}`} style={{ scrollMarginTop: 100 }}>
+            <div key={category.id} id={`cat-${category.id}`} style={{ scrollMarginTop: 90 }}>
               <div className="text-center mb-2">
                 <OrnamentDivider />
-                <h2 className="menu-serif font-bold mt-2 mb-1" style={{ fontSize: 19, color: '#513012' }}>
+                <h2 className="menu-serif font-bold mt-2 mb-1" style={{ fontSize: 17, sm: { fontSize: 19 }, color: '#513012' }}>
                   {category.name}
                 </h2>
                 <OrnamentDivider />
@@ -1179,12 +1189,11 @@ function PublicMenuPageContent() {
             </div>
           ))}
 
-          {/* "See More" pagination — loads 50 more items at a time (hidden while searching) */}
           {hasMoreItems && (
             <div className="text-center py-2">
               <button
                 onClick={() => setVisibleCount((c) => c + 50)}
-                className="px-6 py-3 rounded-full font-bold text-sm"
+                className="px-4 sm:px-6 py-2.5 sm:py-3 rounded-full font-bold text-xs sm:text-sm"
                 style={{
                   background: '#513012',
                   color: '#fdf6ec',
@@ -1198,9 +1207,9 @@ function PublicMenuPageContent() {
           )}
 
           {categories.length > 0 && (
-            <div className="text-center pt-2 pb-6">
+            <div className="text-center pt-2 pb-4 sm:pb-6">
               <OrnamentDivider />
-              <p className="uppercase tracking-widest font-bold mt-3" style={{ color: '#c9a87a', fontSize: 12 }}>
+              <p className="uppercase tracking-widest font-bold mt-2 sm:mt-3" style={{ color: '#c9a87a', fontSize: 10, sm: { fontSize: 12 } }}>
                 {restaurant.name} • {restaurant.city}
               </p>
               <OrnamentDivider />

@@ -7,7 +7,7 @@ import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from '@/components/ui/table';
 
-import { Plus, Pencil, Trash2, Image as ImageIcon, RefreshCw, ScanLine, UtensilsCrossed, X, Search, ChevronLeft, ChevronRight, Loader2, Building2 } from 'lucide-react';
+import { Plus, Pencil, Trash2, Image as ImageIcon, RefreshCw, ScanLine, UtensilsCrossed, X, Search, ChevronLeft, ChevronRight, Loader2, Building2, ChevronDown, ChevronUp } from 'lucide-react';
 import MenuModal from '@/components/restaurant-admin/MenuModal';
 import { apiFetch } from '@/lib/api';
 import { Badge } from '@/components/ui/badge';
@@ -55,6 +55,156 @@ interface Restaurant {
 
 const PAGE_SIZE = 10;
 
+// Mobile Menu Card Component
+function MenuMobileCard({ 
+  item, 
+  imageUrl, 
+  categoryName, 
+  editingPriceId, 
+  editingPriceValue, 
+  setEditingPriceId, 
+  setEditingPriceValue, 
+  handleInlinePriceSave, 
+  savingPriceId, 
+  handleToggleStatus, 
+  togglingStatus, 
+  handleEdit, 
+  handleDelete, 
+  branchesEnabled, 
+  setAvailabilityModal 
+}: any) {
+  const [expanded, setExpanded] = useState(false);
+
+  return (
+    <div className="bg-white rounded-xl border border-gray-200 p-4 mb-3 shadow-sm hover:shadow-md transition-shadow">
+      <div className="flex items-start gap-3">
+        {/* Image */}
+        <div className="shrink-0">
+          {imageUrl ? (
+            <Image
+              src={imageUrl}
+              alt={item.name}
+              width={56}
+              height={56}
+              className="w-14 h-14 object-cover rounded-lg border border-gray-200"
+            />
+          ) : (
+            <div className="w-14 h-14 rounded-lg bg-gray-100 flex items-center justify-center border border-gray-200">
+              <ImageIcon className="w-6 h-6 text-gray-400" />
+            </div>
+          )}
+        </div>
+
+        {/* Info */}
+        <div className="flex-1 min-w-0">
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex-1 min-w-0">
+              <h3 className="font-semibold text-sm text-gray-900 truncate">{item.name}</h3>
+              <p className="text-xs text-gray-500 truncate">{categoryName || 'Uncategorized'}</p>
+            </div>
+            <div className="flex items-center gap-1.5 shrink-0">
+              {/* Status Toggle */}
+              <button
+                onClick={() => handleToggleStatus(item)}
+                disabled={togglingStatus === item.id}
+                className={`relative w-9 h-5 rounded-full transition-colors shrink-0 ${
+                  item.status ? 'bg-green-500' : 'bg-gray-300'
+                } ${togglingStatus === item.id ? 'opacity-50' : ''}`}
+                title={item.status ? 'Available' : 'Unavailable'}
+              >
+                <span className={`absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white shadow transition-transform ${
+                  item.status ? 'translate-x-4' : 'translate-x-0'
+                }`} />
+              </button>
+              <button
+                onClick={() => setExpanded(!expanded)}
+                className="p-1 hover:bg-gray-100 rounded-lg transition"
+              >
+                {expanded ? <ChevronUp className="h-4 w-4 text-gray-400" /> : <ChevronDown className="h-4 w-4 text-gray-400" />}
+              </button>
+            </div>
+          </div>
+
+          {/* Price - Always visible */}
+          <div className="mt-1">
+            {editingPriceId === item.id ? (
+              <div className="flex items-center gap-1">
+                <span className="text-xs text-gray-400">Rs.</span>
+                <input
+                  autoFocus
+                  type="text"
+                  value={editingPriceValue}
+                  onChange={e => setEditingPriceValue(e.target.value)}
+                  onBlur={() => handleInlinePriceSave(item)}
+                  onKeyDown={e => { 
+                    if (e.key === 'Enter') handleInlinePriceSave(item); 
+                    if (e.key === 'Escape') setEditingPriceId(null); 
+                  }}
+                  className="w-20 border border-[#513012] rounded-lg px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-[#513012]/20"
+                  disabled={savingPriceId === item.id}
+                />
+              </div>
+            ) : (
+              <button
+                onClick={() => { setEditingPriceId(item.id); setEditingPriceValue(item.price); }}
+                className="text-sm font-bold text-[#513012] hover:text-[#3f250e] hover:underline cursor-pointer flex items-center gap-1"
+                title="Click to edit price"
+              >
+                Rs. {savingPriceId === item.id ? '...' : item.price}
+                <span className="text-[10px] text-gray-400 font-normal">(click to edit)</span>
+              </button>
+            )}
+          </div>
+
+          {/* Description - Show when expanded */}
+          {expanded && item.description && (
+            <p className="text-xs text-gray-500 mt-2">{item.description}</p>
+          )}
+        </div>
+      </div>
+
+      {/* Actions - Always visible */}
+      <div className="flex flex-wrap items-center gap-1.5 mt-3 pt-3 border-t border-gray-100">
+        {branchesEnabled && (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => setAvailabilityModal({ menuId: item.id, menuName: item.name })}
+            className="text-xs h-7 px-2.5"
+            title="Branch availability"
+          >
+            <Building2 className="h-3.5 w-3.5 mr-1" />
+            Branches
+          </Button>
+        )}
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => handleEdit(item)}
+          className="text-xs h-7 px-2.5"
+        >
+          <Pencil className="h-3.5 w-3.5 mr-1" />
+          Edit
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => handleDelete(item.id)}
+          className="text-xs h-7 px-2.5 text-red-500 hover:text-red-700 hover:bg-red-50"
+        >
+          <Trash2 className="h-3.5 w-3.5 mr-1" />
+          Delete
+        </Button>
+        <span className={`ml-auto text-[10px] font-medium px-2 py-0.5 rounded-full ${
+          item.status ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500'
+        }`}>
+          {item.status ? 'Active' : 'Inactive'}
+        </span>
+      </div>
+    </div>
+  );
+}
+
 export default function MenuPage() {
   const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
@@ -65,14 +215,14 @@ export default function MenuPage() {
   const [selectedCategoryId, setSelectedCategoryId] = useState<number | 'All'>('All');
   const [restaurantId, setRestaurantId] = useState<number | null>(null);
   const [previewImage, setPreviewImage] = useState<string | null>(null);
-const [isOcrModalOpen, setIsOcrModalOpen] = useState(false);
-const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false);
-const [newCategoryName, setNewCategoryName] = useState('');
-const [categoryStatus, setCategoryStatus] = useState(true);
-const [creatingCategory, setCreatingCategory] = useState(false);
-const [categoryCreateError, setCategoryCreateError] = useState('');
-  const [searchInput, setSearchInput] = useState('');       // raw input value
-  const [searchQuery, setSearchQuery] = useState('');       // debounced value actually sent to API
+  const [isOcrModalOpen, setIsOcrModalOpen] = useState(false);
+  const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false);
+  const [newCategoryName, setNewCategoryName] = useState('');
+  const [categoryStatus, setCategoryStatus] = useState(true);
+  const [creatingCategory, setCreatingCategory] = useState(false);
+  const [categoryCreateError, setCategoryCreateError] = useState('');
+  const [searchInput, setSearchInput] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
   const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [currentPage, setCurrentPage] = useState(1);
@@ -81,7 +231,6 @@ const [categoryCreateError, setCategoryCreateError] = useState('');
   const [hasPrevious, setHasPrevious] = useState(false);
 
   const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
-  // Inline editing state
   const [togglingStatus, setTogglingStatus] = useState<number | null>(null);
   const [editingPriceId, setEditingPriceId] = useState<number | null>(null);
   const [editingPriceValue, setEditingPriceValue] = useState('');
@@ -92,10 +241,9 @@ const [categoryCreateError, setCategoryCreateError] = useState('');
   const [savingTableCount, setSavingTableCount] = useState(false);
   const [tableCountError, setTableCountError] = useState<string | null>(null);
 
-const { profile } = useAuth();
+  const { profile } = useAuth();
   useRequirePermission(null);
   const isHotel = restaurant?.venue_type === 'hotel';
-  // Multi-branch: per-branch availability toggles (Enterprise only)
   const [branchesEnabled, setBranchesEnabled] = useState(false);
   const [availabilityModal, setAvailabilityModal] = useState<{ menuId: number; menuName: string } | null>(null);
 
@@ -106,39 +254,42 @@ const { profile } = useAuth();
   const locationLabelSingular = isHotel ? 'room' : 'table';
   const [savingVenueType, setSavingVenueType] = useState(false);
   const [venueTypeError, setVenueTypeError] = useState<string | null>(null);
+  
   useEffect(() => {
     if (profile?.restaurant) {
       setRestaurantId(profile.restaurant);
       fetchRestaurant(profile.restaurant);
     }
   }, [profile]);
-const handleCreateCategory = async () => {
-  if (!newCategoryName.trim() || !restaurantId) return;
-  setCreatingCategory(true);
-  setCategoryCreateError('');
-  try {
-    const res = await apiFetch('/api/v1/category/', {
-      method: 'POST',
-      body: JSON.stringify({
-        restaurant: restaurantId,
-        name: newCategoryName.trim(),
-        status: categoryStatus,
-      }),
-    });
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      throw new Error(err?.detail || 'Failed to create category');
+
+  const handleCreateCategory = async () => {
+    if (!newCategoryName.trim() || !restaurantId) return;
+    setCreatingCategory(true);
+    setCategoryCreateError('');
+    try {
+      const res = await apiFetch('/api/v1/category/', {
+        method: 'POST',
+        body: JSON.stringify({
+          restaurant: restaurantId,
+          name: newCategoryName.trim(),
+          status: categoryStatus,
+        }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err?.detail || 'Failed to create category');
+      }
+      await fetchCategories();
+      setNewCategoryName('');
+      setCategoryStatus(true);
+      setIsCategoryModalOpen(false);
+    } catch (err: any) {
+      setCategoryCreateError(err.message || 'Something went wrong');
+    } finally {
+      setCreatingCategory(false);
     }
-    await fetchCategories();
-    setNewCategoryName('');
-    setCategoryStatus(true);
-    setIsCategoryModalOpen(false);
-  } catch (err: any) {
-    setCategoryCreateError(err.message || 'Something went wrong');
-  } finally {
-    setCreatingCategory(false);
-  }
-};
+  };
+
   const fetchRestaurant = async (id: number) => {
     try {
       const res = await apiFetch(`/api/v1/restaurant/${id}/`);
@@ -149,7 +300,6 @@ const handleCreateCategory = async () => {
     }
   };
 
-  // Debounce the raw search input -> searchQuery (400ms)
   useEffect(() => {
     if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
     searchDebounceRef.current = setTimeout(() => {
@@ -160,14 +310,12 @@ const handleCreateCategory = async () => {
     };
   }, [searchInput]);
 
-  // Whenever search, category, or restaurant changes -> reset to page 1 and refetch
   useEffect(() => {
     if (!restaurantId) return;
     setCurrentPage(1);
     fetchMenuItems(1, searchQuery, selectedCategoryId);
   }, [restaurantId, searchQuery, selectedCategoryId]);
 
-  // Initial load of categories / photos / restaurant details
   useEffect(() => {
     if (!restaurantId) return;
     fetchCategories();
@@ -184,92 +332,91 @@ const handleCreateCategory = async () => {
     } catch (err) { console.error(err); }
   };
 
- const fetchMenuItems = useCallback(async (
-  page: number = 1,
-  search: string = '',
-  categoryId: number | 'All' = 'All',
-) => {
-  if (!restaurantId) return;
-  setLoading(true);
-  try {
-    const params = new URLSearchParams();
-    params.set('page', String(page));
-    params.set('page_size', String(PAGE_SIZE));
-    if (categoryId !== 'All') params.set('category', String(categoryId));
+  const fetchMenuItems = useCallback(async (
+    page: number = 1,
+    search: string = '',
+    categoryId: number | 'All' = 'All',
+  ) => {
+    if (!restaurantId) return;
+    setLoading(true);
+    try {
+      const params = new URLSearchParams();
+      params.set('page', String(page));
+      params.set('page_size', String(PAGE_SIZE));
+      if (categoryId !== 'All') params.set('category', String(categoryId));
 
-    let url: string;
+      let url: string;
 
-    if (search) {
-      // Search mode — use search endpoint with restaurant filter
-      params.set('q', search);
-      params.set('restaurant', String(restaurantId));
-      url = `/api/v1/menu/search/?${params.toString()}`;
-    } else {
-      // Normal listing — use list endpoint
-      params.set('restaurant', String(restaurantId));
-      url = `/api/v1/menu/?${params.toString()}`;
-    }
+      if (search) {
+        params.set('q', search);
+        params.set('restaurant', String(restaurantId));
+        url = `/api/v1/menu/search/?${params.toString()}`;
+      } else {
+        params.set('restaurant', String(restaurantId));
+        url = `/api/v1/menu/?${params.toString()}`;
+      }
 
-    const res = await apiFetch(url);
-    const data = await res.json();
-
-    if (Array.isArray(data)) {
-      setMenuItems(data);
-      setTotalCount(data.length);
-      setHasNext(false);
-      setHasPrevious(false);
-    } else {
-      setMenuItems(data.results || []);
-      setTotalCount(data.count ?? (data.results || []).length);
-      setHasNext(Boolean(data.next));
-      setHasPrevious(Boolean(data.previous));
-    }
-    setCurrentPage(page);
-  } catch (err) {
-    console.error(err);
-  } finally {
-    setLoading(false);
-  }
-}, [restaurantId]);
- const fetchMenuPhotos = async () => {
-  if (!restaurantId) return;
-  try {
-    const photoMap: Record<number, MenuPhoto> = {};
-    let url: string | null = `/api/v1/menu/?restaurant=${restaurantId}&page_size=100`;
-    
-    while (url) {
       const res = await apiFetch(url);
       const data = await res.json();
-      const items = data.results ?? [];
-      
-      items.forEach((item: any) => {
-        const photo = item.photos?.[0];
-        if (photo?.photo_url) {
-          photoMap[item.id] = {
-            id: photo.id,
-            object_id: item.id,
-            photo_url: photo.photo_url,
-          };
-        }
-      });
 
-      if (data.next) {
-        try {
-          const nextUrl = new URL(data.next);
-          url = nextUrl.pathname + nextUrl.search;
-        } catch {
-          url = data.next;
-        }
+      if (Array.isArray(data)) {
+        setMenuItems(data);
+        setTotalCount(data.length);
+        setHasNext(false);
+        setHasPrevious(false);
       } else {
-        url = null;
+        setMenuItems(data.results || []);
+        setTotalCount(data.count ?? (data.results || []).length);
+        setHasNext(Boolean(data.next));
+        setHasPrevious(Boolean(data.previous));
       }
+      setCurrentPage(page);
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setLoading(false);
     }
+  }, [restaurantId]);
 
-    setMenuPhotos(photoMap);
-  } catch (err) {
-    console.error('Failed to fetch menu photos', err);
-  }
-};
+  const fetchMenuPhotos = async () => {
+    if (!restaurantId) return;
+    try {
+      const photoMap: Record<number, MenuPhoto> = {};
+      let url: string | null = `/api/v1/menu/?restaurant=${restaurantId}&page_size=100`;
+      
+      while (url) {
+        const res = await apiFetch(url);
+        const data = await res.json();
+        const items = data.results ?? [];
+        
+        items.forEach((item: any) => {
+          const photo = item.photos?.[0];
+          if (photo?.photo_url) {
+            photoMap[item.id] = {
+              id: photo.id,
+              object_id: item.id,
+              photo_url: photo.photo_url,
+            };
+          }
+        });
+
+        if (data.next) {
+          try {
+            const nextUrl = new URL(data.next);
+            url = nextUrl.pathname + nextUrl.search;
+          } catch {
+            url = data.next;
+          }
+        } else {
+          url = null;
+        }
+      }
+
+      setMenuPhotos(photoMap);
+    } catch (err) {
+      console.error('Failed to fetch menu photos', err);
+    }
+  };
 
   const fetchAll = async () => {
     if (!restaurantId) return;
@@ -288,7 +435,7 @@ const handleCreateCategory = async () => {
     }
   };
 
- const handleSaveTableCount = async () => {
+  const handleSaveTableCount = async () => {
     if (!restaurantId) return;
     const count = parseInt(tableCountInput, 10);
     if (!count || count < 1) {
@@ -319,7 +466,8 @@ const handleCreateCategory = async () => {
       setSavingTableCount(false);
     }
   };
-const handleSetVenueType = async (type: 'restaurant' | 'hotel') => {
+
+  const handleSetVenueType = async (type: 'restaurant' | 'hotel') => {
     if (!restaurantId) return;
     setSavingVenueType(true);
     setVenueTypeError(null);
@@ -339,6 +487,7 @@ const handleSetVenueType = async (type: 'restaurant' | 'hotel') => {
       setSavingVenueType(false);
     }
   };
+
   const handleMenuSubmit = async (payload: any, selectedFile: File | null) => {
     if (!restaurantId) return;
     const isEditing = !!editingItem;
@@ -425,7 +574,6 @@ const handleSetVenueType = async (type: 'restaurant' | 'hotel') => {
     if (!confirm('Are you sure?')) return;
     try {
       await apiFetch(`/api/v1/menu/${id}/`, { method: 'DELETE' });
-      // If we just deleted the last item on this page (and it's not page 1), step back a page
       const isLastItemOnPage = menuItems.length === 1 && currentPage > 1;
       const targetPage = isLastItemOnPage ? currentPage - 1 : currentPage;
       await fetchMenuItems(targetPage, searchQuery, selectedCategoryId);
@@ -435,7 +583,6 @@ const handleSetVenueType = async (type: 'restaurant' | 'hotel') => {
     }
   };
 
-  
   const filteredItems = menuItems;
 
   const goToPage = (page: number) => {
@@ -443,15 +590,13 @@ const handleSetVenueType = async (type: 'restaurant' | 'hotel') => {
     fetchMenuItems(page, searchQuery, selectedCategoryId);
   };
 
-
-
   const hasNoLocations = restaurant && (
     isHotel
       ? (!restaurant.room_count || restaurant.room_count < 1)
       : (!restaurant.table_count || restaurant.table_count < 1)
   );
 
- if (!loading && hasNoLocations) {
+  if (!loading && hasNoLocations) {
     return (
       <div className="px-4 sm:px-6 lg:px-8 py-6">
         <div className="mb-6">
@@ -465,7 +610,6 @@ const handleSetVenueType = async (type: 'restaurant' | 'hotel') => {
               <UtensilsCrossed className="w-10 h-10 text-secondary" />
             </div>
 
-            {/* ── STEP 1: Venue type selection ── */}
             {!restaurant?.venue_type ? null : (
               <div className="w-full">
                 <Label className="text-left block text-sm font-medium mb-2">
@@ -565,10 +709,10 @@ const handleSetVenueType = async (type: 'restaurant' | 'hotel') => {
   return (
     <>
     <SubscriptionGuard>
-<div className="px-2 sm:px-6 lg:px-8 py-3 sm:py-6 space-y-4 sm:space-y-6">
+<div className="px-3 sm:px-4 md:px-6 lg:px-8 py-4 sm:py-6 space-y-4 sm:space-y-6">
          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
   <div>
-    <h2 className="text-xl sm:text-3xl font-bold">Menu Management</h2>
+    <h2 className="text-xl sm:text-2xl md:text-3xl font-bold">Menu Management</h2>
     <p className="text-gray-600 mt-1 text-sm">
   Manage your restaurant menu items and categories
   {isHotel
@@ -661,9 +805,9 @@ const handleSetVenueType = async (type: 'restaurant' | 'hotel') => {
 ))}
         </div>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>
+        <Card className="shadow-sm hover:shadow-md transition-shadow">
+          <CardHeader className="px-4 sm:px-6 pt-4 sm:pt-6 pb-2">
+            <CardTitle className="text-sm sm:text-base">
               Menu Items ({totalCount})
               {searchQuery ? (
                 <span className="ml-2 text-sm font-normal text-gray-500">
@@ -672,30 +816,52 @@ const handleSetVenueType = async (type: 'restaurant' | 'hotel') => {
               ) : null}
             </CardTitle>
           </CardHeader>
-          <CardContent>
+          <CardContent className="px-2 sm:px-6 pb-4 sm:pb-6">
            {loading ? (
   <div className="space-y-4">
-    {/* Table Header Skeleton */}
-    <div className="flex items-center gap-4 pb-4 border-b">
-      {[...Array(6)].map((_, i) => (
-        <Skeleton key={i} className="h-5 w-20 bg-gray-200" />
+    {/* Desktop Table Skeleton */}
+    <div className="hidden md:block">
+      <div className="flex items-center gap-4 pb-4 border-b">
+        {[...Array(6)].map((_, i) => (
+          <Skeleton key={i} className="h-5 w-20 bg-gray-200" />
+        ))}
+      </div>
+      {[...Array(5)].map((_, i) => (
+        <div key={i} className="flex items-center gap-4 py-3 border-b border-gray-100">
+          <Skeleton className="h-12 w-12 rounded bg-gray-200" />
+          <Skeleton className="h-4 w-32 bg-gray-200" />
+          <Skeleton className="h-4 w-24 bg-gray-200" />
+          <Skeleton className="h-4 w-20 bg-gray-200" />
+          <Skeleton className="h-6 w-16 bg-gray-200" />
+          <div className="flex gap-2 ml-auto">
+            <Skeleton className="h-8 w-8 rounded bg-gray-200" />
+            <Skeleton className="h-8 w-8 rounded bg-gray-200" />
+          </div>
+        </div>
       ))}
     </div>
-    
-    {[...Array(5)].map((_, i) => (
-      <div key={i} className="flex items-center gap-4 py-3 border-b border-gray-100">
-        <Skeleton className="h-12 w-12 rounded bg-gray-200" />
-        <Skeleton className="h-4 w-32 bg-gray-200" />
-        <Skeleton className="h-4 w-24 bg-gray-200" />
-        <Skeleton className="h-4 w-20 bg-gray-200" />
-        <Skeleton className="h-6 w-16 bg-gray-200" />
-        <div className="flex gap-2 ml-auto">
-          <Skeleton className="h-8 w-8 rounded bg-gray-200" />
-          <Skeleton className="h-8 w-8 rounded bg-gray-200" />
+
+    {/* Mobile Card Skeleton */}
+    <div className="md:hidden space-y-3">
+      {[...Array(4)].map((_, i) => (
+        <div key={i} className="bg-white rounded-xl border border-gray-200 p-4">
+          <div className="flex items-start gap-3">
+            <Skeleton className="w-14 h-14 rounded-lg bg-gray-200" />
+            <div className="flex-1 space-y-2">
+              <Skeleton className="h-4 w-32 bg-gray-200" />
+              <Skeleton className="h-3 w-24 bg-gray-200" />
+              <Skeleton className="h-4 w-20 bg-gray-200" />
+            </div>
+          </div>
+          <div className="flex gap-2 mt-3 pt-3 border-t border-gray-100">
+            <Skeleton className="h-7 w-16 bg-gray-200" />
+            <Skeleton className="h-7 w-16 bg-gray-200" />
+            <Skeleton className="h-7 w-16 bg-gray-200" />
+          </div>
         </div>
-      </div>
-    ))}
-    
+      ))}
+    </div>
+
     <div className="flex items-center justify-between mt-4 pt-4 border-t">
       <Skeleton className="h-4 w-40 bg-gray-200" />
       <div className="flex gap-2">
@@ -705,21 +871,22 @@ const handleSetVenueType = async (type: 'restaurant' | 'hotel') => {
     </div>
   </div>
 ) : filteredItems.length === 0 ? (
-              <p className="text-center py-12 text-gray-500">
+              <p className="text-center py-8 sm:py-12 text-gray-500 text-sm">
                 {searchQuery ? `No menu items match "${searchQuery}".` : 'No menu items yet.'}
               </p>
             ) : (
               <>
-                <div className="overflow-x-auto">
+                {/* Desktop Table View */}
+                <div className="hidden md:block overflow-x-auto">
                 <Table className="min-w-[640px]">
                   <TableHeader>
                     <TableRow>
-                      <TableHead>Image</TableHead>
-                      <TableHead>Name</TableHead>
-                      <TableHead>Category</TableHead>
-                      <TableHead>Price</TableHead>
-                      <TableHead>Status</TableHead>
-                      <TableHead className="text-right">Actions</TableHead>
+                      <TableHead className="text-xs">Image</TableHead>
+                      <TableHead className="text-xs">Name</TableHead>
+                      <TableHead className="text-xs">Category</TableHead>
+                      <TableHead className="text-xs">Price</TableHead>
+                      <TableHead className="text-xs">Status</TableHead>
+                      <TableHead className="text-right text-xs">Actions</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -765,10 +932,11 @@ const handleSetVenueType = async (type: 'restaurant' | 'hotel') => {
                             ) : (
                               <button
                                 onClick={() => { setEditingPriceId(item.id); setEditingPriceValue(item.price); }}
-                                className="text-sm hover:text-secondary hover:underline cursor-pointer"
+                                className="text-sm hover:text-secondary hover:underline cursor-pointer flex items-center gap-1"
                                 title="Click to edit price"
                               >
                                 Rs. {savingPriceId === item.id ? '...' : item.price}
+                                <span className="text-[10px] text-gray-400 font-normal">(edit)</span>
                               </button>
                             )}
                           </TableCell>
@@ -793,14 +961,15 @@ const handleSetVenueType = async (type: 'restaurant' | 'hotel') => {
                                 size="sm"
                                 onClick={() => setAvailabilityModal({ menuId: item.id, menuName: item.name })}
                                 title="Branch availability"
+                                className="h-8 w-8 p-0"
                               >
                                 <Building2 className="h-4 w-4 text-primary/60" />
                               </Button>
                             )}
-                            <Button variant="ghost" size="sm" onClick={() => handleEdit(item)}>
+                            <Button variant="ghost" size="sm" onClick={() => handleEdit(item)} className="h-8 w-8 p-0">
                               <Pencil className="h-4 w-4" />
                             </Button>
-                            <Button variant="ghost" size="sm" onClick={() => handleDelete(item.id)}>
+                            <Button variant="ghost" size="sm" onClick={() => handleDelete(item.id)} className="h-8 w-8 p-0">
                               <Trash2 className="h-4 w-4 text-red-500" />
                             </Button>
                           </TableCell>
@@ -811,29 +980,101 @@ const handleSetVenueType = async (type: 'restaurant' | 'hotel') => {
                 </Table>
                 </div>
 
-                <div className="flex items-center justify-between mt-4 pt-4 border-t">
-                  <p className="text-xs sm:text-sm text-gray-500">
-  <span className="hidden sm:inline">Page </span>{currentPage}/{totalPages}
-  <span className="hidden sm:inline"> &middot; {totalCount} total item{totalCount === 1 ? '' : 's'}</span>
-</p>
-                  <div className="flex items-center gap-2">
+                {/* Mobile Card View */}
+                <div className="md:hidden">
+                  {filteredItems.map((item) => {
+                    const imageUrl = menuPhotos[item.id]?.photo_url || item.image;
+                    const categoryName = item.category_name
+                      || categories.find((c) => c.id === item.category)?.name
+                      || '-';
+                    return (
+                      <MenuMobileCard
+                        key={item.id}
+                        item={item}
+                        imageUrl={imageUrl}
+                        categoryName={categoryName}
+                        editingPriceId={editingPriceId}
+                        editingPriceValue={editingPriceValue}
+                        setEditingPriceId={setEditingPriceId}
+                        setEditingPriceValue={setEditingPriceValue}
+                        handleInlinePriceSave={handleInlinePriceSave}
+                        savingPriceId={savingPriceId}
+                        handleToggleStatus={handleToggleStatus}
+                        togglingStatus={togglingStatus}
+                        handleEdit={handleEdit}
+                        handleDelete={handleDelete}
+                        branchesEnabled={branchesEnabled}
+                        setAvailabilityModal={setAvailabilityModal}
+                      />
+                    );
+                  })}
+                </div>
+
+                {/* Pagination */}
+                <div className="flex flex-col sm:flex-row items-center justify-between gap-3 mt-4 pt-4 border-t">
+                  <p className="text-xs text-gray-500 order-2 sm:order-1">
+                    <span className="hidden sm:inline">Page </span>{currentPage}/{totalPages}
+                    <span className="hidden sm:inline"> &middot; {totalCount} total item{totalCount === 1 ? '' : 's'}</span>
+                  </p>
+                  <div className="flex items-center gap-1.5 order-1 sm:order-2">
                     <Button
                       variant="outline"
                       size="sm"
                       onClick={() => goToPage(currentPage - 1)}
                       disabled={!hasPrevious || currentPage <= 1}
+                      className="h-8 px-2.5 text-xs"
                     >
-                      <ChevronLeft className="h-4 w-4 mr-1" />
-                      Prev
+                      <ChevronLeft className="h-3.5 w-3.5" />
+                      <span className="hidden xs:inline ml-0.5">Prev</span>
                     </Button>
+                    <div className="flex items-center gap-0.5">
+                      {[...Array(Math.min(5, totalPages))].map((_, i) => {
+                        let pageNum;
+                        if (totalPages <= 5) {
+                          pageNum = i + 1;
+                        } else if (currentPage <= 3) {
+                          pageNum = i + 1;
+                          if (i === 4) pageNum = totalPages;
+                        } else if (currentPage >= totalPages - 2) {
+                          pageNum = totalPages - 4 + i;
+                        } else {
+                          pageNum = currentPage - 2 + i;
+                        }
+                        
+                        if (i === 3 && totalPages > 5 && currentPage <= 3) {
+                          return <span key="ellipsis1" className="px-1 text-xs text-gray-400">…</span>;
+                        }
+                        if (i === 1 && totalPages > 5 && currentPage >= totalPages - 2) {
+                          return <span key="ellipsis2" className="px-1 text-xs text-gray-400">…</span>;
+                        }
+                        if (i === 2 && totalPages > 5 && currentPage > 3 && currentPage < totalPages - 2) {
+                          return <span key="ellipsis3" className="px-1 text-xs text-gray-400">…</span>;
+                        }
+                        
+                        return (
+                          <Button
+                            key={pageNum}
+                            variant={currentPage === pageNum ? 'default' : 'outline'}
+                            size="sm"
+                            onClick={() => goToPage(pageNum)}
+                            className={`h-8 min-w-[28px] px-2 text-xs ${
+                              currentPage === pageNum ? 'bg-secondary hover:bg-[#3d2209]' : ''
+                            }`}
+                          >
+                            {pageNum}
+                          </Button>
+                        );
+                      })}
+                    </div>
                     <Button
                       variant="outline"
                       size="sm"
                       onClick={() => goToPage(currentPage + 1)}
                       disabled={!hasNext && currentPage >= totalPages}
+                      className="h-8 px-2.5 text-xs"
                     >
-                      Next
-                      <ChevronRight className="h-4 w-4 ml-1" />
+                      <span className="hidden xs:inline mr-0.5">Next</span>
+                      <ChevronRight className="h-3.5 w-3.5" />
                     </Button>
                   </div>
                 </div>
@@ -952,7 +1193,6 @@ const handleSetVenueType = async (type: 'restaurant' | 'hotel') => {
 )}
     </SubscriptionGuard>
 
-    {/* Branch availability modal (Enterprise only) */}
     {availabilityModal && (
       <BranchAvailabilityModal
         menuId={availabilityModal.menuId}
