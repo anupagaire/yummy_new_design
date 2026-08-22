@@ -240,16 +240,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       localStorage.setItem('restaurant_id', String(data.restaurant));
       // Multi-branch: determine if the user is on a brand row or branch row
       try {
+        // Use the latest token from localStorage (may have been refreshed above)
+        const currentToken = localStorage.getItem('access_token');
         const restRes = await fetch(
           `${process.env.NEXT_PUBLIC_API_URL}/api/v1/restaurant/${data.restaurant}/?fields=id,parent`,
-          { headers: { Authorization: `Bearer ${token}` } },
+          { headers: { Authorization: `Bearer ${currentToken}` } },
         );
         if (restRes.ok) {
           const restData = await restRes.json();
+          console.log('[Auth] isBrandOwner check:', { restaurantId: data.restaurant, parent: restData.parent, isBrandOwner: !restData.parent });
           setIsBrandOwner(!restData.parent);
+        } else {
+          console.error('[Auth] Restaurant fetch failed:', restRes.status);
         }
-      } catch {
-        // Silently fail — default to false (safer: shows fewer brand-only items)
+      } catch (e) {
+        console.error('[Auth] Failed to determine brand owner:', e);
       }
     }
   } catch (e) {

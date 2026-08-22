@@ -15,6 +15,7 @@ import { useAuth } from '@/context/AuthContext';
 import { Skeleton } from '@/components/ui/skeleton';
 import { fetchBranches, planSupportsBranches, type Branch } from '@/lib/branches';
 import Swal from 'sweetalert2';
+import ReassignModal from '@/components/restaurant-admin/ReassignModal';
 
 interface Role {
   id: number;
@@ -29,7 +30,7 @@ interface Staff {
   contact_no: string;
   address: string;
   roles: Role[];
-  restaurant: number;
+  restaurant: number | null;
 }
 
 export default function StaffsPage() {
@@ -45,6 +46,8 @@ const { profile, isBrandOwner } = useAuth();
   const [branches, setBranches] = useState<Branch[]>([]);
   const [branchesEnabled, setBranchesEnabled] = useState(false);
   const [customerRoleId, setCustomerRoleId] = useState<number | null>(null);
+  const [reassignUser, setReassignUser] = useState<{ id: number; name: string; email: string } | null>(null);
+  const [reassignModalOpen, setReassignModalOpen] = useState(false);
   useRequirePermission('manageStaff');
   const fetchStaff = useCallback(async () => {
     setLoading(true);
@@ -148,6 +151,44 @@ if (!result.isConfirmed) return;
       }
     } catch {
       alert('Network error while deleting.');
+    }
+  };
+
+  // Handle reassigning an unassigned user to a branch
+  const handleReassignSubmit = async (userId: number, branchId: number) => {
+    const res = await apiFetch(`/api/v1/user/${userId}/reassign/`, {
+      method: 'PATCH',
+      body: JSON.stringify({ restaurant: branchId }),
+    });
+    if (res.ok) {
+      await fetchStaff();
+    } else {
+      const data = await res.json();
+      throw new Error(data.detail || 'Failed to reassign user.');
+    }
+  };
+
+  // Handle deleting an unassigned user (restaurant=NULL)
+  const handleDeleteUnassigned = async (userId: number) => {
+    const result = await Swal.fire({
+      title: 'Delete Unassigned User?',
+      text: 'This user has no branch. They will be permanently deleted and can re-register with the same email.',
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonText: 'Yes, delete',
+      cancelButtonText: 'Cancel',
+    });
+    if (!result.isConfirmed) return;
+    try {
+      const res = await apiFetch(`/api/v1/user/${userId}/delete-unassigned/`, { method: 'DELETE' });
+      if (res.status === 204 || res.ok) {
+        setStaffList(prev => prev.filter(s => s.id !== userId));
+        Swal.fire('Deleted!', 'User has been removed.', 'success');
+      } else {
+        Swal.fire('Error', 'Failed to delete user.', 'error');
+      }
+    } catch {
+      Swal.fire('Error', 'Network error.', 'error');
     }
   };
 
@@ -324,7 +365,11 @@ if (!result.isConfirmed) return;
                       </TableCell>
                       {branchesEnabled && (
                         <TableCell>
-                          {branchMap[staff.restaurant] ? (
+                          {staff.restaurant === null ? (
+                            <Badge variant="secondary" className="bg-amber-50 text-amber-700">
+                              Unassigned
+                            </Badge>
+                          ) : branchMap[staff.restaurant] ? (
                             <Badge variant="secondary" className="bg-blue-50 text-blue-700">
                               {branchMap[staff.restaurant]}
                             </Badge>
@@ -335,15 +380,39 @@ if (!result.isConfirmed) return;
                       )}
                       <TableCell className="text-right">
                         <div className="flex justify-end gap-2">
-                          <Button variant="ghost" size="sm"
-                            onClick={() => { setEditingStaff(staff); setIsModalOpen(true); }}>
-                            <Pencil className="w-4 h-4" />
-                          </Button>
-                          <Button variant="ghost" size="sm"
-                            className="text-red-600 hover:text-red-700"
-                            onClick={() => handleDelete(staff.id)}>
-                            <Trash2 className="w-4 h-4" />
-                          </Button>
+                          {staff.restaurant === null ? (
+                            <>
+                              {branchesEnabled && branches.length > 0 && (
+                                <Button variant="ghost" size="sm"
+                                  className="text-green-600 hover:text-green-700"
+                                  onClick={() => {
+                                    setReassignUser({ id: staff.id, name: `${staff.first_name} ${staff.last_name}`.trim(), email: staff.email });
+                                    setReassignModalOpen(true);
+                                  }}
+                                  title="Reassign to branch">
+                                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" /></svg>
+                                </Button>
+                              )}
+                              <Button variant="ghost" size="sm"
+                                className="text-red-600 hover:text-red-700"
+                                onClick={() => handleDeleteUnassigned(staff.id)}
+                                title="Delete unassigned user">
+                                <Trash2 className="w-4 h-4" />
+                              </Button>
+                            </>
+                          ) : (
+                            <>
+                              <Button variant="ghost" size="sm"
+                                onClick={() => { setEditingStaff(staff); setIsModalOpen(true); }}>
+                                <Pencil className="w-4 h-4" />
+                              </Button>
+                              <Button variant="ghost" size="sm"
+                                className="text-red-600 hover:text-red-700"
+                                onClick={() => handleDelete(staff.id)}>
+                                <Trash2 className="w-4 h-4" />
+                              </Button>
+                            </>
+                          )}
                         </div>
                       </TableCell>
                     </TableRow>
@@ -364,6 +433,14 @@ if (!result.isConfirmed) return;
         submitting={submitting}
         roles={roles}
         branches={isBrandOwner && branchesEnabled ? branches : []}
+      />
+
+      <ReassignModal
+        isOpen={reassignModalOpen}
+        onClose={() => { setReassignModalOpen(false); setReassignUser(null); }}
+        user={reassignUser}
+        branches={branches}
+        onReassign={handleReassignSubmit}
       />
     </div>
   );

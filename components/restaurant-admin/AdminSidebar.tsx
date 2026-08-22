@@ -26,7 +26,6 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useState, useEffect } from 'react';
-import { apiFetch } from '@/lib/api';
 
 interface MenuItem {
   title: string;
@@ -163,33 +162,22 @@ export default function AdminSidebar({ isOpen, onClose, collapsed = false, onTog
 
   // Subscription plan features
   const [planFeatures, setPlanFeatures] = useState<Record<string, any>>({});
-  const [hasBranches, setHasBranches] = useState<boolean | null>(null);
   useEffect(() => {
     const loadPlan = async () => {
       try {
-        const res = await apiFetch('/api/v1/subscription/subscriptions/current/');
+        // Use raw fetch (not apiFetch) to avoid appendBranchParam adding
+        // ?branch=<id> which can cause scope issues for brand-level checks.
+        const token = typeof window !== 'undefined' ? localStorage.getItem('access_token') ?? '' : '';
+        const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL ?? ''}/api/v1/subscription/subscriptions/current/`, {
+          headers: { 'Authorization': `Bearer ${token}` },
+        });
         const data = await res.json();
         const limits = data?.current_subscription?.plan?.limits;
         if (limits && typeof limits === 'object') setPlanFeatures(limits);
       } catch { /* ignore */ }
     };
     loadPlan();
-
-    // Check if the brand has any branches — hide the sidebar link when none exist
-    if (isBrandOwner) {
-      const loadBranchCount = async () => {
-        try {
-          const res = await apiFetch('/api/v1/restaurant/branches/');
-          if (res.ok) {
-            const data = await res.json();
-            const list = Array.isArray(data) ? data : data.results ?? [];
-            setHasBranches(list.length > 0);
-          }
-        } catch { /* ignore */ }
-      };
-      loadBranchCount();
-    }
-  }, [isBrandOwner]);
+  }, []);
 
   /** Does the user's current plan include this feature? */
   const planHasFeature = (feature: string): boolean => {
@@ -197,16 +185,23 @@ export default function AdminSidebar({ isOpen, onClose, collapsed = false, onTog
     if (val === null || val === undefined) return val === null; // null = unlimited = supported
     if (typeof val === 'number') return val > 0;
     return Boolean(val);
-  };
-
-  const visibleMenuItems = isLoading ? [] : menuItems.filter((item) => {
+  };  const visibleMenuItems = isLoading ? [] : menuItems.filter((item) => {
     // brandOnly items are hidden from branch managers and staff.
-    // During profile loading, isBrandOwner may not be determined yet —
-    // show all items and let the profile load refine the list.
-    if (item.brandOnly && !profileLoading && !isBrandOwner) return false;
+    // Use both isBrandOwner AND role as fallback — the async restaurant
+    // fetch that sets isBrandOwner may fail or be slow, but the role
+    // (set synchronously from localStorage) is always available.
+    if (item.brandOnly && !profileLoading && !isBrandOwner) {
+      const userRole = currentUser?.role?.toLowerCase();
+      if (userRole !== 'owner' && userRole !== 'admin' && userRole !== 'super_admin') return false;
+    }
     
-    // Hide the Branches link when the brand has no branches at all
-    if (item.href === '/restaurant-admin/branches' && hasBranches === false) return false;
+    // NOTE: We no longer hide Branches when hasBranches=false.
+    // Enterprise plan admins need this link to CREATE their first branch.
+    // The featureKey check below already hides it for plans that don't support branches.
+    
+    // Feature-gated items: if the plan doesn't support the feature, hide it.
+    // Only apply when planFeatures has been loaded (non-empty).
+    if (item.featureKey && Object.keys(planFeatures).length > 0 && !planHasFeature(item.featureKey)) return false;
     
     // Staff can ONLY see Orders and Notifications
     if (currentUser?.role === 'staff') {

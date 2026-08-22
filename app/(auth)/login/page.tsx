@@ -130,7 +130,13 @@ export default function LoginPage() {
         
         if (isSuperAdmin) primaryRole = 'super_admin';
         else if (isCustomer) primaryRole = 'customer';
-        else primaryRole = 'super_admin';
+        else {
+          // No restaurant and not a known role — likely an orphaned branch user.
+          // Block login instead of incorrectly granting super_admin access.
+          setError('Your restaurant assignment has been removed. Please contact your administrator.');
+          setLoading(false);
+          return;
+        }
       } else {
         const isAdmin = roleNames.some(r =>
           r.includes('admin') && !r.includes('super')

@@ -23,7 +23,7 @@ interface Staff {
   contact_no: string;
   address: string;
   roles: Role[];
-  restaurant: number;
+  restaurant: number | null;
 }
 
 interface Branch {

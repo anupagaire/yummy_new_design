@@ -35,11 +35,17 @@ async function getCurrentSub(): Promise<CurrentSubscription | null> {
   const now = Date.now();
   if (_subCache && now - _subCacheTime < SUB_CACHE_TTL) return _subCache;
   try {
-    const data = await subscriptionsApi.current();
+    // Use raw fetch to avoid appendBranchParam adding ?branch=<id>
+    const BASE = process.env.NEXT_PUBLIC_API_URL ?? '';
+    const token = typeof window !== 'undefined' ? localStorage.getItem('access_token') ?? '' : '';
+    const res = await fetch(`${BASE}/api/v1/subscription/subscriptions/current/`, {
+      headers: { 'Authorization': `Bearer ${token}` },
+    });
+    const data = await res.json();
     _subCache = data;
     _subCacheTime = now;
     return data;
-  } catch {
+  } catch (err) {
     return null;
   }
 }
@@ -50,8 +56,7 @@ async function getCurrentSub(): Promise<CurrentSubscription | null> {
  * `feature` is a key in the plan's `limits` JSON (e.g. `"branches"`,
  * `"custom_domain"`).  The Premium/Enterprise plan sets `max_branches: null`
  * (unlimited) — any truthy value means the feature is enabled.
- */
-export async function planSupports(feature: string): Promise<boolean> {
+ */export async function planSupports(feature: string): Promise<boolean> {
   const sub = await getCurrentSub();
   if (!sub?.current_subscription?.plan) return false;
   const limits =
