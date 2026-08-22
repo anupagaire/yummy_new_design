@@ -245,7 +245,16 @@ function OrderDrawer({
           else {
             const firstKey = Object.keys(errJson)[0];
             const firstVal = errJson[firstKey];
-            errorMsg = `${firstKey}: ${Array.isArray(firstVal) ? firstVal[0] : firstVal}`;
+            if (Array.isArray(firstVal)) {
+              errorMsg = `${firstKey}: ${firstVal[0]}`;
+            } else if (typeof firstVal === 'object' && firstVal !== null) {
+              // Nested validation error like { items: { menu_id: [...] } }
+              const nestedKey = Object.keys(firstVal)[0];
+              const nestedVal = firstVal[nestedKey];
+              errorMsg = `${firstKey}.${nestedKey}: ${Array.isArray(nestedVal) ? nestedVal[0] : String(nestedVal)}`;
+            } else {
+              errorMsg = `${firstKey}: ${firstVal}`;
+            }
           }
         } catch { errorMsg = responseText.slice(0, 200); }
         throw new Error(errorMsg);

@@ -62,7 +62,16 @@ export default async function EnterpriseHomePage() {
   const restaurantId = headersList.get('x-restaurant-id')
     if (!restaurantId) return <div>Restaurant not found</div>
 
-  const restaurant = await fetchRestaurantById(restaurantId)
+  let restaurant;
+  try {
+    restaurant = await fetchRestaurantById(restaurantId)
+  } catch (err) {
+    console.error('Failed to fetch restaurant for enterprise page:', err)
+    return <div className="min-h-screen flex items-center justify-center"><p className="text-gray-500">Failed to load restaurant. Please try again later.</p></div>
+  }
+  if (!restaurant || restaurant.error) {
+    return <div className="min-h-screen flex items-center justify-center"><p className="text-gray-500">Restaurant not found or unavailable.</p></div>
+  }
 
   // Fetch branches for this brand
   let branches: { id: number; name: string; address: string; city: string; latitude?: string | number | null; longitude?: string | number | null }[] = [];

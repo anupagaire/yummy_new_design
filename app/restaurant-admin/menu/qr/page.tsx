@@ -260,6 +260,14 @@ const [activeTab, setActiveTab] = useState<TabKey>('restaurant');
   const [deletingTokenId, setDeletingTokenId] = useState<number | null>(null);
   const [activatingTokenId, setActivatingTokenId] = useState<number | null>(null);
   const [togglingLocationId, setTogglingLocationId] = useState<number | null>(null);
+  const [qrError, setQrError] = useState('');
+
+  // Auto-clear qrError after 5 seconds
+  useEffect(() => {
+    if (!qrError) return;
+    const timer = setTimeout(() => setQrError(''), 5000);
+    return () => clearTimeout(timer);
+  }, [qrError]);
 
   // ── NEW: which QR mode the admin has chosen for this restaurant ──
   const [qrMode, setQrMode] = useState<'table' | 'restaurant' | null>(null);
@@ -417,11 +425,10 @@ const getMenuUrl = (tokenItem: MenuToken): string | null => {
     if (!restaurantId) return;
     setGenerating(true);
     try {
-      await generateBaseToken();
-      await fetchTokens();
-    } catch (err) {
-      console.error(err);
-      alert(err instanceof Error ? err.message : 'Failed to generate QR token. Please try again.');
+      const token = await generateBaseToken();
+      if (token) await fetchTokens();
+    } catch {
+      setQrError('Failed to generate QR token. Please try again.');
     } finally {
       setGenerating(false);
     }
@@ -451,8 +458,8 @@ const getMenuUrl = (tokenItem: MenuToken): string | null => {
   // ── Get (or create) the single restaurant token that all table QRs reuse ──
   // Single-flight: parallel callers (e.g. bulk QR generation) share one token
   // creation instead of each minting a new token.
-  const baseTokenPromiseRef = useRef<Promise<MenuToken> | null>(null);
-  const getOrCreateBaseToken = async (): Promise<MenuToken> => {
+  const baseTokenPromiseRef = useRef<Promise<MenuToken | null> | null>(null);
+  const getOrCreateBaseToken = async (): Promise<MenuToken | null> => {
     if (tokens.length > 0) return tokens[0];
     if (!baseTokenPromiseRef.current) {
       baseTokenPromiseRef.current = generateBaseToken().finally(() => {
@@ -462,8 +469,8 @@ const getMenuUrl = (tokenItem: MenuToken): string | null => {
     return baseTokenPromiseRef.current;
   };
 
-  const generateBaseToken = async (): Promise<MenuToken> => {
-    if (!restaurantId) throw new Error('Restaurant not loaded yet.');
+  const generateBaseToken = async (): Promise<MenuToken | null> => {
+    if (!restaurantId) { setQrError('Restaurant not loaded yet.'); return null; }
     const res = await apiFetch('/api/v1/menu-tokens/generate_token/', {
       method: 'POST',
       body: JSON.stringify({ restaurant_id: restaurantId }),
@@ -480,7 +487,8 @@ const getMenuUrl = (tokenItem: MenuToken): string | null => {
         else if (res.status === 401 || res.status === 403) message = "You don't have permission to generate a QR code for this restaurant.";
         else message = 'Failed to generate QR code. Please try again.';
       }
-      throw new Error(message);
+      setQrError(message);
+      return null;
     }
 
     const newToken: MenuToken = await res.json();
@@ -494,7 +502,7 @@ const getMenuUrl = (tokenItem: MenuToken): string | null => {
 
 const handleTableGenerateClick = () => {
     if (!tableNumberInput.trim()) {
-      alert(`Please enter a ${locationLabel} label.`);
+      setQrError(`Please enter a ${locationLabel} label.`);
       return;
     }
     handleAddSingleLocation();
@@ -516,6 +524,7 @@ const handleTableGenerateClick = () => {
 
  const generateQRForLabel = async (label: string) => {
   const base = await getOrCreateBaseToken();
+  if (!base) { setQrError('Could not create QR code. Please try again.'); return; }
   const baseMenuUrl = getMenuUrl(base);
   if (!baseMenuUrl) {
     throw new Error('QR menu URL not available. Please regenerate the restaurant QR code first.');
@@ -664,7 +673,7 @@ const handleDeleteLocation = async (id: number) => {
     await fetchDineLocations();
     await fetchUsage();
   } catch {
-    alert(`Failed to remove ${locationLabel}.`);
+    setQrError(`Failed to remove ${locationLabel}.`);
   }
 };
 
@@ -685,7 +694,7 @@ const handleToggleLocationActive = async (location: DineLocation) => {
     await fetchDineLocations();
     await fetchUsage();
   } catch (err) {
-    alert(err instanceof Error ? err.message : `Failed to ${action.toLowerCase()} ${locationLabel}.`);
+    setQrError(err instanceof Error ? err.message : `Failed to ${action.toLowerCase()} ${locationLabel}.`);
   } finally {
     setTogglingLocationId(null);
   }
@@ -1134,7 +1143,7 @@ const handleDeleteToken = async (token: MenuToken) => {
       return next;
     });
   } catch (err) {
-    alert(err instanceof Error ? err.message : 'Failed to delete QR code.');
+    setQrError(err instanceof Error ? err.message : 'Failed to delete QR code.');
   } finally {
     setDeletingTokenId(null);
   }
@@ -1162,7 +1171,7 @@ const handleActivateToken = async (token: MenuToken) => {
     }
     await fetchTokens();
   } catch (err) {
-    alert(err instanceof Error ? err.message : 'Failed to activate QR code.');
+    setQrError(err instanceof Error ? err.message : 'Failed to activate QR code.');
   } finally {
     setActivatingTokenId(null);
   }
@@ -1177,7 +1186,7 @@ const refreshQRImage = async (
   mapKey?: string
 ) => {
   if (!menuUrl) {
-    alert('QR URL not available. Please generate a new QR code.');
+    setQrError('QR URL not available. Please generate a new QR code.');
     return;
   }
   setRefreshingImage(true);
@@ -1189,7 +1198,7 @@ const refreshQRImage = async (
       setQrPhotoMap((prev) => ({ ...prev, [mapKey ?? type]: rec.photo_url! }));
     }
   } catch (err) {
-    alert(err instanceof Error ? err.message : 'Failed to refresh QR image.');
+    setQrError(err instanceof Error ? err.message : 'Failed to refresh QR image.');
   } finally {
     setRefreshingImage(false);
   }
@@ -1458,6 +1467,13 @@ const renderTableQRCard = (location: DineLocation) => {
             Generate QR codes for your restaurant or per table. Customers scan to view your menu instantly.
           </p>
         </div>
+
+        {qrError && (
+          <div className="flex items-center gap-2 p-3 rounded-xl bg-red-50 border border-red-200 text-sm text-red-700">
+            <AlertTriangle size={16} className="shrink-0" />
+            {qrError}
+          </div>
+        )}
 
         {/* NEW: ask the admin which mode they want before showing any generation UI */}
         {/* {qrMode === null && <ModeSelectionScreen onSelect={handleSelectMode} />} */}

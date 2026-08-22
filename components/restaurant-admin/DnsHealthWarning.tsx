@@ -54,9 +54,13 @@ export default function DnsHealthWarning({ customDomain, onStatusChange }: { cus
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [customDomain])
 
+  // If DNS is healthy, notify parent (via effect to avoid setState-during-render)
+  useEffect(() => {
+    if (status?.dns_ok) onStatusChange?.(true);
+  }, [status?.dns_ok]);
+
   if (!customDomain || !status || status.custom_domain !== customDomain) return null
-  // If DNS is healthy, notify parent and render nothing
-  if (status.dns_ok) { onStatusChange?.(true); return null }
+  if (status.dns_ok) return null
 
   const fallbackPath = `/restaurants/${toSlug(status.restaurant_name)}`
   const fallbackUrl = `${SITE_URL}${fallbackPath}`
