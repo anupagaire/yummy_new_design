@@ -64,7 +64,6 @@ export default function TrackOrderPage() {
   const [error, setError] = useState('');
   const [lastChecked, setLastChecked] = useState<Date | null>(null);
 
-  // Review state (unlocked once the order is delivered)
   const [rating, setRating] = useState(0);
   const [reviewText, setReviewText] = useState('');
   const [reviewName, setReviewName] = useState('');
@@ -83,7 +82,6 @@ export default function TrackOrderPage() {
         setOrder(data);
         setError('');
         setLastChecked(new Date());
-        // Terminal state — stop polling
         if (TERMINAL_STATUSES.has(data.status)) {
           stopPollRef.current?.();
           stopPollRef.current = null;
@@ -112,7 +110,6 @@ export default function TrackOrderPage() {
     };
   }, [orderId, fetchStatus]);
 
-  // Pre-fill the review name from saved customer details
   useEffect(() => {
     setReviewName(getCustomerDetails().name);
   }, []);
@@ -174,196 +171,199 @@ export default function TrackOrderPage() {
     }
   };
 
-  // ── Render ────────────────────────────────────────────────────────
   return (
     <div
-      className="min-h-screen flex flex-col items-center px-4 py-10"
+      className="min-h-screen flex flex-col items-center px-3 sm:px-4 py-16 sm:py-18 md:py-20"
       style={{ background: '#fdf6ec', fontFamily: 'Lato, sans-serif' }}
     >
-      <div className="w-full max-w-xl">
+      <div className="w-full max-w-5xl">
         <Link
           href="/"
-          className="text-xs font-bold uppercase tracking-widest mb-6 inline-block"
+          className="text-[10px] sm:text-xs font-bold uppercase tracking-widest mb-4 sm:mb-6 inline-block hover:opacity-70 transition"
           style={{ color: '#b8936a', textDecoration: 'none' }}
         >
           ← Back to Yummy Nepal
         </Link>
 
         <h1
-          className="font-bold text-3xl mb-1"
+          className="font-bold text-2xl sm:text-3xl mb-1"
           style={{ color: '#513012', fontFamily: 'Playfair Display, serif' }}
         >
           Track Your Order
         </h1>
         {order && (
-          <p className="text-sm mb-6" style={{ color: '#9a7458' }}>
+          <p className="text-xs sm:text-sm mb-4 sm:mb-6" style={{ color: '#9a7458' }}>
             Order #{order.id}
             {order.restaurant_name ? ` · ${order.restaurant_name}` : ''}
           </p>
         )}
 
         {loading && !order && (
-          <div className="py-16 text-center text-sm" style={{ color: '#9a7458' }}>
-            Loading your order…
+          <div className="py-12 sm:py-16 text-center text-xs sm:text-sm" style={{ color: '#9a7458' }}>
+            <div className="inline-block animate-spin rounded-full h-6 w-6 sm:h-8 sm:w-8 border-2 border-[#513012] border-t-transparent mb-3"></div>
+            <p>Loading your order…</p>
           </div>
         )}
 
         {error && !order && (
           <div
-            className="py-10 px-6 rounded-2xl text-center text-sm"
+            className="py-8 sm:py-10 px-4 sm:px-6 rounded-2xl text-center text-xs sm:text-sm"
             style={{ background: '#fffdf8', border: '1px solid rgba(184,147,106,0.3)' }}
           >
-            <div className="text-4xl mb-3">😕</div>
+            <div className="text-3xl sm:text-4xl mb-2 sm:mb-3">😕</div>
             <p style={{ color: '#513012' }}>{error}</p>
           </div>
         )}
 
         {order && (
-          <div className="space-y-5">
-            {/* Status */}
-            <div
-              className="rounded-2xl p-6"
-              style={{ background: '#fffdf8', border: '1px solid rgba(184,147,106,0.3)', boxShadow: '0 2px 12px rgba(0,0,0,0.04)' }}
-            >
-              <div className="flex items-center justify-between mb-5">
-                <p className="text-xs font-bold uppercase tracking-widest" style={{ color: '#b8936a' }}>
-                  Status
-                </p>
-                <span
-                  className="text-xs font-bold px-3 py-1 rounded-full"
-                  style={{
-                    background: isCancelled ? '#fee2e2' : '#d1fae5',
-                    color: isCancelled ? '#991b1b' : '#065f46',
-                  }}
-                >
-                  {STATUS_LABEL[status] ?? status}
-                </span>
-              </div>
-
-              {isCancelled ? (
-                <p className="text-sm" style={{ color: '#991b1b' }}>
-                  This order was cancelled.
-                </p>
-              ) : (
-                <div className="space-y-0">
-                  {STATUS_STEPS.map((step, i) => {
-                    const reached = currentStepIndex >= i;
-                    const isLast = i === STATUS_STEPS.length - 1;
-                    return (
-                      <div key={step.key} className="flex gap-3">
-                        <div className="flex flex-col items-center">
-                          <div
-                            className="w-8 h-8 rounded-full flex items-center justify-center text-sm shrink-0"
-                            style={{
-                              background: reached ? '#513012' : '#f0e6d3',
-                              color: reached ? '#fdf6ec' : '#b8a082',
-                            }}
-                          >
-                            {step.emoji}
-                          </div>
-                          {!isLast && (
-                            <div
-                              className="w-0.5 flex-1 min-h-6"
-                              style={{ background: currentStepIndex > i ? '#513012' : '#e8d5be' }}
-                            />
-                          )}
-                        </div>
-                        <div className="pb-5 pt-1">
-                          <p
-                            className="text-sm font-semibold"
-                            style={{ color: reached ? '#513012' : '#b8a082' }}
-                          >
-                            {step.label}
-                          </p>
-                          {currentStepIndex === i && (
-                            <p className="text-xs mt-0.5" style={{ color: '#b8936a' }}>
-                              {status === 'ready'
-                                ? 'Your order is ready — enjoy! 🎉'
-                                : status === 'delivered'
-                                  ? 'Order delivered. Thank you!'
-                                  : 'Current status'}
-                            </p>
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-
-              {lastChecked && (
-                <p className="text-[11px] mt-4" style={{ color: '#b8a082' }}>
-                  Last checked: {lastChecked.toLocaleTimeString()} · auto-refreshes
-                </p>
-              )}
-            </div>
-
-            {/* Items */}
-            <div
-              className="rounded-2xl p-6"
-              style={{ background: '#fffdf8', border: '1px solid rgba(184,147,106,0.3)' }}
-            >
-              <p className="text-xs font-bold uppercase tracking-widest mb-4" style={{ color: '#b8936a' }}>
-                {order.items?.length ?? 0} Item{(order.items?.length ?? 0) !== 1 ? 's' : ''}
-              </p>
-              <div className="space-y-2.5">
-                {(order.items ?? []).map((item) => (
-                  <div key={item.id} className="flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <span
-                        className="w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold shrink-0"
-                        style={{ background: '#f0e6d3', color: '#513012' }}
-                      >
-                        {item.quantity}
-                      </span>
-                      <span className="text-sm text-gray-700 truncate">{getItemName(item)}</span>
-                    </div>
-                    <span className="text-sm font-semibold shrink-0" style={{ color: '#513012' }}>
-                      Rs. {parseFloat(item.subtotal || '0').toFixed(0)}
-                    </span>
-                  </div>
-                ))}
-              </div>
+          <div className="space-y-4 sm:space-y-6">
+            {/* Two Column Layout on Desktop */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5">
+              {/* Status Card - Left Column */}
               <div
-                className="flex justify-between items-center mt-4 pt-3"
-                style={{ borderTop: '1px dashed rgba(184,147,106,0.35)' }}
+                className="rounded-2xl p-4 sm:p-6"
+                style={{ background: '#fffdf8', border: '1px solid rgba(184,147,106,0.3)', boxShadow: '0 2px 12px rgba(0,0,0,0.04)' }}
               >
-                <span className="text-sm font-bold text-gray-800">Total</span>
-                <span className="font-bold" style={{ color: '#513012' }}>
-                  Rs. {parseFloat(order.total_price || '0').toFixed(0)}
-                </span>
-              </div>
-              {locationValue != null && (
-                <div
-                  className="mt-4 inline-flex items-center gap-2 px-3 py-1.5 rounded-xl text-sm font-bold"
-                  style={{ background: '#f0e6d3', color: '#7a4820' }}
-                >
-                  {isHotel ? '🏨' : '🍽️'} {locationLabel} {locationValue}
+                <div className="flex items-center justify-between mb-4 sm:mb-5">
+                  <p className="text-[10px] sm:text-xs font-bold uppercase tracking-widest" style={{ color: '#b8936a' }}>
+                    Status
+                  </p>
+                  <span
+                    className="text-[10px] sm:text-xs font-bold px-2.5 sm:px-3 py-1 rounded-full"
+                    style={{
+                      background: isCancelled ? '#fee2e2' : '#d1fae5',
+                      color: isCancelled ? '#991b1b' : '#065f46',
+                    }}
+                  >
+                    {STATUS_LABEL[status] ?? status}
+                  </span>
                 </div>
-              )}
-            </div>
 
-            {/* Review — unlocked after delivery */}
-            {status === 'delivered' && !reviewSubmitted && (
+                {isCancelled ? (
+                  <p className="text-xs sm:text-sm" style={{ color: '#991b1b' }}>
+                    This order was cancelled.
+                  </p>
+                ) : (
+                  <div className="space-y-0">
+                    {STATUS_STEPS.map((step, i) => {
+                      const reached = currentStepIndex >= i;
+                      const isLast = i === STATUS_STEPS.length - 1;
+                      return (
+                        <div key={step.key} className="flex gap-2 sm:gap-3">
+                          <div className="flex flex-col items-center">
+                            <div
+                              className="w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center text-xs sm:text-sm shrink-0"
+                              style={{
+                                background: reached ? '#513012' : '#f0e6d3',
+                                color: reached ? '#fdf6ec' : '#b8a082',
+                              }}
+                            >
+                              {step.emoji}
+                            </div>
+                            {!isLast && (
+                              <div
+                                className="w-0.5 flex-1 min-h-5 sm:min-h-6"
+                                style={{ background: currentStepIndex > i ? '#513012' : '#e8d5be' }}
+                              />
+                            )}
+                          </div>
+                          <div className="pb-4 sm:pb-5 pt-1">
+                            <p
+                              className="text-xs sm:text-sm font-semibold"
+                              style={{ color: reached ? '#513012' : '#b8a082' }}
+                            >
+                              {step.label}
+                            </p>
+                            {currentStepIndex === i && (
+                              <p className="text-[10px] sm:text-xs mt-0.5" style={{ color: '#b8936a' }}>
+                                {status === 'ready'
+                                  ? 'Your order is ready — enjoy! 🎉'
+                                  : status === 'delivered'
+                                    ? 'Order delivered. Thank you!'
+                                    : 'Current status'}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {lastChecked && (
+                  <p className="text-[10px] sm:text-[11px] mt-3 sm:mt-4" style={{ color: '#b8a082' }}>
+                    Last checked: {lastChecked.toLocaleTimeString()} · auto-refreshes
+                  </p>
+                )}
+              </div>
+
+              {/* Items Card - Right Column */}
               <div
-                className="rounded-2xl p-6"
+                className="rounded-2xl p-4 sm:p-6"
                 style={{ background: '#fffdf8', border: '1px solid rgba(184,147,106,0.3)' }}
               >
-                <p className="text-xs font-bold uppercase tracking-widest mb-1" style={{ color: '#b8936a' }}>
+                <p className="text-[10px] sm:text-xs font-bold uppercase tracking-widest mb-3 sm:mb-4" style={{ color: '#b8936a' }}>
+                  {order.items?.length ?? 0} Item{(order.items?.length ?? 0) !== 1 ? 's' : ''}
+                </p>
+                <div className="space-y-2 sm:space-y-2.5">
+                  {(order.items ?? []).map((item) => (
+                    <div key={item.id} className="flex items-center justify-between gap-2 sm:gap-3">
+                      <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
+                        <span
+                          className="w-5 h-5 sm:w-6 sm:h-6 rounded-full flex items-center justify-center text-[10px] sm:text-xs font-bold shrink-0"
+                          style={{ background: '#f0e6d3', color: '#513012' }}
+                        >
+                          {item.quantity}
+                        </span>
+                        <span className="text-xs sm:text-sm text-gray-700 truncate">{getItemName(item)}</span>
+                      </div>
+                      <span className="text-xs sm:text-sm font-semibold shrink-0" style={{ color: '#513012' }}>
+                        Rs. {parseFloat(item.subtotal || '0').toFixed(0)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+                <div
+                  className="flex justify-between items-center mt-3 sm:mt-4 pt-2.5 sm:pt-3"
+                  style={{ borderTop: '1px dashed rgba(184,147,106,0.35)' }}
+                >
+                  <span className="text-xs sm:text-sm font-bold text-gray-800">Total</span>
+                  <span className="text-sm sm:text-base font-bold" style={{ color: '#513012' }}>
+                    Rs. {parseFloat(order.total_price || '0').toFixed(0)}
+                  </span>
+                </div>
+                {locationValue != null && (
+                  <div
+                    className="mt-3 sm:mt-4 inline-flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl text-[10px] sm:text-sm font-bold"
+                    style={{ background: '#f0e6d3', color: '#7a4820' }}
+                  >
+                    {isHotel ? '🏨' : '🍽️'} {locationLabel} {locationValue}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Review Section - Full Width */}
+            {status === 'delivered' && !reviewSubmitted && (
+              <div
+                className="rounded-2xl p-4 sm:p-6"
+                style={{ background: '#fffdf8', border: '1px solid rgba(184,147,106,0.3)' }}
+              >
+                <p className="text-[10px] sm:text-xs font-bold uppercase tracking-widest mb-1" style={{ color: '#b8936a' }}>
                   Enjoyed your meal?
                 </p>
-                <p className="text-sm mb-4" style={{ color: '#513012' }}>
+                <p className="text-xs sm:text-sm mb-3 sm:mb-4" style={{ color: '#513012' }}>
                   Rate your experience at {order.restaurant_name || 'this restaurant'}.
                 </p>
 
-                <div className="flex gap-1 mb-4">
+                <div className="flex gap-1 mb-3 sm:mb-4">
                   {[1, 2, 3, 4, 5].map((star) => (
                     <button
                       key={star}
                       type="button"
                       onClick={() => setRating(star)}
-                      className="text-2xl leading-none transition-transform hover:scale-110"
-                      style={{ color: star <= rating ? '#FFB703' : '#e5e7eb', background: 'none', border: 'none', cursor: 'pointer' }}
+                      className="text-xl sm:text-2xl leading-none transition-transform hover:scale-110"
+                      style={{ color: star <= rating ? '#FFB703' : '#e5e7eb', background: 'none', border: 'none', cursor: 'pointer', padding: '2px' }}
                       aria-label={`${star} star${star > 1 ? 's' : ''}`}
                     >
                       ★
@@ -371,35 +371,39 @@ export default function TrackOrderPage() {
                   ))}
                 </div>
 
-                <input
-                  id="review-name"
-                  name="review_name"
-                  type="text"
-                  value={reviewName}
-                  onChange={(e) => setReviewName(e.target.value)}
-                  placeholder="Your name (optional)"
-                  className="w-full px-4 py-2.5 rounded-xl text-sm mb-2 outline-none"
-                  style={inputStyle}
-                />
-                <textarea
-                  id="review-text"
-                  name="review_text"
-                  value={reviewText}
-                  onChange={(e) => setReviewText(e.target.value)}
-                  placeholder="Tell others about your experience…"
-                  rows={3}
-                  className="w-full px-4 py-2.5 rounded-xl text-sm outline-none resize-none"
-                  style={inputStyle}
-                />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+                  <input
+                    id="review-name"
+                    name="review_name"
+                    type="text"
+                    value={reviewName}
+                    onChange={(e) => setReviewName(e.target.value)}
+                    placeholder="Your name (optional)"
+                    className="w-full px-3 sm:px-4 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm outline-none"
+                    style={inputStyle}
+                  />
+                  <div className="sm:col-span-2">
+                    <textarea
+                      id="review-text"
+                      name="review_text"
+                      value={reviewText}
+                      onChange={(e) => setReviewText(e.target.value)}
+                      placeholder="Tell others about your experience…"
+                      rows={3}
+                      className="w-full px-3 sm:px-4 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm outline-none resize-none"
+                      style={inputStyle}
+                    />
+                  </div>
+                </div>
 
                 {reviewError && (
-                  <p className="text-xs mt-2" style={{ color: '#c0392b' }}>{reviewError}</p>
+                  <p className="text-[10px] sm:text-xs mt-2" style={{ color: '#c0392b' }}>{reviewError}</p>
                 )}
 
                 <button
                   onClick={submitReview}
                   disabled={submittingReview}
-                  className="mt-4 w-full py-3 rounded-xl font-bold text-sm"
+                  className="mt-3 sm:mt-4 w-full py-2.5 sm:py-3 rounded-xl font-bold text-xs sm:text-sm"
                   style={{
                     background: '#513012',
                     color: '#fdf6ec',
@@ -415,11 +419,11 @@ export default function TrackOrderPage() {
 
             {reviewSubmitted && (
               <div
-                className="rounded-2xl p-6 text-center"
+                className="rounded-2xl p-4 sm:p-6 text-center"
                 style={{ background: '#f0faf4', border: '1px solid rgba(34,197,94,0.3)' }}
               >
-                <div className="text-4xl mb-2">✅</div>
-                <p className="text-sm font-bold" style={{ color: '#065f46' }}>
+                <div className="text-3xl sm:text-4xl mb-2">✅</div>
+                <p className="text-xs sm:text-sm font-bold" style={{ color: '#065f46' }}>
                   Thank you for your review!
                 </p>
               </div>
@@ -429,7 +433,7 @@ export default function TrackOrderPage() {
             {order.restaurant_name && (
               <Link
                 href="/"
-                className="block text-center py-3 rounded-xl text-sm font-bold"
+                className="block text-center py-2.5 sm:py-3 rounded-xl text-xs sm:text-sm font-bold hover:opacity-80 transition"
                 style={{ background: '#f0e6d3', color: '#7a4820', textDecoration: 'none' }}
               >
                 Back to Yummy Nepal
@@ -447,4 +451,5 @@ const inputStyle: React.CSSProperties = {
   border: '1px solid rgba(184,147,106,0.35)',
   color: '#513012',
   fontFamily: 'Lato, sans-serif',
+  fontSize: 'inherit',
 };

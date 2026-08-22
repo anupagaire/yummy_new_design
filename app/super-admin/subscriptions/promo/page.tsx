@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from 'react';
 import {
   Plus, Pencil, Trash2, RefreshCw, Tag, CheckCircle2,
   XCircle, Loader2, X, Save, Calendar, Users,
+  ChevronLeft, ChevronRight, Copy, Eye, EyeOff,
 } from 'lucide-react';
 import { promosApi, plansApi, PromoCode, Plan } from '@/lib/subscription-api';
 
@@ -64,9 +65,6 @@ const EMPTY_FORM: PromoFormData = {
   applicable_restaurants: [],
 };
 
-// Moved OUTSIDE PromoFormModal so it isn't re-created (and thus
-// unmounted/remounted) on every keystroke. This is what was causing
-// every input in the form to lose focus/cursor position while typing.
 function Field({
   label,
   children,
@@ -78,8 +76,8 @@ function Field({
 }) {
   return (
     <div>
-      <label className="text-xs font-semibold mb-1 block" style={{ color: '#9a7458' }}>
-        {label} {required && <span style={{ color: '#dc2626' }}>*</span>}
+      <label className="text-xs font-semibold mb-1 block text-gray-700">
+        {label} {required && <span className="text-red-500">*</span>}
       </label>
       {children}
     </div>
@@ -157,13 +155,13 @@ function PromoFormModal({
     }
   };
 
-  const inputCls = "w-full px-3 py-2.5 rounded-xl text-sm outline-none border border-gray-200 bg-white focus:border-gray-400";
+  const inputCls = "w-full px-3 py-2.5 rounded-xl text-sm outline-none border border-gray-200 bg-white focus:border-[#513012] focus:ring-2 focus:ring-[#513012]/10 transition-all";
 
   return (
     <>
       <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm" onClick={onClose} />
       <div
-        className="fixed z-50 rounded-3xl overflow-y-auto w-full max-w-lg bg-white"
+        className="fixed z-50 rounded-2xl overflow-y-auto w-[95%] max-w-lg bg-white"
         style={{
           top: '50%', left: '50%',
           transform: 'translate(-50%,-50%)',
@@ -171,15 +169,17 @@ function PromoFormModal({
           boxShadow: '0 24px 64px rgba(0,0,0,0.15)',
         }}
       >
-        <div className="p-6">
-          <div className="flex items-center justify-between mb-6">
-            <h2 className="font-bold text-xl" style={{ color: '#513012' }}>
+        <div className="p-4 sm:p-6">
+          <div className="flex items-center justify-between mb-5">
+            <h2 className="font-bold text-lg sm:text-xl text-[#513012]">
               {initial ? 'Edit Promo Code' : 'Create Promo Code'}
             </h2>
-            <button onClick={onClose}><X size={20} className="text-gray-500" /></button>
+            <button onClick={onClose} className="p-1 hover:bg-gray-100 rounded-lg transition">
+              <X size={20} className="text-gray-500" />
+            </button>
           </div>
 
-          <div className="space-y-4">
+          <div className="space-y-3 sm:space-y-4">
             <Field label="Promo Code" required>
               <input
                 type="text"
@@ -194,7 +194,7 @@ function PromoFormModal({
               <input type="text" value={form.description} onChange={set('description')} placeholder="What does this promo do?" className={inputCls} />
             </Field>
 
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-2 gap-3">
               <Field label="Discount Type" required>
                 <select value={form.discount_type} onChange={set('discount_type')} className={inputCls}>
                   <option value="percentage">Percentage (%)</option>
@@ -214,7 +214,7 @@ function PromoFormModal({
               </Field>
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-2 gap-3">
               <Field label="Valid From" required>
                 <input type="datetime-local" value={form.valid_from} onChange={set('valid_from')} className={inputCls} />
               </Field>
@@ -252,14 +252,14 @@ function PromoFormModal({
                       style={{ left: form[key] ? '1.25rem' : '0.125rem' }}
                     />
                   </button>
-                  <span className="text-sm text-gray-600">{label}</span>
+                  <span className="text-xs sm:text-sm text-gray-600">{label}</span>
                 </label>
               ))}
             </div>
 
             {plans.length > 0 && (
               <Field label="Applicable Plans (leave empty = all plans)">
-                <div className="flex flex-wrap gap-2 mt-1">
+                <div className="flex flex-wrap gap-1.5 mt-1">
                   {plans.map(p => {
                     const selected = form.applicable_plans.includes(p.id);
                     return (
@@ -267,12 +267,11 @@ function PromoFormModal({
                         key={p.id}
                         type="button"
                         onClick={() => togglePlan(p.id)}
-                        className="px-3 py-1.5 rounded-full text-xs font-semibold border transition-all"
-                        style={
+                        className={`px-2.5 py-1 rounded-full text-xs font-semibold border transition-all ${
                           selected
-                            ? { background: '#513012', color: '#fff', borderColor: '#513012' }
-                            : { background: '#fff', color: '#6b7280', borderColor: '#e5e7eb' }
-                        }
+                            ? 'bg-[#513012] text-white border-[#513012]'
+                            : 'bg-white text-gray-600 border-gray-200 hover:border-gray-300'
+                        }`}
                       >
                         {p.name}
                       </button>
@@ -285,18 +284,17 @@ function PromoFormModal({
 
           {error && <p className="mt-4 text-sm text-center text-red-600">{error}</p>}
 
-          <div className="flex gap-3 mt-6">
+          <div className="flex gap-3 mt-5">
             <button
               onClick={onClose}
-              className="flex-1 py-3 rounded-2xl text-sm font-semibold border border-gray-200 text-gray-600 hover:bg-gray-50"
+              className="flex-1 py-2.5 rounded-xl text-sm font-semibold border border-gray-200 text-gray-600 hover:bg-gray-50 transition"
             >
               Cancel
             </button>
             <button
               onClick={handleSave}
               disabled={saving || !form.code.trim()}
-              className="flex-1 py-3 rounded-2xl text-sm font-bold flex items-center justify-center gap-2"
-              style={{ background: '#513012', color: '#fff', opacity: saving || !form.code.trim() ? 0.7 : 1 }}
+              className="flex-1 py-2.5 rounded-xl text-sm font-bold flex items-center justify-center gap-2 bg-[#513012] text-white hover:bg-[#3f250e] transition disabled:opacity-60"
             >
               {saving ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
               {saving ? 'Saving…' : initial ? 'Save Changes' : 'Create Promo'}
@@ -309,6 +307,142 @@ function PromoFormModal({
 }
 
 const PAGE_SIZE = 10;
+
+// Mobile Card Component
+function PromoMobileCard({ 
+  promo, 
+  index, 
+  planNames, 
+  onEdit, 
+  onDelete, 
+  onToggleActive, 
+  onToggleShow 
+}: { 
+  promo: PromoCode; 
+  index: number; 
+  planNames: Record<number, string>; 
+  onEdit: (promo: PromoCode) => void; 
+  onDelete: (promo: PromoCode) => void; 
+  onToggleActive: (promo: PromoCode) => void; 
+  onToggleShow: (promo: PromoCode) => void; 
+}) {
+  const expired = isExpired(promo.valid_until);
+  const discLabel = promo.discount_type === 'percentage'
+    ? `${parseFloat(promo.discount_value)}% off`
+    : `Rs. ${parseFloat(promo.discount_value).toLocaleString()} off`;
+
+  return (
+    <div className="bg-white rounded-xl border border-gray-100 p-4 mb-3 shadow-sm hover:shadow-md transition-shadow">
+      <div className="flex items-start justify-between mb-2">
+        <div>
+          <div className="flex items-center gap-2">
+            <span className="text-xs text-gray-400 font-mono">#{index}</span>
+            <span className="font-mono font-bold text-sm text-[#513012]">{promo.code}</span>
+          </div>
+          {promo.description && (
+            <p className="text-xs text-gray-500 mt-0.5">{promo.description}</p>
+          )}
+        </div>
+        <div className="flex items-center gap-1">
+          {promo.active && !expired ? (
+            <span className="flex items-center gap-0.5 text-xs font-semibold text-green-600">
+              <CheckCircle2 size={12} /> Active
+            </span>
+          ) : expired ? (
+            <span className="flex items-center gap-0.5 text-xs font-semibold text-gray-400">
+              <XCircle size={12} /> Expired
+            </span>
+          ) : (
+            <span className="flex items-center gap-0.5 text-xs font-semibold text-gray-400">
+              <XCircle size={12} /> Inactive
+            </span>
+          )}
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-2 text-xs">
+        <div>
+          <span className="text-gray-500">Discount:</span>
+          <span className="ml-1 font-semibold text-amber-700">{discLabel}</span>
+        </div>
+        <div>
+          <span className="text-gray-500">Usage:</span>
+          <span className="ml-1 font-semibold">{promo.used_count}/{promo.max_usage}</span>
+        </div>
+        <div>
+          <span className="text-gray-500">From:</span>
+          <span className="ml-1">{fmtDate(promo.valid_from)}</span>
+        </div>
+        <div>
+          <span className="text-gray-500">Until:</span>
+          <span className="ml-1">{fmtDate(promo.valid_until)}</span>
+        </div>
+      </div>
+
+      <div className="flex flex-wrap gap-1 mt-2">
+        {promo.applicable_plans.length === 0 ? (
+          <span className="px-2 py-0.5 rounded-full text-xs bg-gray-100 text-gray-500">All plans</span>
+        ) : (
+          promo.applicable_plans.slice(0, 3).map(id => (
+            <span key={id} className="px-2 py-0.5 rounded-full text-xs bg-green-50 text-green-700">
+              {planNames[id] ?? `#${id}`}
+            </span>
+          ))
+        )}
+        {promo.applicable_plans.length > 3 && (
+          <span className="px-2 py-0.5 rounded-full text-xs bg-gray-100 text-gray-500">
+            +{promo.applicable_plans.length - 3}
+          </span>
+        )}
+      </div>
+
+      <div className="flex flex-wrap gap-1.5 mt-3 pt-3 border-t border-gray-100">
+        {promo.show_on_site ? (
+          <span className="px-2 py-0.5 rounded text-xs bg-blue-50 text-blue-600">public</span>
+        ) : (
+          <span className="px-2 py-0.5 rounded text-xs bg-amber-50 text-amber-600">private</span>
+        )}
+        {promo.one_time_per_user && (
+          <span className="px-2 py-0.5 rounded text-xs bg-gray-100 text-gray-500">1x/user</span>
+        )}
+        {promo.stackable && (
+          <span className="px-2 py-0.5 rounded text-xs bg-gray-100 text-gray-500">stackable</span>
+        )}
+      </div>
+
+      <div className="flex flex-wrap gap-1.5 mt-3 pt-3 border-t border-gray-100">
+        {!expired && (
+          <>
+            <button
+              onClick={() => onToggleActive(promo)}
+              className="px-2.5 py-1 rounded-lg text-xs font-medium border border-gray-200 hover:bg-gray-50 text-gray-600"
+            >
+              {promo.active ? 'Deactivate' : 'Activate'}
+            </button>
+            <button
+              onClick={() => onToggleShow(promo)}
+              className="px-2.5 py-1 rounded-lg text-xs font-medium border border-gray-200 hover:bg-gray-50 text-gray-600"
+            >
+              {promo.show_on_site ? 'Hide' : 'Show'}
+            </button>
+          </>
+        )}
+        <button
+          onClick={() => onEdit(promo)}
+          className="p-1.5 rounded-lg border border-gray-200 hover:bg-gray-50"
+        >
+          <Pencil size={13} className="text-gray-500" />
+        </button>
+        <button
+          onClick={() => onDelete(promo)}
+          className="p-1.5 rounded-lg border border-red-100 hover:bg-red-50"
+        >
+          <Trash2 size={13} className="text-red-400" />
+        </button>
+      </div>
+    </div>
+  );
+}
 
 export default function SuperAdminPromosPage() {
   const [promos,      setPromos]      = useState<PromoCode[]>([]);
@@ -383,87 +517,88 @@ export default function SuperAdminPromosPage() {
   };
 
   return (
-    <div className="px-2 sm:px-6 lg:px-8 py-4 sm:py-6 space-y-6 max-w-7xl mx-auto">
+    <div className="px-3 sm:px-4 md:px-6 lg:px-8 py-4 sm:py-6 space-y-4 sm:space-y-6 max-w-7xl mx-auto">
 
       {/* Header */}
-      <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-4">
+      <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-3">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-bold text-primary">
+          <h1 className="text-xl sm:text-2xl md:text-3xl font-bold text-[#513012]">
             Promo Codes
           </h1>
-          <p className="text-gray-500 text-sm mt-1">Create and manage discount codes</p>
+          <p className="text-gray-500 text-xs sm:text-sm mt-0.5">Create and manage discount codes</p>
         </div>
         <div className="flex gap-2">
           <button
             onClick={() => load(true)}
             disabled={refreshing}
-            className="flex items-center gap-2 px-4 py-2 rounded-xl text-sm border border-gray-200 hover:bg-gray-50"
+            className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm border border-gray-200 hover:bg-gray-50 transition"
           >
             <RefreshCw size={14} className={refreshing ? 'animate-spin' : ''} />
+            <span className="hidden sm:inline">Refresh</span>
           </button>
           <button
             onClick={() => setEditPromo(null)}
-            className="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold"
-            style={{ background: '#513012', color: '#fff' }}
+            className="flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-xl text-sm font-bold bg-[#513012] text-white hover:bg-[#3f250e] transition"
           >
-            <Plus size={14} /> New Promo
+            <Plus size={14} /> <span className="hidden xs:inline">New Promo</span>
           </button>
         </div>
       </div>
 
       {/* Stats */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         {[
           { label: 'Total',      value: stats.total,   color: '#513012' },
           { label: 'Active',     value: stats.active,  color: '#16a34a' },
           { label: 'Expired',    value: stats.expired, color: '#6b7280' },
           { label: 'Total Uses', value: stats.used,    color: '#7e22ce' },
         ].map(({ label, value, color }) => (
-          <div key={label} className="bg-white rounded-2xl p-4 border border-gray-100 shadow-sm">
-            <p className="text-xs font-bold uppercase tracking-widest text-gray-500 mb-1">{label}</p>
-            <p className="text-2xl font-bold" style={{ color }}>{value}</p>
+          <div key={label} className="bg-white rounded-xl sm:rounded-2xl p-3 sm:p-4 border border-gray-100 shadow-sm">
+            <p className="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-gray-500 mb-0.5">{label}</p>
+            <p className="text-lg sm:text-2xl font-bold" style={{ color }}>{value}</p>
           </div>
         ))}
       </div>
 
       {error && (
-        <div className="p-4 bg-red-50 border border-red-200 rounded-xl text-red-700 text-sm">{error}</div>
+        <div className="p-3 sm:p-4 bg-red-50 border border-red-200 rounded-xl text-red-700 text-xs sm:text-sm">{error}</div>
       )}
 
       {/* Table */}
-      <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
+      <div className="bg-white rounded-xl sm:rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
         {/* Table header row */}
-        <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between flex-wrap gap-3">
-          <h2 className="font-semibold text-gray-800">
+        <div className="px-4 sm:px-6 py-3 sm:py-4 border-b border-gray-100 flex items-center justify-between flex-wrap gap-2">
+          <h2 className="font-semibold text-sm sm:text-base text-gray-800">
             Promo Codes
-            <span className="text-sm font-normal text-gray-500 ml-2">({visible.length})</span>
+            <span className="text-xs sm:text-sm font-normal text-gray-500 ml-2">({visible.length})</span>
           </h2>
           <button
             onClick={() => { setShowExpired(x => !x); setPage(1); }}
-            className="text-xs font-semibold underline text-gray-500 hover:text-gray-600"
+            className="text-xs font-semibold text-[#513012] hover:text-[#3f250e] transition"
           >
             {showExpired ? 'Hide expired' : `Show expired (${stats.expired})`}
           </button>
         </div>
 
         {loading ? (
-          <div className="flex justify-center py-16">              <div className="w-8 h-8 border-4 border-gray-300 border-t-transparent rounded-full animate-spin" />
+          <div className="flex justify-center py-16">
+            <div className="w-8 h-8 border-4 border-gray-300 border-t-[#513012] rounded-full animate-spin" />
           </div>
         ) : visible.length === 0 ? (
-          <div className="text-center py-16 text-gray-500">
+          <div className="text-center py-12 sm:py-16 text-gray-500">
             <Tag size={40} className="mx-auto mb-3 opacity-20" />
-            <p className="font-medium mb-4">No promo codes yet</p>
+            <p className="font-medium mb-4 text-sm">No promo codes yet</p>
             <button
               onClick={() => setEditPromo(null)}
-              className="px-6 py-3 rounded-xl text-sm font-bold"
-              style={{ background: '#513012', color: '#fff' }}
+              className="px-6 py-2.5 rounded-xl text-sm font-bold bg-[#513012] text-white hover:bg-[#3f250e] transition"
             >
               Create your first promo
             </button>
           </div>
         ) : (
           <>
-            <div className="overflow-x-auto">
+            {/* Desktop Table */}
+            <div className="hidden md:block overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-gray-100 bg-gray-50">
@@ -487,14 +622,12 @@ export default function SuperAdminPromosPage() {
                         className="hover:bg-gray-50 transition-colors"
                         style={{ opacity: expired ? 0.65 : 1 }}
                       >
-                        {/* S.N. */}
                         <td className="py-3 px-4 text-xs text-gray-400 font-mono">
                           {(page - 1) * PAGE_SIZE + index + 1}
                         </td>
 
-                        {/* Code + description */}
                         <td className="py-3 px-4">
-                          <p className="font-mono font-bold tracking-widest" style={{ color: '#513012' }}>
+                          <p className="font-mono font-bold tracking-widest text-[#513012]">
                             {promo.code}
                           </p>
                           {promo.description && (
@@ -502,27 +635,17 @@ export default function SuperAdminPromosPage() {
                           )}
                         </td>
 
-                        {/* Discount */}
                         <td className="py-3 px-4">
-                          <span
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold whitespace-nowrap"
-                            style={{ background: '#fef3e2', color: '#b45309' }}
-                          >
+                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold whitespace-nowrap bg-amber-50 text-amber-700">
                             <Tag size={11} /> {discLabel}
                           </span>
                         </td>
 
-                        {/* Validity */}
                         <td className="py-3 px-4 text-xs text-gray-500">
-                          <div className="flex items-center gap-1 whitespace-nowrap">
-                            <Calendar size={11} /> {fmtDate(promo.valid_from)}
-                          </div>
-                          <div className="flex items-center gap-1 whitespace-nowrap mt-0.5">
-                            <Calendar size={11} /> {fmtDate(promo.valid_until)}
-                          </div>
+                          <div className="whitespace-nowrap">{fmtDate(promo.valid_from)}</div>
+                          <div className="whitespace-nowrap text-gray-400">→ {fmtDate(promo.valid_until)}</div>
                         </td>
 
-                        {/* Usage */}
                         <td className="py-3 px-4">
                           <div className="flex items-center gap-1 text-xs text-gray-500 whitespace-nowrap">
                             <Users size={11} />
@@ -531,63 +654,59 @@ export default function SuperAdminPromosPage() {
                               {' / '}{promo.max_usage}
                             </span>
                           </div>
-                          {/* Usage bar */}
                           <div className="mt-1 h-1 w-16 bg-gray-100 rounded-full overflow-hidden">
                             <div
-                              className="h-full rounded-full"
+                              className="h-full rounded-full bg-[#513012]"
                               style={{
                                 width: `${Math.min(100, (promo.used_count / promo.max_usage) * 100)}%`,
-                                background: '#513012',
                               }}
                             />
                           </div>
                         </td>
 
-                        {/* Plans */}
                         <td className="py-3 px-4">
                           {promo.applicable_plans.length === 0 ? (
                             <span className="text-xs text-gray-400">All plans</span>
                           ) : (
                             <div className="flex flex-wrap gap-1">
-                              {promo.applicable_plans.map(id => (
-                                <span
-                                  key={id}
-                                  className="px-2 py-0.5 rounded-full text-xs font-semibold whitespace-nowrap"
-                                  style={{ background: '#f0faf4', color: '#16a34a' }}
-                                >
+                              {promo.applicable_plans.slice(0, 2).map(id => (
+                                <span key={id} className="px-2 py-0.5 rounded-full text-xs font-semibold bg-green-50 text-green-700">
                                   {planNames[id] ?? `#${id}`}
                                 </span>
                               ))}
+                              {promo.applicable_plans.length > 2 && (
+                                <span className="px-2 py-0.5 rounded-full text-xs bg-gray-100 text-gray-500">
+                                  +{promo.applicable_plans.length - 2}
+                                </span>
+                              )}
                             </div>
                           )}
                         </td>
 
-                        {/* Flags */}
                         <td className="py-3 px-4">
-                          <div className="flex flex-col gap-1">
+                          <div className="flex flex-col gap-0.5">
                             {promo.show_on_site ? (
-                              <span className="px-1.5 py-0.5 rounded text-xs bg-blue-50 text-blue-600 whitespace-nowrap">
+                              <span className="px-1.5 py-0.5 rounded text-[10px] bg-blue-50 text-blue-600 whitespace-nowrap">
                                 public
                               </span>
                             ) : (
-                              <span className="px-1.5 py-0.5 rounded text-xs bg-amber-50 text-amber-600 whitespace-nowrap">
+                              <span className="px-1.5 py-0.5 rounded text-[10px] bg-amber-50 text-amber-600 whitespace-nowrap">
                                 private
                               </span>
                             )}
                             {promo.one_time_per_user && (
-                              <span className="px-1.5 py-0.5 rounded text-xs bg-gray-100 text-gray-500 whitespace-nowrap">
+                              <span className="px-1.5 py-0.5 rounded text-[10px] bg-gray-100 text-gray-500 whitespace-nowrap">
                                 1x/user
                               </span>
                             )}
                             {promo.stackable && (
-                              <span className="px-1.5 py-0.5 rounded text-xs bg-gray-100 text-gray-500 whitespace-nowrap">
+                              <span className="px-1.5 py-0.5 rounded text-[10px] bg-gray-100 text-gray-500 whitespace-nowrap">
                                 stackable
                               </span>
                             )}
                           </div>
                         </td>
 
-                        {/* Status */}
                         <td className="py-3 px-4">
                           {promo.active && !expired ? (
                             <span className="flex items-center gap-1 text-xs font-semibold text-green-600 whitespace-nowrap">
@@ -604,24 +723,23 @@ export default function SuperAdminPromosPage() {
                           )}
                         </td>
 
-                        {/* Actions */}
                         <td className="py-3 px-4">
-                          <div className="flex items-center gap-2">
+                          <div className="flex items-center gap-1.5">
                             {!expired && (
-                              <button
-                                onClick={() => handleToggleActive(promo)}
-                                className="px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-gray-200 hover:bg-gray-50 text-gray-600 whitespace-nowrap"
-                              >
-                                {promo.active ? 'Deactivate' : 'Activate'}
-                              </button>
-                            )}
-                            {!expired && (
-                              <button
-                                onClick={() => handleToggleShowOnSite(promo)}
-                                className="px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-gray-200 hover:bg-gray-50 text-gray-600 whitespace-nowrap"
-                              >
-                                {promo.show_on_site ? 'Hide from site' : 'Show on site'}
-                              </button>
+                              <>
+                                <button
+                                  onClick={() => handleToggleActive(promo)}
+                                  className="px-2 py-1 rounded-lg text-xs font-medium border border-gray-200 hover:bg-gray-50 text-gray-600 whitespace-nowrap"
+                                >
+                                  {promo.active ? 'Deactivate' : 'Activate'}
+                                </button>
+                                <button
+                                  onClick={() => handleToggleShowOnSite(promo)}
+                                  className="px-2 py-1 rounded-lg text-xs font-medium border border-gray-200 hover:bg-gray-50 text-gray-600 whitespace-nowrap"
+                                >
+                                  {promo.show_on_site ? 'Hide' : 'Show'}
+                                </button>
+                              </>
                             )}
                             <button
                               onClick={() => setEditPromo(promo)}
@@ -644,42 +762,61 @@ export default function SuperAdminPromosPage() {
               </table>
             </div>
 
+            {/* Mobile Cards */}
+            <div className="md:hidden p-3">
+              {paginated.map((promo, index) => (
+                <PromoMobileCard
+                  key={promo.id}
+                  promo={promo}
+                  index={(page - 1) * PAGE_SIZE + index + 1}
+                  planNames={planNames}
+                  onEdit={setEditPromo}
+                  onDelete={handleDelete}
+                  onToggleActive={handleToggleActive}
+                  onToggleShow={handleToggleShowOnSite}
+                />
+              ))}
+            </div>
+
             {/* Pagination */}
             {totalPages > 1 && (
-              <div className="flex items-center justify-between px-5 py-4 border-t border-gray-100 flex-wrap gap-2">
-                <p className="text-xs text-gray-500">
+              <div className="flex flex-col sm:flex-row items-center justify-between gap-3 px-4 sm:px-6 py-4 border-t border-gray-100">
+                <p className="text-xs text-gray-500 order-2 sm:order-1">
                   Page {page} of {totalPages} · {visible.length} results
                 </p>
-                <div className="flex items-center gap-1">
+                <div className="flex items-center gap-1 order-1 sm:order-2">
                   <button
                     onClick={() => setPage(p => Math.max(1, p - 1))}
                     disabled={page === 1}
-                    className="px-3 py-1.5 rounded-lg text-xs border border-gray-200 disabled:opacity-40"
+                    className="px-3 py-1.5 rounded-lg text-xs border border-gray-200 disabled:opacity-40 hover:bg-gray-50 transition"
                   >
-                    ←
+                    <ChevronLeft size={14} />
                   </button>
-                  {getPageNumbers(page, totalPages).map((p, i) =>
-                    p === '…' ? (
-                      <span key={`e-${i}`} className="px-2 text-xs text-gray-400 select-none">…</span>
-                    ) : (
-                      <button
-                        key={p}
-                        onClick={() => setPage(Number(p))}
-                        className="min-w-[32px] px-2 py-1.5 rounded-lg text-xs border transition"
-                        style={p === page
-                          ? { background: '#513012', color: '#fff', borderColor: '#513012', fontWeight: 600 }
-                          : { borderColor: '#e5e7eb', color: '#6b7280' }}
-                      >
-                        {p}
-                      </button>
-                    )
-                  )}
+                  <div className="flex items-center gap-0.5">
+                    {getPageNumbers(page, totalPages).map((p, i) =>
+                      p === '…' ? (
+                        <span key={`e-${i}`} className="px-1.5 text-xs text-gray-400 select-none">…</span>
+                      ) : (
+                        <button
+                          key={p}
+                          onClick={() => setPage(Number(p))}
+                          className={`min-w-[30px] px-2 py-1.5 rounded-lg text-xs border transition ${
+                            p === page
+                              ? 'bg-[#513012] text-white border-[#513012] font-semibold'
+                              : 'border-gray-200 text-gray-600 hover:bg-gray-50'
+                          }`}
+                        >
+                          {p}
+                        </button>
+                      )
+                    )}
+                  </div>
                   <button
                     onClick={() => setPage(p => Math.min(totalPages, p + 1))}
                     disabled={page >= totalPages}
-                    className="px-3 py-1.5 rounded-lg text-xs border border-gray-200 disabled:opacity-40"
+                    className="px-3 py-1.5 rounded-lg text-xs border border-gray-200 disabled:opacity-40 hover:bg-gray-50 transition"
                   >
-                    →
+                    <ChevronRight size={14} />
                   </button>
                 </div>
               </div>

@@ -673,7 +673,7 @@ const Contact = () => {
           <h4 className="text-primary font-bold text-sm">Register your restaurant</h4>
 <p className="text-xs">Set up your digital menu in minutes. No technical skills needed.</p>
               </div>
-              <a href="/register-restaurant" className=" bg-secondary text-white cta-btn">
+              <a href="/register" className=" bg-secondary text-white cta-btn">
                 Get started <ArrowRight size={14} />
               </a>
             </div>

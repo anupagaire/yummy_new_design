@@ -293,7 +293,7 @@ function RegisterModal({ plan, onClose }: { plan: Plan; onClose: () => void }) {
         </button>
       ) : (
         <button
-          onClick={() => router.push('/register-restaurant')}
+          onClick={() => router.push('/register')}
           className="w-full py-3.5 rounded-2xl font-bold text-sm mb-3 flex items-center justify-center gap-2"
           style={{ background: '#513012', color: '#fff' }}
         >

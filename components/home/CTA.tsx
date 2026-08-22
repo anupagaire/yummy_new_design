@@ -265,7 +265,7 @@ export default function ListYourRestaurant() {
                 className="flex flex-col sm:flex-row gap-2 sm:gap-3 pt-2 sm:pt-4"
               >
                 <Link
-                  href="/register-restaurant"
+                  href="/register"
                   className="group inline-flex items-center justify-center gap-2 px-4 sm:px-8 py-3 sm:py-4 rounded-full text-xs sm:text-sm font-bold transition-all duration-300 bg-gradient-to-r from-red-500 to-red-600 text-white shadow-lg shadow-red-500/30 hover:shadow-red-500/50 hover:scale-105 active:scale-95"
                 >
                   List Your Restaurant

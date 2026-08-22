@@ -11,6 +11,8 @@ import SubscriptionGuard from '@/components/restaurant-admin/SubscriptionGuard';
 import { useAuth } from '@/context/AuthContext';
 const BASE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://yummynepal.com';
 // Print-poster canvas size for generated QR images (px).
+import Swal from 'sweetalert2';
+
 const QR_POSTER_W = 600;
 const QR_POSTER_H = 840;
 import { Skeleton } from '@/components/ui/skeleton'
@@ -150,15 +152,7 @@ function GenerateConfirmDialog({
     </>
   );
 }
-// const getGeneratedTableNumbers = (token: MenuToken | undefined): number[] => {
-//   if (!token) return [];
-//   const nums = new Set<number>();
-//   for (const p of token.photos || []) {
-//     const match = /table\s*#?\s*(\d+)/i.exec(p.alt || '');
-//     if (match) nums.add(Number(match[1]));
-//   }
-//   return Array.from(nums).sort((a, b) => a - b);
-// };
+
 function ModeSelectionScreen({ onSelect, isHotel }: { onSelect: (mode: 'table' | 'restaurant') => void; isHotel: boolean }) {
     return (
     <Card className="border-accent">
@@ -273,13 +267,6 @@ const [activeTab, setActiveTab] = useState<TabKey>('restaurant');
   const [qrMode, setQrMode] = useState<'table' | 'restaurant' | null>(null);
 const [qrPhotoMap, setQrPhotoMap] = useState<Record<string, string>>({});
 
-// // Base token ko QR photo fetch
-// useEffect(() => {
-//   if (!baseToken?.id) return;
-//   fetchQrPhoto(baseToken.id, 'qr').then((url) => {
-//     if (url) setQrPhotoMap((prev) => ({ ...prev, [`base-${baseToken.id}`]: url }));
-//   });
-// }, [baseToken?.id]);
 
 // // Harek dine location ko QR photo fetch
 // useEffect(() => {
@@ -360,7 +347,6 @@ const fetchUsage = async () => {
     const data = await res.json();
     const list: MenuToken[] = Array.isArray(data) ? data : data.results ?? [];
 
-  // ✅ har token ko menu_url bata table_number/room_number parse garने (backend ले top-level field pathaudaina)
     const parsedList = list.map((t) => {
       if (t.table_number != null || t.room_number != null) return t; // already cha vane skip
       try {
@@ -438,23 +424,7 @@ const getMenuUrl = (tokenItem: MenuToken): string | null => {
 //     if (!restaurantId) return;
 //     setGenerating(true);
 //     try {
-//       if (tokens.length > 0) {
-//         // ✅ Token पहिले नै छ — backend मा नयाँ token नबनाउने, existing image मात्र regenerate
-//         const existing = tokens[0];
-//         const frontendMenuUrl = getMenuUrl(existing);
-//         await saveQRImageForToken({ ...existing, menu_url: frontendMenuUrl }, false);
-//       } else {
-//         // ✅ पहिलो पटक मात्र नयाँ token
-//         await generateBaseToken();
-//       }
-//       await fetchTokens();
-//     } catch (err) {
-//       console.error(err);
-//       alert(err instanceof Error ? err.message : 'Failed to generate QR token. Please try again.');
-//     } finally {
-//       setGenerating(false);
-//     }
-// };
+
   // ── Get (or create) the single restaurant token that all table QRs reuse ──
   // Single-flight: parallel callers (e.g. bulk QR generation) share one token
   // creation instead of each minting a new token.
@@ -538,9 +508,7 @@ const handleTableGenerateClick = () => {
   );
 };
 
-// Pull a readable message out of any API error body shape this backend uses:
-// {detail}/{message}/{error}, {non_field_errors: [...]}, DRF field errors
-// ({field: "msg"} or {field: ["msg"]}), possibly wrapped in {data: ...}.
+
 const extractApiError = (data: unknown): string => {
   if (!data || typeof data !== 'object') return '';
   const d = (data as { data?: unknown }).data ?? data;

@@ -457,7 +457,7 @@ export default function About({ promos, ads }: { promos: PromoData[]; ads: AdBan
                   </Link>
 
                   <Link
-                    href="/register-restaurant"
+                    href="/register"
                     className="w-full rounded-full border border-red-200 bg-white px-4 sm:px-6 py-2.5 sm:py-3 text-center font-medium text-red-500 transition-colors hover:bg-gray-50 md:w-auto text-sm sm:text-base"
                   >
                     Register Your Venue

@@ -69,14 +69,11 @@ export default function Navbar({ logo, links, loginBtn, registerBtn, darkBg = fa
 
   const resolvedLinks = links ?? DEFAULT_LINKS;
   const resolvedLoginBtn = loginBtn ?? { text: 'Login', url: '/login' };
-  const resolvedRegisterBtn = registerBtn ?? { text: 'List Your Venue', url: '/register-restaurant' };
+  const resolvedRegisterBtn = registerBtn ?? { text: 'List Your Venue', url: '/register' };
 
   const closeMenu = () => setIsOpen(false);
 
-  // Load recent orders on mount + whenever the track dropdown opens.
-  // Track Order is only shown once the visitor has actually ordered via a
-  // venue QR menu (i.e. there is data in localStorage) — so an empty result
-  // hides the button entirely.
+
   useEffect(() => {
     setRecentOrders(getAllRecentOrders());
   }, []);

@@ -14,6 +14,8 @@ import StaffModal from '@/components/restaurant-admin/StaffModal';
 import { useAuth } from '@/context/AuthContext';
 import { Skeleton } from '@/components/ui/skeleton';
 import { fetchBranches, planSupportsBranches, type Branch } from '@/lib/branches';
+import Swal from 'sweetalert2';
+
 interface Role {
   id: number;
   name: string;
@@ -127,7 +129,16 @@ const { profile, isBrandOwner } = useAuth();
   }, [allRoles, branches, branchesEnabled]);
 
   const handleDelete = async (id: number) => {
-    if (!confirm('Are you sure you want to delete this staff member?')) return;
+const result = await Swal.fire({
+  title: 'Are you sure?',
+  text: 'You want to delete this staff member?',
+  icon: 'warning',
+  showCancelButton: true,
+  confirmButtonText: 'Yes, delete it',
+  cancelButtonText: 'Cancel',
+});
+
+if (!result.isConfirmed) return;
     try {
       const res = await apiFetch(`/api/v1/user/${id}/`, { method: 'DELETE' });
       if (res.status === 204 || res.ok) {
