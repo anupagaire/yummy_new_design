@@ -7,11 +7,13 @@ import {
   Plus,
   Pencil,
   Trash2,
+  RotateCcw,
   X,
   Loader2,
   AlertTriangle,
   ChevronRight,
   Globe,
+  AlertCircle,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { apiFetch } from '@/lib/api';
@@ -20,6 +22,8 @@ import {
   createBranch,
   updateBranch,
   deactivateBranch,
+  activateBranch,
+  deleteBranch,
   planSupportsBranches,
   type Branch,
 } from '@/lib/branches';
@@ -255,16 +259,118 @@ function BranchFormModal({
   );
 }
 
+// ─── Delete Confirmation Modal ────────────────────────────────────────────────
+
+function DeleteBranchModal({
+  branch,
+  onClose,
+  onDeleted,
+}: {
+  branch: Branch;
+  onClose: () => void;
+  onDeleted: () => void;
+}) {
+  const [typedName, setTypedName] = useState('');
+  const [deleting, setDeleting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const matches = typedName === branch.name;
+
+  const handleDelete = async () => {
+    if (!matches) return;
+    setDeleting(true);
+    setError(null);
+    try {
+      await deleteBranch(branch.id, branch.name);
+      onDeleted();
+    } catch (err: any) {
+      setError(err.message || 'Failed to delete branch');
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+      <div className="fixed inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose} />
+      <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-md z-10 overflow-hidden">
+        <div className="bg-red-50 px-6 py-4 flex items-center gap-3">
+          <div className="w-10 h-10 rounded-full bg-red-100 flex items-center justify-center">
+            <AlertCircle className="w-5 h-5 text-red-600" />
+          </div>
+          <div>
+            <h2 className="text-lg font-bold text-red-700">Delete Branch</h2>
+            <p className="text-xs text-red-500">This action cannot be undone</p>
+          </div>
+        </div>
+
+        <div className="px-6 py-5 space-y-4">
+          <div className="bg-red-50 border border-red-200 rounded-xl px-4 py-3 text-sm text-red-700">
+            <p className="font-semibold mb-1">This will permanently delete:</p>
+            <ul className="list-disc list-inside space-y-0.5 text-red-600">
+              <li>All menu items and categories</li>
+              <li>All orders and order history</li>
+              <li>All QR codes and table/room definitions</li>
+              <li>All photos, reviews, and branch settings</li>
+            </ul>
+          </div>
+
+          <p className="text-sm text-gray-600">
+            Type the branch name <span className="font-mono font-bold text-gray-900">{branch.name}</span> to confirm:
+          </p>
+
+          <input
+            type="text"
+            value={typedName}
+            onChange={(e) => { setTypedName(e.target.value); setError(null); }}
+            placeholder={branch.name}
+            className="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-red-300 focus:border-red-400 font-mono"
+            autoFocus
+          />
+
+          {error && (
+            <div className="bg-red-50 border border-red-200 rounded-xl px-4 py-3 text-sm text-red-700 flex items-center gap-2">
+              <AlertTriangle className="w-4 h-4 shrink-0" />
+              {error}
+            </div>
+          )}
+
+          <div className="flex justify-end gap-2 pt-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 text-sm font-medium text-gray-600 bg-gray-100 rounded-xl hover:bg-gray-200 transition-colors"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={handleDelete}
+              disabled={!matches || deleting}
+              className="px-5 py-2 text-sm font-semibold text-white bg-red-600 rounded-xl hover:bg-red-700 transition-colors disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-2"
+            >
+              {deleting && <Loader2 className="w-4 h-4 animate-spin" />}
+              Permanently Delete
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // ─── Branches Page ───────────────────────────────────────────────────────────
 
 export default function BranchesPage() {
-  const { profile, isBrandOwner } = useAuth();
+  const { profile, isBrandOwner, profileLoading } = useAuth();
   const [branches, setBranches] = useState<Branch[]>([]);
   const [loading, setLoading] = useState(true);
   const [branchesEnabled, setBranchesEnabled] = useState(false);
   const [editingBranch, setEditingBranch] = useState<Branch | null>(null); // null = create mode
   const [showForm, setShowForm] = useState(false);
   const [deactivating, setDeactivating] = useState<number | null>(null);
+  const [activating, setActivating] = useState<number | null>(null);
+  const [deletingBranch, setDeletingBranch] = useState<Branch | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -299,8 +405,30 @@ export default function BranchesPage() {
     }
   };
 
+  const handleActivate = async (branch: Branch) => {
+    setActivating(branch.id);
+    try {
+      await activateBranch(branch.id);
+      await load();
+    } catch (err: any) {
+      alert(err.message || 'Failed to activate branch');
+    } finally {
+      setActivating(null);
+    }
+  };
+
+  // While profile is loading, isBrandOwner may not be determined yet — show a loading state
+  // instead of flashing "Access Denied" on session restore.
+  if (!loading && profileLoading) {
+    return (
+      <div className="flex items-center justify-center py-20">
+        <Loader2 className="w-8 h-8 text-primary animate-spin" />
+      </div>
+    );
+  }
+
   // Non-brand owners can't access this page
-  if (!isBrandOwner) {
+  if (!loading && !isBrandOwner) {
     return (
       <div className="flex flex-col items-center justify-center py-20 text-center">
         <Building2 className="w-12 h-12 text-gray-300 mb-4" />
@@ -310,11 +438,17 @@ export default function BranchesPage() {
     );
   }
 
-  // Branches not supported — show upgrade prompt
+  // Branches not supported by current plan — show upgrade prompt
   if (!loading && !branchesEnabled) {
     return (
       <SubscriptionGuard>
-        <div />
+        <div className="flex flex-col items-center justify-center py-20 text-center">
+          <Building2 className="w-12 h-12 text-gray-300 mb-4" />
+          <h3 className="font-semibold text-gray-600 mb-1">Branches not available on your plan</h3>
+          <p className="text-sm text-gray-400">
+            Upgrade to a plan that supports multiple branches to manage your locations.
+          </p>
+        </div>
       </SubscriptionGuard>
     );
   }
@@ -402,7 +536,7 @@ export default function BranchesPage() {
                   <Pencil className="w-3.5 h-3.5" />
                   Edit
                 </button>
-                {branch.status && (
+                {branch.status ? (
                   <button
                     onClick={() => handleDeactivate(branch)}
                     disabled={deactivating === branch.id}
@@ -414,6 +548,28 @@ export default function BranchesPage() {
                       <Trash2 className="w-3.5 h-3.5" />
                     )}
                     Deactivate
+                  </button>
+                ) : (
+                  <button
+                    onClick={() => handleActivate(branch)}
+                    disabled={activating === branch.id}
+                    className="flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium text-green-600 bg-green-50 rounded-xl hover:bg-green-100 transition-colors disabled:opacity-50"
+                  >
+                    {activating === branch.id ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <RotateCcw className="w-3.5 h-3.5" />
+                    )}
+                    Activate
+                  </button>
+                )}
+                {isBrandOwner && (
+                  <button
+                    onClick={() => setDeletingBranch(branch)}
+                    className="flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium text-red-600 bg-red-50 rounded-xl hover:bg-red-100 transition-colors"
+                    title="Permanently delete this branch"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
                   </button>
                 )}
               </div>
@@ -446,6 +602,15 @@ export default function BranchesPage() {
           branch={editingBranch}
           onClose={() => { setShowForm(false); setEditingBranch(null); }}
           onSaved={() => { setShowForm(false); setEditingBranch(null); load(); }}
+        />
+      )}
+
+      {/* Delete confirmation modal */}
+      {deletingBranch && (
+        <DeleteBranchModal
+          branch={deletingBranch}
+          onClose={() => setDeletingBranch(null)}
+          onDeleted={() => { setDeletingBranch(null); load(); }}
         />
       )}
     </div>

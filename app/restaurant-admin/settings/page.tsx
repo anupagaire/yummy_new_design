@@ -5,13 +5,13 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Upload, Trash2, Loader2, MapPin, CheckCircle2, AlertCircle, Save } from 'lucide-react';
 import Image from 'next/image';
 import { apiFetch } from '@/lib/api';
-import { useRequirePermission } from '@/hooks/usePermission';
 import { Skeleton } from '@/components/ui/skeleton';
 import LocationSettings from '@/components/restaurant-admin/LocationSettings';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
+import OnlineOrderingToggle from '@/components/restaurant-admin/OnlineOrderingToggle';
 
 interface RestaurantData {
   id: number;
@@ -24,6 +24,7 @@ interface RestaurantData {
   photos: { id: number; photo_url: string; purpose: string }[];
   latitude?: string | number | null;
   longitude?: string | number | null;
+  parent?: number | null;
 }
 
 async function compressImage(
@@ -104,8 +105,6 @@ export default function GlobalSettingsPage() {
   const [restaurantForm, setRestaurantForm] = useState({ name: '', address: '', city: '', zip: '' });
   const [isSavingInfo, setIsSavingInfo] = useState(false);
   const [infoSuccess, setInfoSuccess] = useState('');
-
-  useRequirePermission('globalSettings');
 
   const handleLocationUpdate = () => {
     setLocationUpdated(prev => !prev);
@@ -324,6 +323,24 @@ export default function GlobalSettingsPage() {
     );
   }
 
+  const isBranch = !!restaurant?.parent;
+
+  // Branch managers see only the Online Delivery toggle
+  if (isBranch) {
+    return (
+      <div className="px-4 sm:px-6 lg:px-8 py-6 space-y-8">
+        <div>
+          <h2 className="text-3xl font-bold text-secondary">Branch Settings</h2>
+          <p className="text-gray-600 mt-1">Manage online delivery for your branch</p>
+        </div>
+
+        {error && <Alert type="error" msg={error} />}
+
+        <OnlineOrderingToggle restaurantId={restaurantId} />
+      </div>
+    );
+  }
+
   return (
     <div className="px-4 sm:px-6 lg:px-8 py-6 space-y-8">
       <div>
@@ -364,6 +381,9 @@ export default function GlobalSettingsPage() {
           </Button>
         </CardContent>
       </Card>
+
+      {/* Online Ordering Toggle */}
+      <OnlineOrderingToggle restaurantId={restaurantId} />
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
 

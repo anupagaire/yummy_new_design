@@ -4,8 +4,10 @@ import { useState, useEffect, useCallback } from 'react';
 import { apiFetch } from '@/lib/api';
 import {
   Clock, ChevronDown, ChevronUp,
-  Phone, Mail, FileText, User, RefreshCw,UtensilsCrossed, Truck, ShoppingBag
+  Phone, Mail, FileText, User, RefreshCw,UtensilsCrossed, Truck, ShoppingBag, Star
 } from 'lucide-react';
+import OrderReviewModal from '@/components/restaurant-admin/OrderReviewModal';
+import Image from 'next/image';
 
 interface MenuPhoto {
   id: number;
@@ -85,7 +87,9 @@ function getItemName(item: OrderItem): string {
 
 function OrderCard({ order }: { order: Order }) {
   const [expanded, setExpanded] = useState(false);
+  const [showReview, setShowReview] = useState(false);
   const s = STATUS_CONFIG[order.status?.toLowerCase()] ?? { bg: '#f3f4f6', color: '#6b7280', icon: '📋', label: order.status };
+  const isDelivered = order.status?.toLowerCase() === 'delivered';
 
 const isTableOrder = !!order.table_number && order.venue_type !== 'hotel';
 const isRoomOrder = order.venue_type === 'hotel' && !!order.room_number;
@@ -175,10 +179,16 @@ const isDelivery = !isTableOrder && !isRoomOrder;
                 {order.items.map(item => (
                   <div key={item.id} className="flex items-center justify-between gap-3">
                     <div className="flex items-center gap-2 min-w-0">
-                      <span className="w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold shrink-0"
-                        style={{ background: '#513012', color: '#fff' }}>
-                        {item.quantity}
-                      </span>
+                      {item.menu?.photos?.[0]?.photo_url ? (
+                        <div className="w-8 h-8 rounded-lg overflow-hidden bg-gray-100 shrink-0">
+                          <Image src={item.menu.photos[0].photo_url} alt={getItemName(item)} width={32} height={32} className="w-full h-full object-cover" />
+                        </div>
+                      ) : (
+                        <span className="w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold shrink-0"
+                          style={{ background: '#513012', color: '#fff' }}>
+                          {item.quantity}
+                        </span>
+                      )}
                       <div className="min-w-0">
                         <p className="text-sm text-gray-700 truncate">{getItemName(item)}</p>
                         {item.notes && (
@@ -199,6 +209,18 @@ const isDelivery = !isTableOrder && !isRoomOrder;
                   Rs. {parseFloat(order.total_price || '0').toFixed(0)}
                 </span>
               </div>
+
+              {/* Review button for delivered orders */}
+              {isDelivered && (
+                <button
+                  onClick={() => setShowReview(true)}
+                  className="mt-3 w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all"
+                  style={{ background: 'linear-gradient(135deg, #f59e0b, #f97316)', color: '#fff' }}
+                >
+                  <Star size={16} className="fill-white" />
+                  Rate This Order
+                </button>
+              )}
             </div>
 
             {/* Info */}
@@ -270,6 +292,22 @@ const isDelivery = !isTableOrder && !isRoomOrder;
             </div>
           </div>
         </div>
+      )}
+
+      {/* Review modal for delivered orders */}
+      {showReview && (
+        <OrderReviewModal
+          isOpen={showReview}
+          onClose={() => setShowReview(false)}
+          orderId={order.id}
+          items={order.items.map(item => ({
+            id: item.id,
+            menu_name: getItemName(item),
+            quantity: item.quantity,
+            menu: item.menu ? (typeof item.menu === 'object' ? { id: item.menu.id, name: item.menu.name, photos: item.menu.photos } : item.menu) : undefined,
+          }))}
+          onSuccess={() => setShowReview(false)}
+        />
       )}
     </div>
   );

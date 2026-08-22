@@ -16,9 +16,10 @@ interface MenuItem {
 interface MenuListClientProps {
   initialItems: MenuItem[];
   restaurantId: number;
+  acceptsOnlineOrders?: boolean;
 }
 
-export default function MenuListClient({ initialItems, restaurantId }: MenuListClientProps) {
+export default function MenuListClient({ initialItems, restaurantId, acceptsOnlineOrders = true }: MenuListClientProps) {
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const PAGE_SIZE = 20;
@@ -79,7 +80,7 @@ export default function MenuListClient({ initialItems, restaurantId }: MenuListC
       <MenuSection
         menuItems={currentItems}
         restaurantId={restaurantId}
-        acceptsOnlineOrders={true}
+        acceptsOnlineOrders={acceptsOnlineOrders}
         ratingsById={ratingsById} // Pass the ratings from the list API
       />
 

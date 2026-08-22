@@ -34,6 +34,7 @@ interface Restaurant {
   venue_type?: 'restaurant' | 'hotel';
   table_count: number;
   room_count?: number;
+  accepts_online_orders?: boolean;
   photos?: { id: number; photo_url: string }[];
   categories?: Category[];
   menus?: MenuItem[];

@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { LogOut, ChevronDown, Menu } from 'lucide-react';
+import { LogOut, ChevronDown, Menu, User } from 'lucide-react';
 import { useUser } from '@/context/UserContext';
 import NotificationBell from '@/components/NotificationBell';
 
@@ -86,10 +86,14 @@ export default function CustomerHeader({ title, onMenuClick }: CustomerHeaderPro
                 <p className="text-xs truncate" style={{ color: COLORS.accent }}>{email}</p>
               </div>
               <div
-                className="w-8 h-8 sm:w-9 sm:h-9 rounded-full flex items-center justify-center text-xs sm:text-sm font-bold border-2 border-white shadow-sm shrink-0"
+                className="w-8 h-8 sm:w-9 sm:h-9 rounded-full flex items-center justify-center text-xs sm:text-sm font-bold border-2 border-white shadow-sm shrink-0 overflow-hidden"
                 style={{ background: COLORS.primary, color: COLORS.secondary }}
               >
-                {initials}
+                {user?.avatar ? (
+                  <img src={user.avatar} alt={fullName} className="w-full h-full object-cover" />
+                ) : (
+                  <span>{initials}</span>
+                )}
               </div>
               <ChevronDown className="hidden md:block w-3.5 h-3.5 sm:w-4 sm:h-4" style={{ color: COLORS.primary }} />
             </button>
@@ -104,10 +108,14 @@ export default function CustomerHeader({ title, onMenuClick }: CustomerHeaderPro
                   <div className="px-4 py-2.5 sm:py-3" style={{ borderBottom: `1px solid ${COLORS.accent}20` }}>
                     <div className="flex items-center gap-2.5 sm:gap-3">
                       <div
-                        className="w-9 h-9 sm:w-10 sm:h-10 rounded-full flex items-center justify-center text-xs sm:text-sm font-bold shrink-0"
+                        className="w-9 h-9 sm:w-10 sm:h-10 rounded-full flex items-center justify-center text-xs sm:text-sm font-bold shrink-0 overflow-hidden"
                         style={{ background: COLORS.primary, color: COLORS.secondary }}
                       >
-                        {initials}
+                        {user?.avatar ? (
+                          <img src={user.avatar} alt={fullName} className="w-full h-full object-cover" />
+                        ) : (
+                          <span>{initials}</span>
+                        )}
                       </div>
                       <div className="min-w-0">
                         <p className="text-sm font-semibold truncate" style={{ color: COLORS.primary }}>{fullName}</p>
@@ -116,6 +124,14 @@ export default function CustomerHeader({ title, onMenuClick }: CustomerHeaderPro
                     </div>
                   </div>
                   <div className="py-1 px-2">
+                    <button
+                      onClick={() => { setShowProfileMenu(false); window.location.href = '/customer/profile'; }}
+                      className="w-full px-3 py-2 sm:py-2.5 text-left text-xs sm:text-sm rounded-xl hover:bg-gray-50 flex items-center gap-2.5 sm:gap-3 transition-colors"
+                      style={{ color: COLORS.primary }}
+                    >
+                      <User className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                      Profile
+                    </button>
                     <button
                       onClick={() => { setShowProfileMenu(false); handleLogout(); }}
                       className="w-full px-3 py-2 sm:py-2.5 text-left text-xs sm:text-sm rounded-xl hover:bg-red-50 flex items-center gap-2.5 sm:gap-3 text-red-600 transition-colors"

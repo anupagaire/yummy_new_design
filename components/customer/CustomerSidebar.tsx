@@ -1,14 +1,14 @@
 'use client';
 
 import { usePathname, useRouter } from 'next/navigation';
-import { ShoppingBag, User, LogOut, UtensilsCrossed, ChevronRight, Star } from 'lucide-react';
-import { useUser } from '@/context/UserContext';
+import { ShoppingBag, LogOut, Compass, Star, ChevronRight } from 'lucide-react';
+import Image from 'next/image';
 
 const NAV = [
-  { href: '/',                     label: 'Restaurant Menu', icon: UtensilsCrossed },
-  { href: '/customer/orders',      label: 'My Orders',       icon: ShoppingBag },
-  { href: '/customer/profile',     label: 'Profile',         icon: User },
-  { href: '/customer/menu-review', label: 'Menu Review',     icon: Star },
+  { href: '/customer',             label: 'Dashboard',   icon: Compass, exact: true },
+  { href: '/customer/explore',     label: 'Explore',     icon: Compass },
+  { href: '/customer/orders',      label: 'My Orders',   icon: ShoppingBag },
+  { href: '/customer/menu-review', label: 'Reviews',     icon: Star },
 ];
 
 const COLORS = {
@@ -17,16 +17,9 @@ const COLORS = {
   accent:    '#b8936a',
 };
 
-function getInitials(first: string, last: string, email: string) {
-  if (first || last) return `${first[0] ?? ''}${last[0] ?? ''}`.toUpperCase();
-  return email[0]?.toUpperCase() ?? '?';
-}
-
 export default function CustomerSidebar() {
   const pathname = usePathname();
   const router   = useRouter();
-  const { user, loading } = useUser();
-
   const handleLogout = () => {
     localStorage.removeItem('access_token');
     localStorage.removeItem('refresh_token');
@@ -38,12 +31,6 @@ export default function CustomerSidebar() {
     window.location.href = '/login';
   };
 
-  const firstName = user?.first_name ?? '';
-  const lastName  = user?.last_name  ?? '';
-  const email     = user?.email      ?? '';
-  const fullName  = `${firstName} ${lastName}`.trim() || email || '…';
-  const initials  = loading ? '…' : getInitials(firstName, lastName, email || 'U');
-
   return (
     <>
       {/* ── Desktop sidebar ── */}
@@ -51,61 +38,37 @@ export default function CustomerSidebar() {
         className="hidden md:flex flex-col w-64 shrink-0 min-h-screen sticky top-0"
         style={{ background: COLORS.secondary, borderRight: `1px solid ${COLORS.accent}30` }}
       >
-        {/* Brand */}
+        {/* Logo */}
         <div
-          className="flex items-center gap-3 px-6 py-5"
+          className="flex items-center gap-3 px-6 py-5 cursor-pointer"
           style={{ borderBottom: `1px solid ${COLORS.accent}30` }}
+          onClick={() => router.push('/customer')}
         >
-          <div
-            className="w-8 h-8 rounded-xl flex items-center justify-center"
-            style={{ background: COLORS.primary }}
-          >
-            <UtensilsCrossed size={16} color={COLORS.secondary} />
+          <div className="relative w-9 h-9 shrink-0">
+            <Image src="/mono_chrome_logo.svg" alt="Logo" fill className="object-contain" priority />
           </div>
           <span className="font-bold text-sm tracking-wide" style={{ color: COLORS.primary }}>
-            My Account
+            FoodOrder
           </span>
-        </div>
-
-        {/* User card */}
-        <div className="px-5 py-5" style={{ borderBottom: `1px solid ${COLORS.accent}30` }}>
-          <div className="flex items-center gap-3">
-            <div
-              className="w-10 h-10 rounded-2xl flex items-center justify-center font-bold text-sm shrink-0"
-              style={{ background: COLORS.primary, color: COLORS.secondary }}
-            >
-              {initials}
-            </div>
-            <div className="min-w-0">
-              {loading ? (
-                <>
-                  <div className="h-3 w-24 rounded animate-pulse mb-1.5" style={{ background: `${COLORS.accent}30` }} />
-                  <div className="h-2.5 w-32 rounded animate-pulse"    style={{ background: `${COLORS.accent}30` }} />
-                </>
-              ) : (
-                <>
-                  <p className="text-sm font-semibold truncate" style={{ color: COLORS.primary }}>{fullName}</p>
-                  <p className="text-xs truncate"                style={{ color: COLORS.accent  }}>{email}</p>
-                </>
-              )}
-            </div>
-          </div>
         </div>
 
         {/* Nav */}
         <nav className="flex-1 px-3 py-4 space-y-1">
-          {NAV.map(({ href, label, icon: Icon }) => {
-            const active = pathname === href || (href !== '/' && pathname.startsWith(href));
+          {NAV.map(({ href, label, icon: Icon, exact }) => {
+            const active = exact ? pathname === href : (pathname === href || pathname.startsWith(href + '/'));
             return (
               <button
                 key={href}
                 onClick={() => router.push(href)}
-                className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm text-black font-medium transition-all text-left"
-              
+                className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all text-left"
+                style={{
+                  background: active ? `${COLORS.primary}10` : 'transparent',
+                  color: active ? COLORS.primary : COLORS.accent,
+                }}
               >
-                <Icon size={16} />
+                <Icon size={16} style={{ color: active ? COLORS.primary : COLORS.accent }} />
                 {label}
-                {active && <ChevronRight size={14} className="ml-auto"  />}
+                {active && <ChevronRight size={14} className="ml-auto" style={{ color: COLORS.accent }} />}
               </button>
             );
           })}
@@ -138,13 +101,14 @@ export default function CustomerSidebar() {
           paddingBottom: 'env(safe-area-inset-bottom)',
         }}
       >
-        {NAV.map(({ href, label, icon: Icon }) => {
-          const active = pathname === href || (href !== '/' && pathname.startsWith(href));
+        {NAV.map(({ href, label, icon: Icon, exact }) => {
+          const active = exact ? pathname === href : (pathname === href || pathname.startsWith(href + '/'));
           return (
             <button
               key={href}
               onClick={() => router.push(href)}
               className="flex-1 flex flex-col items-center gap-1 py-3 text-xs font-medium transition-colors relative"
+              style={{ color: active ? COLORS.primary : COLORS.accent }}
             >
               <Icon size={20} />
               {label}
@@ -160,6 +124,7 @@ export default function CustomerSidebar() {
         <button
           onClick={handleLogout}
           className="flex-1 flex flex-col items-center gap-1 py-3 text-xs font-medium"
+          style={{ color: COLORS.accent }}
         >
           <LogOut size={20} />
           Logout

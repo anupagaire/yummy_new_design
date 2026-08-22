@@ -45,8 +45,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 async function getBranches(brandId: number) {
   try {
     const res = await fetch(
-      `${BASE_URL}/api/v1/restaurant/public-branches/?brand=${brandId}`,
-      { next: { revalidate: 3600 } }
+      `${BASE_URL}/api/v1/restaurant/public-branches/?brand=${brandId}`
     );
     if (!res.ok) return [];
     const data = await res.json();

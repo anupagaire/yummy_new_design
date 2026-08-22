@@ -4,9 +4,10 @@ import { useState, useMemo, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   ShoppingCart, X, Plus, Minus,
-  Truck, CheckCircle2, LogIn
+  Truck, CheckCircle2, UtensilsCrossed
 } from 'lucide-react';
 import Image from 'next/image';
+import OrderDrawer from '@/components/menu/OrderDrawer';
 import MenuReviewSection from './MenuReviewSection';
 import CategorySlider from '@/components/home/CategorySlider';
 import { getCaptchaToken, clearCaptchaSession } from "@/lib/captcha"; 
@@ -69,16 +70,36 @@ interface MenuSectionProps {
   ratingsById?: Record<number, { avg: number; count: number }>; 
 }
 
-interface CartItem { item: MenuItem; quantity: number; }
+interface CartItem { item: MenuItem & { photo_url?: string | null; photos?: { photo_url?: string | null }[] }; quantity: number; }
 interface AuthData { access: string; refresh: string; email: string; }
 interface MenuReviewSummary { avgRating: number | null; count: number; }
 
 function getAuth(): AuthData | null {
-  try { const s = localStorage.getItem(AUTH_KEY); return s ? JSON.parse(s) : null; }
-  catch { return null; }
+  try {
+    // Check QR menu auth first
+    const s = localStorage.getItem(AUTH_KEY);
+    if (s) return JSON.parse(s);
+    // Also recognize dashboard auth (access_token from customer login)
+    const dashToken = localStorage.getItem('access_token');
+    const dashRefresh = localStorage.getItem('refresh_token');
+    if (dashToken) {
+      const dashUser = JSON.parse(localStorage.getItem('user') || '{}');
+      return { access: dashToken, refresh: dashRefresh || '', email: dashUser.email || '' };
+    }
+    return null;
+  } catch { return null; }
 }
 function saveAuth(d: AuthData) { localStorage.setItem(AUTH_KEY, JSON.stringify(d)); }
 function clearAuth() { localStorage.removeItem(AUTH_KEY); }
+
+// ── Delivery details persistence ──
+const DELIVERY_KEY = 'qr_menu_delivery';
+interface DeliveryData { name: string; phone: string; address: string; }
+function getDelivery(): DeliveryData | null {
+  try { const s = localStorage.getItem(DELIVERY_KEY); return s ? JSON.parse(s) : null; }
+  catch { return null; }
+}
+function saveDelivery(d: DeliveryData) { localStorage.setItem(DELIVERY_KEY, JSON.stringify(d)); }
 
 async function apiRegister(params: { email: string; password: string; name: string; phone: string | null; restaurantId: number; }, captchaToken: string) {
   const res = await fetch(`${BASE_URL}/api/v1/user/register/`, {
@@ -164,203 +185,6 @@ function CartBar({ cart, onOpen }: { cart: CartItem[]; onOpen: () => void }) {
   );
 }
 
-function OrderDrawer({ cart, restaurantId, auth, onClose, onUpdateQty, onSuccess, onAuthChange }: {
-  cart: CartItem[]; restaurantId: number; auth: AuthData | null; onClose: () => void;
-  onUpdateQty: (itemId: string | number, delta: number) => void; onSuccess: () => void; onAuthChange: (a: AuthData | null) => void;
-}) {
-  const [name, setName] = useState('');
-  const [phone, setPhone] = useState('+977');
-  const [address, setAddress] = useState('');
-  const [notes, setNotes] = useState('');
-  const [authMode, setAuthMode] = useState<'login' | 'register'>('register');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState('');
-  const [step, setStep] = useState<'idle' | 'registering' | 'logging_in' | 'placing'>('idle');
-
-  const isLoggedIn = !!auth;
-  const totalPrice = cart.reduce((s, c) => s + c.item.price * c.quantity, 0);
-  const deliveryReady = phone.trim().length > 0 && address.trim().length > 0;
-  const loginReady = email.trim().length > 0 && password.length >= 1;
-  const registrationReady = email.trim().length > 0 && password.length >= 8 && password === confirmPassword;
-  const authReady = authMode === 'login' ? loginReady : registrationReady;
-  const canSubmit = cart.length > 0 && deliveryReady && (isLoggedIn || authReady);
-  const handleLogout = () => { clearAuth(); onAuthChange(null); };
-
-  const handleSubmit = async () => {
-    if (!canSubmit) return;
-    setSubmitting(true); setError('');
-    try {
-      let currentAuth = auth;
-
-      const submitRegistration = async (token: string) => {
-        setStep('registering');
-        await apiRegister(
-          { email, password, name: name.trim() || 'Guest', phone: phone.trim() || null, restaurantId },
-          token
-        );
-      };
-
-      if (!currentAuth) {
-        if (authMode === 'register') {
-          const captchaToken = await getCaptchaToken('register');
-          try {
-            await submitRegistration(captchaToken);
-          } catch (err: unknown) {
-            if (err instanceof Error && err.message === "Captcha expired") {
-              const freshToken = await getCaptchaToken('register');
-              await submitRegistration(freshToken);
-            } else {
-              throw err;
-            }
-          }
-        }
-        setStep('logging_in'); 
-        currentAuth = await apiLogin(email, password); 
-        saveAuth(currentAuth); 
-        onAuthChange(currentAuth);
-      }
-      
-      setStep('placing');
-      
-      await apiPlaceOrder(
-        { 
-          restaurant: restaurantId, 
-          customer_name: name.trim() || 'Guest', 
-          customer_phone: phone.trim() || null, 
-          customer_email: currentAuth.email || null, 
-          notes: [address.trim() ? `Delivery address: ${address.trim()}` : '', notes.trim()].filter(Boolean).join('\n') || null, 
-          items: cart.map((c) => ({ menu_id: c.item.id, quantity: c.quantity })) 
-        }, 
-        currentAuth.access
-      );
-      onSuccess();
-    } catch (err: unknown) { 
-      setError(err instanceof Error ? err.message : 'Something went wrong.'); 
-    } finally { 
-      setSubmitting(false); 
-      setStep('idle'); 
-    }
-  };
-
-  const stepLabel = step === 'registering' ? 'Creating account…' : step === 'logging_in' ? 'Logging in…' : step === 'placing' ? 'Placing order…' : '';
-  const inp = (val: string, req = false): React.CSSProperties => ({ background: '#f9f9f9', border: `1.5px solid ${val.trim() && req ? '#22c55e' : '#e5e7eb'}`, borderRadius: 12, color: '#111', padding: '12px 14px', width: '100%', fontSize: 14, outline: 'none' });
-
-  return (
-    <>
-      <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm" onClick={onClose} />
-      <div className="fixed bottom-0 left-0 right-0 z-50 rounded-t-3xl overflow-y-auto bg-white" style={{ maxHeight: '92vh' }}>
-        <div className="flex justify-center pt-3"><div className="w-10 h-1 rounded-full bg-gray-200" /></div>
-        <div className="px-5 pb-12 max-w-2xl mx-auto">
-          <div className="flex items-center justify-between py-4 border-b border-gray-100">
-            <div>
-              <h2 className="font-bold text-lg text-gray-900">Your Order</h2>
-              <p className="text-xs text-green-600 font-medium flex items-center gap-1 mt-0.5"><Truck size={11} /> Online Delivery</p>
-            </div>
-            <button onClick={onClose} className="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center text-gray-600"><X size={16} /></button>
-          </div>
-
-          {isLoggedIn && (
-            <div className="flex items-center justify-between px-3 py-2.5 rounded-xl mt-3 bg-green-50 border border-green-100">
-              <span className="text-xs font-semibold text-green-700 flex items-center gap-1.5"><CheckCircle2 size={13} /> {auth!.email}</span>
-              <button onClick={handleLogout} className="text-xs text-gray-500 underline">Switch</button>
-            </div>
-          )}
-
-          <div className="mt-4 space-y-1">
-            {cart.map((c) => (
-              <div key={c.item.id} className="flex items-center justify-between py-3 border-b border-gray-50">
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-semibold text-gray-800 truncate">{c.item.name}</p>
-                  {c.item.category && <p className="text-xs text-gray-500">{c.item.category}</p>}
-                </div>
-                <div className="flex items-center gap-2 mx-3">
-                  <button onClick={() => onUpdateQty(c.item.id, -1)} className="w-7 h-7 rounded-full bg-gray-100 border border-gray-200 flex items-center justify-center text-gray-600"><Minus size={11} /></button>
-                  <span className="text-sm font-bold text-gray-900 w-4 text-center">{c.quantity}</span>
-                  <button onClick={() => onUpdateQty(c.item.id, 1)} className="w-7 h-7 rounded-full bg-secondary flex items-center justify-center text-white"><Plus size={11} /></button>
-                </div>
-                <span className="text-sm font-bold text-gray-900 w-16 text-right">Rs. {(c.item.price * c.quantity).toFixed(0)}</span>
-              </div>
-            ))}
-          </div>
-
-          <div className="flex justify-between items-center py-4 border-t border-dashed border-gray-200 mt-2">
-            <span className="font-bold text-gray-900">Total</span>
-            <span className="font-bold text-xl text-secondary">Rs. {totalPrice.toFixed(0)}</span>
-          </div>
-
-          {!isLoggedIn && (
-            <div className="mb-5 p-4 rounded-2xl bg-gray-50 border border-gray-100">
-              <p className="text-sm font-bold text-gray-800 flex items-center gap-2 mb-3"><LogIn size={15} className="text-secondary" /> Sign in to order</p>
-              <div className="flex gap-2 mb-4">
-                {(['login', 'register'] as const).map((m) => (
-                  <button key={m} onClick={() => { setAuthMode(m); setError(''); }}
-                    className="px-4 py-1.5 rounded-full text-xs font-semibold border transition-all"
-                    style={{ background: authMode === m ? '#513012' : 'transparent', color: authMode === m ? '#fff' : '#513012', borderColor: '#513012' }}>
-                    {m === 'login' ? 'I have an account' : 'New account'}
-                  </button>
-                ))}
-              </div>
-              <div className="space-y-2.5">
-                {authMode === 'register' && <input type="text" value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name (optional)" style={inp(name)} />}
-                <input type="email" value={email} onChange={(e) => { setEmail(e.target.value); setError(''); }} placeholder="Email *" style={inp(email, true)} />
-                <input type="password" value={password} onChange={(e) => { setPassword(e.target.value); setError(''); }} placeholder={authMode === 'register' ? 'Password (min 8 chars) *' : 'Password *'} style={inp(password, true)} />
-                {authMode === 'register' && (
-                  <div>
-                    <input type="password" value={confirmPassword} onChange={(e) => { setConfirmPassword(e.target.value); setError(''); }} placeholder="Confirm password *" style={{ ...inp(confirmPassword, true), ...(confirmPassword && password !== confirmPassword ? { borderColor: '#ef4444' } : {}) }} />
-                    {confirmPassword && password !== confirmPassword && <p className="text-xs text-red-500 mt-1">Passwords don&apos;t match</p>}
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
-
-          <div className="space-y-3 mb-4">
-            <p className="text-xs font-bold text-gray-500 uppercase tracking-widest">Delivery Details</p>
-            <input type="text" value={name} onChange={(e) => setName(e.target.value)} placeholder="Full name" style={inp(name)} />
-            <input
-              type="tel"
-              value={phone}
-              onChange={(e) => {
-                const value = e.target.value;
-                if (!value.startsWith('+977')) {
-                  setPhone('+977');
-                  return;
-                }
-                setPhone(value);
-                setError('');
-              }}
-              placeholder="Phone number *"
-              style={inp(phone, true)}
-            />
-            <textarea value={address} onChange={(e) => { setAddress(e.target.value); setError(''); }} placeholder="Delivery address *" rows={2} style={{ ...inp(address, true), resize: 'none' }} />
-            <textarea value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Special notes (optional)" rows={2} style={{ ...inp(notes), resize: 'none' }} />
-          </div>
-
-          <div className="flex items-center gap-2 px-3 py-2.5 rounded-xl bg-green-50 border border-green-100 mb-4">
-            <CheckCircle2 size={14} className="text-green-600 shrink-0" />
-            <p className="text-xs text-green-700">Payment on delivery · No advance required</p>
-          </div>
-
-          {error && <p className="text-sm text-red-500 text-center mb-3">{error}</p>}
-
-          <button onClick={handleSubmit} disabled={submitting || !canSubmit}
-            className="w-full py-4 rounded-2xl font-bold text-base transition-all"
-            style={{ 
-              background: submitting || !canSubmit ? '#e5e7eb' : '#513012', 
-              color: submitting || !canSubmit ? '#9ca3af' : '#fff', 
-              cursor: !canSubmit ? 'not-allowed' : 'pointer' 
-            }}>
-            {submitting ? stepLabel : !deliveryReady ? 
-            'Add phone & address to continue' : !isLoggedIn && !authReady ? 'Complete account details' : `Place Order · Rs. ${totalPrice.toFixed(0)}`}
-          </button>
-        </div>
-      </div>
-    </>
-  );
-}
 
 function OrderSuccess({ onBack }: { onBack: () => void }) {
   return (
@@ -374,13 +198,14 @@ function OrderSuccess({ onBack }: { onBack: () => void }) {
   );
 }
 
-function MenuCard({ item, restaurantId, qty, onAdd, onUpdate, rating }: {
+function MenuCard({ item, restaurantId, qty, onAdd, onUpdate, rating, acceptsOnlineOrders }: {
   item: MenuItem; 
   restaurantId: number; 
   qty: number; 
   onAdd: () => void; 
   onUpdate: (delta: number) => void;
   rating?: { avg: number; count: number };
+  acceptsOnlineOrders?: boolean;
 }) {
   const [imgError, setImgError] = useState(false);
   const [reviewDrawerOpen, setReviewDrawerOpen] = useState(false);
@@ -454,17 +279,19 @@ function MenuCard({ item, restaurantId, qty, onAdd, onUpdate, rating }: {
             <div>
               <span className="font-bold text-base text-gray-900">Rs. {item.price}</span>
             </div>
-            {qty === 0 ? (
-              <button onClick={onAdd}
-                className="px-4 py-1.5 rounded-xl text-xs font-bold border-2 border-secondary text-secondary hover:bg-secondary hover:text-white transition-all">
-                Order
-              </button>
-            ) : (
-              <div className="flex items-center gap-1.5 bg-secondary rounded-xl px-2 py-1">
-                <button onClick={() => onUpdate(-1)} className="w-5 h-5 flex items-center justify-center text-white"><Minus size={11} /></button>
-                <span className="text-white font-bold text-sm w-4 text-center">{qty}</span>
-                <button onClick={() => onUpdate(1)} className="w-5 h-5 flex items-center justify-center text-white"><Plus size={11} /></button>
-              </div>
+            {acceptsOnlineOrders !== false && (
+              qty === 0 ? (
+                <button onClick={onAdd}
+                  className="px-4 py-1.5 rounded-xl text-xs font-bold border-2 border-secondary text-secondary hover:bg-secondary hover:text-white transition-all">
+                  Order
+                </button>
+              ) : (
+                <div className="flex items-center gap-1.5 bg-secondary rounded-xl px-2 py-1">
+                  <button onClick={() => onUpdate(-1)} className="w-5 h-5 flex items-center justify-center text-white"><Minus size={11} /></button>
+                  <span className="text-white font-bold text-sm w-4 text-center">{qty}</span>
+                  <button onClick={() => onUpdate(1)} className="w-5 h-5 flex items-center justify-center text-white"><Plus size={11} /></button>
+                </div>
+              )
             )}
           </div>
         </div>
@@ -546,6 +373,7 @@ export default function MenuSection({ menuItems, restaurantId, acceptsOnlineOrde
   const handleOrderSuccess = () => {
     setCart([]);
     clearCart();
+    setDrawerOpen(false);
     setOrderSuccess(true);
   };
 
@@ -584,8 +412,7 @@ export default function MenuSection({ menuItems, restaurantId, acceptsOnlineOrde
         <motion.div variants={stagger} initial="hidden" animate="show"
           className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-6 gap-4">
           <AnimatePresence mode="popLayout">
-            {filtered.map((item: any) => (
-              <MenuCard
+            {filtered.map((item: any) => (              <MenuCard
                 key={item.id}
                 item={item}
                 restaurantId={restaurantId}
@@ -593,26 +420,25 @@ export default function MenuSection({ menuItems, restaurantId, acceptsOnlineOrde
                 // ✅ FIXED: Pass the rating down to the card safely
                 rating={ratingsById?.[Number(item.id)] || { avg: 0, count: 0 }}
                 onAdd={() => addToCart(item)} 
-                onUpdate={(delta) => updateQty(item.id, delta)} 
+                onUpdate={(delta) => updateQty(item.id, delta)}
+                acceptsOnlineOrders={acceptsOnlineOrders}
               />
             ))}
           </AnimatePresence>
         </motion.div>
       </div>
 
-      <CartBar cart={cart} onOpen={() => setDrawerOpen(true)} />
+      {acceptsOnlineOrders !== false && <CartBar cart={cart} onOpen={() => setDrawerOpen(true)} />}
 
-      {drawerOpen && (
+      {acceptsOnlineOrders !== false && drawerOpen && (
         <OrderDrawer
           cart={cart} 
           restaurantId={restaurantId} 
           auth={auth}
           onClose={() => setDrawerOpen(false)} 
           onUpdateQty={updateQty} 
-          onAuthChange={handleAuthChange}
-             onSuccess={handleOrderSuccess}
+          onAuthChange={handleAuthChange}          onSuccess={handleOrderSuccess}
         />
       )}
-    </>
-  );
+    </>);
 }

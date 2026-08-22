@@ -133,6 +133,31 @@ export async function deactivateBranch(id: number): Promise<void> {
   }
 }
 
+/** Reactivate a previously deactivated branch (status=True). */
+export async function activateBranch(id: number): Promise<Branch> {
+  const res = await apiFetch(`/api/v1/restaurant/${id}/branches/`, {
+    method: 'PATCH',
+    body: JSON.stringify({ status: true }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail ?? JSON.stringify(err));
+  }
+  return res.json();
+}
+
+/** Permanently delete a branch and all its data (requires typed name confirmation). */
+export async function deleteBranch(id: number, confirmName: string): Promise<void> {
+  const res = await apiFetch(`/api/v1/restaurant/branches/${id}/hard-delete/`, {
+    method: 'POST',
+    body: JSON.stringify({ confirm_name: confirmName }),
+  });
+  if (!res.ok && res.status !== 204) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail ?? err.confirm_name ?? JSON.stringify(err));
+  }
+}
+
 // ─── Branch Menu Availability (Enterprise) ───────────────────────────────────
 
 export interface BranchAvailability {

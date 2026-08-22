@@ -147,7 +147,6 @@ const menuItems: MenuItem[] = [
     href: '/restaurant-admin/settings', 
     icon: Settings,
     permissionKey: 'globalSettings',
-    brandOnly: true,
   },
 ];
 
@@ -160,10 +159,11 @@ interface AdminSidebarProps {
 
 export default function AdminSidebar({ isOpen, onClose, collapsed = false, onToggleCollapse }: AdminSidebarProps) {
   const pathname = usePathname();
-  const { currentUser, logout, isBrandOwner, isLoading } = useAuth();
+  const { currentUser, logout, isBrandOwner, isLoading, profileLoading } = useAuth();
 
   // Subscription plan features
   const [planFeatures, setPlanFeatures] = useState<Record<string, any>>({});
+  const [hasBranches, setHasBranches] = useState<boolean | null>(null);
   useEffect(() => {
     const loadPlan = async () => {
       try {
@@ -174,7 +174,22 @@ export default function AdminSidebar({ isOpen, onClose, collapsed = false, onTog
       } catch { /* ignore */ }
     };
     loadPlan();
-  }, []);
+
+    // Check if the brand has any branches — hide the sidebar link when none exist
+    if (isBrandOwner) {
+      const loadBranchCount = async () => {
+        try {
+          const res = await apiFetch('/api/v1/restaurant/branches/');
+          if (res.ok) {
+            const data = await res.json();
+            const list = Array.isArray(data) ? data : data.results ?? [];
+            setHasBranches(list.length > 0);
+          }
+        } catch { /* ignore */ }
+      };
+      loadBranchCount();
+    }
+  }, [isBrandOwner]);
 
   /** Does the user's current plan include this feature? */
   const planHasFeature = (feature: string): boolean => {
@@ -185,8 +200,13 @@ export default function AdminSidebar({ isOpen, onClose, collapsed = false, onTog
   };
 
   const visibleMenuItems = isLoading ? [] : menuItems.filter((item) => {
-    // brandOnly items are hidden from branch managers and staff
-    if (item.brandOnly && !isBrandOwner) return false;
+    // brandOnly items are hidden from branch managers and staff.
+    // During profile loading, isBrandOwner may not be determined yet —
+    // show all items and let the profile load refine the list.
+    if (item.brandOnly && !profileLoading && !isBrandOwner) return false;
+    
+    // Hide the Branches link when the brand has no branches at all
+    if (item.href === '/restaurant-admin/branches' && hasBranches === false) return false;
     
     // Staff can ONLY see Orders and Notifications
     if (currentUser?.role === 'staff') {

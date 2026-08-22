@@ -32,7 +32,8 @@ interface Staff {
 
 export default function StaffsPage() {
   const [staffList, setStaffList]     = useState<Staff[]>([]);
-  const [roles, setRoles]             = useState<Role[]>([]);
+  const [allRoles, setAllRoles]         = useState<Role[]>([]);
+const [roles, setRoles]             = useState<Role[]>([]);
   const [loading, setLoading]         = useState(true);
   const [error, setError]             = useState('');
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -87,15 +88,14 @@ const { profile, isBrandOwner } = useAuth();
       const cust = list.find(r => r.name.toLowerCase() === 'customer');
       if (cust) setCustomerRoleId(cust.id);
 
-      // Only show Staff-related roles
-setRoles(list.filter(r => {
-  const n = r.name.toLowerCase();
-  // Show staff-level roles: Staff, Branch Manager, Manager, or any custom
-  // role that doesn't look like a high-privilege or customer role.
-  return (
-    n.includes('staff') || n.includes('manager') || n.includes('branch')
-  ) && !n.includes('admin') && !n.includes('customer') && !n.includes('super');
-}));    } catch {
+      // Store all staff-level roles; filtering by branches happens in the useEffect below.
+      const staffRoles = list.filter(r => {
+        const n = r.name.toLowerCase();
+        return (
+          n.includes('staff') || n.includes('manager') || n.includes('branch')
+        ) && !n.includes('admin') && !n.includes('customer') && !n.includes('super');
+      });
+      setAllRoles(staffRoles);    } catch {
       setRoles([]);
     }
   }, []);
@@ -111,6 +111,20 @@ setRoles(list.filter(r => {
       }
     }).catch(() => {});
   }, [fetchStaff, fetchRoles]);
+
+  // Re-filter roles when branches change: hide Branch Manager when no branches exist.
+  useEffect(() => {
+    setRoles(
+      allRoles.filter(r => {
+        const n = r.name.toLowerCase();
+        if (!branchesEnabled || branches.length === 0) {
+          // No branches: hide Branch Manager and any branch-specific role.
+          if (n.includes('branch')) return false;
+        }
+        return true;
+      })
+    );
+  }, [allRoles, branches, branchesEnabled]);
 
   const handleDelete = async (id: number) => {
     if (!confirm('Are you sure you want to delete this staff member?')) return;

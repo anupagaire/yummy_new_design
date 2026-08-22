@@ -215,7 +215,8 @@ export default async function MenuPage({ params }: PageProps) {
 
         <MenuListClient 
           initialItems={menuItems} 
-          restaurantId={restaurantId} 
+          restaurantId={restaurantId}
+          acceptsOnlineOrders={restaurant.accepts_online_orders !== false}
         />
       </div>
     </div>

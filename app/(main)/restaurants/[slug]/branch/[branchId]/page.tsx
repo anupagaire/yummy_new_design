@@ -42,9 +42,7 @@ async function getRestaurantBySlug(slug: string) {
 
 async function getBranchDetail(branchId: number) {
   try {
-    const res = await fetch(`${BASE_URL}/api/v1/restaurant/public-branch-detail/?id=${branchId}`, {
-      next: { revalidate: 3600 }
-    });
+    const res = await fetch(`${BASE_URL}/api/v1/restaurant/public-branch-detail/?id=${branchId}`);
     if (!res.ok) return null;
     return res.json();
   } catch {
@@ -311,6 +309,7 @@ export default async function BranchDetailPage({ params }: PageProps) {
             <MenuListClient
               initialItems={menuItemsFormatted}
               restaurantId={Number(branchId)}
+              acceptsOnlineOrders={branch.accepts_online_orders !== false}
             />
           </section>
         )}

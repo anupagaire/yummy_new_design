@@ -219,7 +219,8 @@ export default function OrderReviewModal({
             const menuName = getItemName(item);
             const itemReview = reviews[menuId] || { menu_id: menuId, rating: 0, review: '' };
             const hoveredRating = hoveredRatings[menuId] || 0;
-            const ratingInfo = RATING_LABELS[itemReview.rating] || RATING_LABELS[1];
+            const activeRating = hoveredRating || itemReview.rating;
+            const ratingInfo = RATING_LABELS[activeRating] || RATING_LABELS[1];
             const img = getItemImage(item);
 
             return (

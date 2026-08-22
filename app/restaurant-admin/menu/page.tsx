@@ -51,6 +51,7 @@ interface Restaurant {
   venue_type: 'restaurant' | 'hotel';
   table_count: number | null;
   room_count: number | null;
+  parent: number | null;
 }
 
 const PAGE_SIZE = 10;
@@ -97,7 +98,7 @@ const { profile } = useAuth();
   const isHotel = restaurant?.venue_type === 'hotel';
   // Multi-branch: per-branch availability toggles (Enterprise only)
   const [branchesEnabled, setBranchesEnabled] = useState(false);
-  const [availabilityModal, setAvailabilityModal] = useState<{ menuId: number; menuName: string } | null>(null);
+  const [availabilityModal, setAvailabilityModal] = useState<{ menuId: number; menuName: string; brandId: number } | null>(null);
 
   useEffect(() => {
     planSupportsBranches().then(setBranchesEnabled);
@@ -106,6 +107,12 @@ const { profile } = useAuth();
   const locationLabelSingular = isHotel ? 'room' : 'table';
   const [savingVenueType, setSavingVenueType] = useState(false);
   const [venueTypeError, setVenueTypeError] = useState<string | null>(null);
+  // Brand ID: brand owner's own restaurant, or branch's parent.
+  const brandId = restaurant?.parent ?? profile?.restaurant ?? null;
+  // Branch managers see brand items (read-only) alongside their branch items.
+  const isBranchManager = !!restaurant?.parent;
+  const isBrandItem = (item: MenuItem) => isBranchManager && restaurantId !== null && (item as any).restaurant !== restaurantId;
+
   useEffect(() => {
     if (profile?.restaurant) {
       setRestaurantId(profile.restaurant);
@@ -180,7 +187,17 @@ const handleCreateCategory = async () => {
     try {
       const res = await apiFetch(`/api/v1/category/?restaurant=${restaurantId}`);
       const data = await res.json();
-      setCategories(Array.isArray(data) ? data : data.results || []);
+      let cats = Array.isArray(data) ? data : data.results || [];
+      // Branch managers also need brand categories (for brand items display).
+      if (isBranchManager && brandId && brandId !== restaurantId) {
+        const brandRes = await apiFetch(`/api/v1/category/?restaurant=${brandId}`);
+        if (brandRes.ok) {
+          const brandData = await brandRes.json();
+          const brandCats = Array.isArray(brandData) ? brandData : brandData.results || [];
+          cats = [...brandCats, ...cats];
+        }
+      }
+      setCategories(cats);
     } catch (err) { console.error(err); }
   };
 
@@ -205,8 +222,12 @@ const handleCreateCategory = async () => {
       params.set('restaurant', String(restaurantId));
       url = `/api/v1/menu/search/?${params.toString()}`;
     } else {
-      // Normal listing — use list endpoint
-      params.set('restaurant', String(restaurantId));
+      // Normal listing — backend scope filter handles brand+branch items.
+      // Only pass restaurant param for brand owners (not branch managers)
+      // so branch managers see both brand and branch items.
+      if (!isBranchManager) {
+        params.set('restaurant', String(restaurantId));
+      }
       url = `/api/v1/menu/?${params.toString()}`;
     }
 
@@ -741,7 +762,14 @@ const handleSetVenueType = async (type: 'restaurant' | 'hotel') => {
                               <ImageIcon className="w-8 h-8 text-secondary" />
                             )}
                           </TableCell>
-                          <TableCell className="font-medium">{item.name}</TableCell>
+                          <TableCell className="font-medium">
+                            {item.name}
+                            {isBrandItem(item) && (
+                              <span className="ml-1.5 inline-flex items-center px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider bg-blue-100 text-blue-700 rounded-full">
+                                Brand
+                              </span>
+                            )}
+                          </TableCell>
                           <TableCell>
                             {item.category_name
                               || categories.find((c) => c.id === item.category)?.name
@@ -765,8 +793,9 @@ const handleSetVenueType = async (type: 'restaurant' | 'hotel') => {
                             ) : (
                               <button
                                 onClick={() => { setEditingPriceId(item.id); setEditingPriceValue(item.price); }}
-                                className="text-sm hover:text-secondary hover:underline cursor-pointer"
-                                title="Click to edit price"
+                                className={`text-sm cursor-pointer ${isBrandItem(item) ? 'text-gray-400 cursor-not-allowed' : 'hover:text-secondary hover:underline'}`}
+                                title={isBrandItem(item) ? 'Brand item — cannot edit' : 'Click to edit price'}
+                                disabled={isBrandItem(item)}
                               >
                                 Rs. {savingPriceId === item.id ? '...' : item.price}
                               </button>
@@ -775,11 +804,11 @@ const handleSetVenueType = async (type: 'restaurant' | 'hotel') => {
                           <TableCell>
                             <button
                               onClick={() => handleToggleStatus(item)}
-                              disabled={togglingStatus === item.id}
+                              disabled={togglingStatus === item.id || isBrandItem(item)}
                               className={`relative w-11 h-6 rounded-full transition-colors ${
                                 item.status ? 'bg-green-500' : 'bg-gray-300'
-                              } ${togglingStatus === item.id ? 'opacity-50' : ''}`}
-                              title={item.status ? 'Click to mark unavailable' : 'Click to mark available'}
+                              } ${togglingStatus === item.id || isBrandItem(item) ? 'opacity-50 cursor-not-allowed' : ''}`}
+                              title={isBrandItem(item) ? 'Brand item — cannot toggle' : item.status ? 'Click to mark unavailable' : 'Click to mark available'}
                             >
                               <span className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform ${
                                 item.status ? 'translate-x-5' : 'translate-x-0'
@@ -791,18 +820,22 @@ const handleSetVenueType = async (type: 'restaurant' | 'hotel') => {
                               <Button
                                 variant="ghost"
                                 size="sm"
-                                onClick={() => setAvailabilityModal({ menuId: item.id, menuName: item.name })}
+                                onClick={() => brandId && setAvailabilityModal({ menuId: item.id, menuName: item.name, brandId })}
                                 title="Branch availability"
                               >
                                 <Building2 className="h-4 w-4 text-primary/60" />
                               </Button>
                             )}
-                            <Button variant="ghost" size="sm" onClick={() => handleEdit(item)}>
-                              <Pencil className="h-4 w-4" />
-                            </Button>
-                            <Button variant="ghost" size="sm" onClick={() => handleDelete(item.id)}>
-                              <Trash2 className="h-4 w-4 text-red-500" />
-                            </Button>
+                            {!isBrandItem(item) && (
+                              <Button variant="ghost" size="sm" onClick={() => handleEdit(item)}>
+                                <Pencil className="h-4 w-4" />
+                              </Button>
+                            )}
+                            {!isBrandItem(item) && (
+                              <Button variant="ghost" size="sm" onClick={() => handleDelete(item.id)}>
+                                <Trash2 className="h-4 w-4 text-red-500" />
+                              </Button>
+                            )}
                           </TableCell>
                         </TableRow>
                       );
@@ -957,6 +990,7 @@ const handleSetVenueType = async (type: 'restaurant' | 'hotel') => {
       <BranchAvailabilityModal
         menuId={availabilityModal.menuId}
         menuName={availabilityModal.menuName}
+        brandId={availabilityModal.brandId}
         onClose={() => setAvailabilityModal(null)}
       />
     )}

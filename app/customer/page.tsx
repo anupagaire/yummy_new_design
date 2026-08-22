@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useUser } from '@/context/UserContext';   
 import { apiFetch } from '@/lib/api';
-import { ShoppingBag, User, ChevronRight, Truck, Clock, UtensilsCrossed } from 'lucide-react';
+import { ShoppingBag, User, ChevronRight, Truck, Clock, UtensilsCrossed, Compass, Star } from 'lucide-react';
 
 interface Order {
   id: number;
@@ -141,19 +141,20 @@ export default function CustomerDashboard() {
       </div>
 
       {/* Quick links */}
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-3 gap-3">
         {[
-          { href: '/customer/orders',  icon: ShoppingBag, label: 'My Orders',  sub: 'View order history', bg: '#f0faf4', color: '#16a34a' },
-          { href: '/customer/profile', icon: User,        label: 'My Profile', sub: 'Edit your details',  bg: '#eff6ff', color: '#1d4ed8' },
+          { href: '/customer/explore',  icon: Compass, label: 'Explore',    sub: 'Find restaurants', bg: '#fef3e2', color: '#b45309' },
+          { href: '/customer/orders',   icon: ShoppingBag, label: 'My Orders',  sub: 'Order history',   bg: '#f0faf4', color: '#16a34a' },
+          { href: '/customer/profile',  icon: User,        label: 'Profile',     sub: 'Edit details',    bg: '#eff6ff', color: '#1d4ed8' },
         ].map(({ href, icon: Icon, label, sub, bg, color }) => (
           <button key={href} onClick={() => router.push(href)}
-            className="flex flex-col items-start p-5 rounded-2xl bg-white border border-gray-100 hover:shadow-md transition-all text-left group">
-            <div className="w-10 h-10 rounded-xl flex items-center justify-center mb-3" style={{ background: bg }}>
-              <Icon size={18} color={color} />
+            className="flex flex-col items-start p-4 rounded-2xl bg-white border border-gray-100 hover:shadow-md transition-all text-left group">
+            <div className="w-9 h-9 rounded-xl flex items-center justify-center mb-2" style={{ background: bg }}>
+              <Icon size={16} color={color} />
             </div>
-            <p className="font-bold text-sm" style={{ color: '#E63946' }}>{label}</p>
-            <p className="text-xs mt-0.5 text-secondary">{sub}</p>
-            <ChevronRight size={13} className="mt-2 transition-transform group-hover:translate-x-1" style={{ color: '#b8936a' }} />
+            <p className="font-bold text-xs" style={{ color: '#E63946' }}>{label}</p>
+            <p className="text-[10px] mt-0.5 text-secondary">{sub}</p>
+            <ChevronRight size={12} className="mt-1.5 transition-transform group-hover:translate-x-1" style={{ color: '#b8936a' }} />
           </button>
         ))}
       </div>
@@ -166,7 +167,9 @@ export default function CustomerDashboard() {
           </h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {restaurants.map(r => (
-              <div key={r.name} className="bg-white rounded-2xl px-4 py-4 border border-gray-100 flex items-center gap-4">
+              <div key={r.name}
+                onClick={() => router.push(`/restaurants/${r.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`)}
+                className="bg-white rounded-2xl px-4 py-4 border border-gray-100 flex items-center gap-4 cursor-pointer hover:shadow-md transition-all group">
                 <div className="w-11 h-11 rounded-xl flex items-center justify-center shrink-0" style={{ background: '#fdf6ec' }}>
                   <UtensilsCrossed size={18} color="#b8936a" />
                 </div>
@@ -177,6 +180,7 @@ export default function CustomerDashboard() {
                   </p>
                 </div>
                 <p className="text-xs text-secondary shrink-0">{formatTime(r.lastOrder)}</p>
+                <ChevronRight size={14} className="shrink-0 transition-transform group-hover:translate-x-1" style={{ color: '#b8936a' }} />
               </div>
             ))}
           </div>
@@ -199,7 +203,15 @@ export default function CustomerDashboard() {
             style={{ borderColor: 'rgba(184,147,106,0.3)', background: '#fffdf8' }}>
             <ShoppingBag size={32} className="mb-3 opacity-30" style={{ color: '#513012' }} />
             <p className="text-sm font-medium" style={{ color: '#9a7458' }}>No orders yet</p>
-            <p className="text-xs mt-1 text-secondary">Your orders will appear here</p>
+            <p className="text-xs mt-1 text-secondary mb-3">Your orders will appear here</p>
+            <button
+              onClick={() => router.push('/customer/explore')}
+              className="flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold text-white transition-all"
+              style={{ background: 'linear-gradient(135deg, #f59e0b, #f97316)' }}
+            >
+              <Compass size={14} />
+              Explore Restaurants
+            </button>
           </div>
         ) : (
           <div className="space-y-3">

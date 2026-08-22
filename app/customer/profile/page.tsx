@@ -7,7 +7,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { CheckCircle2, AlertCircle, Loader2, User, Lock, Eye, EyeOff } from 'lucide-react';
+import { CheckCircle2, AlertCircle, Loader2, User, Lock, Eye, EyeOff, Camera } from 'lucide-react';
+import Image from 'next/image';
 
 function Alert({ type, msg }: { type: 'success' | 'error'; msg: string }) {
   return (
@@ -28,6 +29,11 @@ export default function CustomerProfilePage() {
   const [profileSaving,  setProfileSaving]  = useState(false);
   const [profileSuccess, setProfileSuccess] = useState('');
   const [profileError,   setProfileError]   = useState('');
+
+  const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
+  const [avatarFile, setAvatarFile] = useState<File | null>(null);
+  const [avatarSaving, setAvatarSaving] = useState(false);
+  const [avatarError, setAvatarError] = useState('');
 
   const [pw, setPw]           = useState({ password1: '', confirm: '' });
   const [showPw1, setShowPw1] = useState(false);
@@ -105,6 +111,35 @@ export default function CustomerProfilePage() {
     }
   };
 
+  const handleAvatarUpload = async () => {
+    if (!avatarFile) return;
+    setAvatarSaving(true);
+    setAvatarError('');
+    try {
+      const formData = new FormData();
+      formData.append('avatar', avatarFile);
+      const res = await apiFetch('/api/v1/user/me/', {
+        method: 'PATCH',
+        body: formData,
+      });
+      const raw = await res.json();
+      if (!res.ok) throw new Error(raw?.detail ?? JSON.stringify(raw));
+      const data = raw.data ?? raw;
+      updateUser(data);
+      setAvatarPreview(null);
+      setAvatarFile(null);
+      setProfileSuccess('Avatar updated!');
+      setTimeout(() => setProfileSuccess(''), 3000);
+    } catch (err: any) {
+      setAvatarError(err.message);
+    } finally {
+      setAvatarSaving(false);
+    }
+  };
+
+  const currentAvatar = avatarPreview || user?.avatar || null;
+  const initials = ((user?.first_name?.[0] ?? '') + (user?.last_name?.[0] ?? '')).toUpperCase() || '?';
+
   if (loading) return (
     <div className="flex justify-center items-center min-h-100">
       <Loader2 className="w-8 h-8 animate-spin text-secondary" />
@@ -117,6 +152,71 @@ export default function CustomerProfilePage() {
         <h1 className="text-2xl sm:text-3xl font-bold text-secondary">My Profile</h1>
         <p className="text-secondary mt-1 text-sm">Manage your account details</p>
       </div>
+
+      {/* Avatar Section */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-secondary text-lg">
+            <Camera className="w-5 h-5" /> Profile Photo
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="flex items-center gap-5">
+            {/* Avatar display */}
+            <div className="relative group">
+              <div className="w-20 h-20 rounded-full overflow-hidden bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center text-white text-2xl font-bold shadow-lg">
+                {currentAvatar ? (
+                  <img src={currentAvatar} alt="Avatar" className="w-full h-full object-cover" />
+                ) : (
+                  <span>{initials}</span>
+                )}
+              </div>
+              <label className="absolute inset-0 rounded-full bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center cursor-pointer transition-opacity">
+                <Camera size={20} className="text-white" />
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) {
+                      setAvatarFile(file);
+                      setAvatarPreview(URL.createObjectURL(file));
+                      setAvatarError('');
+                    }
+                  }}
+                />
+              </label>
+            </div>
+
+            <div className="flex-1">
+              <p className="text-sm font-medium text-gray-700">Upload a profile photo</p>
+              <p className="text-xs text-gray-400 mt-0.5">JPG, PNG or GIF. Max 5MB.</p>
+              {avatarError && <p className="text-xs text-red-500 mt-1">{avatarError}</p>}
+              {avatarFile && (
+                <div className="flex items-center gap-2 mt-2">
+                  <Button
+                    size="sm"
+                    onClick={handleAvatarUpload}
+                    disabled={avatarSaving}
+                    className="bg-secondary hover:bg-secondary text-white"
+                  >
+                    {avatarSaving ? <><Loader2 className="mr-2 w-3 h-3 animate-spin" /> Uploading…</> : 'Save Photo'}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => { setAvatarFile(null); setAvatarPreview(null); }}
+                    disabled={avatarSaving}
+                  >
+                    Cancel
+                  </Button>
+                </div>
+              )}
+            </div>
+          </div>
+        </CardContent>
+      </Card>
 
       <Card>
         <CardHeader>

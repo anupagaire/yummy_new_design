@@ -10,6 +10,7 @@ interface User {
   last_name: string;
   contact_no?: string;
   address?: string;
+  avatar?: string | null;
 }
 
 interface UserContextValue {
