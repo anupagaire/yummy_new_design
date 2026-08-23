@@ -50,7 +50,7 @@ const FEATURE_LABELS: Record<string, string> = {
 
 // Premium/Enterprise is priced per contract — show "Custom" instead of a number.
 function isPremiumPlan(plan: Plan): boolean {
-  return plan.code === 'premium';
+  return plan.code === 'premium' || plan.code === 'enterprise';
 }
 
 function planIcon(plan: Plan) {
@@ -77,8 +77,11 @@ function durationLabel(days: number) {
   return `${days} Days`;
 }
 
-function fmtLimit(n: number | null): string {
-  return n === null ? 'Unlimited' : n.toLocaleString();
+function fmtLimit(n: number | null | undefined): string {
+  if (n === null || n === undefined || isNaN(n)) {
+    return 'Unlimited';
+  }
+  return n.toLocaleString();
 }
 
 // ── Skeleton ──────────────────────────────────────────────────────────────
@@ -88,7 +91,7 @@ function SkeletonPlanCard() {
       className="relative rounded-3xl flex flex-col overflow-hidden"
       style={{ border: '2px solid #e5e7eb', background: '#fff', boxShadow: '0 4px 16px rgba(0,0,0,0.06)' }}
     >
-<div className="p-4 sm:p-6 pb-3 sm:pb-4 animate-pulse">
+      <div className="p-4 sm:p-6 pb-3 sm:pb-4 animate-pulse">
         <div className="w-11 h-11 rounded-2xl bg-gray-200 mb-4" />
         <div className="h-6 w-3/4 bg-gray-200 rounded mb-2" />
         <div className="h-4 w-full bg-gray-100 rounded mb-4" />
@@ -128,7 +131,7 @@ function LimitsGrid({ limits, accent }: { limits: PlanLimits; accent: string }) 
   ];
 
   return (
-<div className="grid grid-cols-2 gap-1.5 sm:gap-2.5">
+    <div className="grid grid-cols-2 gap-1.5 sm:gap-2.5">
       {stats.map((s) => (
         <div
           key={s.label}
@@ -152,6 +155,7 @@ function PlanCard({ plan, onSelect }: { plan: Plan; onSelect: (plan: Plan) => vo
   // Genuinely free plans show "Free"; the premium/enterprise plan (flagged
   // custom_contract) shows "Custom"; plans with a real price show the amount.
   const isFree = price === 0 || plan.is_trial;
+  const isCustom = isPremiumPlan(plan) || plan.features.custom_contract === true;
 
   const includedFeatures = Object.entries(plan.features)
     .filter(([, v]) => v === true)
@@ -173,41 +177,45 @@ function PlanCard({ plan, onSelect }: { plan: Plan; onSelect: (plan: Plan) => vo
         >
           {planIcon(plan)}
         </div>
-<h3 className="font-bold text-base sm:text-xl mb-0.5 sm:mb-1" style={{ color: '#513012' }}>
+        <h3 className="font-bold text-base sm:text-xl mb-0.5 sm:mb-1" style={{ color: '#513012' }}>
           {plan.name}
         </h3>
-<p className="text-xs sm:text-sm text-secondary mb-3 sm:mb-4">
-          {plan.description}</p>
+        <p className="text-xs sm:text-sm text-secondary mb-3 sm:mb-4">
+          {plan.description}
+        </p>
 
-      <div className="flex items-end gap-2 mb-1">
-  {plan.features.custom_contract === true ? (
-    <span className="text-2xl sm:text-3xl lg:text-4xl font-bold" style={{ color: accent }}>
-      Custom
-    </span>
-  ) : isFree ? (
-    <span className="text-2xl sm:text-3xl lg:text-4xl font-bold" style={{ color: accent }}>
-      Free
-    </span>
-  ) : (
-    <span className="text-2xl sm:text-3xl lg:text-4xl font-bold" style={{ color: '#513012' }}>
-      Rs. {price.toLocaleString()}
-    </span>
-  )}
-</div>
-<p className="text-[10px] sm:text-xs text-secondary mb-4 sm:mb-5">
-  {plan.features.custom_contract === true ? 'Custom enterprise contract' : 
-   isFree ? 'No credit card required' : `for ${durationLabel(plan.duration_days)}`}
-</p>
-<button onClick={() => onSelect(plan)} className="w-full py-2.5 sm:py-3 rounded-2xl font-bold text-xs sm:text-sm transition-all hover:opacity-90"
-  style={{
-    background: plan.features.custom_contract === true ? accent : (isFree ? '#f0faf4' : accent),
-    color: plan.features.custom_contract === true ? '#fff' : (isFree ? '#16a34a' : '#fff'),
-    border: !plan.features.custom_contract && isFree ? '1.5px solid #16a34a' : 'none',
-  }}
->
-  {plan.features.custom_contract === true ? 'Contact Sales' : (isFree ? 'Start Free Trial' : `Get ${plan.name}`)}
-  <ArrowRight size={14} className="inline ml-2" />
-</button>      </div>
+        <div className="flex items-end gap-2 mb-1">
+          {isCustom ? (
+            <span className="text-2xl sm:text-3xl lg:text-4xl font-bold" style={{ color: accent }}>
+              Custom
+            </span>
+          ) : isFree ? (
+            <span className="text-2xl sm:text-3xl lg:text-4xl font-bold" style={{ color: accent }}>
+              Free
+            </span>
+          ) : (
+            <span className="text-2xl sm:text-3xl lg:text-4xl font-bold" style={{ color: '#513012' }}>
+              Rs. {price.toLocaleString()}
+            </span>
+          )}
+        </div>
+        <p className="text-[10px] sm:text-xs text-secondary mb-4 sm:mb-5">
+          {isCustom ? 'Custom enterprise contract' : 
+           isFree ? 'No credit card required' : `for ${durationLabel(plan.duration_days)}`}
+        </p>
+        <button 
+          onClick={() => onSelect(plan)} 
+          className="w-full py-2.5 sm:py-3 rounded-2xl font-bold text-xs sm:text-sm transition-all hover:opacity-90"
+          style={{
+            background: isCustom ? accent : (isFree ? '#f0faf4' : accent),
+            color: isCustom ? '#fff' : (isFree ? '#16a34a' : '#fff'),
+            border: !isCustom && isFree ? '1.5px solid #16a34a' : 'none',
+          }}
+        >
+          {isCustom ? 'Contact Sales' : (isFree ? 'Start Free Trial' : `Get ${plan.name}`)}
+          <ArrowRight size={14} className="inline ml-2" />
+        </button>
+      </div>
 
       {/* Limits — compact icon grid */}
       <div className="mx-6 border-t border-dashed border-gray-200" />
@@ -222,9 +230,9 @@ function PlanCard({ plan, onSelect }: { plan: Plan; onSelect: (plan: Plan) => vo
           <div className="mx-6 border-t border-dashed border-gray-200" />
           <div className="p-6 pt-4 flex-1">
             <p className="text-xs font-bold uppercase tracking-widest mb-3 text-secondary">What&apos;s included</p>
-<ul className="space-y-2 sm:space-y-2.5">
+            <ul className="space-y-2 sm:space-y-2.5">
               {includedFeatures.map((f) => (
-<li key={f} className="flex items-start gap-1.5 sm:gap-2 text-xs sm:text-sm text-gray-600">
+                <li key={f} className="flex items-start gap-1.5 sm:gap-2 text-xs sm:text-sm text-gray-600">
                   <Check size={14} className="mt-0.5 shrink-0" style={{ color: accent }} />
                   {f}
                 </li>
@@ -241,7 +249,7 @@ function RegisterModal({ plan, onClose }: { plan: Plan; onClose: () => void }) {
   const router = useRouter();
   const accent = planAccent(plan);
   const isFree = parseFloat(plan.price) === 0 || plan.is_trial;
-  const isCustom = plan.features.custom_contract === true;
+  const isCustom = isPremiumPlan(plan) || plan.features.custom_contract === true;
 
   return (
     <>
@@ -257,7 +265,7 @@ function RegisterModal({ plan, onClose }: { plan: Plan; onClose: () => void }) {
           border: '1px solid rgba(184,147,106,0.3)', boxShadow: '0 24px 64px rgba(0,0,0,0.18)',
         }}
       >
-<div className="p-5 sm:p-8 relative">
+        <div className="p-5 sm:p-8 relative">
           <button onClick={onClose} className="absolute top-4 right-4" style={{ color: '#9a7458' }}>
             <X size={18} />
           </button>
@@ -269,38 +277,38 @@ function RegisterModal({ plan, onClose }: { plan: Plan; onClose: () => void }) {
             {planIcon(plan)}
           </div>
 
- <h2 className="font-bold text-lg sm:text-xl mb-1.5 sm:mb-2" style={{ color: '#513012', fontFamily: 'Georgia, serif' }}>
-        {isCustom ? 'Contact Sales' : 'Register First!'}
-      </h2>
- <p className="text-xs sm:text-sm text-secondary mb-1.5 sm:mb-2">
-        You selected{' '}
-        <span className="font-semibold" style={{ color: '#513012' }}>{plan.name}</span>
-      </p>
-      <p className="text-sm text-secondary mb-7">
-        {isCustom 
-          ? 'This is a custom enterprise plan. Please contact our sales team for a personalized quote.'
-          : 'Create your restaurant account first. You can choose and activate this plan from your dashboard after registration.'
-        }
-      </p>
+          <h2 className="font-bold text-lg sm:text-xl mb-1.5 sm:mb-2" style={{ color: '#513012', fontFamily: 'Georgia, serif' }}>
+            {isCustom ? 'Contact Sales' : 'Register First!'}
+          </h2>
+          <p className="text-xs sm:text-sm text-secondary mb-1.5 sm:mb-2">
+            You selected{' '}
+            <span className="font-semibold" style={{ color: '#513012' }}>{plan.name}</span>
+          </p>
+          <p className="text-sm text-secondary mb-7">
+            {isCustom 
+              ? 'This is a custom enterprise plan. Please contact our sales team for a personalized quote.'
+              : 'Create your restaurant account first. You can choose and activate this plan from your dashboard after registration.'
+            }
+          </p>
           {isCustom ? (
-        <button
-          onClick={() => window.location.href = '/contact'}
-          className="w-full py-3.5 rounded-2xl font-bold text-sm mb-3 flex items-center justify-center gap-2"
-          style={{ background: '#513012', color: '#fff' }}
-        >
-          Contact Sales Team
-          <ArrowRight size={14} />
-        </button>
-      ) : (
-        <button
-          onClick={() => router.push('/register')}
-          className="w-full py-3.5 rounded-2xl font-bold text-sm mb-3 flex items-center justify-center gap-2"
-          style={{ background: '#513012', color: '#fff' }}
-        >
-          {isFree ? 'Register & Start Free Trial' : 'Register Your Restaurant'}
-          <ArrowRight size={14} />
-        </button>
-      )}
+            <button
+              onClick={() => window.location.href = '/contact'}
+              className="w-full py-3.5 rounded-2xl font-bold text-sm mb-3 flex items-center justify-center gap-2"
+              style={{ background: '#513012', color: '#fff' }}
+            >
+              Contact Sales Team
+              <ArrowRight size={14} />
+            </button>
+          ) : (
+            <button
+              onClick={() => router.push('/register')}
+              className="w-full py-3.5 rounded-2xl font-bold text-sm mb-3 flex items-center justify-center gap-2"
+              style={{ background: '#513012', color: '#fff' }}
+            >
+              {isFree ? 'Register & Start Free Trial' : 'Register Your Restaurant'}
+              <ArrowRight size={14} />
+            </button>
+          )}
 
           <button
             onClick={() => router.push('/login')}
@@ -320,34 +328,52 @@ export default function PricingPage() {
   const [error, setError] = useState('');
   const [selectedPlan, setSelectedPlan] = useState<Plan | null>(null);
 
-useEffect(() => {
-  plansApi
-    .list('is_active=true&ordering=ordering')
-    .then((res) => setPlans(res.results as unknown as Plan[]))
-    .catch((e: any) => setError(e.message))
-    .finally(() => setLoading(false));
-}, []);
+  useEffect(() => {
+    plansApi
+      .list('is_active=true&ordering=ordering')
+      .then((res) => {
+        const plansData = res.results as unknown as Plan[];
+        
+        // Ensure enterprise/premium plans have custom_contract set
+        const updatedPlans = plansData.map(plan => {
+          if (plan.code === 'premium' || plan.code === 'enterprise') {
+            return {
+              ...plan,
+              features: {
+                ...plan.features,
+                custom_contract: true
+              }
+            };
+          }
+          return plan;
+        });
+        
+        setPlans(updatedPlans);
+      })
+      .catch((e: any) => setError(e.message))
+      .finally(() => setLoading(false));
+  }, []);
 
   return (
     <>
-<div className="min-h-screen py-10 sm:py-10 bg-[#FAF9F6]">
-<div className="text-center px-4 sm:px-6 pt-8 sm:pt-16 pb-6 sm:pb-10">
+      <div className="min-h-screen py-10 sm:py-10 bg-[#FAF9F6]">
+        <div className="text-center px-4 sm:px-6 pt-8 sm:pt-16 pb-6 sm:pb-10">
           <div className="inline-flex items-center gap-1.5 px-3 sm:px-4 py-1.5 sm:py-2 rounded-full text-[10px] sm:text-xs font-bold mb-4 sm:mb-6"
             style={{ background: '#f0faf4', color: '#16a34a', border: '1px solid rgba(34,197,94,0.3)' }}
           >
-<Gift size={11} className="sm:w-[13px] sm:h-[13px] " /> Start free — no credit card required
+            <Gift size={11} className="sm:w-[13px] sm:h-[13px] " /> Start free — no credit card required
           </div>
-<h1 className="text-2xl sm:text-4xl lg:text-5xl font-bold mb-2 sm:mb-4" style={{ color: '#513012' }}>
+          <h1 className="text-2xl sm:text-4xl lg:text-5xl font-bold mb-2 sm:mb-4" style={{ color: '#513012' }}>
             Simple, Honest Pricing
           </h1>
-<p className="text-secondary max-w-xl mx-auto text-sm sm:text-base lg:text-lg">
+          <p className="text-secondary max-w-xl mx-auto text-sm sm:text-base lg:text-lg">
             Start free for 1 month. Upgrade when you&apos;re ready. Cancel anytime.
           </p>
         </div>
 
-<div className="px-4 sm:px-6 pb-12 sm:pb-20 max-w-7xl mx-auto">
+        <div className="px-4 sm:px-6 pb-12 sm:pb-20 max-w-7xl mx-auto">
           {loading ? (
-<div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6">
               {[...Array(4)].map((_, i) => <SkeletonPlanCard key={i} />)}
             </div>
           ) : error ? (
@@ -355,15 +381,15 @@ useEffect(() => {
               {error}
             </div>
           ) : (
-<div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6">
               {plans.map((plan) => (
                 <PlanCard key={plan.id} plan={plan} onSelect={(p) => setSelectedPlan(p)} />
               ))}
             </div>
           )}
 
-<div className="mt-8 sm:mt-12 text-center">
-<p className="text-xs sm:text-sm text-secondary">
+          <div className="mt-8 sm:mt-12 text-center">
+            <p className="text-xs sm:text-sm text-secondary">
               All plans include QR menu, online orders, and customer dashboard.{' '}
               <a href="tel:+977-98XXXXXXXX" className="underline font-medium" style={{ color: '#513012' }}>
                 Call us

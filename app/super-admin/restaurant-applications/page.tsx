@@ -1,9 +1,9 @@
 "use client";
 
-
 import { useState, useEffect, useCallback } from "react";
 import { apiFetch } from "@/lib/api";
 import { Skeleton } from '@/components/ui/skeleton'
+
 type Status = "pending" | "approved" | "rejected";
 
 interface Application {
@@ -49,6 +49,73 @@ const STATUS_STYLES: Record<Status, { badge: string; label: string }> = {
   },
 };
 
+// Mobile Card Component
+function ApplicationMobileCard({ 
+  app, 
+  index, 
+  page, 
+  pageSize, 
+  onView, 
+  onDelete 
+}: { 
+  app: Application; 
+  index: number; 
+  page: number; 
+  pageSize: number; 
+  onView: (app: Application) => void; 
+  onDelete: (id: number) => void; 
+}) {
+  return (
+    <div className="bg-white rounded-xl border border-gray-200 p-4 mb-3 shadow-sm hover:shadow-md transition-shadow">
+      <div className="flex items-start justify-between mb-2">
+        <div className="flex-1 min-w-0">
+          <h3 className="font-semibold text-sm text-gray-900 truncate">{app.restaurant_name}</h3>
+          <p className="text-xs text-gray-500">{app.cuisine_type}</p>
+        </div>
+        <span
+          className={`inline-block px-2.5 py-0.5 rounded-full text-xs font-medium shrink-0 ${STATUS_STYLES[app.status]?.badge}`}
+        >
+          {STATUS_STYLES[app.status]?.label ?? app.status}
+        </span>
+      </div>
+
+      <div className="grid grid-cols-2 gap-2 text-xs mb-2">
+        <div>
+          <span className="text-gray-500">Owner:</span>
+          <span className="ml-1 text-gray-700">{app.owner_name}</span>
+        </div>
+        <div>
+          <span className="text-gray-500">Phone:</span>
+          <span className="ml-1 text-gray-700">{app.phone}</span>
+        </div>
+        <div className="col-span-2">
+          <span className="text-gray-500">Location:</span>
+          <span className="ml-1 text-gray-700">{app.city}{app.area ? `, ${app.area}` : ''}</span>
+        </div>
+        <div className="col-span-2">
+          <span className="text-gray-500">Submitted:</span>
+          <span className="ml-1 text-gray-700">{new Date(app.created_on).toLocaleDateString()}</span>
+        </div>
+      </div>
+
+      <div className="flex gap-2 mt-2 pt-2 border-t border-gray-100">
+        <button
+          onClick={() => onView(app)}
+          className="flex-1 px-3 py-1.5 text-xs text-primary border border-accent rounded-lg hover:bg-[#fdf5ec] transition"
+        >
+          View Details
+        </button>
+        <button
+          onClick={() => onDelete(app.id)}
+          className="flex-1 px-3 py-1.5 text-xs text-red-600 border border-red-200 rounded-lg hover:bg-red-50 transition"
+        >
+          Delete
+        </button>
+      </div>
+    </div>
+  );
+}
+
 const DetailModal = ({
   app,
   onClose,
@@ -76,25 +143,25 @@ const DetailModal = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-primary/40 px-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-primary/40 px-2 sm:px-4"
       onClick={(e) => e.target === e.currentTarget && onClose()}
     >
       <div className="bg-[#faf8f5] rounded-2xl border border-accent w-full max-w-2xl max-h-[90vh] overflow-y-auto shadow-xl">
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-accent sticky top-0 bg-[#faf8f5] z-10">
-          <div>
-            <h2 className="text-lg font-semibold text-primary">{app.restaurant_name}</h2>
+        <div className="flex items-center justify-between px-4 sm:px-6 py-3 sm:py-4 border-b border-accent sticky top-0 bg-[#faf8f5] z-10">
+          <div className="min-w-0">
+            <h2 className="text-base sm:text-lg font-semibold text-primary truncate">{app.restaurant_name}</h2>
             <p className="text-xs text-primary">Application #{app.id}</p>
           </div>
           <button
             onClick={onClose}
-            className="text-primary hover:text-primary transition text-xl leading-none"
+            className="text-primary hover:text-primary transition text-xl leading-none shrink-0 ml-2"
           >
             ✕
           </button>
         </div>
 
-        <div className="p-6 space-y-5">
+        <div className="p-4 sm:p-6 space-y-4 sm:space-y-5">
           {/* Restaurant Info */}
           <Section title="Restaurant details">
             <InfoGrid>
@@ -122,7 +189,7 @@ const DetailModal = ({
 
           {/* Admin Controls */}
           <Section title="Admin action">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4">
               <div className="flex flex-col gap-1.5">
                 <label className="text-xs font-medium text-primary">Status</label>
                 <select
@@ -137,7 +204,7 @@ const DetailModal = ({
                   ))}
                 </select>
               </div>
-              <div className="flex flex-col gap-1.5 md:col-span-2">
+              <div className="flex flex-col gap-1.5">
                 <label className="text-xs font-medium text-primary">Admin note</label>
                 <textarea
                   value={adminNote}
@@ -223,12 +290,14 @@ const RestaurantApplications = () => {
     setApplications((prev) => prev.map((a) => (a.id === id ? updated : a)));
     if (selectedApp?.id === id) setSelectedApp(updated);
   };
-function getPageNumbers(current: number, total: number): (number | "…")[] {
-  if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
-  if (current <= 4) return [1, 2, 3, 4, 5, "…", total];
-  if (current >= total - 3) return [1, "…", total - 4, total - 3, total - 2, total - 1, total];
-  return [1, "…", current - 1, current, current + 1, "…", total];
-}
+
+  function getPageNumbers(current: number, total: number): (number | "…")[] {
+    if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
+    if (current <= 4) return [1, 2, 3, 4, 5, "…", total];
+    if (current >= total - 3) return [1, "…", total - 4, total - 3, total - 2, total - 1, total];
+    return [1, "…", current - 1, current, current + 1, "…", total];
+  }
+
   const handleDelete = async (id: number) => {
     if (!confirm("Delete this application? This cannot be undone.")) return;
     await apiFetch(`/api/v1/admin/register-restaurant/${id}/`, { method: "DELETE" });
@@ -245,35 +314,33 @@ function getPageNumbers(current: number, total: number): (number | "…")[] {
 
   return (
     <div className="min-h-screen w-full bg-[#faf8f5]">
-    
-
-      <div className="max-w-screen-7xl mx-auto px-2 sm:px-6 lg:px-8 py-6 sm:py-10">
-       
-        <div className="mb-6">
-          <h1 className="text-2xl sm:text-3xl font-bold text-primary">Restaurant Applications</h1>
-         {loading ? (
-  <Skeleton className="h-5 w-40 bg-gray-200 mt-1" />
-) : (
-  <p className="text-primary mt-1">
-    {count} total application{count !== 1 ? "s" : ""}
-  </p>
-)}
+      <div className="max-w-screen-7xl mx-auto px-3 sm:px-4 md:px-6 lg:px-8 py-4 sm:py-6 md:py-10">
+        {/* Header */}
+        <div className="mb-4 sm:mb-6">
+          <h1 className="text-xl sm:text-2xl md:text-3xl font-bold text-primary">Restaurant Applications</h1>
+          {loading ? (
+            <Skeleton className="h-4 sm:h-5 w-32 sm:w-40 bg-gray-200 mt-1" />
+          ) : (
+            <p className="text-sm sm:text-base text-primary mt-0.5">
+              {count} total application{count !== 1 ? "s" : ""}
+            </p>
+          )}
         </div>
 
         {/* Filters */}
-        <div className="bg-white border border-accent rounded-xl p-4 mb-6">
-          <div className="flex flex-wrap gap-3 items-end">
+        <div className="bg-white border border-accent rounded-xl p-3 sm:p-4 mb-4 sm:mb-6">
+          <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-end">
             {/* Search */}
-            <form onSubmit={handleSearch} className="flex gap-2 flex-1 min-w-55">
+            <form onSubmit={handleSearch} className="flex gap-2 flex-1 min-w-0">
               <input
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
                 placeholder="Search by name, city, owner…"
-                className="flex-1 px-3 py-2 text-sm border border-accent rounded-lg bg-white text-primary placeholder:text-primary focus:outline-none focus:border-primary transition"
+                className="flex-1 min-w-0 px-3 py-2 text-sm border border-accent rounded-lg bg-white text-primary placeholder:text-primary focus:outline-none focus:border-primary transition"
               />
               <button
                 type="submit"
-                className="px-4 py-2 text-sm bg-primary text-white rounded-lg hover:bg-[#7a4b2a] transition"
+                className="px-4 py-2 text-sm bg-primary text-white rounded-lg hover:bg-[#7a4b2a] transition shrink-0"
               >
                 Search
               </button>
@@ -281,16 +348,15 @@ function getPageNumbers(current: number, total: number): (number | "…")[] {
                 <button
                   type="button"
                   onClick={() => { setSearch(""); setSearchInput(""); setPage(1); }}
-                  className="px-3 py-2 text-sm text-primary border border-accent rounded-lg hover:bg-[#fdf5ec] transition"
+                  className="px-3 py-2 text-sm text-primary border border-accent rounded-lg hover:bg-[#fdf5ec] transition shrink-0"
                 >
                   Clear
                 </button>
               )}
             </form>
 
-
             {/* Ordering */}
-            <div className="flex flex-col gap-1">
+            <div className="flex flex-col gap-1 sm:min-w-[160px]">
               <label className="text-xs font-medium text-primary">Sort by</label>
               <select
                 value={ordering}
@@ -307,138 +373,47 @@ function getPageNumbers(current: number, total: number): (number | "…")[] {
           </div>
         </div>
 
-        {/* Table */}
+        {/* Table / Cards */}
         <div className="bg-white border border-accent rounded-xl overflow-hidden">
-         {loading ? (
-  <div className="overflow-x-auto">
-    <table className="w-full text-sm">
-      <thead>
-        <tr className="border-b border-accent bg-[#fdf5ec]">
-          {['S.N.', 'Restaurant', 'Owner', 'Location', 'Status', 'Submitted', ''].map((h, i) => (
-            <th key={i} className="text-left px-4 py-3 text-xs font-semibold uppercase tracking-wider text-primary">
-              <Skeleton className="h-3 w-16 bg-gray-200" />
-            </th>
-          ))}
-        </tr>
-      </thead>
-      <tbody className="divide-y divide-accent">
-        {[...Array(5)].map((_, i) => (
-          <tr key={i} className="hover:bg-[#fdf5ec] transition cursor-pointer">
-            <td className="px-4 py-3">
-              <Skeleton className="h-4 w-8 bg-gray-200" />
-            </td>
-            <td className="px-4 py-3">
-              <Skeleton className="h-4 w-32 bg-gray-200" />
-              <Skeleton className="h-3 w-24 mt-1 bg-gray-200" />
-            </td>
-            <td className="px-4 py-3 hidden md:table-cell">
-              <Skeleton className="h-4 w-28 bg-gray-200" />
-              <Skeleton className="h-3 w-20 mt-1 bg-gray-200" />
-            </td>
-            <td className="px-4 py-3 hidden lg:table-cell">
-              <Skeleton className="h-4 w-24 bg-gray-200" />
-            </td>
-            <td className="px-4 py-3">
-              <Skeleton className="h-6 w-20 rounded-full bg-gray-200" />
-            </td>
-            <td className="px-4 py-3 hidden md:table-cell">
-              <Skeleton className="h-3 w-24 bg-gray-200" />
-            </td>
-            <td className="px-4 py-3 text-right">
-              <div className="flex items-center justify-end gap-2">
-                <Skeleton className="h-8 w-16 bg-gray-200" />
-                <Skeleton className="h-8 w-16 bg-gray-200" />
-              </div>
-            </td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  </div>
-) : error ? (
-            <div className="flex items-center justify-center py-20 text-red-600 text-sm">
-              {error}
-            </div>
-          ) : applications.length === 0 ? (
-            <div className="flex items-center justify-center py-20 text-primary text-sm">
-              No applications found.
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
+          {loading ? (
+            <div className="hidden md:block overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-accent bg-[#fdf5ec]">
-                    <th className="text-left px-4 py-3 text-xs font-semibold uppercase tracking-wider text-primary">
-  S.N.
-</th>
-                    <th className="text-left px-4 py-3 text-xs font-semibold uppercase tracking-wider text-primary">
-                      Restaurant
-                    </th>
-                    <th className="text-left px-4 py-3 text-xs font-semibold uppercase tracking-wider text-primary hidden md:table-cell">
-                      Owner
-                    </th>
-                    <th className="text-left px-4 py-3 text-xs font-semibold uppercase tracking-wider text-primary hidden lg:table-cell">
-                      Location
-                    </th>
-                    <th className="text-left px-4 py-3 text-xs font-semibold uppercase tracking-wider text-primary">
-                      Status
-                    </th>
-                    <th className="text-left px-4 py-3 text-xs font-semibold uppercase tracking-wider text-primary hidden md:table-cell">
-                      Submitted
-                    </th>
-                    <th className="px-4 py-3" />
+                    {['S.N.', 'Restaurant', 'Owner', 'Location', 'Status', 'Submitted', ''].map((h, i) => (
+                      <th key={i} className="text-left px-4 py-3 text-xs font-semibold uppercase tracking-wider text-primary">
+                        <Skeleton className="h-3 w-12 sm:w-16 bg-gray-200" />
+                      </th>
+                    ))}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-accent">
-                 {applications.map((app, index) => (
-                    <tr
-                      key={app.id}
-                      className="hover:bg-[#fdf5ec] transition cursor-pointer"
-                      onClick={() => setSelectedApp(app)}
-                    >
-                      {/* <td className="px-4 py-3 text-primary font-mono text-xs">{app.id}</td> */}
-                      <td className="px-4 py-3 text-primary font-mono text-xs">
-      {(page - 1) * pageSize + index + 1}
-    </td>
+                  {[...Array(5)].map((_, i) => (
+                    <tr key={i} className="hover:bg-[#fdf5ec] transition cursor-pointer">
                       <td className="px-4 py-3">
-                        <p className="font-medium text-primary">{app.restaurant_name}</p>
-                        <p className="text-xs text-primary">{app.cuisine_type}</p>
-                      </td>
-                      <td className="px-4 py-3 text-primary hidden md:table-cell">
-                        <p>{app.owner_name}</p>
-                        <p className="text-xs text-primary">{app.phone}</p>
-                      </td>
-                      <td className="px-4 py-3 text-primary hidden lg:table-cell">
-                        {app.city}{app.area ? `, ${app.area}` : ""}
+                        <Skeleton className="h-4 w-6 sm:w-8 bg-gray-200" />
                       </td>
                       <td className="px-4 py-3">
-                        <span
-                          className={`inline-block px-2.5 py-0.5 rounded-full text-xs font-medium ${STATUS_STYLES[app.status]?.badge}`}
-                          onClick={(e) => e.stopPropagation()}
-                        >
-                          {STATUS_STYLES[app.status]?.label ?? app.status}
-                        </span>
+                        <Skeleton className="h-4 w-24 sm:w-32 bg-gray-200" />
+                        <Skeleton className="h-3 w-16 sm:w-24 mt-1 bg-gray-200" />
                       </td>
-                      <td className="px-4 py-3 text-xs text-primary hidden md:table-cell">
-                        {new Date(app.created_on).toLocaleDateString()}
+                      <td className="px-4 py-3 hidden md:table-cell">
+                        <Skeleton className="h-4 w-20 sm:w-28 bg-gray-200" />
+                        <Skeleton className="h-3 w-16 sm:w-20 mt-1 bg-gray-200" />
                       </td>
-                      <td
-                        className="px-4 py-3 text-right"
-                        onClick={(e) => e.stopPropagation()}
-                      >
+                      <td className="px-4 py-3 hidden lg:table-cell">
+                        <Skeleton className="h-4 w-20 sm:w-24 bg-gray-200" />
+                      </td>
+                      <td className="px-4 py-3">
+                        <Skeleton className="h-6 w-16 sm:w-20 rounded-full bg-gray-200" />
+                      </td>
+                      <td className="px-4 py-3 hidden md:table-cell">
+                        <Skeleton className="h-3 w-20 sm:w-24 bg-gray-200" />
+                      </td>
+                      <td className="px-4 py-3 text-right">
                         <div className="flex items-center justify-end gap-2">
-                          <button
-                            onClick={() => setSelectedApp(app)}
-                            className="px-3 py-1.5 text-xs text-primary border border-accent rounded-lg hover:bg-[#fdf5ec] transition"
-                          >
-                            View
-                          </button>
-                          <button
-                            onClick={() => handleDelete(app.id)}
-                            className="px-3 py-1.5 text-xs text-red-600 border border-red-200 rounded-lg hover:bg-red-50 transition"
-                          >
-                            Delete
-                          </button>
+                          <Skeleton className="h-8 w-14 sm:w-16 bg-gray-200" />
+                          <Skeleton className="h-8 w-14 sm:w-16 bg-gray-200" />
                         </div>
                       </td>
                     </tr>
@@ -446,58 +421,152 @@ function getPageNumbers(current: number, total: number): (number | "…")[] {
                 </tbody>
               </table>
             </div>
+          ) : error ? (
+            <div className="flex items-center justify-center py-16 sm:py-20 text-red-600 text-sm">
+              {error}
+            </div>
+          ) : applications.length === 0 ? (
+            <div className="flex items-center justify-center py-16 sm:py-20 text-primary text-sm">
+              No applications found.
+            </div>
+          ) : (
+            <>
+              {/* Desktop Table */}
+              <div className="hidden md:block overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-b border-accent bg-[#fdf5ec]">
+                      <th className="text-left px-4 py-3 text-xs font-semibold uppercase tracking-wider text-primary">S.N.</th>
+                      <th className="text-left px-4 py-3 text-xs font-semibold uppercase tracking-wider text-primary">Restaurant</th>
+                      <th className="text-left px-4 py-3 text-xs font-semibold uppercase tracking-wider text-primary hidden md:table-cell">Owner</th>
+                      <th className="text-left px-4 py-3 text-xs font-semibold uppercase tracking-wider text-primary hidden lg:table-cell">Location</th>
+                      <th className="text-left px-4 py-3 text-xs font-semibold uppercase tracking-wider text-primary">Status</th>
+                      <th className="text-left px-4 py-3 text-xs font-semibold uppercase tracking-wider text-primary hidden md:table-cell">Submitted</th>
+                      <th className="px-4 py-3" />
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-accent">
+                    {applications.map((app, index) => (
+                      <tr
+                        key={app.id}
+                        className="hover:bg-[#fdf5ec] transition cursor-pointer"
+                        onClick={() => setSelectedApp(app)}
+                      >
+                        <td className="px-4 py-3 text-primary font-mono text-xs">
+                          {(page - 1) * pageSize + index + 1}
+                        </td>
+                        <td className="px-4 py-3">
+                          <p className="font-medium text-primary text-sm">{app.restaurant_name}</p>
+                          <p className="text-xs text-primary">{app.cuisine_type}</p>
+                        </td>
+                        <td className="px-4 py-3 text-primary hidden md:table-cell">
+                          <p className="text-sm">{app.owner_name}</p>
+                          <p className="text-xs text-primary">{app.phone}</p>
+                        </td>
+                        <td className="px-4 py-3 text-primary hidden lg:table-cell text-sm">
+                          {app.city}{app.area ? `, ${app.area}` : ""}
+                        </td>
+                        <td className="px-4 py-3">
+                          <span
+                            className={`inline-block px-2.5 py-0.5 rounded-full text-xs font-medium ${STATUS_STYLES[app.status]?.badge}`}
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            {STATUS_STYLES[app.status]?.label ?? app.status}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3 text-xs text-primary hidden md:table-cell">
+                          {new Date(app.created_on).toLocaleDateString()}
+                        </td>
+                        <td
+                          className="px-4 py-3 text-right"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <div className="flex items-center justify-end gap-2">
+                            <button
+                              onClick={() => setSelectedApp(app)}
+                              className="px-3 py-1.5 text-xs text-primary border border-accent rounded-lg hover:bg-[#fdf5ec] transition"
+                            >
+                              View
+                            </button>
+                            <button
+                              onClick={() => handleDelete(app.id)}
+                              className="px-3 py-1.5 text-xs text-red-600 border border-red-200 rounded-lg hover:bg-red-50 transition"
+                            >
+                              Delete
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Mobile Cards */}
+              <div className="md:hidden p-3">
+                {applications.map((app, index) => (
+                  <ApplicationMobileCard
+                    key={app.id}
+                    app={app}
+                    index={index}
+                    page={page}
+                    pageSize={pageSize}
+                    onView={setSelectedApp}
+                    onDelete={handleDelete}
+                  />
+                ))}
+              </div>
+            </>
           )}
         </div>
 
         {/* Pagination */}
-       {/* Pagination */}
-{totalPages > 1 && (
-  <div className="flex items-center justify-between mt-4 flex-wrap gap-2">
-    <p className="text-xs text-primary">
-      Page {page} of {totalPages} · {count} result{count !== 1 ? "s" : ""}
-    </p>
-    <div className="flex items-center gap-1">
-      {/* Prev */}
-      <button
-        onClick={() => setPage((p) => Math.max(1, p - 1))}
-        disabled={page === 1}
-        className="px-3 py-1.5 text-xs text-primary border border-accent rounded-lg hover:bg-[#fdf5ec] disabled:opacity-40 transition"
-      >
-        ←
-      </button>
+        {totalPages > 1 && (
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 mt-4">
+            <p className="text-xs text-primary order-2 sm:order-1">
+              Page {page} of {totalPages} · {count} result{count !== 1 ? "s" : ""}
+            </p>
+            <div className="flex items-center gap-1 order-1 sm:order-2">
+              <button
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                disabled={page === 1}
+                className="px-3 py-1.5 text-xs text-primary border border-accent rounded-lg hover:bg-[#fdf5ec] disabled:opacity-40 transition"
+              >
+                ←
+              </button>
 
-      {/* Page numbers with ellipsis */}
-      {getPageNumbers(page, totalPages).map((p, i) =>
-        p === "…" ? (
-          <span key={`ellipsis-${i}`} className="px-2 text-xs text-primary select-none">
-            …
-          </span>
-        ) : (
-          <button
-            key={p}
-            onClick={() => setPage(Number(p))}
-            className={`min-w-8 px-2 py-1.5 text-xs rounded-lg border transition ${
-              p === page
-                ? "bg-primary text-white border-primary font-medium"
-                : "text-primary border-accent hover:bg-[#fdf5ec]"
-            }`}
-          >
-            {p}
-          </button>
-        )
-      )}
+              <div className="flex items-center gap-0.5">
+                {getPageNumbers(page, totalPages).map((p, i) =>
+                  p === "…" ? (
+                    <span key={`ellipsis-${i}`} className="px-1.5 text-xs text-primary select-none">
+                      …
+                    </span>
+                  ) : (
+                    <button
+                      key={p}
+                      onClick={() => setPage(Number(p))}
+                      className={`min-w-7 sm:min-w-8 px-1.5 sm:px-2 py-1.5 text-xs rounded-lg border transition ${
+                        p === page
+                          ? "bg-primary text-white border-primary font-medium"
+                          : "text-primary border-accent hover:bg-[#fdf5ec]"
+                      }`}
+                    >
+                      {p}
+                    </button>
+                  )
+                )}
+              </div>
 
-      {/* Next */}
-      <button
-        onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-        disabled={page === totalPages}
-        className="px-3 py-1.5 text-xs text-primary border border-accent rounded-lg hover:bg-[#fdf5ec] disabled:opacity-40 transition"
-      >
-        →
-      </button>
-    </div>
-  </div>
-)}
+              <button
+                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                disabled={page === totalPages}
+                className="px-3 py-1.5 text-xs text-primary border border-accent rounded-lg hover:bg-[#fdf5ec] disabled:opacity-40 transition"
+              >
+                →
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Detail modal */}
@@ -513,7 +582,7 @@ function getPageNumbers(current: number, total: number): (number | "…")[] {
 };
 
 const Section = ({ title, children }: { title: string; children: React.ReactNode }) => (
-  <div className="bg-white border border-accent rounded-xl p-5">
+  <div className="bg-white border border-accent rounded-xl p-4 sm:p-5">
     <h3 className="text-xs font-semibold uppercase tracking-wider text-primary mb-3 pb-3 border-b border-accent">
       {title}
     </h3>
@@ -522,13 +591,13 @@ const Section = ({ title, children }: { title: string; children: React.ReactNode
 );
 
 const InfoGrid = ({ children }: { children: React.ReactNode }) => (
-  <div className="grid grid-cols-2 gap-x-6 gap-y-2">{children}</div>
+  <div className="grid grid-cols-2 gap-x-4 gap-y-2">{children}</div>
 );
 
 const InfoItem = ({ label, value }: { label: string; value: string }) => (
-  <div>
+  <div className="min-w-0">
     <p className="text-xs text-primary">{label}</p>
-    <p className="text-sm text-primary font-medium">{value}</p>
+    <p className="text-sm text-primary font-medium truncate">{value}</p>
   </div>
 );
 

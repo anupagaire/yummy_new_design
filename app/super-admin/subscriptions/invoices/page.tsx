@@ -1,11 +1,12 @@
 'use client';
 
-import { useState, useEffect, useCallback} from 'react';
+import { useState, useEffect, useCallback, ReactNode } from 'react';
 import {
   Search, RefreshCw, Loader2, Download,
   CheckCircle2, Clock, XCircle, Building2, X,
   ThumbsUp, ThumbsDown, AlertCircle,
 } from 'lucide-react';
+import { Skeleton } from '@/components/ui/skeleton'
 
 const API = process.env.NEXT_PUBLIC_API_URL ?? '';
 
@@ -65,6 +66,100 @@ function durationLabel(days: number) {
   return `${days} Days`;
 }
 
+// Mobile Card Component
+function InvoiceMobileCard({ 
+  payment, 
+  restaurant, 
+  onPreview, 
+  onSend, 
+  onVerify,
+  statusCfg
+}: { 
+  payment: PaymentRequest; 
+  restaurant: Restaurant | null; 
+  onPreview: (p: PaymentRequest) => void; 
+  onSend: (p: PaymentRequest) => void; 
+  onVerify: (p: PaymentRequest, action: 'approve' | 'reject') => void;
+  statusCfg: Record<string, { bg: string; color: string; icon: ReactNode; label: string }>;
+}) {
+  const s = statusCfg[payment.status as keyof typeof statusCfg] ?? statusCfg.pending;
+
+  return (
+    <div className="bg-white rounded-xl border border-gray-200 p-4 mb-3 shadow-sm hover:shadow-md transition-shadow">
+      <div className="flex items-start justify-between mb-2">
+        <div>
+          <p className="font-mono font-bold text-sm" style={{ color: '#513012' }}>
+            INV-{String(payment.id).padStart(5, '0')}
+          </p>
+          <div className="flex items-center gap-1.5 mt-0.5">
+            <Building2 size={12} className="text-gray-400" />
+            <span className="text-xs text-gray-700 truncate">
+              {restaurant?.name ?? payment.restaurant_name ?? `Restaurant #${payment.restaurant}`}
+            </span>
+          </div>
+        </div>
+        <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[10px] font-semibold"
+          style={{ background: s.bg, color: s.color }}>
+          {s.icon} {s.label}
+        </span>
+      </div>
+
+      <div className="grid grid-cols-2 gap-2 text-xs mb-2">
+        <div>
+          <span className="text-gray-500">Plan:</span>
+          <span className="ml-1 text-gray-700">{payment.plan_detail?.name ?? `Plan #${payment.plan}`}</span>
+        </div>
+        <div>
+          <span className="text-gray-500">Amount:</span>
+          <span className="ml-1 font-bold text-[#513012]">Rs. {parseFloat(payment.final_amount || '0').toLocaleString()}</span>
+        </div>
+        <div className="col-span-2">
+          <span className="text-gray-500">Date:</span>
+          <span className="ml-1 text-gray-600">{fmtDate(payment.created_on)}</span>
+        </div>
+        {restaurant?.email && (
+          <div className="col-span-2">
+            <span className="text-gray-500">Email:</span>
+            <span className="ml-1 text-gray-600 text-xs truncate">{restaurant.email}</span>
+          </div>
+        )}
+      </div>
+
+      <div className="flex flex-wrap gap-1.5 mt-2 pt-2 border-t border-gray-100">
+        {payment.status === 'pending' && (
+          <>
+            <button 
+              onClick={() => onVerify(payment, 'approve')}
+              className="flex-1 flex items-center justify-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold"
+              style={{ background: '#f0faf4', color: '#16a34a', border: '1px solid rgba(22,163,74,0.3)' }}>
+              <ThumbsUp size={11} /> Approve
+            </button>
+            <button 
+              onClick={() => onVerify(payment, 'reject')}
+              className="flex-1 flex items-center justify-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold"
+              style={{ background: '#fef2f2', color: '#dc2626', border: '1px solid rgba(220,38,38,0.2)' }}>
+              <ThumbsDown size={11} /> Reject
+            </button>
+          </>
+        )}
+        <button 
+          onClick={() => onPreview(payment)}
+          className="flex-1 px-3 py-1.5 rounded-lg text-xs font-bold border border-gray-200 hover:bg-gray-50 text-gray-600"
+        >
+          Preview
+        </button>
+        <button 
+          onClick={() => { onPreview(payment); onSend(payment); }}
+          className="flex-1 flex items-center justify-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold"
+          style={{ background: '#513012', color: '#fff' }}
+        >
+          <Download size={11} /> Invoice
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function InvoicePreview({ payment, restaurant }: {
   payment: PaymentRequest;
   restaurant: Restaurant | null;
@@ -78,50 +173,50 @@ function InvoicePreview({ payment, restaurant }: {
     <div id="invoice-print-area" className="bg-white rounded-2xl border border-gray-200 overflow-hidden"
       style={{ fontFamily: 'Georgia, serif' }}>
 
-      <div className="p-8 pb-6" style={{ background: 'linear-gradient(135deg, #513012 0%, #7c4a1e 100%)' }}>
-        <div className="flex items-start justify-between">
+      <div className="p-6 sm:p-8 pb-4 sm:pb-6" style={{ background: 'linear-gradient(135deg, #513012 0%, #7c4a1e 100%)' }}>
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div>
-            <h1 className="text-3xl font-bold text-white tracking-wide">INVOICE</h1>
-            <p className="text-accent-200 mt-1 text-sm">{invoiceNo}</p>
+            <h1 className="text-2xl sm:text-3xl font-bold text-white tracking-wide">INVOICE</h1>
+            <p className="text-accent-200 mt-0.5 text-xs sm:text-sm">{invoiceNo}</p>
           </div>
-          <div className="text-right">
-            <p className="text-white font-bold text-lg">Restaurant SaaS</p>
-            <p className="text-accent-200 text-xs mt-0.5">Subscription Management</p>
-            <p className="text-accent-200 text-xs">Kathmandu, Nepal</p>
+          <div className="text-left sm:text-right">
+            <p className="text-white font-bold text-base sm:text-lg">Restaurant SaaS</p>
+            <p className="text-accent-200 text-[10px] sm:text-xs mt-0.5">Subscription Management</p>
+            <p className="text-accent-200 text-[10px] sm:text-xs">Kathmandu, Nepal</p>
           </div>
         </div>
       </div>
 
-      <div className="p-8">
-        <div className="grid grid-cols-2 gap-8 mb-8">
+      <div className="p-4 sm:p-8">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-8 mb-6 sm:mb-8">
           <div>
-            <p className="text-xs font-bold uppercase tracking-widest text-gray-500 mb-3">Bill To</p>
-            <p className="font-bold text-gray-800 text-base">
+            <p className="text-[10px] sm:text-xs font-bold uppercase tracking-widest text-gray-500 mb-2 sm:mb-3">Bill To</p>
+            <p className="font-bold text-gray-800 text-sm sm:text-base">
               {restaurant?.name ?? payment.restaurant_name ?? `Restaurant #${payment.restaurant}`}
             </p>
-            {restaurant?.owner_name && <p className="text-gray-600 text-sm mt-0.5">{restaurant.owner_name}</p>}
-            {restaurant?.email     && <p className="text-gray-500 text-sm">{restaurant.email}</p>}
-            {restaurant?.phone     && <p className="text-gray-500 text-sm">{restaurant.phone}</p>}
-            {restaurant?.address   && <p className="text-gray-500 text-sm mt-1">{restaurant.address}</p>}
+            {restaurant?.owner_name && <p className="text-gray-600 text-xs sm:text-sm mt-0.5">{restaurant.owner_name}</p>}
+            {restaurant?.email     && <p className="text-gray-500 text-xs sm:text-sm">{restaurant.email}</p>}
+            {restaurant?.phone     && <p className="text-gray-500 text-xs sm:text-sm">{restaurant.phone}</p>}
+            {restaurant?.address   && <p className="text-gray-500 text-xs sm:text-sm mt-1">{restaurant.address}</p>}
           </div>
-          <div className="text-right">
-            <p className="text-xs font-bold uppercase tracking-widest text-gray-500 mb-3">Invoice Details</p>
-            <div className="space-y-1 text-sm">
-              <div className="flex justify-between gap-8">
+          <div className="text-left sm:text-right">
+            <p className="text-[10px] sm:text-xs font-bold uppercase tracking-widest text-gray-500 mb-2 sm:mb-3">Invoice Details</p>
+            <div className="space-y-0.5 sm:space-y-1 text-xs sm:text-sm">
+              <div className="flex justify-between sm:justify-end gap-4 sm:gap-8">
                 <span className="text-gray-500">Invoice No</span>
                 <span className="font-semibold text-gray-800">{invoiceNo}</span>
               </div>
-              <div className="flex justify-between gap-8">
+              <div className="flex justify-between sm:justify-end gap-4 sm:gap-8">
                 <span className="text-gray-500">Date Issued</span>
                 <span className="font-semibold text-gray-800">{fmtDate(payment.created_on)}</span>
               </div>
               {payment.verified_at && (
-                <div className="flex justify-between gap-8">
+                <div className="flex justify-between sm:justify-end gap-4 sm:gap-8">
                   <span className="text-gray-500">Date Approved</span>
                   <span className="font-semibold text-gray-800">{fmtDate(payment.verified_at)}</span>
                 </div>
               )}
-              <div className="flex justify-between gap-8">
+              <div className="flex justify-between sm:justify-end gap-4 sm:gap-8">
                 <span className="text-gray-500">Status</span>
                 <span className="font-bold" style={{
                   color: payment.status === 'approved' ? '#16a34a' : payment.status === 'pending' ? '#b45309' : '#dc2626'
@@ -133,27 +228,27 @@ function InvoicePreview({ payment, restaurant }: {
           </div>
         </div>
 
-        <div className="mb-8">
-          <table className="w-full">
+        <div className="mb-6 sm:mb-8 overflow-x-auto">
+          <table className="w-full min-w-[280px]">
             <thead>
               <tr style={{ borderBottom: '2px solid #e5e7eb' }}>
-                <th className="py-3 text-left text-xs font-bold uppercase tracking-widest text-gray-500">Description</th>
-                <th className="py-3 text-center text-xs font-bold uppercase tracking-widest text-gray-500">Duration</th>
-                <th className="py-3 text-right text-xs font-bold uppercase tracking-widest text-gray-500">Amount</th>
+                <th className="py-2 sm:py-3 text-left text-[10px] sm:text-xs font-bold uppercase tracking-widest text-gray-500">Description</th>
+                <th className="py-2 sm:py-3 text-center text-[10px] sm:text-xs font-bold uppercase tracking-widest text-gray-500">Duration</th>
+                <th className="py-2 sm:py-3 text-right text-[10px] sm:text-xs font-bold uppercase tracking-widest text-gray-500">Amount</th>
               </tr>
             </thead>
             <tbody>
               <tr style={{ borderBottom: '1px solid #f3f4f6' }}>
-                <td className="py-4">
-                  <p className="font-semibold text-gray-800">
+                <td className="py-3 sm:py-4">
+                  <p className="font-semibold text-gray-800 text-xs sm:text-sm">
                     {payment.plan_detail?.name ?? 'Subscription Plan'} — Subscription
                   </p>
-                  <p className="text-xs text-gray-500 mt-0.5">Restaurant subscription service</p>
+                  <p className="text-[10px] sm:text-xs text-gray-500 mt-0.5">Restaurant subscription service</p>
                 </td>
-                <td className="py-4 text-center text-sm text-gray-600">
+                <td className="py-3 sm:py-4 text-center text-xs sm:text-sm text-gray-600">
                   {payment.plan_detail ? durationLabel(payment.plan_detail.duration_days) : '—'}
                 </td>
-                <td className="py-4 text-right font-semibold text-gray-800">
+                <td className="py-3 sm:py-4 text-right font-semibold text-gray-800 text-xs sm:text-sm">
                   NPR {fmtMoney(payment.amount)}
                 </td>
               </tr>
@@ -161,48 +256,44 @@ function InvoicePreview({ payment, restaurant }: {
           </table>
         </div>
 
-        {/* Totals */}
-        <div className="flex justify-end mb-8">
-          <div className="w-64 space-y-2">
-            <div className="flex justify-between text-sm">
+        <div className="flex justify-end mb-6 sm:mb-8">
+          <div className="w-full sm:w-64 space-y-1.5 sm:space-y-2">
+            <div className="flex justify-between text-xs sm:text-sm">
               <span className="text-gray-500">Subtotal</span>
               <span className="font-semibold">NPR {fmtMoney(payment.amount)}</span>
             </div>
             {discount > 0 && (
-              <div className="flex justify-between text-sm">
+              <div className="flex justify-between text-xs sm:text-sm">
                 <span style={{ color: '#16a34a' }}>Discount</span>
                 <span className="font-semibold" style={{ color: '#16a34a' }}>- NPR {fmtMoney(payment.discount_amount)}</span>
               </div>
             )}
-            <div className="border-t border-gray-200 pt-2 flex justify-between">
-              <span className="font-bold text-gray-800">Total Due</span>
-              <span className="font-bold text-lg" style={{ color: '#513012' }}>NPR {fmtMoney(payment.final_amount)}</span>
+            <div className="border-t border-gray-200 pt-1.5 sm:pt-2 flex justify-between">
+              <span className="font-bold text-gray-800 text-xs sm:text-sm">Total Due</span>
+              <span className="font-bold text-base sm:text-lg" style={{ color: '#513012' }}>NPR {fmtMoney(payment.final_amount)}</span>
             </div>
           </div>
         </div>
 
-        {/* TXN ref */}
         {payment.transaction_reference && (
-          <div className="mb-6 p-4 rounded-xl" style={{ background: '#f8f4f0', border: '1px solid rgba(184,147,106,0.25)' }}>
-            <p className="text-xs font-bold uppercase tracking-widest text-gray-500 mb-1">Transaction Reference</p>
-            <p className="font-mono text-sm text-gray-700">{payment.transaction_reference}</p>
+          <div className="mb-4 sm:mb-6 p-3 sm:p-4 rounded-xl" style={{ background: '#f8f4f0', border: '1px solid rgba(184,147,106,0.25)' }}>
+            <p className="text-[10px] sm:text-xs font-bold uppercase tracking-widest text-gray-500 mb-0.5">Transaction Reference</p>
+            <p className="font-mono text-xs sm:text-sm text-gray-700 break-all">{payment.transaction_reference}</p>
           </div>
         )}
 
-        {/* Admin notes */}
         {payment.admin_notes && (
-          <div className="mb-6 p-4 rounded-xl" style={{ background: '#f0faf4', border: '1px solid rgba(22,163,74,0.2)' }}>
-            <p className="text-xs font-bold uppercase tracking-widest mb-1" style={{ color: '#166534' }}>Verified Note</p>
-            <p className="text-sm" style={{ color: '#166534' }}>{payment.admin_notes}</p>
+          <div className="mb-4 sm:mb-6 p-3 sm:p-4 rounded-xl" style={{ background: '#f0faf4', border: '1px solid rgba(22,163,74,0.2)' }}>
+            <p className="text-[10px] sm:text-xs font-bold uppercase tracking-widest mb-0.5" style={{ color: '#166534' }}>Verified Note</p>
+            <p className="text-xs sm:text-sm" style={{ color: '#166534' }}>{payment.admin_notes}</p>
           </div>
         )}
 
-        {/* Footer */}
-        <div className="border-t border-gray-100 pt-6 text-center">
-          <p className="text-xs text-gray-500">
+        <div className="border-t border-gray-100 pt-4 sm:pt-6 text-center">
+          <p className="text-[10px] sm:text-xs text-gray-500">
             This is a computer-generated invoice. For queries, contact support.
           </p>
-          <p className="text-xs text-gray-300 mt-1">Payment processed manually and verified by superadmin.</p>
+          <p className="text-[10px] sm:text-xs text-gray-300 mt-1">Payment processed manually and verified by superadmin.</p>
         </div>
       </div>
     </div>
@@ -248,47 +339,47 @@ function VerifyModal({ payment, action, onClose, onDone }: {
   return (
     <>
       <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm" onClick={onClose} />
-      <div className="fixed z-50 rounded-3xl w-full max-w-md bg-white overflow-y-auto"
+      <div className="fixed z-50 rounded-2xl sm:rounded-3xl w-[95%] max-w-md bg-white overflow-y-auto"
         style={{ top: '50%', left: '50%', transform: 'translate(-50%,-50%)',
           maxHeight: '90vh', boxShadow: '0 24px 64px rgba(0,0,0,0.15)' }}>
-        <div className="p-6">
-          <div className="flex items-center justify-between mb-5">
-            <h2 className="font-bold text-xl text-gray-800">
+        <div className="p-4 sm:p-6">
+          <div className="flex items-center justify-between mb-4 sm:mb-5">
+            <h2 className="font-bold text-lg sm:text-xl text-gray-800">
               {isApprove ? '✅ Approve Payment' : '❌ Reject Payment'}
             </h2>
             <button onClick={onClose}><X size={20} className="text-gray-500" /></button>
           </div>
 
-          <div className="rounded-xl p-4 mb-4 text-sm"
+          <div className="rounded-xl p-3 sm:p-4 mb-4 text-xs sm:text-sm"
             style={{ background: '#f8f4f0', border: '1px solid rgba(184,147,106,0.25)' }}>
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <p className="text-xs text-gray-500">Invoice</p>
-                <p className="font-mono font-bold" style={{ color: '#513012' }}>INV-{String(payment.id).padStart(5, '0')}</p>
+                <p className="text-[10px] sm:text-xs text-gray-500">Invoice</p>
+                <p className="font-mono font-bold text-xs sm:text-sm" style={{ color: '#513012' }}>INV-{String(payment.id).padStart(5, '0')}</p>
               </div>
               <div>
-                <p className="text-xs text-gray-500">Restaurant</p>
-                <p className="font-semibold">{payment.restaurant_name ?? `#${payment.restaurant}`}</p>
+                <p className="text-[10px] sm:text-xs text-gray-500">Restaurant</p>
+                <p className="font-semibold text-xs sm:text-sm">{payment.restaurant_name ?? `#${payment.restaurant}`}</p>
               </div>
               <div>
-                <p className="text-xs text-gray-500">Plan</p>
-                <p className="font-semibold">{payment.plan_detail?.name ?? `Plan #${payment.plan}`}</p>
+                <p className="text-[10px] sm:text-xs text-gray-500">Plan</p>
+                <p className="font-semibold text-xs sm:text-sm">{payment.plan_detail?.name ?? `Plan #${payment.plan}`}</p>
               </div>
               <div>
-                <p className="text-xs text-gray-500">Amount</p>
-                <p className="font-bold" style={{ color: '#513012' }}>Rs. {parseFloat(payment.final_amount || '0').toLocaleString()}</p>
+                <p className="text-[10px] sm:text-xs text-gray-500">Amount</p>
+                <p className="font-bold text-xs sm:text-sm" style={{ color: '#513012' }}>Rs. {parseFloat(payment.final_amount || '0').toLocaleString()}</p>
               </div>
             </div>
             {payment.transaction_reference && (
               <div className="mt-2 pt-2 border-t border-gray-100">
-                <p className="text-xs text-gray-500">TXN Reference</p>
-                <p className="font-mono text-xs">{payment.transaction_reference}</p>
+                <p className="text-[10px] sm:text-xs text-gray-500">TXN Reference</p>
+                <p className="font-mono text-[10px] sm:text-xs break-all">{payment.transaction_reference}</p>
               </div>
             )}
           </div>
 
-          <div className="mb-5">
-            <label className="text-xs font-semibold mb-1 block text-gray-600">
+          <div className="mb-4 sm:mb-5">
+            <label className="text-[10px] sm:text-xs font-semibold mb-1 block text-gray-600">
               Admin Notes {isApprove ? '(optional)' : <span style={{ color: '#dc2626' }}>* required</span>}
             </label>
             <textarea value={notes} onChange={(e) => { setNotes(e.target.value); setError(''); }}
@@ -296,7 +387,7 @@ function VerifyModal({ payment, action, onClose, onDone }: {
                 ? 'e.g. Verified against bank statement. (optional)'
                 : 'Reason for rejection — restaurant will see this message'}
               rows={3}
-              className="w-full px-4 py-2.5 rounded-xl text-sm outline-none resize-none border border-gray-200" />
+              className="w-full px-3 sm:px-4 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm outline-none resize-none border border-gray-200" />
           </div>
 
           {isApprove && (
@@ -316,12 +407,12 @@ function VerifyModal({ payment, action, onClose, onDone }: {
 
           <div className="flex gap-3">
             <button onClick={onClose}
-              className="flex-1 py-3 rounded-2xl text-sm font-semibold border border-gray-200 text-gray-600">
+              className="flex-1 py-2.5 sm:py-3 rounded-2xl text-xs sm:text-sm font-semibold border border-gray-200 text-gray-600">
               Cancel
             </button>
             <button onClick={handleSubmit}
               disabled={saving || (!isApprove && !notes.trim())}
-              className="flex-1 py-3 rounded-2xl text-sm font-bold flex items-center justify-center gap-2"
+              className="flex-1 py-2.5 sm:py-3 rounded-2xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2"
               style={{
                 background: isApprove ? '#16a34a' : '#dc2626',
                 color: '#fff',
@@ -348,11 +439,6 @@ function SendInvoiceModal({ payment, restaurant, onClose }: {
   const [sent,     setSent]     = useState(false);
   const [error,    setError]    = useState('');
 
-  // Since there's no send-invoice API endpoint, we print/download the invoice
-  // The "send" action downloads the invoice as a printable HTML page
-  // which the superadmin can then email manually, or
-  // you can add an email endpoint later
-
   const handleDownloadAndSend = () => {
     setSending(true);
     try {
@@ -366,42 +452,51 @@ function SendInvoiceModal({ payment, restaurant, onClose }: {
   <meta charset="utf-8">
   <title>${invoiceNo}</title>
   <style>
-    body { font-family: Georgia, serif; margin: 0; padding: 40px; color: #6b7280; }
+    body { font-family: Georgia, serif; margin: 0; padding: 20px; color: #6b7280; }
     * { box-sizing: border-box; }
-    .header { background: #513012; color: white; padding: 40px; border-radius: 12px 12px 0 0; }
-    .header h1 { margin: 0; font-size: 2rem; letter-spacing: 4px; }
-    .header-sub { color: #fbbf89; font-size: 0.85rem; margin-top: 4px; }
+    .header { background: #513012; color: white; padding: 30px; border-radius: 12px 12px 0 0; }
+    .header h1 { margin: 0; font-size: 1.8rem; letter-spacing: 4px; }
+    .header-sub { color: #fbbf89; font-size: 0.8rem; margin-top: 4px; }
     .header-right { text-align: right; }
-    .header-row { display: flex; justify-content: space-between; align-items: flex-start; }
-    .body { padding: 40px; border: 1px solid #e5e7eb; border-top: none; border-radius: 0 0 12px 12px; }
-    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; margin-bottom: 40px; }
-    .label { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 2px; color: #9ca3af; font-weight: bold; margin-bottom: 8px; }
+    .header-row { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 16px; }
+    .body { padding: 30px; border: 1px solid #e5e7eb; border-top: none; border-radius: 0 0 12px 12px; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 30px; margin-bottom: 30px; }
+    .label { font-size: 0.65rem; text-transform: uppercase; letter-spacing: 2px; color: #9ca3af; font-weight: bold; margin-bottom: 8px; }
     .bill-name { font-weight: bold; font-size: 1rem; }
-    .bill-detail { font-size: 0.875rem; color: #6b7280; margin-top: 2px; }
-    .detail-row { display: flex; justify-content: space-between; font-size: 0.875rem; margin-bottom: 4px; }
+    .bill-detail { font-size: 0.85rem; color: #6b7280; margin-top: 2px; }
+    .detail-row { display: flex; justify-content: space-between; font-size: 0.85rem; margin-bottom: 4px; }
     .detail-row span:first-child { color: #6b7280; }
     .detail-row span:last-child { font-weight: 600; }
-    table { width: 100%; border-collapse: collapse; margin-bottom: 32px; }
-    thead th { border-bottom: 2px solid #e5e7eb; padding: 12px 0; text-align: left; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 2px; color: #9ca3af; }
+    table { width: 100%; border-collapse: collapse; margin-bottom: 24px; }
+    thead th { border-bottom: 2px solid #e5e7eb; padding: 10px 0; text-align: left; font-size: 0.65rem; text-transform: uppercase; letter-spacing: 2px; color: #9ca3af; }
     thead th:last-child { text-align: right; }
     thead th:nth-child(2) { text-align: center; }
-    tbody td { padding: 16px 0; border-bottom: 1px solid #f3f4f6; font-size: 0.875rem; vertical-align: top; }
+    tbody td { padding: 14px 0; border-bottom: 1px solid #f3f4f6; font-size: 0.85rem; vertical-align: top; }
     tbody td:last-child { text-align: right; font-weight: 600; }
     tbody td:nth-child(2) { text-align: center; color: #6b7280; }
-    .totals { display: flex; justify-content: flex-end; margin-bottom: 32px; }
-    .totals-inner { width: 260px; }
-    .total-row { display: flex; justify-content: space-between; font-size: 0.875rem; margin-bottom: 8px; }
+    .totals { display: flex; justify-content: flex-end; margin-bottom: 24px; }
+    .totals-inner { width: 240px; }
+    .total-row { display: flex; justify-content: space-between; font-size: 0.85rem; margin-bottom: 6px; }
     .total-row span:first-child { color: #6b7280; }
     .total-final { border-top: 2px solid #e5e7eb; padding-top: 8px; display: flex; justify-content: space-between; }
     .total-final span:first-child { font-weight: bold; }
     .total-final span:last-child { font-weight: bold; font-size: 1.1rem; color: #513012; }
     .discount { color: #16a34a !important; }
-    .note-box { background: #f8f4f0; border: 1px solid rgba(184,147,106,0.25); border-radius: 8px; padding: 16px; margin-bottom: 16px; }
+    .note-box { background: #f8f4f0; border: 1px solid rgba(184,147,106,0.25); border-radius: 8px; padding: 14px; margin-bottom: 14px; }
     .note-box .label { color: #9a7458; }
-    .footer { border-top: 1px solid #f3f4f6; padding-top: 24px; text-align: center; color: #9ca3af; font-size: 0.75rem; }
+    .footer { border-top: 1px solid #f3f4f6; padding-top: 20px; text-align: center; color: #9ca3af; font-size: 0.7rem; }
     .status-approved { color: #16a34a; font-weight: bold; }
     .status-pending  { color: #b45309; font-weight: bold; }
     .status-rejected { color: #dc2626; font-weight: bold; }
+    @media (max-width: 640px) {
+      body { padding: 10px; }
+      .header { padding: 20px; }
+      .body { padding: 20px; }
+      .grid-2 { grid-template-columns: 1fr; gap: 16px; }
+      .header-row { flex-direction: column; align-items: flex-start; }
+      .header-right { text-align: left; width: 100%; }
+      .totals-inner { width: 100%; }
+    }
   </style>
 </head>
 <body>
@@ -411,8 +506,8 @@ function SendInvoiceModal({ payment, restaurant, onClose }: {
         <h1>INVOICE</h1>
         <p class="header-sub">${invoiceNo}</p>
       </div>
-      <div class="header-right" style="color:white">
-        <p style="font-weight:bold;font-size:1.1rem">Restaurant SaaS</p>
+      <div class="header-right">
+        <p style="font-weight:bold;font-size:1.1rem;color:white">Restaurant SaaS</p>
         <p style="color:#fbbf89;font-size:0.8rem">Subscription Management</p>
         <p style="color:#fbbf89;font-size:0.8rem">Kathmandu, Nepal</p>
       </div>
@@ -465,7 +560,7 @@ function SendInvoiceModal({ payment, restaurant, onClose }: {
       </div>
     </div>
     ${payment.transaction_reference
-      ? `<div class="note-box"><p class="label">Transaction Reference</p><p style="font-family:monospace">${payment.transaction_reference}</p></div>`
+      ? `<div class="note-box"><p class="label">Transaction Reference</p><p style="font-family:monospace;word-break:break-all">${payment.transaction_reference}</p></div>`
       : ''}
     ${payment.admin_notes
       ? `<div class="note-box" style="background:#f0faf4;border-color:rgba(22,163,74,0.2)"><p class="label" style="color:#166534">Verified Note</p><p style="color:#166534">${payment.admin_notes}</p></div>`
@@ -494,39 +589,37 @@ function SendInvoiceModal({ payment, restaurant, onClose }: {
   return (
     <>
       <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm" onClick={onClose} />
-      <div className="fixed z-50 rounded-3xl w-full max-w-sm bg-white p-6"
+      <div className="fixed z-50 rounded-2xl sm:rounded-3xl w-[95%] max-w-sm bg-white p-4 sm:p-6"
         style={{ top: '50%', left: '50%', transform: 'translate(-50%,-50%)',
           boxShadow: '0 24px 64px rgba(0,0,0,0.15)' }}>
         {sent ? (
           <div className="text-center py-4">
-            <CheckCircle2 size={48} className="mx-auto mb-3" style={{ color: '#16a34a' }} />
-            <p className="font-bold text-lg" style={{ color: '#166534' }}>Invoice Downloaded!</p>
-            <p className="text-sm text-gray-500 mt-2 mb-5">
+            <CheckCircle2 size={40} className="mx-auto mb-3" style={{ color: '#16a34a' }} />
+            <p className="font-bold text-base sm:text-lg" style={{ color: '#166534' }}>Invoice Downloaded!</p>
+            <p className="text-xs sm:text-sm text-gray-500 mt-2 mb-4 sm:mb-5">
               Open the downloaded HTML file and print/share it with the restaurant admin.
             </p>
             <button onClick={onClose}
-              className="w-full py-3 rounded-2xl font-bold text-sm"
+              className="w-full py-2.5 sm:py-3 rounded-2xl font-bold text-xs sm:text-sm"
               style={{ background: '#513012', color: '#fff' }}>
               Done
             </button>
           </div>
         ) : (
           <>
-            <h2 className="font-bold text-xl mb-2 text-gray-500">
-              Download Invoice
-            </h2>
-            <p className="text-sm text-gray-500 mb-6">
+            <h2 className="font-bold text-lg sm:text-xl mb-2 text-gray-500">Download Invoice</h2>
+            <p className="text-xs sm:text-sm text-gray-500 mb-4 sm:mb-6">
               Download invoice <strong>INV-{String(payment.id).padStart(5, '0')}</strong> for{' '}
               <strong>{restaurant?.name ?? `Restaurant #${payment.restaurant}`}</strong>.
               Open and print it or send via email.
             </p>
             <div className="flex gap-3">
               <button onClick={onClose}
-                className="flex-1 py-3 rounded-2xl text-sm font-semibold border border-gray-200 text-gray-600">
+                className="flex-1 py-2.5 sm:py-3 rounded-2xl text-xs sm:text-sm font-semibold border border-gray-200 text-gray-600">
                 Cancel
               </button>
               <button onClick={handleDownloadAndSend} disabled={sending}
-                className="flex-1 py-3 rounded-2xl text-sm font-bold flex items-center justify-center gap-2"
+                className="flex-1 py-2.5 sm:py-3 rounded-2xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2"
                 style={{ background: '#513012', color: '#fff' }}>
                 {sending ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />}
                 {sending ? 'Preparing…' : 'Download'}
@@ -571,7 +664,6 @@ export default function SuperAdminInvoicePage() {
       setTotal(data.count ?? 0);
       setError('');
 
-      // Load restaurant details for each unique restaurant
       const ids = [...new Set((data.results ?? []).map(p => p.restaurant))];
       const restMap: Record<number, Restaurant> = { ...restaurants };
       await Promise.allSettled(
@@ -602,51 +694,50 @@ export default function SuperAdminInvoicePage() {
   };
 
   return (
-    <div className="px-2 sm:px-6 lg:px-8 py-4 sm:py-6 space-y-6 max-w-7xl mx-auto">
+    <div className="px-3 sm:px-4 md:px-6 lg:px-8 py-4 sm:py-6 space-y-4 sm:space-y-6 max-w-7xl mx-auto">
 
       {/* Header */}
-      <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-4">
+      <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-3">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-bold text-primary">
-            Invoices
-          </h1>
-          <p className="text-gray-500 text-sm mt-1">Generate and send invoices to restaurant admins</p>
+          <h1 className="text-xl sm:text-2xl md:text-3xl font-bold text-primary">Invoices</h1>
+          <p className="text-gray-500 text-xs sm:text-sm mt-0.5">Generate and send invoices to restaurant admins</p>
         </div>
         <button onClick={() => load(true)} disabled={refreshing}
-          className="flex items-center gap-2 px-4 py-2 rounded-xl text-sm border border-gray-200 hover:bg-gray-50">
+          className="flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm border border-gray-200 hover:bg-gray-50">
           <RefreshCw size={14} className={refreshing ? 'animate-spin' : ''} />
+          <span className="hidden xs:inline">Refresh</span>
         </button>
       </div>
 
       {/* Search */}
-      <div className="relative max-w-md">
-        <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500" />
+      <div className="relative max-w-md w-full">
+        <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500" />
         <input type="text" value={search}
           onChange={(e) => { setSearch(e.target.value); setPage(1); }}
           placeholder="Search by restaurant or plan…"
-          className="w-full pl-9 pr-4 py-2.5 rounded-xl text-sm border border-gray-200 outline-none bg-white" />
+          className="w-full pl-8 sm:pl-9 pr-3 sm:pr-4 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm border border-gray-200 outline-none bg-white" />
       </div>
 
       {error && (
-        <div className="p-4 bg-red-50 border border-red-200 rounded-xl text-red-700 text-sm">{error}</div>
+        <div className="p-3 sm:p-4 bg-red-50 border border-red-200 rounded-xl text-red-700 text-xs sm:text-sm">{error}</div>
       )}
 
       {/* Invoice preview */}
       {previewPayment && (
-        <div className="space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="font-bold text-lg" style={{ color: '#513012' }}>
+        <div className="space-y-3 sm:space-y-4">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+            <h2 className="font-bold text-sm sm:text-lg" style={{ color: '#513012' }}>
               Invoice Preview — INV-{String(previewPayment.id).padStart(5, '0')}
             </h2>
-            <div className="flex gap-2">
+            <div className="flex gap-2 w-full sm:w-auto">
               <button onClick={() => setSendPayment(previewPayment)}
-                className="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold"
+                className="flex-1 sm:flex-none items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-bold flex"
                 style={{ background: '#513012', color: '#fff' }}>
-                <Download size={14} /> Download Invoice
+                <Download size={14} /> Download
               </button>
               <button onClick={() => setPreviewPayment(null)}
-                className="px-4 py-2 rounded-xl text-sm border border-gray-200 text-gray-500">
-                Close Preview
+                className="flex-1 sm:flex-none px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm border border-gray-200 text-gray-500">
+                Close
               </button>
             </div>
           </div>
@@ -657,27 +748,68 @@ export default function SuperAdminInvoicePage() {
         </div>
       )}
 
-      {/* Payments table */}
+      {/* Payments table / cards */}
       {!previewPayment && (
-        <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
-          <div className="px-5 py-4 border-b border-gray-100">
-            <h2 className="font-semibold text-gray-800">
+        <div className="bg-white rounded-xl sm:rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
+          <div className="px-3 sm:px-5 py-3 sm:py-4 border-b border-gray-100">
+            <h2 className="font-semibold text-sm sm:text-base text-gray-800">
               All Payments
-              <span className="text-sm font-normal text-gray-500 ml-2">({total})</span>
+              <span className="text-xs sm:text-sm font-normal text-gray-500 ml-2">({total})</span>
             </h2>
           </div>
 
           {loading ? (
-            <div className="flex justify-center py-16">
-              <div className="w-8 h-8 border-4 border-gray-300 border-t-transparent rounded-full animate-spin" />
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr style={{ borderBottom: '2px solid #f3f4f6' }}>
+                    {['Invoice', 'Restaurant', 'Plan', 'Amount', 'Status', 'Date', 'Actions'].map((h, i) => (
+                      <th key={i} className="py-3 px-4 text-left text-xs font-bold uppercase tracking-wider text-gray-500">
+                        <Skeleton className="h-3 w-12 sm:w-16 bg-gray-200" />
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {[...Array(5)].map((_, i) => (
+                    <tr key={i} className="border-b border-gray-100">
+                      <td className="py-4 px-4">
+                        <Skeleton className="h-4 w-20 sm:w-24 bg-gray-200" />
+                      </td>
+                      <td className="py-4 px-4">
+                        <Skeleton className="h-4 w-24 sm:w-32 bg-gray-200" />
+                      </td>
+                      <td className="py-4 px-4">
+                        <Skeleton className="h-4 w-20 sm:w-24 bg-gray-200" />
+                      </td>
+                      <td className="py-4 px-4">
+                        <Skeleton className="h-4 w-16 sm:w-20 bg-gray-200" />
+                      </td>
+                      <td className="py-4 px-4">
+                        <Skeleton className="h-6 w-16 sm:w-20 rounded-full bg-gray-200" />
+                      </td>
+                      <td className="py-4 px-4">
+                        <Skeleton className="h-3 w-20 sm:w-24 bg-gray-200" />
+                      </td>
+                      <td className="py-4 px-4">
+                        <div className="flex gap-2">
+                          <Skeleton className="h-8 w-16 sm:w-20 bg-gray-200" />
+                          <Skeleton className="h-8 w-16 sm:w-20 bg-gray-200" />
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
           ) : payments.length === 0 ? (
-            <div className="text-center py-16 text-gray-500">
-              <p className="font-medium">No payments found</p>
+            <div className="text-center py-12 sm:py-16 text-gray-500">
+              <p className="font-medium text-sm">No payments found</p>
             </div>
           ) : (
             <>
-              <div className="overflow-x-auto">
+              {/* Desktop Table */}
+              <div className="hidden md:block overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead>
                     <tr style={{ borderBottom: '2px solid #f3f4f6' }}>
@@ -704,7 +836,7 @@ export default function SuperAdminInvoicePage() {
                                 {rest?.name ?? p.restaurant_name ?? `Restaurant #${p.restaurant}`}
                               </p>
                             </div>
-                            {rest?.email && <p className="text-xs text-gray-500 mt-0.5 ml-5">{rest.email}</p>}
+                            {rest?.email && <p className="text-xs text-gray-500 mt-0.5 ml-5 truncate">{rest.email}</p>}
                           </td>
                           <td className="py-4 px-4">
                             <p className="text-sm text-gray-700">{p.plan_detail?.name ?? `Plan #${p.plan}`}</p>
@@ -757,14 +889,36 @@ export default function SuperAdminInvoicePage() {
                 </table>
               </div>
 
+              {/* Mobile Cards */}
+              <div className="md:hidden p-3">
+                {payments.map(p => (
+                  <InvoiceMobileCard
+                    key={p.id}
+                    payment={p}
+                    restaurant={restaurants[p.restaurant] ?? null}
+                    onPreview={setPreviewPayment}
+                    onSend={setSendPayment}
+                    onVerify={(payment, action) => setVerifyTarget({ payment, action })}
+                    statusCfg={STATUS_CFG}
+                  />
+                ))}
+              </div>
+
+              {/* Pagination */}
               {total > PAGE_SIZE && (
-                <div className="flex items-center justify-between px-5 py-4 border-t border-gray-100">
-                  <p className="text-xs text-gray-500">Page {page} of {Math.ceil(total / PAGE_SIZE)}</p>
-                  <div className="flex gap-2">
+                <div className="flex flex-col sm:flex-row items-center justify-between gap-3 px-3 sm:px-5 py-3 sm:py-4 border-t border-gray-100">
+                  <p className="text-[10px] sm:text-xs text-gray-500 order-2 sm:order-1">
+                    Page {page} of {Math.ceil(total / PAGE_SIZE)}
+                  </p>
+                  <div className="flex gap-1.5 sm:gap-2 order-1 sm:order-2">
                     <button onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page === 1}
-                      className="px-3 py-1.5 rounded-lg text-xs border border-gray-200 disabled:opacity-40">Previous</button>
+                      className="px-2.5 sm:px-3 py-1.5 rounded-lg text-xs border border-gray-200 disabled:opacity-40 hover:bg-gray-50 transition">
+                      Previous
+                    </button>
                     <button onClick={() => setPage(p => p + 1)} disabled={page >= Math.ceil(total / PAGE_SIZE)}
-                      className="px-3 py-1.5 rounded-lg text-xs border border-gray-200 disabled:opacity-40">Next</button>
+                      className="px-2.5 sm:px-3 py-1.5 rounded-lg text-xs border border-gray-200 disabled:opacity-40 hover:bg-gray-50 transition">
+                      Next
+                    </button>
                   </div>
                 </div>
               )}
