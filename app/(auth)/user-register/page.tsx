@@ -103,7 +103,7 @@ export default function RegisterPage() {
         onSubmit={handleRegister}
         className="bg-white p-8 rounded-2xl shadow-md w-full max-w-md space-y-4"
       >
-        <div className="text-center mb-2">
+        <div className="text-center mb-2 py-12">
           <h2 className="text-2xl font-bold text-secondary">Create Account</h2>
           <p className="text-secondary text-sm mt-1">Register as a customer</p>
         </div>

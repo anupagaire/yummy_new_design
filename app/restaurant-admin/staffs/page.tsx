@@ -7,7 +7,7 @@ import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
-import { Plus, Pencil, Trash2 } from 'lucide-react';
+import { Plus, Pencil, Trash2, Users, Mail, Phone, User, RefreshCw, Building2 } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
 import { useRequirePermission } from '@/hooks/usePermission';
 import StaffModal from '@/components/restaurant-admin/StaffModal';
@@ -33,22 +33,139 @@ interface Staff {
   restaurant: number | null;
 }
 
+// Mobile Card Component
+function StaffMobileCard({
+  staff,
+  branchesEnabled,
+  branchMap,
+  onEdit,
+  onDelete,
+  onReassign,
+  onDeleteUnassigned,
+  branches,
+}: {
+  staff: Staff;
+  branchesEnabled: boolean;
+  branchMap: Record<number, string>;
+  onEdit: (staff: Staff) => void;
+  onDelete: (id: number) => void;
+  onReassign: (staff: Staff) => void;
+  onDeleteUnassigned: (id: number) => void;
+  branches: Branch[];
+}) {
+  const hasRole = staff.roles && staff.roles.length > 0;
+  const isUnassigned = staff.restaurant === null;
+
+  return (
+    <div className="bg-white rounded-xl border border-gray-200 p-4 mb-3 shadow-sm hover:shadow-md transition-shadow">
+      <div className="flex items-start justify-between mb-2">
+        <div className="flex-1 min-w-0">
+          <h3 className="font-semibold text-sm text-gray-900 flex items-center gap-1.5">
+            <User className="h-3.5 w-3.5 text-[#513012]" />
+            {staff.first_name} {staff.last_name}
+          </h3>
+          <div className="flex items-center gap-1 text-xs text-gray-500 mt-0.5">
+            <Mail className="h-3 w-3" />
+            <span className="truncate">{staff.email}</span>
+          </div>
+          <div className="flex items-center gap-1 text-xs text-gray-500">
+            <Phone className="h-3 w-3" />
+            <span>{staff.contact_no || '—'}</span>
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-1 shrink-0 ml-2">
+          {hasRole ? (
+            staff.roles.map(r => (
+              <Badge key={r.id} variant="secondary" className="bg-[#513012] text-white text-[10px]">
+                {r.name}
+              </Badge>
+            ))
+          ) : (
+            <Badge variant="secondary" className="bg-gray-100 text-gray-500 text-[10px]">
+              No role
+            </Badge>
+          )}
+        </div>
+      </div>
+
+      {branchesEnabled && (
+        <div className="mb-2">
+          <span className="text-xs text-gray-500">Branch:</span>
+          {isUnassigned ? (
+            <Badge variant="secondary" className="ml-1 bg-amber-50 text-amber-700 text-[10px]">
+              Unassigned
+            </Badge>
+          ) : branchMap[staff.restaurant!] ? (
+            <Badge variant="secondary" className="ml-1 bg-blue-50 text-blue-700 text-[10px]">
+              {branchMap[staff.restaurant!]}
+            </Badge>
+          ) : (
+            <span className="ml-1 text-xs text-gray-400">Brand</span>
+          )}
+        </div>
+      )}
+
+      <div className="flex flex-wrap gap-1.5 mt-2 pt-2 border-t border-gray-100">
+        {isUnassigned ? (
+          <>
+            {branchesEnabled && branches.length > 0 && (
+              <button
+                onClick={() => onReassign(staff)}
+                className="flex-1 flex items-center justify-center gap-1 px-3 py-1.5 text-xs font-medium text-green-600 bg-green-50 rounded-lg hover:bg-green-100 transition-colors"
+              >
+                <RefreshCw className="h-3 w-3" />
+                Reassign
+              </button>
+            )}
+            <button
+              onClick={() => onDeleteUnassigned(staff.id)}
+              className="flex-1 flex items-center justify-center gap-1 px-3 py-1.5 text-xs font-medium text-red-600 bg-red-50 rounded-lg hover:bg-red-100 transition-colors"
+            >
+              <Trash2 className="h-3 w-3" />
+              Delete
+            </button>
+          </>
+        ) : (
+          <>
+            <button
+              onClick={() => onEdit(staff)}
+              className="flex-1 flex items-center justify-center gap-1 px-3 py-1.5 text-xs font-medium text-[#513012] bg-[#513012]/5 rounded-lg hover:bg-[#513012]/10 transition-colors"
+            >
+              <Pencil className="h-3 w-3" />
+              Edit
+            </button>
+            <button
+              onClick={() => onDelete(staff.id)}
+              className="flex-1 flex items-center justify-center gap-1 px-3 py-1.5 text-xs font-medium text-red-600 bg-red-50 rounded-lg hover:bg-red-100 transition-colors"
+            >
+              <Trash2 className="h-3 w-3" />
+              Delete
+            </button>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export default function StaffsPage() {
   const [staffList, setStaffList]     = useState<Staff[]>([]);
   const [allRoles, setAllRoles]         = useState<Role[]>([]);
-const [roles, setRoles]             = useState<Role[]>([]);
+  const [roles, setRoles]             = useState<Role[]>([]);
   const [loading, setLoading]         = useState(true);
   const [error, setError]             = useState('');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingStaff, setEditingStaff] = useState<Staff | null>(null);
   const [submitting, setSubmitting]   = useState(false);
-const { profile, isBrandOwner } = useAuth();
+  const { profile, isBrandOwner } = useAuth();
   const [branches, setBranches] = useState<Branch[]>([]);
   const [branchesEnabled, setBranchesEnabled] = useState(false);
   const [customerRoleId, setCustomerRoleId] = useState<number | null>(null);
   const [reassignUser, setReassignUser] = useState<{ id: number; name: string; email: string } | null>(null);
   const [reassignModalOpen, setReassignModalOpen] = useState(false);
+
   useRequirePermission('manageStaff');
+
   const fetchStaff = useCallback(async () => {
     setLoading(true);
     try {
@@ -79,7 +196,6 @@ const { profile, isBrandOwner } = useAuth();
     }
   }, []);
 
-  // Build a lookup map from branch id to name for display
   const branchMap = Object.fromEntries(branches.map(b => [b.id, b.name]));
 
   const fetchRoles = useCallback(async () => {
@@ -89,18 +205,17 @@ const { profile, isBrandOwner } = useAuth();
       const list: Role[] = (data.data ?? data.results ?? []).map((r: any) => ({
         id: r.id, name: r.name,
       }));
-      // Find the Customer role id so we can remove it from newly created staff
       const cust = list.find(r => r.name.toLowerCase() === 'customer');
       if (cust) setCustomerRoleId(cust.id);
 
-      // Store all staff-level roles; filtering by branches happens in the useEffect below.
       const staffRoles = list.filter(r => {
         const n = r.name.toLowerCase();
         return (
           n.includes('staff') || n.includes('manager') || n.includes('branch')
         ) && !n.includes('admin') && !n.includes('customer') && !n.includes('super');
       });
-      setAllRoles(staffRoles);    } catch {
+      setAllRoles(staffRoles);
+    } catch {
       setRoles([]);
     }
   }, []);
@@ -108,7 +223,6 @@ const { profile, isBrandOwner } = useAuth();
   useEffect(() => {
     fetchStaff();
     fetchRoles();
-    // Load branches for the branch selector
     planSupportsBranches().then(enabled => {
       setBranchesEnabled(enabled);
       if (enabled) {
@@ -117,13 +231,11 @@ const { profile, isBrandOwner } = useAuth();
     }).catch(() => {});
   }, [fetchStaff, fetchRoles]);
 
-  // Re-filter roles when branches change: hide Branch Manager when no branches exist.
   useEffect(() => {
     setRoles(
       allRoles.filter(r => {
         const n = r.name.toLowerCase();
         if (!branchesEnabled || branches.length === 0) {
-          // No branches: hide Branch Manager and any branch-specific role.
           if (n.includes('branch')) return false;
         }
         return true;
@@ -132,16 +244,16 @@ const { profile, isBrandOwner } = useAuth();
   }, [allRoles, branches, branchesEnabled]);
 
   const handleDelete = async (id: number) => {
-const result = await Swal.fire({
-  title: 'Are you sure?',
-  text: 'You want to delete this staff member?',
-  icon: 'warning',
-  showCancelButton: true,
-  confirmButtonText: 'Yes, delete it',
-  cancelButtonText: 'Cancel',
-});
+    const result = await Swal.fire({
+      title: 'Are you sure?',
+      text: 'You want to delete this staff member?',
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonText: 'Yes, delete it',
+      cancelButtonText: 'Cancel',
+    });
 
-if (!result.isConfirmed) return;
+    if (!result.isConfirmed) return;
     try {
       const res = await apiFetch(`/api/v1/user/${id}/`, { method: 'DELETE' });
       if (res.status === 204 || res.ok) {
@@ -154,7 +266,6 @@ if (!result.isConfirmed) return;
     }
   };
 
-  // Handle reassigning an unassigned user to a branch
   const handleReassignSubmit = async (userId: number, branchId: number) => {
     const res = await apiFetch(`/api/v1/user/${userId}/reassign/`, {
       method: 'PATCH',
@@ -168,7 +279,6 @@ if (!result.isConfirmed) return;
     }
   };
 
-  // Handle deleting an unassigned user (restaurant=NULL)
   const handleDeleteUnassigned = async (userId: number) => {
     const result = await Swal.fire({
       title: 'Delete Unassigned User?',
@@ -195,8 +305,7 @@ if (!result.isConfirmed) return;
   const handleSubmitStaff = async (formData: any) => {
     setSubmitting(true);
     try {
- 
-   const restaurantId = profile?.restaurant;
+      const restaurantId = profile?.restaurant;
 
       if (editingStaff) {
         const payload: any = {
@@ -244,12 +353,11 @@ if (!result.isConfirmed) return;
 
         const newUserId = data.data?.id ?? data.id;
 
-        // Remove the Customer role (dynamically looked up, not hardcoded)
         if (customerRoleId && newUserId) {
           await apiFetch(`/api/v1/user/${newUserId}/remove-role/`, {
             method: 'POST',
             body:   JSON.stringify({ role_id: customerRoleId }),
-          }).catch(() => {}); // silent — may not have Customer role
+          }).catch(() => {});
         }
 
         if (formData.role_id && newUserId) {
@@ -271,156 +379,211 @@ if (!result.isConfirmed) return;
   };
 
   return (
-    <div className="px-2 sm:px-6 lg:px-8 py-4 sm:py-6 space-y-6">
-      <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-4">
+    <div className="px-3 sm:px-4 md:px-6 lg:px-8 py-4 sm:py-6 space-y-4 sm:space-y-6 max-w-7xl mx-auto">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-3">
         <div>
-          <h2 className="text-2xl sm:text-3xl font-bold text-primary">Staff Management</h2>
-          <p className="text-gray-600 mt-1 text-sm sm:text-base">Manage your restaurant team</p>
+          <h2 className="text-xl sm:text-2xl md:text-3xl font-bold text-[#513012] flex items-center gap-2">
+            <Users className="w-5 h-5 sm:w-6 sm:h-6" /> Staff Management
+          </h2>
+          <p className="text-gray-500 text-xs sm:text-sm mt-0.5">Manage your restaurant team</p>
         </div>
         <Button
           onClick={() => { setEditingStaff(null); setIsModalOpen(true); }}
-          className="bg-primary hover:bg-primary/90 text-white flex items-center justify-center gap-2 w-full sm:w-auto"
+          className="bg-[#513012] hover:bg-[#3f250e] text-white flex items-center justify-center gap-2 w-full sm:w-auto text-sm"
         >
           <Plus className="w-4 h-4" /> Add New Staff
         </Button>
       </div>
 
       {error && (
-        <div className="p-4 bg-red-50 border border-red-200 rounded-xl text-red-700 text-sm">
-          {error}
-          <button onClick={fetchStaff} className="ml-2 underline">Retry</button>
+        <div className="p-3 sm:p-4 bg-red-50 border border-red-200 rounded-xl text-red-700 text-xs sm:text-sm flex items-center justify-between">
+          <span>{error}</span>
+          <button onClick={fetchStaff} className="text-red-600 underline font-medium hover:text-red-800">Retry</button>
         </div>
       )}
 
-      {/* Table */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-lg">All Staff Members ({staffList.length})</CardTitle>
+      {/* Table / Cards */}
+      <Card className="shadow-sm hover:shadow-md transition-shadow">
+        <CardHeader className="px-4 sm:px-6 pt-4 sm:pt-6 pb-2">
+          <CardTitle className="text-sm sm:text-base flex items-center gap-2">
+            <Users className="w-4 h-4 sm:w-5 sm:h-5 text-[#513012]" />
+            All Staff Members ({staffList.length})
+          </CardTitle>
         </CardHeader>
-        <CardContent>
-         {loading ? (
-  <div className="space-y-4">
-    {/* Table Header Skeleton */}
-    <div className="flex items-center gap-4 pb-4 border-b">
-      {[...Array(5)].map((_, i) => (
-        <Skeleton key={i} className="h-5 w-24 bg-gray-200" />
-      ))}
-    </div>
-    
-    {/* Table Rows Skeleton */}
-    {[...Array(5)].map((_, i) => (
-      <div key={i} className="flex items-center gap-4 py-3 border-b border-gray-100">
-        <Skeleton className="h-5 w-32 bg-gray-200" />
-        <Skeleton className="h-4 w-40 bg-gray-200" />
-        <Skeleton className="h-4 w-28 bg-gray-200" />
-        <Skeleton className="h-6 w-20 bg-gray-200" />
-        <div className="flex gap-2 ml-auto">
-          <Skeleton className="h-8 w-8 rounded bg-gray-200" />
-          <Skeleton className="h-8 w-8 rounded bg-gray-200" />
-        </div>
-      </div>
-    ))}
-  </div>
-) : (
-            <div className="overflow-x-auto">
-            <Table className="min-w-[560px]">
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Name</TableHead>
-                  <TableHead>Email</TableHead>
-                  <TableHead>Phone</TableHead>
-                  <TableHead>Role</TableHead>
-                  {branchesEnabled && <TableHead>Branch</TableHead>}
-                  <TableHead className="text-right">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
+        <CardContent className="px-2 sm:px-6 pb-4 sm:pb-6">
+          {loading ? (
+            <div className="space-y-4">
+              {/* Desktop Table Skeleton */}
+              <div className="hidden sm:block">
+                <div className="flex items-center gap-4 pb-4 border-b">
+                  {[...Array(5)].map((_, i) => (
+                    <Skeleton key={i} className="h-4 sm:h-5 w-20 sm:w-24 bg-gray-200" />
+                  ))}
+                </div>
+                {[...Array(5)].map((_, i) => (
+                  <div key={i} className="flex items-center gap-4 py-3 border-b border-gray-100">
+                    <Skeleton className="h-4 sm:h-5 w-24 sm:w-32 bg-gray-200" />
+                    <Skeleton className="h-4 w-32 sm:w-40 bg-gray-200" />
+                    <Skeleton className="h-4 w-20 sm:w-28 bg-gray-200" />
+                    <Skeleton className="h-5 sm:h-6 w-16 sm:w-20 bg-gray-200" />
+                    <div className="flex gap-2 ml-auto">
+                      <Skeleton className="h-7 sm:h-8 w-7 sm:w-8 rounded bg-gray-200" />
+                      <Skeleton className="h-7 sm:h-8 w-7 sm:w-8 rounded bg-gray-200" />
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Mobile Card Skeleton */}
+              <div className="sm:hidden space-y-3">
+                {[...Array(4)].map((_, i) => (
+                  <div key={i} className="bg-white rounded-xl border border-gray-200 p-4">
+                    <div className="flex items-start justify-between mb-2">
+                      <div className="space-y-1.5">
+                        <Skeleton className="h-4 w-32 bg-gray-200" />
+                        <Skeleton className="h-3 w-40 bg-gray-200" />
+                        <Skeleton className="h-3 w-24 bg-gray-200" />
+                      </div>
+                      <Skeleton className="h-5 w-16 bg-gray-200" />
+                    </div>
+                    <Skeleton className="h-4 w-24 bg-gray-200 mb-2" />
+                    <div className="flex gap-2">
+                      <Skeleton className="flex-1 h-8 bg-gray-200" />
+                      <Skeleton className="flex-1 h-8 bg-gray-200" />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <>
+              {/* Desktop Table View */}
+              <div className="hidden sm:block overflow-x-auto">
+                <Table className="min-w-[560px]">
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="text-xs">Name</TableHead>
+                      <TableHead className="text-xs">Email</TableHead>
+                      <TableHead className="text-xs">Phone</TableHead>
+                      <TableHead className="text-xs">Role</TableHead>
+                      {branchesEnabled && <TableHead className="text-xs">Branch</TableHead>}
+                      <TableHead className="text-right text-xs">Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {staffList.length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={branchesEnabled ? 6 : 5} className="text-center py-8 sm:py-12 text-gray-400 text-sm">
+                          No staff members yet. Add your first staff member!
+                        </TableCell>
+                      </TableRow>
+                    ) : (
+                      staffList.map((staff) => {
+                        const isUnassigned = staff.restaurant === null;
+                        return (
+                          <TableRow key={staff.id} className="hover:bg-gray-50 transition">
+                            <TableCell className="font-medium text-sm">
+                              {staff.first_name} {staff.last_name}
+                            </TableCell>
+                            <TableCell className="text-gray-600 text-sm">{staff.email}</TableCell>
+                            <TableCell className="text-gray-600 text-sm">{staff.contact_no || '—'}</TableCell>
+                            <TableCell>
+                              <div className="flex flex-wrap gap-0.5">
+                                {staff.roles?.length > 0 ? staff.roles.map(r => (
+                                  <Badge key={r.id} variant="secondary" className="bg-[#513012] text-white text-[10px]">
+                                    {r.name}
+                                  </Badge>
+                                )) : (
+                                  <Badge variant="secondary" className="bg-gray-100 text-gray-500 text-[10px]">
+                                    No role
+                                  </Badge>
+                                )}
+                              </div>
+                            </TableCell>
+                            {branchesEnabled && (
+                              <TableCell>
+                                {isUnassigned ? (
+                                  <Badge variant="secondary" className="bg-amber-50 text-amber-700 text-[10px]">
+                                    Unassigned
+                                  </Badge>
+                                ) : branchMap[staff.restaurant!] ? (
+                                  <Badge variant="secondary" className="bg-blue-50 text-blue-700 text-[10px]">
+                                    {branchMap[staff.restaurant!]}
+                                  </Badge>
+                                ) : (
+                                  <span className="text-xs text-gray-400">Brand</span>
+                                )}
+                              </TableCell>
+                            )}
+                            <TableCell className="text-right">
+                              <div className="flex justify-end gap-1.5">
+                                {isUnassigned ? (
+                                  <>
+                                    {branchesEnabled && branches.length > 0 && (
+                                      <Button variant="ghost" size="sm" className="h-7 w-7 sm:h-8 sm:w-8 p-0 text-green-600 hover:text-green-700 hover:bg-green-50"
+                                        onClick={() => {
+                                          setReassignUser({ id: staff.id, name: `${staff.first_name} ${staff.last_name}`.trim(), email: staff.email });
+                                          setReassignModalOpen(true);
+                                        }}
+                                        title="Reassign to branch">
+                                        <RefreshCw className="h-3.5 w-3.5" />
+                                      </Button>
+                                    )}
+                                    <Button variant="ghost" size="sm" className="h-7 w-7 sm:h-8 sm:w-8 p-0 text-red-600 hover:text-red-700 hover:bg-red-50"
+                                      onClick={() => handleDeleteUnassigned(staff.id)}
+                                      title="Delete unassigned user">
+                                      <Trash2 className="h-3.5 w-3.5" />
+                                    </Button>
+                                  </>
+                                ) : (
+                                  <>
+                                    <Button variant="ghost" size="sm" className="h-7 w-7 sm:h-8 sm:w-8 p-0 text-[#513012] hover:text-[#3f250e] hover:bg-[#513012]/10"
+                                      onClick={() => { setEditingStaff(staff); setIsModalOpen(true); }}>
+                                      <Pencil className="h-3.5 w-3.5" />
+                                    </Button>
+                                    <Button variant="ghost" size="sm" className="h-7 w-7 sm:h-8 sm:w-8 p-0 text-red-600 hover:text-red-700 hover:bg-red-50"
+                                      onClick={() => handleDelete(staff.id)}>
+                                      <Trash2 className="h-3.5 w-3.5" />
+                                    </Button>
+                                  </>
+                                )}
+                              </div>
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })
+                    )}
+                  </TableBody>
+                </Table>
+              </div>
+
+              {/* Mobile Card View */}
+              <div className="sm:hidden">
                 {staffList.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={5} className="text-center py-12 text-primary">
-                      No staff members yet. Add your first staff member!
-                    </TableCell>
-                  </TableRow>
+                  <div className="text-center py-8 text-gray-400 text-sm">
+                    No staff members yet. Add your first staff member!
+                  </div>
                 ) : (
                   staffList.map((staff) => (
-                    <TableRow key={staff.id}>
-                      <TableCell className="font-medium">
-                        {staff.first_name} {staff.last_name}
-                      </TableCell>
-                      <TableCell className="text-gray-600">{staff.email}</TableCell>
-                      <TableCell className="text-gray-600">{staff.contact_no || '—'}</TableCell>
-                      <TableCell>
-                        <div className="flex flex-wrap gap-1">
-                          {staff.roles?.length > 0 ? staff.roles.map(r => (
-                            <Badge key={r.id} variant="secondary"
-                              className="bg-accent text-white">
-                              {r.name}
-                            </Badge>
-                          )) : (
-                            <Badge variant="secondary" className="bg-gray-100 text-primary">
-                              No role
-                            </Badge>
-                          )}
-                        </div>
-                      </TableCell>
-                      {branchesEnabled && (
-                        <TableCell>
-                          {staff.restaurant === null ? (
-                            <Badge variant="secondary" className="bg-amber-50 text-amber-700">
-                              Unassigned
-                            </Badge>
-                          ) : branchMap[staff.restaurant] ? (
-                            <Badge variant="secondary" className="bg-blue-50 text-blue-700">
-                              {branchMap[staff.restaurant]}
-                            </Badge>
-                          ) : (
-                            <span className="text-xs text-gray-400">Brand</span>
-                          )}
-                        </TableCell>
-                      )}
-                      <TableCell className="text-right">
-                        <div className="flex justify-end gap-2">
-                          {staff.restaurant === null ? (
-                            <>
-                              {branchesEnabled && branches.length > 0 && (
-                                <Button variant="ghost" size="sm"
-                                  className="text-green-600 hover:text-green-700"
-                                  onClick={() => {
-                                    setReassignUser({ id: staff.id, name: `${staff.first_name} ${staff.last_name}`.trim(), email: staff.email });
-                                    setReassignModalOpen(true);
-                                  }}
-                                  title="Reassign to branch">
-                                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" /></svg>
-                                </Button>
-                              )}
-                              <Button variant="ghost" size="sm"
-                                className="text-red-600 hover:text-red-700"
-                                onClick={() => handleDeleteUnassigned(staff.id)}
-                                title="Delete unassigned user">
-                                <Trash2 className="w-4 h-4" />
-                              </Button>
-                            </>
-                          ) : (
-                            <>
-                              <Button variant="ghost" size="sm"
-                                onClick={() => { setEditingStaff(staff); setIsModalOpen(true); }}>
-                                <Pencil className="w-4 h-4" />
-                              </Button>
-                              <Button variant="ghost" size="sm"
-                                className="text-red-600 hover:text-red-700"
-                                onClick={() => handleDelete(staff.id)}>
-                                <Trash2 className="w-4 h-4" />
-                              </Button>
-                            </>
-                          )}
-                        </div>
-                      </TableCell>
-                    </TableRow>
+                    <StaffMobileCard
+                      key={staff.id}
+                      staff={staff}
+                      branchesEnabled={branchesEnabled}
+                      branchMap={branchMap}
+                      onEdit={(s) => { setEditingStaff(s); setIsModalOpen(true); }}
+                      onDelete={handleDelete}
+                      onReassign={(s) => {
+                        setReassignUser({ id: s.id, name: `${s.first_name} ${s.last_name}`.trim(), email: s.email });
+                        setReassignModalOpen(true);
+                      }}
+                      onDeleteUnassigned={handleDeleteUnassigned}
+                      branches={branches}
+                    />
                   ))
                 )}
-              </TableBody>
-            </Table>
-            </div>
+              </div>
+            </>
           )}
         </CardContent>
       </Card>

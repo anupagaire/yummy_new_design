@@ -241,7 +241,10 @@ export default function MenuPage() {
   const [tableCountInput, setTableCountInput] = useState('');
   const [savingTableCount, setSavingTableCount] = useState(false);
   const [tableCountError, setTableCountError] = useState<string | null>(null);
-
+const [editingCategory, setEditingCategory] = useState<Category | null>(null);
+const [isCategoryEditModalOpen, setIsCategoryEditModalOpen] = useState(false);
+const [editCategoryName, setEditCategoryName] = useState('');
+const [editCategoryStatus, setEditCategoryStatus] = useState(true);
   const { profile } = useAuth();
   useRequirePermission(null);
   const isHotel = restaurant?.venue_type === 'hotel';
@@ -295,7 +298,63 @@ export default function MenuPage() {
       setCreatingCategory(false);
     }
   };
+const handleDeleteCategory = async (categoryId: number) => {
+  if (!confirm('Are you sure you want to delete this category? This will not delete menu items but they will become uncategorized.')) {
+    return;
+  }
+  
+  try {
+    const res = await apiFetch(`/api/v1/category/${categoryId}/`, {
+      method: 'DELETE',
+    });
+    
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err?.detail || 'Failed to delete category');
+    }
+    
+    // Refresh categories
+    await fetchCategories();
+    // If the deleted category was selected, reset to 'All'
+    if (selectedCategoryId === categoryId) {
+      setSelectedCategoryId('All');
+    }
+  } catch (err: any) {
+    alert(err.message || 'Failed to delete category');
+  }
+};
 
+const handleEditCategory = (category: Category) => {
+  setEditingCategory(category);
+  setEditCategoryName(category.name);
+  setEditCategoryStatus(category.status);
+  setIsCategoryEditModalOpen(true);
+};
+
+const handleUpdateCategory = async () => {
+  if (!editingCategory || !editCategoryName.trim()) return;
+  
+  try {
+    const res = await apiFetch(`/api/v1/category/${editingCategory.id}/`, {
+      method: 'PATCH',
+      body: JSON.stringify({
+        name: editCategoryName.trim(),
+        status: editCategoryStatus,
+      }),
+    });
+    
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err?.detail || 'Failed to update category');
+    }
+    
+    await fetchCategories();
+    setIsCategoryEditModalOpen(false);
+    setEditingCategory(null);
+  } catch (err: any) {
+    alert(err.message || 'Failed to update category');
+  }
+};
   const fetchRestaurant = async (id: number) => {
     try {
       const res = await apiFetch(`/api/v1/restaurant/${id}/`);
@@ -804,30 +863,29 @@ export default function MenuPage() {
           )}
         </div>
 
-  
 <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-hide" style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}>
-             <Button
-  variant={selectedCategoryId === 'All' ? 'default' : 'outline'}
-  onClick={() => setSelectedCategoryId('All')}
-  className="shrink-0"
-  size="sm"
->
-  All
-</Button>
-{categories.map((cat) => (
   <Button
-    key={cat.id}
-    variant={selectedCategoryId === cat.id ? 'default' : 'outline'}
-    onClick={() => setSelectedCategoryId(cat.id)}
+    variant={selectedCategoryId === 'All' ? 'default' : 'outline'}
+    onClick={() => setSelectedCategoryId('All')}
     className="shrink-0"
     size="sm"
   >
-    {cat.name}
+    All
   </Button>
-))}
-        </div>
-
-        <Card className="shadow-sm hover:shadow-md transition-shadow">
+  {categories.map((cat) => (
+    <div key={cat.id} className="flex items-center gap-0.5 shrink-0 group">
+      <Button
+        variant={selectedCategoryId === cat.id ? 'default' : 'outline'}
+        onClick={() => setSelectedCategoryId(cat.id)}
+        size="sm"
+        className="rounded-r-none"
+      >
+        {cat.name}
+      </Button>
+     
+    </div>
+  ))}
+</div>        <Card className="shadow-sm hover:shadow-md transition-shadow">
           <CardHeader className="px-4 sm:px-6 pt-4 sm:pt-6 pb-2">
             <CardTitle className="text-sm sm:text-base">
               Menu Items ({totalCount})
@@ -1157,13 +1215,13 @@ export default function MenuPage() {
           </div>
         </div>
       )}
-      {isCategoryModalOpen && (
+   {isCategoryModalOpen && (
   <div
     className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4"
     onClick={() => setIsCategoryModalOpen(false)}
   >
     <div
-      className="bg-white rounded-2xl p-6 w-full max-w-sm shadow-xl"
+      className="bg-white rounded-2xl p-6 w-full max-w-lg max-h-[90vh] overflow-y-auto shadow-xl"
       onClick={(e) => e.stopPropagation()}
     >
       <h2 className="text-lg font-bold text-gray-800 mb-4">Add Category</h2>
@@ -1203,7 +1261,7 @@ export default function MenuPage() {
         )}
       </div>
 
-      <div className="flex gap-3 mt-6">
+      <div className="flex gap-3 mt-6 mb-6">
         <Button
           variant="outline"
           className="flex-1"
@@ -1222,9 +1280,154 @@ export default function MenuPage() {
           ) : 'Create Category'}
         </Button>
       </div>
+
+      {/* 👇 NEW: Category List Section */}
+      <div className="border-t border-gray-200 pt-4 mt-2">
+        <div className="flex items-center justify-between mb-3">
+          <h3 className="text-sm font-semibold text-gray-700">
+            Existing Categories ({categories.length})
+          </h3>
+          <span className="text-xs text-gray-400">Click name to filter</span>
+        </div>
+
+        {categories.length === 0 ? (
+          <p className="text-sm text-gray-400 text-center py-4">
+            No categories yet. Create your first category above!
+          </p>
+        ) : (
+          <div className="space-y-2 max-h-60 overflow-y-auto">
+            {categories.map((cat) => (
+              <div
+                key={cat.id}
+                className="flex items-center justify-between p-2.5 bg-gray-50 rounded-lg hover:bg-gray-100 transition-colors group"
+              >
+                <div className="flex items-center gap-3 min-w-0 flex-1">
+                  {/* Status Dot */}
+                  <span className={`w-2 h-2 rounded-full shrink-0 ${
+                    cat.status ? 'bg-green-500' : 'bg-gray-300'
+                  }`} />
+                  
+                  {/* Category Name */}
+                  <button
+                    onClick={() => {
+                      setSelectedCategoryId(cat.id);
+                      setIsCategoryModalOpen(false);
+                    }}
+                    className="text-sm text-gray-800 hover:text-secondary hover:underline truncate"
+                  >
+                    {cat.name}
+                  </button>
+                  
+                  {/* Status Badge */}
+                  <span className={`text-[10px] font-medium px-2 py-0.5 rounded-full shrink-0 ${
+                    cat.status 
+                      ? 'bg-green-100 text-green-700' 
+                      : 'bg-gray-100 text-gray-500'
+                  }`}>
+                    {cat.status ? 'Active' : 'Inactive'}
+                  </span>
+                </div>
+
+                {/* Action Buttons */}
+                <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity shrink-0">
+                  <button
+                    onClick={() => {
+                      setIsCategoryModalOpen(false);
+                      handleEditCategory(cat);
+                    }}
+                    className="p-1.5 hover:bg-blue-50 rounded"
+                    title="Edit category"
+                  >
+                    <Pencil className="h-3.5 w-3.5 text-gray-400 hover:text-blue-600" />
+                  </button>
+                  <button
+                    onClick={() => {
+                      setIsCategoryModalOpen(false);
+                      handleDeleteCategory(cat.id);
+                    }}
+                    className="p-1.5 hover:bg-red-50 rounded"
+                    title="Delete category"
+                  >
+                    <Trash2 className="h-3.5 w-3.5 text-gray-400 hover:text-red-500" />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* Quick action: Click to filter by category */}
+        <p className="text-[10px] text-gray-400 mt-3 text-center">
+          💡 Click any category name to filter menu items
+        </p>
+      </div>
     </div>
   </div>
 )}
+        
+
+        
+{isCategoryEditModalOpen && editingCategory && (
+  <div
+    className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4"
+    onClick={() => setIsCategoryEditModalOpen(false)}
+  >
+    <div
+      className="bg-white rounded-2xl p-6 w-full max-w-sm shadow-xl"
+      onClick={(e) => e.stopPropagation()}
+    >
+      <h2 className="text-lg font-bold text-gray-800 mb-4">Edit Category</h2>
+
+      <div className="space-y-4">
+        <div>
+          <label className="text-sm font-medium text-gray-700 block mb-1">
+            Category Name *
+          </label>
+          <Input
+            value={editCategoryName}
+            onChange={(e) => setEditCategoryName(e.target.value)}
+            placeholder="e.g. Starters, Main Course..."
+            onKeyDown={(e) => { if (e.key === 'Enter') handleUpdateCategory(); }}
+          />
+        </div>
+
+        <div className="flex items-center justify-between">
+          <label className="text-sm font-medium text-gray-700">Active</label>
+          <button
+            type="button"
+            onClick={() => setEditCategoryStatus((s) => !s)}
+            className={`relative w-11 h-6 rounded-full transition-colors ${
+              editCategoryStatus ? 'bg-secondary' : 'bg-gray-200'
+            }`}
+          >
+            <span className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform ${
+              editCategoryStatus ? 'translate-x-5' : 'translate-x-0'
+            }`} />
+          </button>
+        </div>
+      </div>
+
+      <div className="flex gap-3 mt-6">
+        <Button
+          variant="outline"
+          className="flex-1"
+          onClick={() => setIsCategoryEditModalOpen(false)}
+        >
+          Cancel
+        </Button>
+        <Button
+          className="flex-1 bg-secondary hover:bg-[#3d2209]"
+          onClick={handleUpdateCategory}
+          disabled={!editCategoryName.trim()}
+        >
+          Update Category
+        </Button>
+      </div>
+    </div>
+  </div>
+)}
+
+
     </SubscriptionGuard>
 
     {availabilityModal && (
