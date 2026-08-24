@@ -516,7 +516,7 @@ function OrderDetails({
 
         {/* Add Item & Print Bill Buttons */}
         <div className="flex gap-2 mt-3">
-          {onAddItem && order.status !== 'cancelled' && order.status !== 'delivered' && (
+          {onAddItem && order.status !== 'cancelled' && (order.status !== 'delivered' || !online) && (
             <button
               onClick={(e) => {
                 e.stopPropagation();
@@ -717,6 +717,8 @@ function MobileOrderCard({
             otherNotes={otherNotes}
             onStatusChanged={onStatusChanged}
             onReviewClick={onReviewClick}
+            onAddItem={onAddItem}
+            onPrintBill={onPrintBill}
           />
         </div>
       )}
