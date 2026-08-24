@@ -11,7 +11,7 @@ import OrderDrawer from '@/components/menu/OrderDrawer';
 import MenuReviewSection from './MenuReviewSection';
 import CategorySlider from '@/components/home/CategorySlider';
 
-interface MenuItem {
+export interface MenuItem {
   id: string | number;
   name: string;
   description: string;

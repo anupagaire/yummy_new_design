@@ -1,3 +1,4 @@
+const devLog = (...args: unknown[]) => { if (process.env.NODE_ENV === 'development') console.log(...args); };
 // lib/pushNotifications.ts
 import { apiFetch } from '@/lib/api';
 
@@ -7,7 +8,7 @@ function isPushSupported(): boolean {
     'serviceWorker' in navigator &&
     'PushManager' in window;
   if (!supported) {
-    console.log('[Push] Not supported in this browser');
+    devLog('[Push] Not supported in this browser');
   }
   return supported;
 }
@@ -63,10 +64,10 @@ async function sendSubscriptionToBackend(subscription: PushSubscription) {
 function handleSubscriptionError(error: any) {
   switch (error?.name) {
     case 'NotAllowedError':
-      console.log('[Push] User denied permission');
+      devLog('[Push] User denied permission');
       break;
     case 'InvalidStateError':
-      console.log('[Push] Already subscribed (handled elsewhere)');
+      devLog('[Push] Already subscribed (handled elsewhere)');
       break;
     default:
       console.warn('[Push] Subscription error:', error);
@@ -81,7 +82,7 @@ export async function initPushNotifications() {
   // Don't subscribe when the user hasn't decided yet / denied permission.
   // `default` is fine (subscribe() will prompt); `denied` can never work.
   if (typeof Notification !== 'undefined' && Notification.permission === 'denied') {
-    console.log('[Push] Notification permission denied — cannot subscribe');
+    devLog('[Push] Notification permission denied — cannot subscribe');
     return;
   }
 
@@ -132,7 +133,7 @@ export async function initPushNotifications() {
     });
 
     await sendSubscriptionToBackend(subscription);
-    console.log('[Push] Subscribed successfully');
+    devLog('[Push] Subscribed successfully');
   } catch (error) {
     handleSubscriptionError(error);
   }
@@ -155,7 +156,7 @@ export async function unsubscribePush() {
     }
 
     await subscription.unsubscribe();
-    console.log('[Push] Unsubscribed successfully');
+    devLog('[Push] Unsubscribed successfully');
   } catch (error) {
     console.warn('[Push] Unsubscribe error:', error);
   }

@@ -1,3 +1,5 @@
+const devLog = (...args: unknown[]) => { if (process.env.NODE_ENV === 'development') console.log(...args); };
+const devError = (...args: unknown[]) => { if (process.env.NODE_ENV === 'development') console.error(...args); };
 // lib/subscription-api.ts
 // Talks to the Django/DRF subscription API.
 // Base URL comes from your .env: NEXT_PUBLIC_API_URL=https://restaurant.devrajsah.com.np
@@ -42,7 +44,7 @@ async function apiFetch<T>(path: string): Promise<T> {
     // Log the body too — a 404/500 from Django often comes back as HTML
     // or a JSON error object, which is worth seeing while debugging.
     const bodyText = await res.text().catch(() => '');
-    console.error(`[subscription-api] ${res.status} ${res.statusText} for ${url}`, bodyText);
+    devError(`[subscription-api] ${res.status} ${res.statusText} for ${url}`, bodyText);
     throw new Error(`API request failed: ${res.status} ${res.statusText}`);
   }
 
@@ -51,7 +53,7 @@ async function apiFetch<T>(path: string): Promise<T> {
   // Temporary visibility while we confirm the real shape of this endpoint's
   // response. Remove once confirmed.
   if (process.env.NODE_ENV !== 'production') {
-    console.log(`[subscription-api] response for ${path}:`, data);
+    devLog(`[subscription-api] response for ${path}:`, data);
   }
 
   return data;

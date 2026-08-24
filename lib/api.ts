@@ -132,11 +132,11 @@ async function rawFetch(url: string, options: RequestInit = {}): Promise<Respons
 
   // Token expired -> refresh and retry
   if (res.status === 401 && !url.includes('/auth/refresh/') && !url.includes('/token/refresh/')) {
-    console.log('401 detected, refreshing token...');
+    if (process.env.NODE_ENV === 'development') console.log('401 detected, refreshing token...');
 
     // Prevent multiple simultaneous refresh attempts
     if (isRefreshing && refreshPromise) {
-      console.log('Already refreshing, waiting...');
+      if (process.env.NODE_ENV === 'development') console.log('Already refreshing, waiting...');
       // Use the token produced by the in-flight refresh, not the expired one
       // this call started with.
       const waitedToken = await refreshPromise;
@@ -150,7 +150,7 @@ async function rawFetch(url: string, options: RequestInit = {}): Promise<Respons
       refreshPromise = null;
 
       if (!newToken) {
-        console.error('Refresh failed, redirecting to login');
+        if (process.env.NODE_ENV === 'development') console.error('Refresh failed, redirecting to login');
         localStorage.clear();
         document.cookie = 'access_token=; path=/; max-age=0';
         document.cookie = 'role=; path=/; max-age=0';
@@ -168,7 +168,7 @@ async function rawFetch(url: string, options: RequestInit = {}): Promise<Respons
       token = newToken;
     }
 
-    console.log('Retrying request with new token...');
+    if (process.env.NODE_ENV === 'development') console.log('Retrying request with new token...');
 
     const retryHeaders = {
       ...(isFormData ? {} : { "Content-Type": "application/json" }),

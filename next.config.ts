@@ -55,4 +55,9 @@ const nextConfig = {
 };
 
 module.exports = nextConfig;
-import('@opennextjs/cloudflare').then(m => m.initOpenNextCloudflareForDev());
+
+// Only initialize OpenNext Cloudflare adapter in development (or when deployed to Cloudflare).
+// On a VPS deployment this import is unnecessary and adds startup overhead.
+if (process.env.CLOUDFLARE || process.env.NODE_ENV === 'development') {
+  import('@opennextjs/cloudflare').then(m => m.initOpenNextCloudflareForDev()).catch(() => {});
+}

@@ -3,6 +3,10 @@
 import { createContext, useContext, useState, ReactNode, useEffect } from 'react';
 import { initPushNotifications, unsubscribePush } from '@/lib/pushNotifications';
 
+const devLog = (...args: unknown[]) => {
+  if (process.env.NODE_ENV === 'development') console.log(...args);
+};
+
 interface UserPermissions {
   viewOrders: boolean;
   manageOrders: boolean;
@@ -157,11 +161,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
    
     if (res.status === 401) {
-      console.log('🔄 Access token expired, trying refresh...');
+      devLog('🔄 Access token expired, trying refresh...');
       const refresh = localStorage.getItem('refresh_token');
       
       if (!refresh) {
-        console.log('❌ No refresh token, logging out');
+        devLog('❌ No refresh token, logging out');
         clearAuthStorage();
         setCurrentUser(null);
         setIsAuthenticated(false);
@@ -177,7 +181,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       });
 
       if (!refreshRes.ok) {
-        console.log('❌ Refresh failed, logging out');
+        devLog('❌ Refresh failed, logging out');
         clearAuthStorage();
         setCurrentUser(null);
         setIsAuthenticated(false);
@@ -190,7 +194,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const newAccess = refreshPayload.access;
 
       if (!newAccess) {
-        console.log('❌ Refresh returned no access token, logging out');
+        devLog('❌ Refresh returned no access token, logging out');
         clearAuthStorage();
         setCurrentUser(null);
         setIsAuthenticated(false);
@@ -212,7 +216,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
 
     if (!res.ok) {
-      console.log('Profile fetch failed:', res.status);
+      devLog('Profile fetch failed:', res.status);
       return;
     }
 
@@ -248,17 +252,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         );
         if (restRes.ok) {
           const restData = await restRes.json();
-          console.log('[Auth] isBrandOwner check:', { restaurantId: data.restaurant, parent: restData.parent, isBrandOwner: !restData.parent });
+          devLog('[Auth] isBrandOwner check:', { restaurantId: data.restaurant, parent: restData.parent, isBrandOwner: !restData.parent });
           setIsBrandOwner(!restData.parent);
         } else {
-          console.error('[Auth] Restaurant fetch failed:', restRes.status);
+          devLog('[Auth] Restaurant fetch failed:', restRes.status);
         }
       } catch (e) {
-        console.error('[Auth] Failed to determine brand owner:', e);
+        devLog('[Auth] Failed to determine brand owner:', e);
       }
     }
   } catch (e) {
-    console.error('Profile fetch error:', e);
+    devLog('Profile fetch error:', e);
   } finally {
     setProfileLoading(false);
   }
@@ -294,7 +298,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
 
       } catch (e) {
-        console.error('Auth parse error:', e);
+        devLog('Auth parse error:', e);
         clearAuthStorage();
       }
     }
@@ -310,10 +314,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       const payload = JSON.parse(atob(t.split('.')[1]));
       const minutesLeft = (payload.exp * 1000 - Date.now()) / 60000;
-      // console.log(`⏱️ Token expires in ${Math.round(minutesLeft)} min`);
+      // devLog(`⏱️ Token expires in ${Math.round(minutesLeft)} min`);
 
       if (minutesLeft < 2) {
-        console.log('🔄 Proactive token refresh...');
+        devLog('🔄 Proactive token refresh...');
         const refresh = localStorage.getItem('refresh_token');
         if (!refresh) return;
 
@@ -324,7 +328,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         });
 
         if (!res.ok) {
-          console.log('❌ Proactive refresh failed');
+          devLog('❌ Proactive refresh failed');
           return;
         }
 
@@ -336,10 +340,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (payload.refresh) {
           localStorage.setItem('refresh_token', payload.refresh);
         }
-        console.log('✅ Token proactively refreshed!');
+        devLog('✅ Token proactively refreshed!');
       }
     } catch (e) {
-      console.error('Token check error:', e);
+      devLog('Token check error:', e);
     }
   }, 60 * 1000); 
 
@@ -370,7 +374,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         });
       }
     } catch (error) {
-      console.error('Logout error:', error);
+      devLog('Logout error:', error);
     } finally {
       clearAuthStorage();
 

@@ -3,7 +3,7 @@
 import { useState, useMemo, useEffect } from 'react';
 import Image from 'next/image';
 import { Plus, Minus } from 'lucide-react';
-import MenuSection, { CartItem, AuthData } from '@/components/menu/MenuSection';
+import MenuSection, { CartItem, AuthData, MenuItem } from '@/components/menu/MenuSection';
 import CategorySlider from '@/components/home/CategorySlider';
 import { motion, AnimatePresence } from 'framer-motion';
 
@@ -37,17 +37,7 @@ function getAuth(): AuthData | null {
 function saveAuth(d: AuthData) { localStorage.setItem(AUTH_KEY, JSON.stringify(d)); }
 function clearAuth() { localStorage.removeItem(AUTH_KEY); }
 
-interface MenuItem {
-  id: number;
-  name: string;
-  description: string;
-  price: number;
-  price_with_vat?: number;
-  vat_percentage?: number;
-  image: string;
-  category: string;
-  rating?: { avg: number; count: number };
-}
+
 
 interface TopRatedItem {
   id: number;
@@ -135,7 +125,7 @@ export default function MenuPageClient({ menuItems, topRated, restaurantId, rest
       menuItems.filter(item =>
         item.name.toLowerCase().includes(search.toLowerCase()) ||
         item.description.toLowerCase().includes(search.toLowerCase()) ||
-        item.category.toLowerCase().includes(search.toLowerCase())
+        (item.category ?? '').toLowerCase().includes(search.toLowerCase())
       ),
     [menuItems, search]
   );
@@ -144,7 +134,7 @@ export default function MenuPageClient({ menuItems, topRated, restaurantId, rest
   const hasMore = currentItems.length < filteredItems.length;
 
   const ratingsById = useMemo(() => {
-    const map: Record<number, { avg: number; count: number }> = {};
+    const map: Record<string | number, { avg: number; count: number }> = {};
     for (const item of menuItems) {
       if (item.rating && item.rating.count > 0) map[item.id] = item.rating;
     }
