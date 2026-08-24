@@ -146,14 +146,21 @@ function MenuMobileCard({
                 />
               </div>
             ) : (
-              <button
-                onClick={() => { setEditingPriceId(item.id); setEditingPriceValue(item.price); }}
-                className="text-sm font-bold text-[#513012] hover:text-[#3f250e] hover:underline cursor-pointer flex items-center gap-1"
-                title="Click to edit price"
-              >
-                Rs. {savingPriceId === item.id ? '...' : item.price}
-                <span className="text-[10px] text-gray-400 font-normal">(click to edit)</span>
-              </button>
+              <>
+                <button
+                  onClick={() => { setEditingPriceId(item.id); setEditingPriceValue(item.price); }}
+                  className="text-sm font-bold text-[#513012] hover:text-[#3f250e] hover:underline cursor-pointer flex items-center gap-1"
+                  title="Click to edit price"
+                >
+                  Rs. {savingPriceId === item.id ? '...' : item.price}
+                  <span className="text-[10px] text-gray-400 font-normal">(click to edit)</span>
+                </button>
+                {(item as any).price_with_vat && (
+                  <span className="text-[10px] text-green-600 font-medium">
+                    → Rs. {(item as any).price_with_vat} incl. VAT
+                  </span>
+                )}
+              </>
             )}
           </div>
 

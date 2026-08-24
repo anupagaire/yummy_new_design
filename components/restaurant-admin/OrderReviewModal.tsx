@@ -18,8 +18,10 @@ interface OrderItem {
   quantity: number;
   subtotal?: string;
   notes?: string;
+  display_name?: string;
+  custom_name?: string;
   name?: string;
-  menu?: number | { name?: string; photos?: { photo_url?: string; alt?: string | null }[] };
+  menu?: number | { name?: string; photos?: { photo_url?: string; alt?: string | null }[] } | null;
   menu_photo?: string | null;
   photo_url?: string | null;
 }
@@ -56,6 +58,8 @@ function getItemImage(item: OrderItem): string | null {
 }
 
 function getItemName(item: OrderItem): string {
+  if (item.display_name) return item.display_name;
+  if (item.custom_name) return item.custom_name;
   if (item.menu_name) return item.menu_name;
   if (typeof item.menu === 'object' && item.menu?.name) return item.menu.name;
   if (item.name) return item.name;
@@ -152,6 +156,7 @@ export default function OrderReviewModal({
     onClose();
   };
 
+  const reviewableItems = items.filter(item => item.menu != null);
   const ratedCount = Object.values(reviews).filter(r => r.rating > 0).length;
 
   if (submitted) {
@@ -187,7 +192,7 @@ export default function OrderReviewModal({
                   Rate Your Order
                 </DialogTitle>
                 <p className="text-xs text-gray-500">
-                  Order #{orderId} · {ratedCount} of {items.length} rated
+                  Order #{orderId} · {ratedCount} of {reviewableItems.length} rated
                 </p>
               </div>
             </div>
@@ -203,14 +208,14 @@ export default function OrderReviewModal({
           <div className="mt-4 h-1.5 bg-gray-100 rounded-full overflow-hidden">
             <div
               className="h-full bg-gradient-to-r from-amber-400 to-orange-500 rounded-full transition-all duration-500"
-              style={{ width: `${(ratedCount / items.length) * 100}%` }}
+              style={{ width: `${reviewableItems.length > 0 ? (ratedCount / reviewableItems.length) * 100 : 0}%` }}
             />
           </div>
         </div>
 
-        {/* Items */}
+        {/* Items — only show menu items (skip custom items with no menu) */}
         <div className="px-6 py-4 space-y-4">
-          {items.map(item => {
+          {items.filter(item => item.menu != null).map(item => {
             const menuId = typeof item.menu === 'object' && item.menu?.name
               ? (item.menu as any).id
               : typeof item.menu === 'number'
@@ -314,9 +319,9 @@ export default function OrderReviewModal({
         <div className="sticky bottom-0 bg-white border-t border-gray-100 px-6 py-4">
           <div className="flex items-center justify-between gap-4">
             <p className="text-xs text-gray-400">
-              {ratedCount === items.length
+              {ratedCount === reviewableItems.length
                 ? 'All items rated! Ready to submit.'
-                : `Rate ${items.length - ratedCount} more item${items.length - ratedCount !== 1 ? 's' : ''}`}
+                : `Rate ${reviewableItems.length - ratedCount} more item${reviewableItems.length - ratedCount !== 1 ? 's' : ''}`}
             </p>
             <div className="flex items-center gap-3">
               <Button

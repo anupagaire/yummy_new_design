@@ -122,11 +122,15 @@ export default async function BranchDetailPage({ params }: PageProps) {
 
   const menuItemsFormatted = menuItems.map((item: any) => {
     const photoUrl = item.photos?.[0]?.photo_url ?? null;
+    const basePrice = parseFloat(item.price);
+    const vatPct = parseFloat(item.vat_percentage ?? 0);
     return {
       id: item.id,
       name: item.name,
       description: item.description || '',
-      price: parseFloat(item.price),
+      price: basePrice,
+      price_with_vat: item.price_with_vat ? parseFloat(item.price_with_vat) : basePrice,
+      vat_percentage: vatPct,
       image: resolveUrl(photoUrl),
       category: item.category_name || categoryMap[item.category] || 'Other',
       rating: {
@@ -283,9 +287,14 @@ export default async function BranchDetailPage({ params }: PageProps) {
                             )}
                           </div>
                           <div className="mt-2 flex items-center justify-between">
-                            <span className="text-sm font-bold text-primary">
-                              Rs. {item.price.toLocaleString()}
-                            </span>
+                            <div>
+                              <span className="text-sm font-bold text-primary">
+                                Rs. {item.price_with_vat.toLocaleString()}
+                              </span>
+                              {item.vat_percentage > 0 && (
+                                <span className="block text-[9px] text-green-600 font-medium">VAT incl.</span>
+                              )}
+                            </div>
                             {rating.count > 0 && (
                               <div className="flex items-center gap-1 bg-secondary px-2 py-0.5 rounded-full">
                                 <span className="text-white text-xs">★</span>

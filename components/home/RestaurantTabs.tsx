@@ -11,6 +11,8 @@ interface MenuItem {
   name: string;
   description: string;
   price: number;
+  price_with_vat?: number;
+  vat_percentage?: number;
   image: string | null;
   category?: string;
   rating?: { avg: number; count: number };
@@ -29,13 +31,25 @@ interface Props {
   reviewCount?: number;
   branches?: Branch[];
   brandSlug?: string;
+  acceptsOnlineOrders?: boolean;
+  cart?: any[];
+  addToCart?: (item: any) => void;
+  updateQty?: (itemId: string | number, delta: number) => void;
+  getQty?: (itemId: string | number) => number;
+  auth?: any;
+  handleAuthChange?: (a: any) => void;
+  drawerOpen?: boolean;
+  setDrawerOpen?: (open: boolean) => void;
+  orderSuccess?: boolean;
+  setOrderSuccess?: (v: boolean) => void;
+  handleOrderSuccess?: () => void;
 }
 
 const INITIAL_VISIBLE = 10;
 
 type TabKey = 'menu' | 'branches' | 'reviews';
 
-export default function RestaurantTabs({ menuItems, restaurantId, reviewCount = 0, branches = [], brandSlug }: Props) {
+export default function RestaurantTabs({ menuItems, restaurantId, reviewCount = 0, branches = [], brandSlug, acceptsOnlineOrders = true, cart, addToCart, updateQty, getQty, auth, handleAuthChange, drawerOpen, setDrawerOpen, orderSuccess, setOrderSuccess, handleOrderSuccess }: Props) {
   const [activeTab, setActiveTab] = useState<TabKey>('menu');
 
   // Auto-switch tab based on URL hash (e.g. #branches from navbar)
@@ -111,8 +125,19 @@ export default function RestaurantTabs({ menuItems, restaurantId, reviewCount = 
             <MenuSection
               menuItems={visibleItems}
               restaurantId={restaurantId}
-              acceptsOnlineOrders={true}
+              acceptsOnlineOrders={acceptsOnlineOrders}
               ratingsById={ratingsById}
+              cart={cart}
+              addToCart={addToCart}
+              updateQty={updateQty}
+              getQty={getQty}
+              auth={auth}
+              handleAuthChange={handleAuthChange}
+              drawerOpen={drawerOpen}
+              setDrawerOpen={setDrawerOpen}
+              orderSuccess={orderSuccess}
+              setOrderSuccess={setOrderSuccess}
+              handleOrderSuccess={handleOrderSuccess}
             />
             {hasMore && (
               <div style={{ textAlign: 'center', marginTop: 20 }}>

@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import Image from "next/image";
 import {
   Clock, User, RefreshCw, AlertCircle, Calendar,
-  Truck, UtensilsCrossed, ChevronDown, ChevronUp, Phone, Mail, FileText, Timer, Star,
+  Truck, UtensilsCrossed, ChevronDown, ChevronUp, Phone, Mail, FileText, Timer, Star, ShoppingCart, Plus, Printer,
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { useRealtimeStream } from "@/components/restaurant-admin/RealtimeProvider";
@@ -14,6 +14,9 @@ import { useRequirePermission } from "@/hooks/usePermission";
 import { useAuth } from '@/context/AuthContext';
 import SubscriptionGuard from '@/components/restaurant-admin/SubscriptionGuard';
 import OrderReviewModal from '@/components/restaurant-admin/OrderReviewModal';
+import StaffOrderModal from '@/components/restaurant-admin/StaffOrderModal';
+import AddItemModal from '@/components/restaurant-admin/AddItemModal';
+import PrintBill from '@/components/restaurant-admin/PrintBill';
 import { Skeleton } from '@/components/ui/skeleton';
 interface OrderItem {
   id: number;
@@ -21,6 +24,8 @@ interface OrderItem {
   quantity: number;
   subtotal: string;
   notes?: string;
+  display_name?: string;
+  custom_name?: string;
   // Fallbacks in case the API sends the name under a different field
   name?: string;
   menu?: number | { name?: string; photos?: { photo_url?: string; alt?: string | null }[] };
@@ -106,8 +111,10 @@ function resolveImageUrl(url?: string | null): string | null {
   return `${IMG_BASE}${url.startsWith('/') ? '' : '/'}${url}`;
 }
 
-// Name fallback chain — some order serializers return `menu_name`, others a nested `menu` object
+// Name fallback chain — priority: display_name > custom_name > menu_name > menu.name > name > fallback
 function getItemName(item: OrderItem): string {
+  if (item.display_name) return item.display_name;
+  if (item.custom_name) return item.custom_name;
   if (item.menu_name) return item.menu_name;
   if (typeof item.menu === 'object' && item.menu?.name) return item.menu.name;
   if (item.name) return item.name;
@@ -170,7 +177,7 @@ function StatusChanger({
     setUpdating(true);
     setError("");
     try {
-      const res = await apiFetch(`/api/v1/orders/${order.id}/`, {
+      const res = await apiFetch(`/api/v1/admin/orders/${order.id}/`, {
         method: "PATCH",
         body: JSON.stringify({ status: newStatus }),
       });
@@ -276,6 +283,8 @@ function OrderRow({
   onToggle,
   onStatusChanged,
   onReviewClick,
+  onAddItem,
+  onPrintBill,
 }: {
   order: Order;
   expanded: boolean;
@@ -283,6 +292,8 @@ function OrderRow({
   onToggle: (orderId: number) => void;
   onStatusChanged: (orderId: number, newStatus: string) => void;
   onReviewClick?: (order: Order) => void;
+  onAddItem?: (orderId: number) => void;
+  onPrintBill?: (orderId: number) => void;
 }) {
   const online = isOnlineOrder(order);
   const firstItem = order.items[0];
@@ -417,6 +428,8 @@ function OrderRow({
               otherNotes={otherNotes}
               onStatusChanged={onStatusChanged}
               onReviewClick={onReviewClick}
+              onAddItem={onAddItem}
+              onPrintBill={onPrintBill}
             />
           </td>
         </tr>
@@ -434,6 +447,8 @@ function OrderDetails({
   otherNotes,
   onStatusChanged,
   onReviewClick,
+  onAddItem,
+  onPrintBill,
 }: {
   order: Order;
   online: boolean;
@@ -441,6 +456,8 @@ function OrderDetails({
   otherNotes: string;
   onStatusChanged: (orderId: number, newStatus: string) => void;
   onReviewClick?: (order: Order) => void;
+  onAddItem?: (orderId: number) => void;
+  onPrintBill?: (orderId: number) => void;
 }) {
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
@@ -496,9 +513,37 @@ function OrderDetails({
         </div>
 
         <StatusChanger order={order} onStatusChanged={onStatusChanged} />
-        
-        {/* Review Button for Delivered Orders */}
-        {order.status === 'delivered' && onReviewClick && (
+
+        {/* Add Item & Print Bill Buttons */}
+        <div className="flex gap-2 mt-3">
+          {onAddItem && order.status !== 'cancelled' && order.status !== 'delivered' && (
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                onAddItem(order.id);
+              }}
+              className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition-all"
+              style={{ background: '#f0faf4', color: '#16a34a', border: '1.5px solid rgba(22,163,74,0.2)' }}
+            >
+              <Plus size={12} /> Add Item
+            </button>
+          )}
+          {onPrintBill && (
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                onPrintBill(order.id);
+              }}
+              className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition-all"
+              style={{ background: '#fef3c7', color: '#b45309', border: '1.5px solid rgba(180,83,9,0.2)' }}
+            >
+              <Printer size={12} /> Print Bill
+            </button>
+          )}
+        </div>
+
+        {/* Review Button for Delivered Orders — only if there are reviewable menu items */}
+        {order.status === 'delivered' && onReviewClick && order.items.some(i => i.menu != null) && (
           <button
             onClick={(e) => {
               e.stopPropagation();
@@ -586,6 +631,8 @@ function MobileOrderCard({
   onToggle,
   onStatusChanged,
   onReviewClick,
+  onAddItem,
+  onPrintBill,
 }: {
   order: Order;
   expanded: boolean;
@@ -593,6 +640,8 @@ function MobileOrderCard({
   onToggle: (orderId: number) => void;
   onStatusChanged: (orderId: number, newStatus: string) => void;
   onReviewClick?: (order: Order) => void;
+  onAddItem?: (orderId: number) => void;
+  onPrintBill?: (orderId: number) => void;
 }) {
   const online = isOnlineOrder(order);
   const firstImg = order.items.length > 0 ? getItemImage(order.items[0]) : null;
@@ -707,6 +756,11 @@ function OrdersPageContent() {
   // Review modal state
   const [reviewModalOpen, setReviewModalOpen] = useState(false);
   const [reviewOrder, setReviewOrder] = useState<Order | null>(null);
+
+  // Staff order, add item, print bill modals
+  const [staffOrderOpen, setStaffOrderOpen] = useState(false);
+  const [addItemOrderId, setAddItemOrderId] = useState<number | null>(null);
+  const [printBillOrderId, setPrintBillOrderId] = useState<number | null>(null);
 
   useRequirePermission("viewOrders");
   const currentMonth = new Date().getMonth();
@@ -1123,6 +1177,15 @@ if (loading) return (
               </span>
             </button>
           ))}
+
+          {/* New Staff Order Button */}
+          <button
+            onClick={() => setStaffOrderOpen(true)}
+            className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-bold transition-all whitespace-nowrap ml-auto"
+            style={{ background: '#513012', color: '#fff', boxShadow: '0 2px 8px rgba(81,48,18,0.2)' }}
+          >
+            <ShoppingCart size={14} /> New Order
+          </button>
         </div>
 
    
@@ -1173,6 +1236,8 @@ if (loading) return (
                           onToggle={toggleExpanded}
                           onStatusChanged={handleStatusChanged}
                           onReviewClick={handleReviewClick}
+                          onAddItem={setAddItemOrderId}
+                          onPrintBill={setPrintBillOrderId}
                         />
                       ))}
                     </tbody>
@@ -1190,6 +1255,8 @@ if (loading) return (
                       onToggle={toggleExpanded}
                       onStatusChanged={handleStatusChanged}
                       onReviewClick={handleReviewClick}
+                      onAddItem={setAddItemOrderId}
+                      onPrintBill={setPrintBillOrderId}
                     />
                   ))}
                 </div>
@@ -1213,6 +1280,38 @@ if (loading) return (
             // Refresh orders after review submission
             fetchOrders(token);
           }}
+        />
+      )}
+
+      {/* Staff Order Modal */}
+      <StaffOrderModal
+        isOpen={staffOrderOpen}
+        onClose={() => setStaffOrderOpen(false)}
+        onOrderCreated={() => {
+          fetchOrders(token);
+          setStaffOrderOpen(false);
+        }}
+      />
+
+      {/* Add Item Modal */}
+      {addItemOrderId && (
+        <AddItemModal
+          isOpen={true}
+          orderId={addItemOrderId}
+          onClose={() => setAddItemOrderId(null)}
+          onItemAdded={() => {
+            fetchOrders(token);
+            setAddItemOrderId(null);
+          }}
+        />
+      )}
+
+      {/* Print Bill Modal */}
+      {printBillOrderId && (
+        <PrintBill
+          isOpen={true}
+          orderId={printBillOrderId}
+          onClose={() => setPrintBillOrderId(null)}
         />
       )}
     </SubscriptionGuard>

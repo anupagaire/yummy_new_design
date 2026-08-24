@@ -62,8 +62,12 @@ interface RestaurantAboutProps {
     venue_type?: 'restaurant' | 'hotel'
     table_count?: number
     room_count?: number
+    accepts_online_orders?: boolean
     photos?: { id: number; photo_url: string; purpose?: string }[]
   }
+  addToCart?: (item: any) => void
+  getQty?: (itemId: string | number) => number
+  updateQty?: (itemId: string | number, delta: number) => void
 }
 
 function toSlug(name: string) {
@@ -148,7 +152,7 @@ const SkeletonCTA = () => (
 )
 
 // ── MAIN COMPONENT ──
-export default function RestaurantAbout({ restaurant }: RestaurantAboutProps) {
+export default function RestaurantAbout({ restaurant, addToCart, getQty, updateQty }: RestaurantAboutProps) {
   const locationParts = [restaurant.address, restaurant.city, restaurant.zip].filter(Boolean)
   const slug = toSlug(restaurant.name)
   const [isLoading, setIsLoading] = useState(true)
@@ -395,6 +399,10 @@ export default function RestaurantAbout({ restaurant }: RestaurantAboutProps) {
             restaurantId={restaurant.id} 
             slug={slug} 
             limit={6} 
+            acceptsOnlineOrders={restaurant.accepts_online_orders !== false}
+            addToCart={addToCart}
+            getQty={getQty}
+            updateQty={updateQty}
           />
         </div>
       </section>

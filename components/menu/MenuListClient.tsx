@@ -1,13 +1,45 @@
 'use client';
 
-import { useMemo, useState } from 'react';
-import MenuSection from '@/components/menu/MenuSection';
+import { useState, useMemo, useEffect } from 'react';
+import MenuSection, { CartItem, AuthData } from '@/components/menu/MenuSection';
+
+const CART_KEY = 'qr_menu_cart';
+const AUTH_KEY = 'qr_menu_auth';
+
+function saveCart(cart: CartItem[]): void {
+  try { localStorage.setItem(CART_KEY, JSON.stringify(cart)); } catch {}
+}
+function loadCart(): CartItem[] {
+  try {
+    const saved = localStorage.getItem(CART_KEY);
+    if (saved) { const p = JSON.parse(saved); if (Array.isArray(p)) return p; }
+  } catch {}
+  return [];
+}
+function clearCart() { try { localStorage.removeItem(CART_KEY); } catch {} }
+function getAuth(): AuthData | null {
+  try {
+    const s = localStorage.getItem(AUTH_KEY);
+    if (s) return JSON.parse(s);
+    const dashToken = localStorage.getItem('access_token');
+    const dashRefresh = localStorage.getItem('refresh_token');
+    if (dashToken) {
+      const dashUser = JSON.parse(localStorage.getItem('user') || '{}');
+      return { access: dashToken, refresh: dashRefresh || '', email: dashUser.email || '' };
+    }
+    return null;
+  } catch { return null; }
+}
+function saveAuth(d: AuthData) { localStorage.setItem(AUTH_KEY, JSON.stringify(d)); }
+function clearAuth() { localStorage.removeItem(AUTH_KEY); }
 
 interface MenuItem {
   id: number;
   name: string;
   description: string;
   price: number;
+  price_with_vat?: number;
+  vat_percentage?: number;
   image: string;
   category: string;
   rating?: { avg: number; count: number };
@@ -20,11 +52,64 @@ interface MenuListClientProps {
 }
 
 export default function MenuListClient({ initialItems, restaurantId, acceptsOnlineOrders = true }: MenuListClientProps) {
+  // ── Cart state (lifted from MenuSection) ──
+  const [cart, setCart] = useState<CartItem[]>([]);
+  const [cartLoaded, setCartLoaded] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [orderSuccess, setOrderSuccess] = useState(false);
+  const [auth, setAuth] = useState<AuthData | null>(null);
+
+  useEffect(() => {
+    setCart(loadCart());
+    setCartLoaded(true);
+    setAuth(getAuth());
+  }, []);
+
+  useEffect(() => {
+    if (cart.length > 0) saveCart(cart);
+  }, [cart]);
+
+  const handleAuthChange = (a: AuthData | null) => {
+    if (a) saveAuth(a); else clearAuth();
+    setAuth(a);
+  };
+
+  const addToCart = (item: MenuItem) => {
+    setCart((prev) => {
+      const existing = prev.find((c) => c.item.id === item.id);
+      if (existing) {
+        return prev.map((c) =>
+          c.item.id === item.id ? { ...c, quantity: c.quantity + 1 } : c
+        );
+      }
+      return [...prev, { item: item as any, quantity: 1 }];
+    });
+  };
+
+  const updateQty = (itemId: string | number, delta: number) => {
+    setCart((prev) => {
+      const updated = prev
+        .map((c) => c.item.id === itemId ? { ...c, quantity: c.quantity + delta } : c)
+        .filter((c) => c.quantity > 0);
+      if (updated.length === 0) clearCart();
+      return updated;
+    });
+  };
+
+  const getQty = (itemId: string | number) => cart.find((c) => c.item.id === itemId)?.quantity || 0;
+
+  const handleOrderSuccess = () => {
+    setCart([]);
+    clearCart();
+    setDrawerOpen(false);
+    setOrderSuccess(true);
+  };
+
+  // ── Search & pagination ──
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const PAGE_SIZE = 20;
 
-  // 1. Filter items based on search (case-insensitive)
   const filteredItems = useMemo(
     () =>
       initialItems.filter(item =>
@@ -35,12 +120,9 @@ export default function MenuListClient({ initialItems, restaurantId, acceptsOnli
     [initialItems, search]
   );
 
-  // 2. Slice items for pagination (Show More logic)
   const currentItems = filteredItems.slice(0, page * PAGE_SIZE);
   const hasMore = currentItems.length < filteredItems.length;
 
-  // 3. Ratings come from the menu list API (rating_average / rating_count),
-  //    so no per-item review requests are needed.
   const ratingsById = useMemo(() => {
     const map: Record<number, { avg: number; count: number }> = {};
     for (const item of initialItems) {
@@ -51,13 +133,11 @@ export default function MenuListClient({ initialItems, restaurantId, acceptsOnli
     return map;
   }, [initialItems]);
 
-  const handleShowMore = () => {
-    setPage(prev => prev + 1);
-  };
+  const handleShowMore = () => setPage(prev => prev + 1);
 
   const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setSearch(e.target.value);
-    setPage(1); // Reset to page 1 when searching
+    setPage(1);
   };
 
   return (
@@ -81,7 +161,18 @@ export default function MenuListClient({ initialItems, restaurantId, acceptsOnli
         menuItems={currentItems}
         restaurantId={restaurantId}
         acceptsOnlineOrders={acceptsOnlineOrders}
-        ratingsById={ratingsById} // Pass the ratings from the list API
+        ratingsById={ratingsById}
+        cart={cart}
+        addToCart={addToCart}
+        updateQty={updateQty}
+        getQty={getQty}
+        auth={auth}
+        handleAuthChange={handleAuthChange}
+        drawerOpen={drawerOpen}
+        setDrawerOpen={setDrawerOpen}
+        orderSuccess={orderSuccess}
+        setOrderSuccess={setOrderSuccess}
+        handleOrderSuccess={handleOrderSuccess}
       />
 
       {/* Show More Button */}
@@ -99,7 +190,7 @@ export default function MenuListClient({ initialItems, restaurantId, acceptsOnli
       {/* Empty State */}
       {filteredItems.length === 0 && (
         <div className="text-center py-16 bg-gray-50 rounded-2xl border border-dashed border-gray-200">
-          <p className="text-gray-500 text-lg font-medium">No menu items found matching "{search}"</p>
+          <p className="text-gray-500 text-lg font-medium">No menu items found matching &quot;{search}&quot;</p>
           <button 
             onClick={() => { setSearch(''); setPage(1); }}
             className="mt-3 text-primary font-semibold hover:underline"
