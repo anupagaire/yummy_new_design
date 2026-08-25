@@ -147,7 +147,8 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
       if (myAttempt !== attempt) return;
 
       // Try Go SSE server first, fallback to Django SSE
-      const goSSEUrl = `${BASE_URL}/sse?token=${encodeURIComponent(token)}`;
+      const goSSEUrl = `http://127.0.0.1:8080/sse?token=${encodeURIComponent(token)}`;
+      // const goSSEUrl = `${BASE_URL}/sse?token=${encodeURIComponent(token)}`;
       const djangoSSEUrl = `${BASE_URL}/api/v1/notifications/notifications/stream/?token=${encodeURIComponent(token)}`;
 
       let useGoSSE = true; // Start with Go SSE
