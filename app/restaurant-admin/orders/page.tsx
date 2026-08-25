@@ -743,7 +743,6 @@ function OrdersPageContent() {
   const [token,         setToken]         = useState<string>("");
   const [loading,       setLoading]       = useState(true);
   const [error,         setError]         = useState("");
-  const [lastRefreshed, setLastRefreshed] = useState<Date | null>(null);
   const [refreshing,    setRefreshing]    = useState(false);
   const [showTodayOnly, setShowTodayOnly] = useState(true);
   const [activeTab,     setActiveTab]     = useState<TabType>("all");
@@ -850,7 +849,6 @@ function OrdersPageContent() {
         // No QR token and no orders via JWT — show empty state, not loading
         setOrders([]);
         setError("");
-        setLastRefreshed(new Date());
         return;
       }
 
@@ -860,7 +858,6 @@ function OrdersPageContent() {
 
       setOrders(merged);
       setError("");
-      setLastRefreshed(new Date());
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Failed to load orders.");
     } finally {
@@ -1033,11 +1030,7 @@ if (loading) return (
         <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-4">
           <div>
             <h1 className="text-2xl sm:text-3xl font-bold text-secondary">Orders Management</h1>
-            <p className="text-secondary text-sm mt-1">
-              {lastRefreshed
-                ? `Last updated: ${lastRefreshed.toLocaleTimeString()} · Auto-refreshes every 30s`
-                : "Loading..."}
-            </p>
+            <p className="text-secondary text-sm mt-1">Live via SSE</p>
           </div>
           <div className="flex items-center gap-2 flex-wrap">
             {/* Branch filter for brand owners */}
