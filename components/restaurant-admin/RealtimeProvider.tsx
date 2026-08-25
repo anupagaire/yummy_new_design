@@ -146,32 +146,49 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
       // so only one EventSource is ever created.
       if (myAttempt !== attempt) return;
 
-      const es = new EventSource(
-        `${BASE_URL}/api/v1/notifications/notifications/stream/?token=${encodeURIComponent(token)}`
-      );
-      esRef.current = es;
+      // Try Go SSE server first, fallback to Django SSE
+      const goSSEUrl = `${BASE_URL}/sse?token=${encodeURIComponent(token)}`;
+      const djangoSSEUrl = `${BASE_URL}/api/v1/notifications/notifications/stream/?token=${encodeURIComponent(token)}`;
 
-      es.onopen = () => {
-        if (!disposed) {
-          setConnected(true);
-          reconnectDelay = 3000; // healthy connection → reset backoff
-        }
+      let useGoSSE = true; // Start with Go SSE
+
+      const createEventSource = (url: string) => {
+        const es = new EventSource(url);
+        esRef.current = es;
+
+        es.onopen = () => {
+          if (!disposed) {
+            setConnected(true);
+            reconnectDelay = 3000; // healthy connection → reset backoff
+          }
+        };
+
+        es.onerror = () => {
+          closeEs();
+          if (disposed) return;
+          setConnected(false);
+
+          // If Go SSE failed, fallback to Django SSE
+          if (useGoSSE) {
+            console.warn('[Realtime] Go SSE failed, falling back to Django SSE');
+            useGoSSE = false;
+            createEventSource(djangoSSEUrl);
+            return;
+          }
+
+          if (retryTimer) clearTimeout(retryTimer);
+          forceRefresh = true;
+          // Exponential backoff (3s → 6s → 12s → … 30s max) so a flapping
+          // stream doesn't hammer the server with reconnect attempts.
+          retryTimer = setTimeout(connect, reconnectDelay);
+          reconnectDelay = Math.min(reconnectDelay * 2, 30000);
+        };
+
+        // Bind every event name that is (or will be) subscribed
+        handlersRef.current.forEach((_, name) => ensureBound(es, name));
       };
 
-      es.onerror = () => {
-        closeEs();
-        if (disposed) return;
-        setConnected(false);
-        if (retryTimer) clearTimeout(retryTimer);
-        forceRefresh = true;
-        // Exponential backoff (3s → 6s → 12s → … 30s max) so a flapping
-        // stream doesn't hammer the server with reconnect attempts.
-        retryTimer = setTimeout(connect, reconnectDelay);
-        reconnectDelay = Math.min(reconnectDelay * 2, 30000);
-      };
-
-      // Bind every event name that is (or will be) subscribed
-      handlersRef.current.forEach((_, name) => ensureBound(es, name));
+      createEventSource(goSSEUrl);
     };
 
     const onVisibility = () => {

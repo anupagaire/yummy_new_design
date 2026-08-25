@@ -25,6 +25,7 @@ interface RestaurantData {
   latitude?: string | number | null;
   longitude?: string | number | null;
   parent?: number | null;
+  vat_percentage?: number;
 }
 
 async function compressImage(
@@ -104,6 +105,9 @@ export default function GlobalSettingsPage() {
   const [restaurantForm, setRestaurantForm] = useState({ name: '', address: '', city: '', zip: '' });
   const [isSavingInfo, setIsSavingInfo] = useState(false);
   const [infoSuccess, setInfoSuccess] = useState('');
+  const [vatPercent, setVatPercent] = useState<string>('13');
+  const [isSavingVat, setIsSavingVat] = useState(false);
+  const [vatSuccess, setVatSuccess] = useState('');
 
   const handleLocationUpdate = () => {
     setLocationUpdated(prev => !prev);
@@ -128,6 +132,7 @@ export default function GlobalSettingsPage() {
         city: restaurant.city ?? '',
         zip: restaurant.zip ?? '',
       });
+      setVatPercent(String(restaurant.vat_percentage ?? 13));
     }
   }, [restaurant]);
 
@@ -167,6 +172,33 @@ export default function GlobalSettingsPage() {
       setError('Network error while saving.');
     } finally {
       setIsSavingInfo(false);
+    }
+  };
+
+  const handleSaveVat = async () => {
+    if (!restaurantId) return;
+    const val = parseFloat(vatPercent);
+    if (isNaN(val) || val < 0 || val > 100) {
+      setError('VAT percentage must be between 0 and 100.');
+      return;
+    }
+    setIsSavingVat(true);
+    setError('');
+    setVatSuccess('');
+    try {
+      const res = await apiFetch(`/api/v1/restaurant/${restaurantId}/`, {
+        method: 'PATCH',
+        body: JSON.stringify({ vat_percentage: val }),
+      });
+      if (!res.ok) { setError('Failed to save VAT percentage.'); return; }
+      const raw = await res.json();
+      setRestaurant(raw.data ?? raw);
+      setVatSuccess('✅ VAT percentage updated successfully!');
+      setTimeout(() => setVatSuccess(''), 3000);
+    } catch {
+      setError('Network error while saving VAT.');
+    } finally {
+      setIsSavingVat(false);
     }
   };
 
@@ -362,6 +394,22 @@ export default function GlobalSettingsPage() {
 
         {error && <Alert type="error" msg={error} />}
 
+        {/* VAT Info for Branches (read-only) */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-secondary font-bold">VAT / Tax Settings</CardTitle>
+          </CardHeader>
+          <CardContent className="px-4 sm:px-6 pb-4 sm:pb-6">
+            <div className="flex items-center gap-3 p-3 rounded-xl bg-gray-50 border border-gray-100">
+              <span className="text-2xl font-bold" style={{ color: '#513012' }}>{restaurant?.vat_percentage ?? 13}%</span>
+              <div>
+                <p className="text-sm font-medium text-gray-700">VAT Rate (set by brand owner)</p>
+                <p className="text-xs text-gray-400">Contact your brand owner to change this rate</p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
         <OnlineOrderingToggle restaurantId={restaurantId} />
       </div>
     );
@@ -414,6 +462,44 @@ export default function GlobalSettingsPage() {
 
       {/* Online Ordering Toggle */}
       <OnlineOrderingToggle restaurantId={restaurantId} />
+
+      {/* VAT Settings */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-secondary font-bold">VAT / Tax Settings</CardTitle>
+        </CardHeader>
+        <CardContent className="px-4 sm:px-6 pb-4 sm:pb-6 space-y-3">
+          <p className="text-xs text-gray-500">
+            Set the VAT percentage applied to all menu prices. Customers will see prices inclusive of VAT.
+            Default is 13% (Nepal standard).
+          </p>
+          {vatSuccess && <Alert type="success" msg={vatSuccess} />}
+          <div className="flex items-end gap-3">
+            <div className="flex-1 max-w-[160px]">
+              <Label className="text-xs font-bold text-gray-500">VAT Percentage (%)</Label>
+              <Input
+                type="number"
+                min={0}
+                max={100}
+                step={0.5}
+                value={vatPercent}
+                onChange={e => setVatPercent(e.target.value)}
+                className="mt-1"
+              />
+            </div>
+            <Button
+              onClick={handleSaveVat}
+              disabled={isSavingVat}
+              className="bg-[#513012] hover:bg-[#3f250e] text-white"
+            >
+              {isSavingVat ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving...</> : <><Save className="mr-2 h-4 w-4" /> Save VAT</>}
+            </Button>
+          </div>
+          <p className="text-[10px] text-gray-400">
+            This rate is applied to all orders. Menu prices on the public page will show the VAT-inclusive amount.
+          </p>
+        </CardContent>
+      </Card>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
 

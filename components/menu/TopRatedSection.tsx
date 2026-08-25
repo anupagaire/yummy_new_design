@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
+import { Plus, Minus } from 'lucide-react';
 import { getRestaurantDetail, buildRatingsById } from '@/lib/restaurant';
 import { resolveUrl } from '@/lib/utils';
 
@@ -10,9 +11,16 @@ interface TopRatedSectionClientProps {
   restaurantId: number;
   slug?: string;
   limit?: number;
+  acceptsOnlineOrders?: boolean;
+  addToCart?: (item: any) => void;
+  getQty?: (itemId: string | number) => number;
+  updateQty?: (itemId: string | number, delta: number) => void;
 }
 
-export default function TopRatedSectionClient({ restaurantId, slug, limit = 3 }: TopRatedSectionClientProps) {
+export default function TopRatedSectionClient({
+  restaurantId, slug, limit = 3, acceptsOnlineOrders = true,
+  addToCart: addToCartProp, getQty: getQtyProp, updateQty: updateQtyProp,
+}: TopRatedSectionClientProps) {
   const [topRated, setTopRated] = useState<any[]>([]);
   const [ratingsById, setRatingsById] = useState<Record<number, { avg: number; count: number }>>({});
   const [loading, setLoading] = useState(true);
@@ -22,30 +30,25 @@ export default function TopRatedSectionClient({ restaurantId, slug, limit = 3 }:
       try {
         const restaurant = await getRestaurantDetail(restaurantId);
         if (!restaurant) return;
-
         const categoryMap = Object.fromEntries(
           (restaurant.categories ?? []).map((cat: any) => [cat.id, cat.name])
         );
-
         const activeMenus = (restaurant.menus ?? []).filter((item: any) => item.status);
         const menuItems = activeMenus.map((item: any) => ({
           id: item.id,
           name: item.name,
           description: item.description || '',
           price: parseFloat(item.price),
+          price_with_vat: item.price_with_vat ? parseFloat(item.price_with_vat) : parseFloat(item.price),
+          vat_percentage: parseFloat(item.vat_percentage ?? 0),
           image: resolveUrl(item.photos?.[0]?.photo_url),
           category: item.category_name || categoryMap[item.category] || 'Other',
         }));
-
-        // Ratings arrive pre-computed on each menu item from the list API
-        // (rating_average / rating_count) — no per-item review fetches needed.
         const ratingsMap = buildRatingsById(activeMenus);
-
         const sorted = [...menuItems]
           .filter((m: any) => (ratingsMap[m.id]?.count ?? 0) > 0)
           .sort((a: any, b: any) => (ratingsMap[b.id]?.avg ?? 0) - (ratingsMap[a.id]?.avg ?? 0))
           .slice(0, limit);
-
         setTopRated(sorted);
         setRatingsById(ratingsMap);
       } catch (err) {
@@ -60,72 +63,97 @@ export default function TopRatedSectionClient({ restaurantId, slug, limit = 3 }:
   if (loading || topRated.length === 0) return null;
 
   const medals = ['🥇', '🥈', '🥉'];
+  const hasCartProps = !!addToCartProp && !!getQtyProp && !!updateQtyProp;
 
   return (
-<div className="pt-4 sm:pt-8 pb-2">
-<div className="flex items-center justify-between mb-3 sm:mb-5 flex-wrap gap-2">
+    <div className="pt-4 sm:pt-8 pb-2">
+      <div className="flex items-center justify-between mb-3 sm:mb-5 flex-wrap gap-2">
         <div className="flex items-center gap-2.5">
           <div>
-<h2 className="text-base sm:text-lg font-bold text-primary leading-none">
-              Top Rated</h2>
-<p className="text-[10px] sm:text-xs text-primary/50 mt-0.5">
-            Loved by customers</p>
+            <h2 className="text-base sm:text-lg font-bold text-primary leading-none">Top Rated</h2>
+            <p className="text-[10px] sm:text-xs text-primary/50 mt-0.5">Loved by customers</p>
           </div>
         </div>
-<span className="text-[10px] sm:text-xs bg-secondary/10 border border-secondary/30 text-secondary px-2 sm:px-3 py-0.5 sm:py-1 rounded-full font-semibold">
+        <span className="text-[10px] sm:text-xs bg-secondary/10 border border-secondary/30 text-secondary px-2 sm:px-3 py-0.5 sm:py-1 rounded-full font-semibold">
           Customer picks
         </span>
       </div>
 
-<div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 sm:gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 sm:gap-4">
         {topRated.map((item: any, index: number) => {
           const rating = ratingsById[item.id] || { avg: 0, count: 0 };
+          const qty = hasCartProps ? getQtyProp!(item.id) : 0;
           return (
-            <div
-              key={item.id}
-              className="relative bg-white rounded-2xl overflow-hidden border border-gray-100 hover:border-accent hover:shadow-md transition-all duration-200 flex gap-0"
-            >
-<div className="relative w-20 sm:w-28 shrink-0 bg-primary/5">
+            <div key={item.id} className="relative bg-white rounded-2xl overflow-hidden border border-gray-100 hover:border-accent hover:shadow-md transition-all duration-200 flex gap-0">
+              <div className="relative w-20 sm:w-28 shrink-0 bg-primary/5">
                 {item.image ? (
                   <Image src={item.image} alt={item.name} fill className="object-cover" sizes="112px" />
                 ) : (
-<div className="w-full h-full flex items-center justify-center text-2xl sm:text-3xl">🍽️</div>
+                  <div className="w-full h-full flex items-center justify-center text-2xl sm:text-3xl">🍽️</div>
                 )}
-<span className="absolute top-1.5 left-1.5 sm:top-2 sm:left-2 text-base sm:text-lg leading-none drop-shadow">
-                  {medals[index]}
-                </span>
+                <span className="absolute top-1.5 left-1.5 sm:top-2 sm:left-2 text-base sm:text-lg leading-none drop-shadow">{medals[index]}</span>
               </div>
 
-<div className="flex-1 p-2 sm:p-3 flex flex-col justify-between min-w-0">
+              <div className="flex-1 p-2 sm:p-3 flex flex-col justify-between min-w-0">
                 <div>
-<p className="font-semibold text-xs sm:text-sm text-primary line-clamp-1">
-                    {item.name}</p>
+                  <p className="font-semibold text-xs sm:text-sm text-primary line-clamp-1">{item.name}</p>
                   {item.description && (
-<p className="text-[10px] sm:text-xs text-primary/50 mt-0.5 line-clamp-1 sm:line-clamp-2 leading-relaxed">
-                      {item.description}</p>
+                    <p className="text-[10px] sm:text-xs text-primary/50 mt-0.5 line-clamp-1 sm:line-clamp-2 leading-relaxed">{item.description}</p>
                   )}
                 </div>
                 <div className="mt-2 flex items-center justify-between">
-<span className="text-xs sm:text-sm font-bold text-primary">
-                    Rs. {item.price.toLocaleString()}</span>
-<div className="flex items-center gap-0.5 sm:gap-1 bg-secondary px-1.5 sm:px-2 py-0.5 rounded-full">
+                  <div>
+                    <span className="text-xs sm:text-sm font-bold text-primary">Rs. {item.price_with_vat.toLocaleString()}</span>
+                    {(item.vat_percentage ?? 0) > 0 && <span className="block text-[9px] text-green-600 font-medium">VAT incl.</span>}
+                  </div>
+                  <div className="flex items-center gap-0.5 sm:gap-1 bg-secondary px-1.5 sm:px-2 py-0.5 rounded-full">
                     <span className="text-white text-xs">★</span>
                     <span className="text-xs font-bold text-white">{rating.avg.toFixed(1)}</span>
                     <span className="text-xs text-white/70">({rating.count})</span>
                   </div>
                 </div>
+                {acceptsOnlineOrders && (
+                  hasCartProps ? (
+                    qty === 0 ? (
+                      <button onClick={() => addToCartProp!(item)} className="mt-2 inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold text-white w-full justify-center cursor-pointer active:scale-95 transition-transform" style={{ background: '#513012' }}>
+                        🛒 Order
+                      </button>
+                    ) : (
+                      <div className="mt-2 flex items-center gap-1 bg-secondary rounded-xl px-2 py-1 justify-center">
+                        <button onClick={() => updateQtyProp!(item.id, -1)} className="w-6 h-6 flex items-center justify-center text-white rounded-full hover:bg-white/20 transition-colors"><Minus size={12} /></button>
+                        <span className="text-white font-bold text-sm w-5 text-center">{qty}</span>
+                        <button onClick={() => updateQtyProp!(item.id, 1)} className="w-6 h-6 flex items-center justify-center text-white rounded-full hover:bg-white/20 transition-colors"><Plus size={12} /></button>
+                      </div>
+                    )
+                  ) : (
+                    slug && (
+                      <button onClick={() => {
+                        const cartKey = 'qr_menu_cart';
+                        try {
+                          const existing = JSON.parse(localStorage.getItem(cartKey) || '[]');
+                          const found = existing.find((c: any) => c.item?.id === item.id);
+                          if (found) { found.quantity += 1; } else {
+                            existing.push({ item: { id: item.id, name: item.name, description: item.description || '', price: item.price_with_vat ?? item.price, price_with_vat: item.price_with_vat, vat_percentage: item.vat_percentage, image: item.image || null, category: item.category }, quantity: 1 });
+                          }
+                          localStorage.setItem(cartKey, JSON.stringify(existing));
+                        } catch {}
+                        window.location.href = `/restaurants/${slug}/menu`;
+                      }} className="mt-2 inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold text-white w-full justify-center cursor-pointer" style={{ background: '#513012' }}>
+                        🛒 Order
+                      </button>
+                    )
+                  )
+                )}
               </div>
             </div>
           );
         })}
       </div>
 
-<div className="flex items-center gap-2 sm:gap-3 mt-4 sm:mt-8 mb-2">
+      <div className="flex items-center gap-2 sm:gap-3 mt-4 sm:mt-8 mb-2">
         <div className="flex-1 h-px bg-gray-100" />
         {slug ? (
-<Link href={`/restaurants/${slug}/menu`} className="text-[10px] sm:text-xs text-secondary font-semibold px-1.5 sm:px-2 hover:underline whitespace-nowrap">
-            View Full Menu →
-          </Link>
+          <Link href={`/restaurants/${slug}/menu`} className="text-[10px] sm:text-xs text-secondary font-semibold px-1.5 sm:px-2 hover:underline whitespace-nowrap">View Full Menu →</Link>
         ) : (
           <span className="text-xs text-primary/50 font-medium px-2">Full Menu</span>
         )}

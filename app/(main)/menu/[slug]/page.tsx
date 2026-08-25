@@ -12,6 +12,8 @@ interface MenuItem {
   name: string;
   description?: string;
   price: string;
+  price_with_vat?: string;
+  vat_percentage?: number;
   status: boolean;
   category: number;
   image?: string | null;
@@ -105,7 +107,7 @@ function OrnamentDivider() {
 
 function CartBar({ cart, onOpen }: { cart: CartItem[]; onOpen: () => void }) {
   const totalItems = cart.reduce((s, c) => s + c.quantity, 0);
-  const totalPrice = cart.reduce((s, c) => s + parseFloat(c.menuItem.price) * c.quantity, 0);
+  const totalPrice = cart.reduce((s, c) => s + parseFloat(c.menuItem.price_with_vat || c.menuItem.price) * c.quantity, 0);
   if (totalItems === 0) return null;
   return (
     <div className="fixed bottom-0 left-0 right-0 z-50 px-3 sm:px-4 pb-4 sm:pb-5 pointer-events-none">
@@ -182,7 +184,7 @@ function OrderDrawer({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
-  const totalPrice = cart.reduce((s, c) => s + parseFloat(c.menuItem.price) * c.quantity, 0);
+  const totalPrice = cart.reduce((s, c) => s + parseFloat(c.menuItem.price_with_vat || c.menuItem.price) * c.quantity, 0);
   const API = process.env.NEXT_PUBLIC_API_URL;
 
   const handleSubmit = async () => {
@@ -414,7 +416,7 @@ function OrderDrawer({
                       </div>
 
                       <span className="font-bold text-xs sm:text-sm flex-shrink-0" style={{ color: '#513012', width: 48, textAlign: 'right' }}>
-                        Rs. {(parseFloat(c.menuItem.price) * c.quantity).toFixed(0)}
+                        Rs. {(parseFloat(c.menuItem.price_with_vat || c.menuItem.price) * c.quantity).toFixed(0)}
                       </span>
                     </div>
                   );
@@ -422,7 +424,10 @@ function OrderDrawer({
 
                 <div className="flex justify-between items-center py-3 sm:py-4 mt-1">
                   <span className="font-bold uppercase tracking-widest text-xs sm:text-sm" style={{ color: '#513012' }}>Total</span>
-                  <span className="font-bold text-base sm:text-xl" style={{ color: '#513012' }}>Rs. {totalPrice.toFixed(0)}</span>
+                  <div style={{ textAlign: 'right' }}>
+                    <span className="font-bold text-base sm:text-xl" style={{ color: '#513012' }}>Rs. {totalPrice.toFixed(0)}</span>
+                    <span style={{ display: 'block', fontSize: 10, color: '#16a34a', fontWeight: 500 }}>VAT incl.</span>
+                  </div>
                 </div>
               </div>
 
@@ -744,8 +749,13 @@ function MenuItemCard({ item, categoryName, qty, onAdd, onUpdate }: {
           </p>
         )}
         <span className="font-bold menu-serif" style={{ fontSize: 13, color: '#513012', marginTop: 3, display: 'block' }}>
-          Rs. {item.price}
+          Rs. {item.price_with_vat || item.price}
         </span>
+        {item.vat_percentage && item.vat_percentage > 0 && (
+          <span style={{ fontSize: 10, color: '#16a34a', fontWeight: 500 }}>
+            VAT incl.
+          </span>
+        )}
       </div>
 
       <div className="menu-row-action">

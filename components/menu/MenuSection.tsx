@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo, useEffect, useCallback } from 'react';
+import { useState, useMemo, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   ShoppingCart, X, Plus, Minus,
@@ -10,76 +10,41 @@ import Image from 'next/image';
 import OrderDrawer from '@/components/menu/OrderDrawer';
 import MenuReviewSection from './MenuReviewSection';
 import CategorySlider from '@/components/home/CategorySlider';
-import { getCaptchaToken, clearCaptchaSession } from "@/lib/captcha"; 
 
-const BASE_URL = process.env.NEXT_PUBLIC_API_URL || '';
-const AUTH_KEY = 'qr_menu_auth';
-
-const CART_KEY = 'qr_menu_cart';
-
-// Save cart to localStorage
-function saveCart(cart: CartItem[]): void {
-  try {
-    localStorage.setItem(CART_KEY, JSON.stringify(cart));
-  } catch (error) {
-    console.error('Failed to save cart:', error);
-  }
-}
-
-// Load cart from localStorage
-function loadCart(): CartItem[] {
-  try {
-    const saved = localStorage.getItem(CART_KEY);
-    if (saved) {
-      const parsed = JSON.parse(saved);
-      // Validate that it's an array
-      if (Array.isArray(parsed)) {
-        return parsed;
-      }
-    }
-    return [];
-  } catch (error) {
-    console.error('Failed to load cart:', error);
-    return [];
-  }
-}
-
-// Clear cart from localStorage
-function clearCart(): void {
-  try {
-    localStorage.removeItem(CART_KEY);
-  } catch (error) {
-    console.error('Failed to clear cart:', error);
-  }
-}
-
-interface MenuItem {
+export interface MenuItem {
   id: string | number;
   name: string;
   description: string;
   price: number;
+  price_with_vat?: number;
+  vat_percentage?: number;
   image: string | null;
   category?: string;
   rating?: { avg: number; count: number };
 }
 
-interface MenuSectionProps {
-  menuItems: any[];
-  restaurantId: number;
-  acceptsOnlineOrders: boolean;
-  ratingsById?: Record<number, { avg: number; count: number }>; 
+export interface CartItem { item: MenuItem & { photo_url?: string | null; photos?: { photo_url?: string | null }[] }; quantity: number; }
+
+export interface AuthData { access: string; refresh: string; email: string; }
+
+const CART_KEY = 'qr_menu_cart';
+const AUTH_KEY = 'qr_menu_auth';
+
+function saveCart(cart: CartItem[]): void {
+  try { localStorage.setItem(CART_KEY, JSON.stringify(cart)); } catch {}
 }
-
-interface CartItem { item: MenuItem & { photo_url?: string | null; photos?: { photo_url?: string | null }[] }; quantity: number; }
-interface AuthData { access: string; refresh: string; email: string; }
-interface MenuReviewSummary { avgRating: number | null; count: number; }
-
-function getAuth(): AuthData | null {
+function loadCart(): CartItem[] {
   try {
-    // Check QR menu auth first
+    const saved = localStorage.getItem(CART_KEY);
+    if (saved) { const p = JSON.parse(saved); if (Array.isArray(p)) return p; }
+  } catch {}
+  return [];
+}
+function clearCart() { try { localStorage.removeItem(CART_KEY); } catch {} }
+function getStoredAuth(): AuthData | null {
+  try {
     const s = localStorage.getItem(AUTH_KEY);
     if (s) return JSON.parse(s);
-    // Also recognize dashboard auth (access_token from customer login)
     const dashToken = localStorage.getItem('access_token');
     const dashRefresh = localStorage.getItem('refresh_token');
     if (dashToken) {
@@ -89,66 +54,26 @@ function getAuth(): AuthData | null {
     return null;
   } catch { return null; }
 }
-function saveAuth(d: AuthData) { localStorage.setItem(AUTH_KEY, JSON.stringify(d)); }
-function clearAuth() { localStorage.removeItem(AUTH_KEY); }
+function saveStoredAuth(d: AuthData) { localStorage.setItem(AUTH_KEY, JSON.stringify(d)); }
+function clearStoredAuth() { localStorage.removeItem(AUTH_KEY); }
 
-// ── Delivery details persistence ──
-const DELIVERY_KEY = 'qr_menu_delivery';
-interface DeliveryData { name: string; phone: string; address: string; }
-function getDelivery(): DeliveryData | null {
-  try { const s = localStorage.getItem(DELIVERY_KEY); return s ? JSON.parse(s) : null; }
-  catch { return null; }
-}
-function saveDelivery(d: DeliveryData) { localStorage.setItem(DELIVERY_KEY, JSON.stringify(d)); }
-
-async function apiRegister(params: { email: string; password: string; name: string; phone: string | null; restaurantId: number; }, captchaToken: string) {
-  const res = await fetch(`${BASE_URL}/api/v1/user/register/`, {
-    method: 'POST', 
-    headers: { 
-      'Content-Type': 'application/json',
-      'X-Captcha-Token': captchaToken 
-    },
-    body: JSON.stringify({ email: params.email.trim(), password1: params.password, password2: params.password, first_name: params.name.trim() || 'Guest', contact_no: params.phone || null, role: 'customer', restaurant: params.restaurantId }),
-  });
-  const text = await res.text();
-  
-  if (res.status === 403) {
-    clearCaptchaSession();
-    throw new Error("Captcha expired");
-  }
-
-  if (!res.ok) {
-    let msg = `Registration failed (${res.status})`;
-    try { const err = JSON.parse(text); if (err.email) msg = Array.isArray(err.email) ? err.email[0] : err.email; else if (err.password1) msg = Array.isArray(err.password1) ? err.password1[0] : err.password1; else if (err.detail) msg = err.detail; else msg = JSON.stringify(err).slice(0, 200); } catch { }
-    throw new Error(msg);
-  }
-}
-
-async function apiLogin(email: string, password: string): Promise<AuthData> {
-  const res = await fetch(`${BASE_URL}/api/v1/login/`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: email.trim(), password }) });
-  const text = await res.text();
-  if (!res.ok) { let msg = `Login failed (${res.status})`; try { const err = JSON.parse(text); msg = err.detail || err.non_field_errors?.[0] || msg; } catch { } throw new Error(msg); }
-  const data = JSON.parse(text);
-  if (!data.access) throw new Error('Login response did not contain an access token.');
-  return { access: data.access, refresh: data.refresh, email };
-}
-
-async function apiPlaceOrder(payload: object, accessToken: string, captchaToken?: string): Promise<void> {
-  const headers: Record<string, string> = { 
-    'Content-Type': 'application/json', 
-    Authorization: `Bearer ${accessToken}` 
-  };
-  if (captchaToken) {
-    headers['X-Captcha-Token'] = captchaToken;
-  }
-  
-  const res = await fetch(`${BASE_URL}/api/v1/orders/`, { method: 'POST', headers, body: JSON.stringify(payload) });
-  const text = await res.text();
-  if (!res.ok) {
-    let msg = `Order failed (${res.status})`;
-    try { const err = JSON.parse(text); if (err.detail) msg = err.detail; else if (err.non_field_errors) msg = err.non_field_errors[0]; else { const key = Object.keys(err)[0]; const val = err[key]; msg = `${key}: ${Array.isArray(val) ? val[0] : val}`; } } catch { msg = text.slice(0, 200); }
-    throw new Error(msg);
-  }
+interface MenuSectionProps {
+  menuItems: any[];
+  restaurantId: number;
+  acceptsOnlineOrders: boolean;
+  ratingsById?: Record<number, { avg: number; count: number }>;
+  // Cart props — optional, falls back to internal state when not provided (e.g. RestaurantTabs)
+  cart?: CartItem[];
+  addToCart?: (item: MenuItem) => void;
+  updateQty?: (itemId: string | number, delta: number) => void;
+  getQty?: (itemId: string | number) => number;
+  auth?: AuthData | null;
+  handleAuthChange?: (a: AuthData | null) => void;
+  drawerOpen?: boolean;
+  setDrawerOpen?: (open: boolean) => void;
+  orderSuccess?: boolean;
+  setOrderSuccess?: (v: boolean) => void;
+  handleOrderSuccess?: () => void;
 }
 
 function getCategoryEmoji(category?: string): string {
@@ -161,17 +86,13 @@ function getCategoryEmoji(category?: string): string {
 const cardVariant = { hidden: { opacity: 0, y: 16 }, show: { opacity: 1, y: 0, transition: { duration: 0.25 } } };
 const stagger = { show: { transition: { staggerChildren: 0.05 } } };
 
-// ── CART BAR (Swiggy style) ──────────────────────────────────────────────────
 function CartBar({ cart, onOpen }: { cart: CartItem[]; onOpen: () => void }) {
   const totalItems = cart.reduce((s, c) => s + c.quantity, 0);
-  const totalPrice = cart.reduce((s, c) => s + c.item.price * c.quantity, 0);
+  const totalPrice = cart.reduce((s, c) => s + (c.item.price_with_vat ?? c.item.price) * c.quantity, 0);
   if (totalItems === 0) return null;
   return (
     <div className="fixed bottom-6 left-0 right-0 z-50 flex justify-center px-4">
-      <button
-        onClick={onOpen}
-        className="flex items-center bg-secondary text-white justify-between gap-4 px-5 py-3.5 rounded-2xl shadow-2xl w-full max-w-sm"
-      >
+      <button onClick={onOpen} className="flex items-center bg-secondary text-white justify-between gap-4 px-5 py-3.5 rounded-2xl shadow-2xl w-full max-w-sm">
         <span className="flex items-center gap-2 text-sm font-semibold">
           <span className="bg-white/20 rounded-lg px-2 py-0.5 text-xs font-bold">{totalItems}</span>
           items in cart
@@ -184,7 +105,6 @@ function CartBar({ cart, onOpen }: { cart: CartItem[]; onOpen: () => void }) {
     </div>
   );
 }
-
 
 function OrderSuccess({ onBack }: { onBack: () => void }) {
   return (
@@ -199,10 +119,10 @@ function OrderSuccess({ onBack }: { onBack: () => void }) {
 }
 
 function MenuCard({ item, restaurantId, qty, onAdd, onUpdate, rating, acceptsOnlineOrders }: {
-  item: MenuItem; 
-  restaurantId: number; 
-  qty: number; 
-  onAdd: () => void; 
+  item: MenuItem;
+  restaurantId: number;
+  qty: number;
+  onAdd: () => void;
   onUpdate: (delta: number) => void;
   rating?: { avg: number; count: number };
   acceptsOnlineOrders?: boolean;
@@ -210,126 +130,130 @@ function MenuCard({ item, restaurantId, qty, onAdd, onUpdate, rating, acceptsOnl
   const [imgError, setImgError] = useState(false);
   const [reviewDrawerOpen, setReviewDrawerOpen] = useState(false);
   const showPlaceholder = !item.image || imgError;
-
   const displayRating = rating || { avg: 0, count: 0 };
 
-  const handleDrawerClose = useCallback(() => {
-    setReviewDrawerOpen(false);
-  }, []);
+  const handleDrawerClose = useCallback(() => { setReviewDrawerOpen(false); }, []);
 
   return (
     <>
-      <motion.div variants={cardVariant} layout
-        className="bg-white rounded-2xl border border-gray-100 hover:shadow-md transition-all duration-200 flex flex-col overflow-hidden h-full"
-      >
+      <motion.div variants={cardVariant} layout className="bg-white rounded-2xl border border-gray-100 hover:shadow-md transition-all duration-200 flex flex-col overflow-hidden h-full">
         <div className="relative w-full h-40 bg-gray-50 flex-shrink-0">
           {showPlaceholder ? (
-            <div className="w-full h-full min-h-[112px] flex items-center justify-center text-4xl bg-gray-100">
-              {getCategoryEmoji(item.category)}
-            </div>
+            <div className="w-full h-full min-h-[112px] flex items-center justify-center text-4xl bg-gray-100">{getCategoryEmoji(item.category)}</div>
           ) : (
-            <Image src={item.image!} alt={item.name} fill sizes="(max-width: 640px) 112px, 33vw"
-              onError={() => setImgError(true)} className="object-cover" />
+            <Image src={item.image!} alt={item.name} fill sizes="(max-width: 640px) 112px, 33vw" onError={() => setImgError(true)} className="object-cover" />
           )}
         </div>
-
         <div className="flex flex-col flex-1 p-3 sm:p-4 min-w-0">
-          {/* Category - optional */}
           {item.category && (
-            <span className="text-[10px] font-semibold text-gray-600 bg-gray-100 px-2 py-0.5 rounded-full w-fit mb-1.5 uppercase tracking-wide">
-              {item.category}
-            </span>
+            <span className="text-[10px] font-semibold text-gray-600 bg-gray-100 px-2 py-0.5 rounded-full w-fit mb-1.5 uppercase tracking-wide">{item.category}</span>
           )}
-
-          {/* Title */}
           <h3 className="font-bold text-sm text-gray-900 line-clamp-2 leading-snug">{item.name}</h3>
-
-          {/* Rating/Review button */}
-          <button onClick={() => setReviewDrawerOpen(true)}
-            className="flex items-center gap-1 mt-1.5 w-fit cursor-pointer hover:opacity-80 transition-opacity"
-            style={{ background: 'none', border: 'none', padding: 0 }}
-            title="Tap to read or write a review">
+          <button onClick={() => setReviewDrawerOpen(true)} className="flex items-center gap-1 mt-1.5 w-fit cursor-pointer hover:opacity-80 transition-opacity" style={{ background: 'none', border: 'none', padding: 0 }} title="Tap to read or write a review">
             {displayRating.count > 0 ? (
               <span className="inline-flex flex-col gap-0.5">
                 <span className="inline-flex items-center gap-1 bg-green-600 text-white text-[10px] font-bold px-1.5 py-0.5 rounded">
                   {displayRating.avg.toFixed(1)} ★
                   <span className="font-normal text-green-100">({displayRating.count})</span>
                 </span>
-                <span className="text-[10px] text-gray-500 font-semibold flex items-center gap-0.5">
-                  ✏️ Write a review & rate
-                </span>
+                <span className="text-[10px] text-gray-500 font-semibold flex items-center gap-0.5">✏️ Write a review & rate</span>
               </span>
             ) : (
-              <span className="inline-flex items-center gap-1 bg-gray-100 border border-gray-200 text-gray-600 text-[10px] font-semibold px-2 py-0.5 rounded-full">
-                ✏️ Write a review
-              </span>
+              <span className="inline-flex items-center gap-1 bg-gray-100 border border-gray-200 text-gray-600 text-[10px] font-semibold px-2 py-0.5 rounded-full">✏️ Write a review</span>
             )}
           </button>
-
-          {/* Description - this will push everything down if it exists */}
-          {item.description && (
-            <p className="text-xs text-gray-500 mt-1.5 line-clamp-2 leading-relaxed">{item.description}</p>
-          )}
-
-          {/* Spacer to push price and button to bottom */}
+          {item.description && <p className="text-xs text-gray-500 mt-1.5 line-clamp-2 leading-relaxed">{item.description}</p>}
           <div className="flex-1"></div>
-
-          {/* Price and Order button - ALWAYS at bottom */}
           <div className="flex items-center justify-between mt-3 pt-2 border-t border-gray-50">
             <div>
-              <span className="font-bold text-base text-gray-900">Rs. {item.price}</span>
+              <span className="font-bold text-base text-gray-900">Rs. {(item.price_with_vat ?? item.price).toLocaleString()}</span>
+              {(item.vat_percentage ?? 0) > 0 && <span className="block text-[9px] text-green-600 font-medium">VAT incl.</span>}
             </div>
             {acceptsOnlineOrders !== false && (
               qty === 0 ? (
-                <button onClick={onAdd}
-                  className="px-4 py-1.5 rounded-xl text-xs font-bold border-2 border-secondary text-secondary hover:bg-secondary hover:text-white transition-all">
-                  Order
-                </button>
+                <button onClick={onAdd} className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold text-white cursor-pointer active:scale-95 transition-transform" style={{ background: '#513012' }}>🛒 Order</button>
               ) : (
-                <div className="flex items-center gap-1.5 bg-secondary rounded-xl px-2 py-1">
-                  <button onClick={() => onUpdate(-1)} className="w-5 h-5 flex items-center justify-center text-white"><Minus size={11} /></button>
-                  <span className="text-white font-bold text-sm w-4 text-center">{qty}</span>
-                  <button onClick={() => onUpdate(1)} className="w-5 h-5 flex items-center justify-center text-white"><Plus size={11} /></button>
+                <div className="flex items-center gap-1 bg-secondary rounded-xl px-2 py-1">
+                  <button onClick={() => onUpdate(-1)} className="w-6 h-6 flex items-center justify-center text-white rounded-full hover:bg-white/20 transition-colors"><Minus size={12} /></button>
+                  <span className="text-white font-bold text-sm w-5 text-center">{qty}</span>
+                  <button onClick={() => onUpdate(1)} className="w-6 h-6 flex items-center justify-center text-white rounded-full hover:bg-white/20 transition-colors"><Plus size={12} /></button>
                 </div>
               )
             )}
           </div>
         </div>
       </motion.div>
-
-      {reviewDrawerOpen && (
-        <MenuReviewSection 
-          menuId={Number(item.id)} 
-          menuName={item.name}
-          restaurantId={restaurantId}
-          onClose={handleDrawerClose} />
-      )}
+      {reviewDrawerOpen && <MenuReviewSection menuId={Number(item.id)} menuName={item.name} restaurantId={restaurantId} onClose={handleDrawerClose} />}
     </>
   );
 }
 
-export default function MenuSection({ menuItems, restaurantId, acceptsOnlineOrders, ratingsById }: MenuSectionProps) {
-  const [activeCategory, setActiveCategory] = useState('All');
-  // ✅ Start with empty cart to avoid SSR hydration mismatch, load from localStorage on client
-  const [cart, setCart] = useState<CartItem[]>([]);
-  const [cartLoaded, setCartLoaded] = useState(false);
-  const [drawerOpen, setDrawerOpen] = useState(false);
-  const [orderSuccess, setOrderSuccess] = useState(false);
-  const [auth, setAuth] = useState<AuthData | null>(null);
-  useEffect(() => {
-    setCart(loadCart());
-    setCartLoaded(true);
-    setAuth(getAuth());
-  }, []);
+export default function MenuSection(props: MenuSectionProps) {
+  const {
+    menuItems, restaurantId, acceptsOnlineOrders, ratingsById,
+    cart: cartProp, addToCart: addToCartProp, updateQty: updateQtyProp, getQty: getQtyProp,
+    auth: authProp, handleAuthChange: handleAuthChangeProp,
+    drawerOpen: drawerOpenProp, setDrawerOpen: setDrawerOpenProp,
+    orderSuccess: orderSuccessProp, setOrderSuccess: setOrderSuccessProp,
+    handleOrderSuccess: handleOrderSuccessProp,
+  } = props;
 
-    useEffect(() => {
-    saveCart(cart);
-  }, [cart]);
-  const handleAuthChange = (a: AuthData | null) => { 
-    if (a) saveAuth(a); 
-    else clearAuth(); 
-    setAuth(a); 
+  // ── Internal fallback state (used when props are not provided, e.g. RestaurantTabs) ──
+  const [internalCart, setInternalCart] = useState<CartItem[]>([]);
+  const [internalCartLoaded, setInternalCartLoaded] = useState(false);
+  const [internalDrawerOpen, setInternalDrawerOpen] = useState(false);
+  const [internalOrderSuccess, setInternalOrderSuccess] = useState(false);
+  const [internalAuth, setInternalAuth] = useState<AuthData | null>(null);
+
+  // Initialize internal state from localStorage on first render
+  if (!internalCartLoaded) {
+    setInternalCart(loadCart());
+    setInternalCartLoaded(true);
+    setInternalAuth(getStoredAuth());
+  }
+
+  // Use provided props or fall back to internal state
+  const cart = cartProp ?? internalCart;
+  const drawerOpen = drawerOpenProp ?? internalDrawerOpen;
+  const orderSuccess = orderSuccessProp ?? internalOrderSuccess;
+  const auth = authProp ?? internalAuth;
+
+  const handleAuthChangeInternal = (a: AuthData | null) => {
+    if (a) saveStoredAuth(a); else clearStoredAuth();
+    setInternalAuth(a);
   };
+  const handleAuthChange = handleAuthChangeProp ?? handleAuthChangeInternal;
+
+  const addToCartInternal = (item: MenuItem) => {
+    setInternalCart((prev) => {
+      const existing = prev.find((c) => c.item.id === item.id);
+      if (existing) return prev.map((c) => c.item.id === item.id ? { ...c, quantity: c.quantity + 1 } : c);
+      return [...prev, { item: item as any, quantity: 1 }];
+    });
+  };
+  const addToCart = addToCartProp ?? addToCartInternal;
+
+  const updateQtyInternal = (itemId: string | number, delta: number) => {
+    setInternalCart((prev) => {
+      const updated = prev.map((c) => c.item.id === itemId ? { ...c, quantity: c.quantity + delta } : c).filter((c) => c.quantity > 0);
+      if (updated.length === 0) clearCart();
+      return updated;
+    });
+  };
+  const updateQty = updateQtyProp ?? updateQtyInternal;
+
+  const getQtyInternal = (itemId: string | number) => internalCart.find((c) => c.item.id === itemId)?.quantity || 0;
+  const getQty = getQtyProp ?? getQtyInternal;
+
+  const handleOrderSuccessInternal = () => {
+    setInternalCart([]);
+    clearCart();
+    setInternalDrawerOpen(false);
+    setInternalOrderSuccess(true);
+  };
+  const handleOrderSuccess = handleOrderSuccessProp ?? handleOrderSuccessInternal;
+
+  const [activeCategory, setActiveCategory] = useState('All');
 
   const categories = useMemo(() => {
     const cats = Array.from(new Set(menuItems.map((i: any) => i.category ?? 'Other')));
@@ -340,58 +264,15 @@ export default function MenuSection({ menuItems, restaurantId, acceptsOnlineOrde
     activeCategory === 'All' ? menuItems : menuItems.filter((i: any) => (i.category ?? 'Other') === activeCategory),
     [menuItems, activeCategory]);
 
-  const addToCart = (item: MenuItem) => {
-    setCart((prev) => {
-      const existing = prev.find((c) => c.item.id === item.id);
-      if (existing) {
-        return prev.map((c) => 
-          c.item.id === item.id ? { ...c, quantity: c.quantity + 1 } : c
-        );
-      }
-      return [...prev, { item, quantity: 1 }];
-    });
-  };
-
-  const updateQty = (itemId: string | number, delta: number) => {
-    setCart((prev) => {
-      const updated = prev
-        .map((c) => c.item.id === itemId ? { ...c, quantity: c.quantity + delta } : c)
-        .filter((c) => c.quantity > 0);
-      
-      // If cart becomes empty, clear localStorage
-      if (updated.length === 0) {
-        clearCart();
-      }
-      
-      return updated;
-    });
-  };
-
- const getQty = (itemId: string | number) => cart.find((c) => c.item.id === itemId)?.quantity || 0;
-
-  // ✅ Clear cart when order is successful
-  const handleOrderSuccess = () => {
-    setCart([]);
-    clearCart();
-    setDrawerOpen(false);
-    setOrderSuccess(true);
-  };
-
-   if (orderSuccess) 
-    return <OrderSuccess onBack={() => { 
-      setOrderSuccess(false); 
-      // Don't clear cart here, it's already cleared
-    }} />;
+  if (orderSuccess)
+    return <OrderSuccess onBack={() => setOrderSuccessProp ? setOrderSuccessProp(false) : setInternalOrderSuccess(false)} />;
 
   return (
     <>
       <div style={{ paddingBottom: cart.length > 0 ? 100 : 24 }}>
-
         {acceptsOnlineOrders && (
           <div className="flex items-center gap-2.5 bg-green-50 border border-green-200 rounded-2xl px-4 py-3 mb-6">
-            <span className="w-7 h-7 rounded-full bg-green-500 flex items-center justify-center shrink-0">
-              <Truck size={13} color="#fff" />
-            </span>
+            <span className="w-7 h-7 rounded-full bg-green-500 flex items-center justify-center shrink-0"><Truck size={13} color="#fff" /></span>
             <div className="flex-1">
               <p className="text-xs font-bold text-green-800">Delivery available</p>
               <p className="text-xs text-green-600">Order now · Pay on delivery</p>
@@ -400,26 +281,19 @@ export default function MenuSection({ menuItems, restaurantId, acceptsOnlineOrde
           </div>
         )}
 
-        <CategorySlider
-          categories={categories}
-          activeCategory={activeCategory}
-          onSelect={setActiveCategory}
-        />
-        <p className="text-xs text-gray-500 font-medium mb-4 uppercase tracking-wide">
-          {filtered.length} items
-        </p>
+        <CategorySlider categories={categories} activeCategory={activeCategory} onSelect={setActiveCategory} />
+        <p className="text-xs text-gray-500 font-medium mb-4 uppercase tracking-wide">{filtered.length} items</p>
 
-        <motion.div variants={stagger} initial="hidden" animate="show"
-          className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-6 gap-4">
+        <motion.div variants={stagger} initial="hidden" animate="show" className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-6 gap-4">
           <AnimatePresence mode="popLayout">
-            {filtered.map((item: any) => (              <MenuCard
+            {filtered.map((item: any) => (
+              <MenuCard
                 key={item.id}
                 item={item}
                 restaurantId={restaurantId}
                 qty={getQty(item.id)}
-                // ✅ FIXED: Pass the rating down to the card safely
                 rating={ratingsById?.[Number(item.id)] || { avg: 0, count: 0 }}
-                onAdd={() => addToCart(item)} 
+                onAdd={() => addToCart(item)}
                 onUpdate={(delta) => updateQty(item.id, delta)}
                 acceptsOnlineOrders={acceptsOnlineOrders}
               />
@@ -428,17 +302,19 @@ export default function MenuSection({ menuItems, restaurantId, acceptsOnlineOrde
         </motion.div>
       </div>
 
-      {acceptsOnlineOrders !== false && <CartBar cart={cart} onOpen={() => setDrawerOpen(true)} />}
+      {acceptsOnlineOrders !== false && <CartBar cart={cart} onOpen={() => setDrawerOpenProp ? setDrawerOpenProp(true) : setInternalDrawerOpen(true)} />}
 
       {acceptsOnlineOrders !== false && drawerOpen && (
         <OrderDrawer
-          cart={cart} 
-          restaurantId={restaurantId} 
+          cart={cart}
+          restaurantId={restaurantId}
           auth={auth}
-          onClose={() => setDrawerOpen(false)} 
-          onUpdateQty={updateQty} 
-          onAuthChange={handleAuthChange}          onSuccess={handleOrderSuccess}
+          onClose={() => setDrawerOpenProp ? setDrawerOpenProp(false) : setInternalDrawerOpen(false)}
+          onUpdateQty={updateQty}
+          onAuthChange={handleAuthChange}
+          onSuccess={handleOrderSuccess}
         />
       )}
-    </>);
+    </>
+  );
 }

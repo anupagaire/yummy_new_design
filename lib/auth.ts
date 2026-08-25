@@ -1,3 +1,5 @@
+const devLog = (...args: unknown[]) => { if (process.env.NODE_ENV === 'development') console.log(...args); };
+const devError = (...args: unknown[]) => { if (process.env.NODE_ENV === 'development') console.error(...args); };
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL;
 
 export interface AuthData {
@@ -32,7 +34,7 @@ export async function apiRefreshToken(refreshToken?: string): Promise<string | n
 
   // Prevent multiple simultaneous refresh attempts
   if (isRefreshing && refreshPromise) {
-    console.log('⏳ Already refreshing QR auth, waiting...');
+    devLog('⏳ Already refreshing QR auth, waiting...');
     return refreshPromise;
   }
 
@@ -40,7 +42,7 @@ export async function apiRefreshToken(refreshToken?: string): Promise<string | n
   
   refreshPromise = (async () => {
     try {
-      console.log('🔄 Refreshing QR menu token...');
+      devLog('🔄 Refreshing QR menu token...');
       
       const res = await fetch(`${BASE_URL}/api/v1/token/refresh/`, {
         method: 'POST',
@@ -49,7 +51,7 @@ export async function apiRefreshToken(refreshToken?: string): Promise<string | n
       });
 
       if (!res.ok) {
-        console.error('❌ QR refresh failed:', res.status);
+        devError('❌ QR refresh failed:', res.status);
         clearAuth();
         return null;
       }
@@ -57,7 +59,7 @@ export async function apiRefreshToken(refreshToken?: string): Promise<string | n
       const data = await res.json();
       const payload = data.data ?? data;
       if (!payload.access) {
-        console.error('❌ No access token in refresh response');
+        devError('❌ No access token in refresh response');
         clearAuth();
         return null;
       }
@@ -68,11 +70,11 @@ export async function apiRefreshToken(refreshToken?: string): Promise<string | n
         saveAuth({ ...existing, access: payload.access, refresh: payload.refresh ?? existing.refresh });
       }
 
-      console.log('✅ QR token refreshed successfully');
+      devLog('✅ QR token refreshed successfully');
       return payload.access;
       
     } catch (error) {
-      console.error('❌ QR refresh error:', error);
+      devError('❌ QR refresh error:', error);
       clearAuth();
       return null;
     } finally {
@@ -101,7 +103,7 @@ export async function apiFetch(endpoint: string, options: RequestInit = {}) {
 
   // ✅ Auto-refresh on 401
   if (res.status === 401 && !endpoint.includes('/token/refresh/')) {
-    console.log('🔄 QR menu 401 detected, refreshing...');
+    devLog('🔄 QR menu 401 detected, refreshing...');
     
     const newToken = await apiRefreshToken();
     
@@ -109,7 +111,7 @@ export async function apiFetch(endpoint: string, options: RequestInit = {}) {
       throw new Error('Session expired');
     }
 
-    console.log('🔄 Retrying QR request with new token...');
+    devLog('🔄 Retrying QR request with new token...');
     
     const retryHeaders: Record<string, string> = {
       'Content-Type': 'application/json',

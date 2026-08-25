@@ -1,4 +1,5 @@
 'use client';
+import { sanitizeHTML } from "@/lib/sanitize";
 import { QrCode, Menu, UtensilsCrossed, LucideIcon, ShieldCheck, Leaf, Heart, Sparkles } from 'lucide-react';
 import { motion } from 'framer-motion';
 import Image from "next/image"
@@ -72,7 +73,7 @@ export default function HowItWorks({ data }: { data: HowItWorksData | null }) {
 
           <div
             className="text-xs sm:text-sm lg:text-base text-primary/60 font-light leading-relaxed ql-content"
-            dangerouslySetInnerHTML={{ __html: description || 'Just 3 simple steps to enjoy your meal' }}
+            dangerouslySetInnerHTML={{ __html: sanitizeHTML(description || "Just 3 simple steps to enjoy your meal") }}
           />
 
           <div className="flex items-center justify-center gap-2 mt-3 sm:mt-5">
@@ -138,7 +139,7 @@ export default function HowItWorks({ data }: { data: HowItWorksData | null }) {
                         </h3>
                         <div
                           className="text-[10px] sm:text-xs lg:text-sm text-primary/70 font-medium leading-relaxed ql-content"
-                          dangerouslySetInnerHTML={{ __html: step.description }}
+                          dangerouslySetInnerHTML={{ __html: sanitizeHTML(step.description) }}
                         />
 
                         {/* Bottom animated line */}

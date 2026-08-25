@@ -1,3 +1,4 @@
+import { sanitizeHTML } from "@/lib/sanitize";
 import { notFound } from 'next/navigation';
 import Image from 'next/image';
 import type { Metadata } from 'next';
@@ -337,7 +338,7 @@ export default async function RestaurantServicesPage({ params }: PageProps) {
                               prose-ol:my-4 prose-ol:space-y-2
                               prose-blockquote:not-italic prose-blockquote:border-l-4 prose-blockquote:border-l-amber-400 prose-blockquote:bg-amber-50/60 prose-blockquote:text-primary/80 prose-blockquote:font-normal prose-blockquote:p-5 prose-blockquote:rounded-r-xl"
                 >
-                  <div dangerouslySetInnerHTML={{ __html: services.content }} />
+                  <div dangerouslySetInnerHTML={{ __html: sanitizeHTML(services.content) }} />
                 </div>
               </div>
             </div>

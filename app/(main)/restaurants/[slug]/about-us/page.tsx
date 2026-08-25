@@ -1,3 +1,4 @@
+import { sanitizeHTML } from "@/lib/sanitize";
 import { notFound } from 'next/navigation';
 import Image from 'next/image';
 import type { Metadata } from 'next';
@@ -249,7 +250,7 @@ export default async function RestaurantAboutUsPage({ params }: PageProps) {
                           prose-blockquote:not-italic prose-blockquote:border-l-4 prose-blockquote:border-l-amber-400 prose-blockquote:bg-amber-50/60 prose-blockquote:text-primary/80 prose-blockquote:font-normal prose-blockquote:p-5 prose-blockquote:rounded-r-xl"
             >
               {about.content ? (
-                <div dangerouslySetInnerHTML={{ __html: about.content }} />
+                <div dangerouslySetInnerHTML={{ __html: sanitizeHTML(about.content) }} />
               ) : (
                 <div className="flex flex-col items-center justify-center py-16 text-center">
                   <span className="text-6xl mb-4">📝</span>

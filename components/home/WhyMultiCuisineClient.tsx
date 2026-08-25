@@ -1,4 +1,5 @@
 'use client';
+import { sanitizeHTML } from "@/lib/sanitize";
 
 import { motion } from 'framer-motion';
 import { Users, Compass, Star, Heart, Quote, QrCode, Zap, IdCard, LucideIcon } from 'lucide-react';
@@ -238,7 +239,7 @@ const images = Array.from({ length: 4 }, (_, i) =>
                 viewport={{ once: true }}
                 transition={{ duration: 0.8, delay: 0.2 }}
                 className="text-base lg:text-lg text-primary/70 font-light leading-relaxed mb-8 ql-content wrap-break-word"
-                dangerouslySetInnerHTML={{ __html: c.description }}
+                dangerouslySetInnerHTML={{ __html: sanitizeHTML(c.description) }}
               />
             </div>
 
@@ -369,7 +370,7 @@ const images = Array.from({ length: 4 }, (_, i) =>
               <Quote className="w-6 h-6 text-accent mb-3 shrink-0" />
               <div
                 className="min-w-0 text-white/85 text-sm sm:text-base font-light leading-relaxed ql-content wrap-break-word [&_em]:text-accent [&_em]:not-italic [&_em]:font-medium"
-                dangerouslySetInnerHTML={{ __html: c.bottom_text }}
+                dangerouslySetInnerHTML={{ __html: sanitizeHTML(c.bottom_text) }}
               />
             </motion.div>
           </div>
@@ -416,7 +417,7 @@ className="text-2xl sm:text-4xl lg:text-5xl font-bold text-primary tracking-tigh
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
                 transition={{ duration: 0.8, delay: 0.2 }}
-className="text-sm sm:text-base text-primary/70 font-light leading-relaxed ql-content wrap-break-word"                dangerouslySetInnerHTML={{ __html: w.description }}
+className="text-sm sm:text-base text-primary/70 font-light leading-relaxed ql-content wrap-break-word"                dangerouslySetInnerHTML={{ __html: sanitizeHTML(w.description) }}
               />
             </div>
           </div>
@@ -474,7 +475,7 @@ className="text-sm sm:text-base text-primary/70 font-light leading-relaxed ql-co
             </div>
             <div
                className="min-w-0 z-10 text-xs sm:text-sm lg:text-base font-light text-primary/70 leading-relaxed ql-content wrap-break-word [&_em]:text-secondary [&_em]:italic [&_em]:font-medium"
-              dangerouslySetInnerHTML={{ __html: w.bottom_text }}
+              dangerouslySetInnerHTML={{ __html: sanitizeHTML(w.bottom_text) }}
             />
             <Leaf className="absolute -right-2 -bottom-3 w-10 sm:w-14 lg:w-16 rotate-[-10deg] opacity-30" />
           </motion.div>

@@ -3,6 +3,7 @@
 import { useState, useCallback, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
+import { useRouter } from 'next/navigation';
 import { MapPin, X, LocateFixed } from 'lucide-react';
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL;
@@ -16,6 +17,8 @@ interface MenuSearchResult {
   name: string;
   description: string;
   price: string;
+  price_with_vat?: string | null;
+  vat_percentage?: number | null;
   status: boolean;
   rating_average: string;
   rating_count: number;
@@ -24,6 +27,7 @@ interface MenuSearchResult {
   restaurant_name?: string;
   restaurant_city?: string;
   restaurant_cover_photo?: { photo_url: string; alt: string } | null;
+  restaurant_accepts_online?: boolean;
 }
 
 interface EnrichedResult extends MenuSearchResult {
@@ -33,6 +37,9 @@ interface EnrichedResult extends MenuSearchResult {
   restaurantSlug: string;
   ratingNum: number;
   priceNum: number;
+  priceWithVat: number;
+  vatPct: number;
+  acceptsOnline: boolean;
 }
 
 export interface CartableItem {
@@ -40,6 +47,8 @@ export interface CartableItem {
   name: string;
   description: string;
   price: number;
+  price_with_vat?: number;
+  vat_percentage?: number;
   image: string | null;
   category?: string;
 }
@@ -110,6 +119,7 @@ function MenuCard({
   onAdd: () => void;
   onUpdateQty: (delta: number) => void;
 }) {
+  const router = useRouter();
   return (
     <div className="flex items-center gap-4 bg-white rounded-2xl border border-gray-100 p-4 hover:shadow-md hover:border-accent/40 transition-all group">
       <div
@@ -153,7 +163,46 @@ function MenuCard({
       </Link>
 
       <div className="text-right shrink-0 flex flex-col items-end gap-2">
-        <p className="text-sm font-bold text-primary">Rs. {r.priceNum.toLocaleString()}</p>
+        <div>
+          <p className="text-sm font-bold text-primary">Rs. {r.priceWithVat.toLocaleString()}</p>
+          {r.vatPct > 0 && (
+            <p className="text-[9px] text-green-600 font-medium">VAT incl.</p>
+          )}
+        </div>
+        {r.acceptsOnline && r.restaurantSlug && (
+          <button
+            onClick={() => {
+              const cartKey = 'qr_menu_cart';
+              try {
+                const existing = JSON.parse(localStorage.getItem(cartKey) || '[]');
+                const found = existing.find((c: any) => c.item?.id === r.id);
+                if (found) {
+                  found.quantity += 1;
+                } else {
+                  existing.push({
+                    item: {
+                      id: r.id,
+                      name: r.name,
+                      description: r.description || '',
+                      price: r.priceWithVat,
+                      price_with_vat: r.priceWithVat,
+                      vat_percentage: r.vatPct,
+                      image: r.restaurantPhoto,
+                      category: r.restaurantName,
+                    },
+                    quantity: 1,
+                  });
+                }
+                localStorage.setItem(cartKey, JSON.stringify(existing));
+              } catch { /* ignore */ }
+              router.push(`/restaurants/${r.restaurantSlug}/menu`);
+            }}
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold text-white transition-all cursor-pointer"
+            style={{ background: '#513012' }}
+          >
+            🛒 Order
+          </button>
+        )}
       </div>
     </div>
   );
@@ -279,6 +328,8 @@ export default function MenuComparison({
         const restaurantCity = m.restaurant_city || '';
         const ratingNum = parseFloat(m.rating_average) || 0;
         const priceNum = parseFloat(m.price) || 0;
+        const priceWithVat = m.price_with_vat ? parseFloat(m.price_with_vat) : priceNum;
+        const vatPct = parseFloat(String(m.vat_percentage ?? 0));
         const menuPhoto = resolvePhoto(m.photos?.[0]?.photo_url);
         const coverPhoto = resolvePhoto(m.restaurant_cover_photo?.photo_url ?? null);
         return {
@@ -287,8 +338,11 @@ export default function MenuComparison({
           restaurantCity,
           restaurantPhoto: menuPhoto ?? coverPhoto,
           restaurantSlug: m.restaurant_name ? toSlug(m.restaurant_name) : '',
+          priceWithVat,
+          vatPct,
           ratingNum,
           priceNum,
+          acceptsOnline: m.restaurant_accepts_online ?? true,
         };
       });
 
@@ -572,6 +626,8 @@ export default function MenuComparison({
                       name: r.name,
                       description: r.description,
                       price: r.priceNum,
+                      price_with_vat: r.priceWithVat,
+                      vat_percentage: r.vatPct,
                       image: r.restaurantPhoto,
                       category: r.restaurantName,
                     })

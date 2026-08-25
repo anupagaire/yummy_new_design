@@ -15,6 +15,8 @@ interface MenuItem {
   name: string;
   description: string;
   price: number;
+  price_with_vat?: number;
+  vat_percentage?: number;
   image: string | null;
   photo_url?: string | null;
   photos?: { photo_url?: string | null }[];
@@ -65,7 +67,7 @@ export default function OrderDrawer({
   const [submitStep, setSubmitStep] = useState<'idle' | 'registering' | 'logging_in' | 'placing'>('idle');
 
   const isLoggedIn = !!auth;
-  const totalPrice = cart.reduce((s, c) => s + c.item.price * c.quantity, 0);
+  const totalPrice = cart.reduce((s, c) => s + (c.item.price_with_vat ?? c.item.price) * c.quantity, 0);
   const totalItems = cart.reduce((s, c) => s + c.quantity, 0);
   const deliveryReady = name.trim().length > 0 && phone.trim().length > 5 && address.trim().length > 0;
   const loginReady = email.trim().length > 0 && password.length >= 1;
@@ -254,7 +256,7 @@ export default function OrderDrawer({
                           <p className="font-semibold text-sm text-gray-900 truncate">{c.item.name}</p>
                           {c.item.category && <p className="text-xs text-gray-400">{c.item.category}</p>}
                           <p className="text-sm font-bold mt-1" style={{ color: '#513012' }}>
-                            Rs. {(c.item.price * c.quantity).toFixed(0)}
+                            Rs. {((c.item.price_with_vat ?? c.item.price) * c.quantity).toFixed(0)}
                           </p>
                         </div>
 

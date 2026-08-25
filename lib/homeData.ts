@@ -126,7 +126,7 @@ function toSlug(name: string) {
 
 async function fetchTopForCuisine(query: string): Promise<TopCuisineItem | null> {
   const data = await fetchJson<Page<any>>(
-    `/api/v1/menu/search/?q=${encodeURIComponent(query)}&fields=id,name,price,status,rating_average,rating_count,restaurant,restaurant_name,restaurant_city,restaurant_cover_photo,photos&page_size=50`
+    `/api/v1/menu/search/?q=${encodeURIComponent(query)}&fields=id,name,price,price_with_vat,vat_percentage,status,rating_average,rating_count,restaurant,restaurant_name,restaurant_city,restaurant_cover_photo,restaurant_accepts_online,photos&page_size=50`
   );
   if (!data) return null;
 
@@ -185,7 +185,7 @@ async function fetchMoodData(query: string): Promise<MoodData> {
   const empty: MoodData = { query, photo: null, topRestaurant: '', city: '', count: 0, slug: '', avgRating: 0 };
 
   const data = await fetchJson<Page<any>>(
-    `/api/v1/menu/search/?q=${encodeURIComponent(query)}&fields=id,name,price,status,rating_average,rating_count,restaurant,restaurant_name,restaurant_city,restaurant_cover_photo,photos&page_size=50`
+    `/api/v1/menu/search/?q=${encodeURIComponent(query)}&fields=id,name,price,price_with_vat,vat_percentage,status,rating_average,rating_count,restaurant,restaurant_name,restaurant_city,restaurant_cover_photo,restaurant_accepts_online,photos&page_size=50`
   );
   if (!data) return empty;
 

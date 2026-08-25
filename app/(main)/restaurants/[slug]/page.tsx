@@ -1,14 +1,9 @@
 import { getRestaurantBySlug, getRestaurantDetail } from '@/lib/restaurant';
 import { siteUrl, fixJsonLdUrl, breadcrumbsJsonLd } from '@/lib/seo';
 import JsonLd from '@/components/seo/JsonLd';
-import RestaurantTabs from '@/components/home/RestaurantTabs';
+import RestaurantPageClient from '@/components/restaurant/RestaurantPageClient';
 import type { Metadata } from 'next';
-import RestaurantAbout from '@/components/restaurant/RestaurantAbout';
-import RestaurantHero from '@/components/restaurant/RestaurantHero';
 import { notFound } from 'next/navigation';
-import ScrollToTop from '@/components/ScrollToTop';
-import RestaurantLocation from '@/components/restaurant/RestaurantLocation';
-import TopRatedSection from '@/components/menu/TopRatedSection';
 
 interface PageProps {
   params: Promise<{ slug: string }>;
@@ -26,6 +21,8 @@ interface ApiMenu {
   name: string;
   description: string | null;
   price: string;
+  price_with_vat?: string | null;
+  vat_percentage?: string | number | null;
   category: number;
   category_name?: string;
   status: boolean;
@@ -65,7 +62,6 @@ interface ApiRestaurant {
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL;
 
-/** Fetch active branches for a brand (empty array if none). */
 async function getBranches(brandId: number): Promise<{ id: number; name: string; address: string; city: string }[]> {
   try {
     const res = await fetch(
@@ -99,8 +95,6 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
   const coverPhoto = restaurant.photos?.find(p => p.purpose === 'cover');
   const coverPhotoUrl = seo?.open_graph?.['og:image'] ?? resolveUrl(coverPhoto?.photo_url) ?? resolveUrl(restaurant.photos?.[0]?.photo_url);
-  // Canonical must point at the real frontend page (backend seo.canonical_url
-  // is built from the API host and an obsolete URL format).
   const pageUrl = siteUrl(`/restaurants/${slug}`);
 
   return {
@@ -139,11 +133,9 @@ export default async function RestaurantPage({ params }: PageProps) {
   const restaurant = (await getRestaurantDetail(result.id)) as ApiRestaurant | null;
   if (!restaurant) return notFound();
 
-  // Multi-branch: fetch active branches for this brand
   const branches = await getBranches(result.id);
 
   const coverPhoto = restaurant.photos?.find(p => p.purpose === 'cover');
-
   const restaurantImage =
     resolveUrl(coverPhoto?.photo_url) ??
     resolveUrl(restaurant.photos?.[0]?.photo_url) ??
@@ -157,11 +149,14 @@ export default async function RestaurantPage({ params }: PageProps) {
 
   const menuItems = activeMenus.map((item: any) => {
     const nestedPhotoUrl = item.photos?.[0]?.photo_url ?? null;
+    const basePrice = parseFloat(item.price) || 0;
     return {
       id: item.id,
       name: item.name,
       description: item.description || '',
-      price: parseFloat(item.price),
+      price: basePrice,
+      price_with_vat: item.price_with_vat ? parseFloat(item.price_with_vat) : basePrice,
+      vat_percentage: parseFloat(item.vat_percentage ?? 0),
       image: resolveUrl(nestedPhotoUrl),
       category: item.category_name || categoryMap[item.category] || 'Other',
       rating: {
@@ -172,36 +167,18 @@ export default async function RestaurantPage({ params }: PageProps) {
   });
 
   return (
-    <div className="min-h-screen bg-[#fafafa]">
-      <ScrollToTop />
-      {/* Custom domain redirect is handled by middleware.ts — if a verified
-          custom domain exists, the user is redirected there. This banner is
-          only shown as a fallback when the redirect doesn't fire (e.g. domain
-          verification pending or DNS not yet propagated). */}
-      {restaurant.seo?.json_ld && (
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(fixJsonLdUrl(restaurant.seo.json_ld, siteUrl(`/restaurants/${slug}`))) }}
-        />
-      )}
+    <>
       <JsonLd
         data={breadcrumbsJsonLd(restaurant.seo?.breadcrumbs, siteUrl(`/restaurants/${slug}`))}
       />
-
-      {/* Hero Section — client component, handles motion/parallax itself */}
-      <RestaurantHero restaurant={restaurant} restaurantImage={restaurantImage} />
-
-      <RestaurantAbout restaurant={restaurant} />
-       <div id="branches" className="max-w-325 mx-auto px-4 sm:px-6 pt-6 pb-16 sm:pb-20">
-        <RestaurantTabs
-          menuItems={menuItems}
-          restaurantId={result.id}
-          branches={branches}
-          brandSlug={slug}
-        />
-      </div>
-      <RestaurantLocation restaurant={restaurant} />
-
-    </div>
+      <RestaurantPageClient
+        restaurant={restaurant}
+        restaurantImage={restaurantImage}
+        menuItems={menuItems}
+        restaurantId={result.id}
+        branches={branches}
+        brandSlug={slug}
+      />
+    </>
   );
 }

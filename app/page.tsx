@@ -16,9 +16,36 @@ import PromoMarquee from '@/components/PromoMarquee';
 import FeaturedRestaurants from '@/components/home/FeaturedRestaurants';
 
 export const metadata: Metadata = {
+  title: 'Yummy Nepal — Compare Restaurant Menus, Prices & Reviews',
+  description:
+    'Discover the best restaurants in Nepal. Compare menus, prices, photos, and customer reviews. Scan QR menus, order online, and find your next meal.',
+  keywords: [
+    'restaurants Nepal',
+    'food delivery Nepal',
+    'QR menu Nepal',
+    'compare food prices',
+    'restaurant reviews Nepal',
+    'online food ordering',
+    'Nepal restaurant finder',
+  ],
   alternates: {
     canonical: '/',
   },
+  openGraph: {
+    title: 'Yummy Nepal — Compare Restaurant Menus, Prices & Reviews',
+    description:
+      'Discover the best restaurants in Nepal. Compare menus, prices, photos, and customer reviews.',
+    type: 'website',
+    url: '/',
+    siteName: 'Yummy Nepal',
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'Yummy Nepal — Compare Restaurant Menus, Prices & Reviews',
+    description:
+      'Discover the best restaurants in Nepal. Compare menus, prices, photos, and customer reviews.',
+  },
+  robots: 'index,follow',
 };
 
 // Statically generate the homepage and revalidate every 5 minutes (ISR).

@@ -1,3 +1,4 @@
+import { sanitizeHTML } from "@/lib/sanitize";
 import Link from 'next/link';
 import { Phone, Mail, MapPin, Facebook, Instagram, Twitter, Linkedin } from 'lucide-react';
 import Image from 'next/image';
@@ -177,7 +178,7 @@ function BrandSection({ brand }: { brand: Brand }) {
 
       <div
         className="text-primary text-xs sm:text-sm leading-relaxed"
-        dangerouslySetInnerHTML={{ __html: brand.description }}
+        dangerouslySetInnerHTML={{ __html: sanitizeHTML(brand.description) }}
       />
       <p className="text-primary/60 text-xs sm:text-sm mt-1">{brand.tagline}</p>
     </div>
