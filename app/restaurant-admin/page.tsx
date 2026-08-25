@@ -5,7 +5,7 @@ import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Plus, QrCode, Settings, Menu, Eye, Building2, TrendingUp, UtensilsCrossed, Tag, DollarSign, Calendar, Clock } from 'lucide-react';
+import { Plus, QrCode, Settings, Menu,CreditCard, Eye, Building2, TrendingUp, UtensilsCrossed, Tag, DollarSign, Calendar, Clock } from 'lucide-react';
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from '@/components/ui/table';
@@ -240,23 +240,31 @@ export default function RestaurantAdminDashboard() {
             {restaurant?.name || "Manage your restaurant efficiently"}
           </p>
         </div>
+<div className="flex flex-wrap gap-2">
+  {canManageMenu && (
+    <Button asChild variant="outline" size="sm" className="text-xs sm:text-sm">
+      <Link href="/restaurant-admin/menu">
+        <Menu className="mr-1.5 h-3.5 w-3.5 sm:h-4 sm:w-4" /> Manage Menu
+      </Link>
+    </Button>
+  )}
 
-        <div className="flex flex-wrap gap-2">
-          {canManageMenu && (
-            <Button asChild variant="outline" size="sm" className="text-xs sm:text-sm">
-              <Link href="/restaurant-admin/menu">
-                <Menu className="mr-1.5 h-3.5 w-3.5 sm:h-4 sm:w-4" /> Manage Menu
-              </Link>
-            </Button>
-          )}
-          {canManageMenu && (
-            <Button asChild className="bg-[#513012] hover:bg-[#3f250e] text-xs sm:text-sm" size="sm">
-              <Link href="/restaurant-admin/menu/qr">
-                <QrCode className="mr-1.5 h-3.5 w-3.5 sm:h-4 sm:w-4" /> QR Generator
-              </Link>
-            </Button>
-          )}
-        </div>
+  {canManageMenu && (
+    <Button asChild className="bg-[#513012] hover:bg-[#3f250e] text-xs sm:text-sm" size="sm">
+      <Link href="/restaurant-admin/menu/qr">
+        <QrCode className="mr-1.5 h-3.5 w-3.5 sm:h-4 sm:w-4" /> QR Generator
+      </Link>
+    </Button>
+  )}
+
+  {canManageMenu && (
+    <Button asChild variant="outline" size="sm" className="text-xs sm:text-sm">
+      <Link href="/restaurant-admin/subscription">
+        <CreditCard className="mr-1.5 h-3.5 w-3.5 sm:h-4 sm:w-4" /> Manage Subscriptions
+      </Link>
+    </Button>
+  )}
+</div>
       </div>
 
       {error && <p className="text-red-500 mb-4 sm:mb-6 text-sm">{error}</p>}

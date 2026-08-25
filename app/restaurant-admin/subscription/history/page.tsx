@@ -2,8 +2,8 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import {
-  Clock, CheckCircle2, XCircle, RefreshCw, Download,
-  ChevronDown, ChevronUp, Loader2, CreditCard, Wallet, TrendingUp,
+  Clock, CheckCircle2, XCircle, RefreshCw,
+  ChevronDown, ChevronUp, CreditCard, Wallet, TrendingUp,
 } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton'
 
