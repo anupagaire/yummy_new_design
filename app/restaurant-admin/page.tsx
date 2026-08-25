@@ -5,7 +5,7 @@ import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Plus, QrCode, Settings, Menu, Eye, Building2 } from 'lucide-react';
+import { Plus, QrCode, Settings, Menu,CreditCard, Eye, Building2, TrendingUp, UtensilsCrossed, Tag, DollarSign, Calendar, Clock } from 'lucide-react';
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from '@/components/ui/table';
@@ -19,7 +19,7 @@ const RestaurantAnalytics = dynamic(
   {
     ssr: false,
     loading: () => (
-      <Card className="mb-4">
+      <Card className="mb-4 shadow-sm">
         <CardHeader>
           <CardTitle className="text-sm">Analytics</CardTitle>
         </CardHeader>
@@ -44,7 +44,6 @@ export default function RestaurantAdminDashboard() {
   const canManageMenu = isAdmin || currentUser?.permissions?.menuSettings;
   const canViewSettings = isAdmin || currentUser?.permissions?.globalSettings;
 
-  // Redirect staff to orders page - they shouldn't access the dashboard
   useEffect(() => {
     if (isStaff) {
       window.location.href = '/restaurant-admin/orders';
@@ -68,7 +67,7 @@ export default function RestaurantAdminDashboard() {
     if (profile?.restaurant) {
       fetchDashboardData(profile.restaurant);
     }
-  }, [profile, locationUpdated]); // ✅ Refresh when location updates
+  }, [profile, locationUpdated]);
 
   const currentMonth = new Date().getMonth();
   const currentYear = new Date().getFullYear();
@@ -86,7 +85,6 @@ export default function RestaurantAdminDashboard() {
         apiFetch(`/api/v1/restaurant/${restaurantId}/`),
         apiFetch(`/api/v1/menu/?restaurant=${restaurantId}&limit=6`),
         apiFetch(`/api/v1/category/?restaurant=${restaurantId}`),
-        // Orders run in parallel and are optional (analytics fall back to empty).
         apiFetch(`/api/v1/admin/orders/?page_size=100`).catch(() => null),
       ]);
 
@@ -105,7 +103,6 @@ export default function RestaurantAdminDashboard() {
         setOrders([]);
       }
 
-      // Fetch branches for brand owners
       if (isBrandOwner) {
         try {
           const branchRes = await apiFetch('/api/v1/restaurant/branches/');
@@ -147,87 +144,80 @@ export default function RestaurantAdminDashboard() {
     setEditingItem(null);
   };
 
-  
-
   // Skeleton Loading Component
   const DashboardSkeleton = () => (
-    <div className="px-2 sm:px-6 lg:px-8 py-5 sm:py-8 max-w-7xl mx-auto">
-     
-      <div className="flex flex-col sm:flex-row justify-between sm:items-start gap-4 mb-10">
-        <div>
-          <Skeleton className="h-10 w-64 mb-2" />
-          <Skeleton className="h-6 w-48" />
+    <div className="px-3 sm:px-4 md:px-6 lg:px-8 py-4 sm:py-6 md:py-8 max-w-7xl mx-auto">
+      <div className="flex flex-col sm:flex-row justify-between sm:items-start gap-4 mb-6 sm:mb-8">
+        <div className="space-y-2">
+          <Skeleton className="h-8 sm:h-10 w-48 sm:w-64" />
+          <Skeleton className="h-4 sm:h-6 w-36 sm:w-48" />
         </div>
-        <div className="flex flex-wrap gap-3">
-          <Skeleton className="h-10 w-44" />
-          <Skeleton className="h-10 w-40" />
+        <div className="flex flex-wrap gap-2">
+          <Skeleton className="h-9 sm:h-10 w-32 sm:w-44" />
+          <Skeleton className="h-9 sm:h-10 w-28 sm:w-40" />
         </div>
       </div>
 
-      {/* Stats Cards Skeleton */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-6 mb-8 sm:mb-10">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4 md:gap-6 mb-6 sm:mb-8">
         {[...Array(5)].map((_, i) => (
-          <Card key={i}>
-            <CardHeader className="pb-2">
-              <Skeleton className="h-4 w-24" />
+          <Card key={i} className="shadow-sm">
+            <CardHeader className="pb-2 px-3 sm:px-4 pt-3 sm:pt-4">
+              <Skeleton className="h-3 sm:h-4 w-16 sm:w-24" />
             </CardHeader>
-            <CardContent>
-              <Skeleton className="h-8 w-16" />
+            <CardContent className="px-3 sm:px-4 pb-3 sm:pb-4">
+              <Skeleton className="h-6 sm:h-8 w-12 sm:w-16" />
             </CardContent>
           </Card>
         ))}
       </div>
 
-      {/* Quick Actions Skeleton */}
-      <div className="mb-10">
-        <Skeleton className="h-7 w-40 mb-4" />
-        <div className="flex flex-wrap gap-4">
+      <div className="mb-6 sm:mb-8">
+        <Skeleton className="h-5 sm:h-7 w-28 sm:w-40 mb-3 sm:mb-4" />
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2 sm:gap-3">
           {[...Array(5)].map((_, i) => (
-            <Skeleton key={i} className="h-20 w-40" />
+            <Skeleton key={i} className="h-16 sm:h-20 w-full sm:w-36" />
           ))}
         </div>
       </div>
 
-      {/* Analytics Skeleton */}
-      <div className="mb-10">
-        <Skeleton className="h-7 w-32 mb-4" />
-        <Card>
+      <div className="mb-6 sm:mb-8">
+        <Skeleton className="h-5 sm:h-7 w-24 sm:w-32 mb-3 sm:mb-4" />
+        <Card className="shadow-sm">
           <CardContent className="pt-6">
-            <div className="h-64 flex items-center justify-center">
-              <Skeleton className="h-48 w-full" />
-            </div>
+            <Skeleton className="h-40 sm:h-48 w-full" />
           </CardContent>
         </Card>
       </div>
 
-      {/* Bottom Grid Skeleton */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-        <Card>
-          <CardHeader className="flex flex-row justify-between items-center">
-            <Skeleton className="h-6 w-40" />
-            <Skeleton className="h-8 w-20" />
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6 md:gap-8">
+        <Card className="shadow-sm">
+          <CardHeader className="px-4 sm:px-6 pt-4 sm:pt-6 pb-2">
+            <div className="flex justify-between items-center">
+              <Skeleton className="h-4 sm:h-6 w-28 sm:w-40" />
+              <Skeleton className="h-7 sm:h-8 w-16 sm:w-20" />
+            </div>
           </CardHeader>
-          <CardContent>
-            <div className="space-y-3">
+          <CardContent className="px-4 sm:px-6 pb-4 sm:pb-6">
+            <div className="space-y-2 sm:space-y-3">
               {[...Array(4)].map((_, i) => (
                 <div key={i} className="flex justify-between items-center">
-                  <Skeleton className="h-4 w-32" />
-                  <Skeleton className="h-4 w-20" />
-                  <Skeleton className="h-5 w-16" />
+                  <Skeleton className="h-3 sm:h-4 w-24 sm:w-32" />
+                  <Skeleton className="h-3 sm:h-4 w-16 sm:w-20" />
+                  <Skeleton className="h-4 sm:h-5 w-12 sm:w-16" />
                 </div>
               ))}
             </div>
           </CardContent>
         </Card>
-        <Card>
-          <CardHeader>
-            <Skeleton className="h-6 w-40" />
+        <Card className="shadow-sm">
+          <CardHeader className="px-4 sm:px-6 pt-4 sm:pt-6 pb-2">
+            <Skeleton className="h-4 sm:h-6 w-28 sm:w-40" />
           </CardHeader>
-          <CardContent className="flex flex-col items-center justify-center py-10 text-center">
-            <Skeleton className="w-16 h-16 rounded-full mb-4" />
-            <Skeleton className="h-4 w-48 mb-4" />
-            <Skeleton className="h-4 w-64 mb-6" />
-            <Skeleton className="h-10 w-full max-w-xs" />
+          <CardContent className="px-4 sm:px-6 pb-4 sm:pb-6 flex flex-col items-center justify-center py-6 sm:py-10 text-center">
+            <Skeleton className="w-12 h-12 sm:w-16 sm:h-16 rounded-full mb-3 sm:mb-4" />
+            <Skeleton className="h-3 sm:h-4 w-32 sm:w-48 mb-2 sm:mb-4" />
+            <Skeleton className="h-3 sm:h-4 w-40 sm:w-64 mb-4 sm:mb-6" />
+            <Skeleton className="h-9 sm:h-10 w-full max-w-xs" />
           </CardContent>
         </Card>
       </div>
@@ -239,142 +229,167 @@ export default function RestaurantAdminDashboard() {
   }
 
   return (
-    <div className="px-2 sm:px-6 lg:px-8 py-5 sm:py-8 max-w-7xl mx-auto">
-      <div className="flex flex-col sm:flex-row justify-between sm:items-start gap-4 mb-10">
+    <div className="px-3 sm:px-4 md:px-6 lg:px-8 py-4 sm:py-6 md:py-8 max-w-7xl mx-auto">
+      {/* Welcome Header */}
+      <div className="flex flex-col sm:flex-row justify-between sm:items-start gap-4 mb-6 sm:mb-8">
         <div>
-          <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-secondary">
-            Welcome back, {profile?.first_name || "Admin"}!
+          <h1 className="text-xl sm:text-2xl md:text-3xl lg:text-4xl font-bold text-[#513012] flex items-center gap-2">
+            👋 Welcome back, {profile?.first_name || "Admin"}!
           </h1>
-          <p className="text-gray-600 text-sm sm:text-lg mt-1">
+          <p className="text-gray-500 text-sm sm:text-base mt-0.5">
             {restaurant?.name || "Manage your restaurant efficiently"}
           </p>
         </div>
+<div className="flex flex-wrap gap-2">
+  {canManageMenu && (
+    <Button asChild variant="outline" size="sm" className="text-xs sm:text-sm">
+      <Link href="/restaurant-admin/menu">
+        <Menu className="mr-1.5 h-3.5 w-3.5 sm:h-4 sm:w-4" /> Manage Menu
+      </Link>
+    </Button>
+  )}
 
-        {/* ✅ Permission check */}
-        <div className="flex flex-wrap gap-3">
-          {canManageMenu && (
-            <Button asChild>
-              <Link href="/restaurant-admin/menu">
-                <Menu className="mr-2 h-4 w-4" /> Manage Full Menu
-              </Link>
-            </Button>
-          )}
-          {canManageMenu && (
-            <Button asChild className="bg-secondary">
-              <Link href="/restaurant-admin/menu/qr">
-                <QrCode className="mr-2 h-4 w-4" /> QR Generator
-              </Link>
-            </Button>
-          )}
-        </div>
+  {canManageMenu && (
+    <Button asChild className="bg-[#513012] hover:bg-[#3f250e] text-xs sm:text-sm" size="sm">
+      <Link href="/restaurant-admin/menu/qr">
+        <QrCode className="mr-1.5 h-3.5 w-3.5 sm:h-4 sm:w-4" /> QR Generator
+      </Link>
+    </Button>
+  )}
+
+  {canManageMenu && (
+    <Button asChild variant="outline" size="sm" className="text-xs sm:text-sm">
+      <Link href="/restaurant-admin/subscription">
+        <CreditCard className="mr-1.5 h-3.5 w-3.5 sm:h-4 sm:w-4" /> Manage Subscriptions
+      </Link>
+    </Button>
+  )}
+</div>
       </div>
 
-      {error && <p className="text-red-500 mb-6">{error}</p>}
+      {error && <p className="text-red-500 mb-4 sm:mb-6 text-sm">{error}</p>}
       <SubscriptionBanner />
 
-     
-
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-6 mb-8 sm:mb-10">
-        <Card size="sm">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm text-secondary">Total Menu Items</CardTitle>
+      {/* Stats Cards */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4 md:gap-6 mb-6 sm:mb-8">
+        <Card className="shadow-sm hover:shadow-md transition-shadow border-l-4 border-l-[#513012]">
+          <CardHeader className="pb-1 sm:pb-2 px-3 sm:px-4 pt-3 sm:pt-4">
+            <CardTitle className="text-[10px] sm:text-xs font-medium text-gray-500 flex items-center gap-1.5">
+              <UtensilsCrossed className="h-3 w-3 sm:h-4 sm:w-4 text-[#513012]" /> Total Items
+            </CardTitle>
           </CardHeader>
-          <CardContent>
-            <p className="text-2xl sm:text-3xl font-bold">{menuItems.length}</p>
-          </CardContent>
-        </Card>
-        <Card size="sm">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm text-secondary">Active Items</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-2xl sm:text-3xl font-bold text-green-600">{activeMenuItems}</p>
-          </CardContent>
-        </Card>
-        <Card size="sm">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm text-secondary">Categories</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-2xl sm:text-3xl font-bold">{categories.length}</p>
-          </CardContent>
-        </Card>
-        <Card size="sm">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm text-secondary">Restaurant</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-sm sm:text-xl font-semibold truncate">{restaurant?.name || '-'}</p>
+          <CardContent className="px-3 sm:px-4 pb-3 sm:pb-4">
+            <p className="text-xl sm:text-2xl md:text-3xl font-bold text-[#513012]">{menuItems.length}</p>
           </CardContent>
         </Card>
 
-        <Card size="sm">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm text-secondary">Monthly Revenue</CardTitle>
+        <Card className="shadow-sm hover:shadow-md transition-shadow border-l-4 border-l-green-500">
+          <CardHeader className="pb-1 sm:pb-2 px-3 sm:px-4 pt-3 sm:pt-4">
+            <CardTitle className="text-[10px] sm:text-xs font-medium text-gray-500 flex items-center gap-1.5">
+              <CheckCircle2 className="h-3 w-3 sm:h-4 sm:w-4 text-green-500" /> Active Items
+            </CardTitle>
           </CardHeader>
-          <CardContent>
-            <p className="text-2xl sm:text-3xl font-bold text-purple-600">Rs. {monthlyRevenue.toFixed(0)}</p>
-            <p className="text-xs text-secondary mt-1">{monthlyOrders.length} orders</p>
+          <CardContent className="px-3 sm:px-4 pb-3 sm:pb-4">
+            <p className="text-xl sm:text-2xl md:text-3xl font-bold text-green-600">{activeMenuItems}</p>
+          </CardContent>
+        </Card>
+
+        <Card className="shadow-sm hover:shadow-md transition-shadow border-l-4 border-l-blue-500">
+          <CardHeader className="pb-1 sm:pb-2 px-3 sm:px-4 pt-3 sm:pt-4">
+            <CardTitle className="text-[10px] sm:text-xs font-medium text-gray-500 flex items-center gap-1.5">
+              <Tag className="h-3 w-3 sm:h-4 sm:w-4 text-blue-500" /> Categories
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="px-3 sm:px-4 pb-3 sm:pb-4">
+            <p className="text-xl sm:text-2xl md:text-3xl font-bold text-blue-600">{categories.length}</p>
+          </CardContent>
+        </Card>
+
+        <Card className="shadow-sm hover:shadow-md transition-shadow border-l-4 border-l-purple-500">
+          <CardHeader className="pb-1 sm:pb-2 px-3 sm:px-4 pt-3 sm:pt-4">
+            <CardTitle className="text-[10px] sm:text-xs font-medium text-gray-500 flex items-center gap-1.5">
+              <DollarSign className="h-3 w-3 sm:h-4 sm:w-4 text-purple-500" /> Monthly Revenue
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="px-3 sm:px-4 pb-3 sm:pb-4">
+            <p className="text-xl sm:text-2xl md:text-3xl font-bold text-purple-600">Rs. {monthlyRevenue.toFixed(0)}</p>
+            <p className="text-[10px] sm:text-xs text-gray-400 mt-0.5">{monthlyOrders.length} orders this month</p>
+          </CardContent>
+        </Card>
+
+        <Card className="shadow-sm hover:shadow-md transition-shadow border-l-4 border-l-orange-500 hidden sm:flex lg:flex">
+          <CardHeader className="pb-1 sm:pb-2 px-3 sm:px-4 pt-3 sm:pt-4">
+            <CardTitle className="text-[10px] sm:text-xs font-medium text-gray-500 flex items-center gap-1.5">
+              <Building2 className="h-3 w-3 sm:h-4 sm:w-4 text-orange-500" /> Restaurant
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="px-3 sm:px-4 pb-3 sm:pb-4">
+            <p className="text-sm sm:text-base font-semibold text-gray-800 truncate max-w-[100px] sm:max-w-none">
+              {restaurant?.name || '-'}
+            </p>
           </CardContent>
         </Card>
       </div>
 
-      <div className="mb-10">
-        <h2 className="text-xl font-semibold mb-4">Quick Actions</h2>
-        <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-3 sm:gap-4">
+      {/* Quick Actions */}
+      <div className="mb-6 sm:mb-8">
+        <h2 className="text-base sm:text-lg md:text-xl font-semibold text-gray-800 mb-3 sm:mb-4 flex items-center gap-2">
+          <TrendingUp className="h-4 w-4 sm:h-5 sm:w-5 text-[#513012]" /> Quick Actions
+        </h2>
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2 sm:gap-3">
           {canManageMenu && (
-            <Button onClick={handleAddNew} className="h-20 sm:w-40 flex-col bg-secondary hover:bg-secondary/90">
-              <Plus className="h-6 w-6 mb-1" />
-              Add New Item
+            <Button onClick={handleAddNew} className="h-16 sm:h-20 flex-col bg-[#513012] hover:bg-[#3f250e] text-white rounded-xl flex-1 sm:flex-none min-w-[80px] sm:min-w-[120px]">
+              <Plus className="h-4 w-4 sm:h-5 sm:w-5 mb-0.5 sm:mb-1" />
+              <span className="text-[10px] sm:text-xs">Add Item</span>
             </Button>
           )}
           {canViewSettings && (
-            <Button asChild variant="outline" className="h-20 sm:w-40 flex-col">
+            <Button asChild variant="outline" className="h-16 sm:h-20 flex-col border-gray-200 hover:bg-gray-50 rounded-xl flex-1 sm:flex-none min-w-[80px] sm:min-w-[120px]">
               <Link href="/restaurant-admin/settings">
-                <Settings className="h-6 w-6 mb-1" />
-                Settings
+                <Settings className="h-4 w-4 sm:h-5 sm:w-5 mb-0.5 sm:mb-1" />
+                <span className="text-[10px] sm:text-xs">Settings</span>
               </Link>
             </Button>
           )}
           {canManageMenu && (
-            <Button asChild variant="outline" className="h-20 sm:w-40 flex-col">
+            <Button asChild variant="outline" className="h-16 sm:h-20 flex-col border-gray-200 hover:bg-gray-50 rounded-xl flex-1 sm:flex-none min-w-[80px] sm:min-w-[120px]">
               <Link href="/restaurant-admin/menu">
-                <Menu className="h-6 w-6 mb-1" />
-                Manage Menu
+                <Menu className="h-4 w-4 sm:h-5 sm:w-5 mb-0.5 sm:mb-1" />
+                <span className="text-[10px] sm:text-xs">Menu</span>
               </Link>
             </Button>
           )}
           {canManageMenu && (
-            <Button asChild variant="outline" className="h-20 sm:w-40 flex-col">
+            <Button asChild variant="outline" className="h-16 sm:h-20 flex-col border-gray-200 hover:bg-gray-50 rounded-xl flex-1 sm:flex-none min-w-[80px] sm:min-w-[120px]">
               <Link href="/restaurant-admin/menu/qr">
-                <QrCode className="h-6 w-6 mb-1" />
-                QR Code
+                <QrCode className="h-4 w-4 sm:h-5 sm:w-5 mb-0.5 sm:mb-1" />
+                <span className="text-[10px] sm:text-xs">QR Code</span>
               </Link>
             </Button>
           )}
           {canViewOrders && (
-            <Button asChild variant="outline" className="h-20 sm:w-40 flex-col">
+            <Button asChild variant="outline" className="h-16 sm:h-20 flex-col border-gray-200 hover:bg-gray-50 rounded-xl flex-1 sm:flex-none min-w-[80px] sm:min-w-[120px]">
               <Link href="/restaurant-admin/orders">
-                <Eye className="h-6 w-6 mb-1" />
-                View Orders
+                <Eye className="h-4 w-4 sm:h-5 sm:w-5 mb-0.5 sm:mb-1" />
+                <span className="text-[10px] sm:text-xs">Orders</span>
               </Link>
             </Button>
           )}
         </div>
 
         {!canManageMenu && !canViewSettings && !canViewOrders && (
-          <p className="text-secondary text-sm py-4">No quick actions available for your role.</p>
+          <p className="text-gray-500 text-xs sm:text-sm py-3 sm:py-4">No quick actions available for your role.</p>
         )}
       </div>
 
       {/* Branch Overview for Brand Owners */}
       {isBrandOwner && branches.length > 0 && (
-        <div className="mb-10">
-          <div className="flex items-center gap-2 mb-4">
-            <Building2 className="h-5 w-5 text-secondary" />
-            <h2 className="text-xl font-semibold">Branch Overview</h2>
+        <div className="mb-6 sm:mb-8">
+          <div className="flex items-center gap-2 mb-3 sm:mb-4">
+            <Building2 className="h-4 w-4 sm:h-5 sm:w-5 text-[#513012]" />
+            <h2 className="text-base sm:text-lg md:text-xl font-semibold text-gray-800">Branch Overview</h2>
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2 sm:gap-3">
             {branches.map(branch => {
               const branchOrders = orders.filter(o => {
                 const name = (o as any).restaurant_name || '';
@@ -382,11 +397,11 @@ export default function RestaurantAdminDashboard() {
               });
               const branchRevenue = branchOrders.reduce((s: number, o: any) => s + parseFloat(o.total_price || '0'), 0);
               return (
-                <Card key={branch.id} className="hover:shadow-md transition-shadow cursor-pointer">
-                  <CardContent className="p-4">
-                    <p className="text-xs font-semibold text-secondary truncate">{branch.name}</p>
-                    <p className="text-2xl font-bold text-secondary mt-1">{branchOrders.length}</p>
-                    <p className="text-xs text-gray-400">Rs. {branchRevenue.toFixed(0)}</p>
+                <Card key={branch.id} className="hover:shadow-md transition-shadow cursor-pointer border-l-4 border-l-[#513012]/30">
+                  <CardContent className="p-3 sm:p-4">
+                    <p className="text-[10px] sm:text-xs font-semibold text-[#513012] truncate">{branch.name}</p>
+                    <p className="text-lg sm:text-xl font-bold text-gray-800 mt-0.5">{branchOrders.length}</p>
+                    <p className="text-[10px] sm:text-xs text-gray-400">Rs. {branchRevenue.toFixed(0)}</p>
                   </CardContent>
                 </Card>
               );
@@ -395,64 +410,76 @@ export default function RestaurantAdminDashboard() {
         </div>
       )}
 
-      <div className="mb-10">
-        <h2 className="text-xl font-semibold mb-4">Analytics</h2>
+      {/* Analytics */}
+      <div className="mb-6 sm:mb-8">
+        <h2 className="text-base sm:text-lg md:text-xl font-semibold text-gray-800 mb-3 sm:mb-4 flex items-center gap-2">
+          <TrendingUp className="h-4 w-4 sm:h-5 sm:w-5 text-[#513012]" /> Analytics
+        </h2>
         <RestaurantAnalytics orders={orders} />
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-        <Card>
-          <CardHeader className="flex flex-row justify-between items-center">
-            <CardTitle>Recent Menu Items</CardTitle>
-            {canManageMenu && (
-              <Button variant="ghost" size="sm" asChild>
-                <Link href="/restaurant-admin/menu">View All</Link>
-              </Button>
-            )}
+      {/* Bottom Grid */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6 md:gap-8">
+        <Card className="shadow-sm hover:shadow-md transition-shadow">
+          <CardHeader className="px-4 sm:px-6 pt-4 sm:pt-6 pb-2">
+            <div className="flex flex-row justify-between items-center">
+              <CardTitle className="text-sm sm:text-base">Recent Menu Items</CardTitle>
+              {canManageMenu && (
+                <Button variant="ghost" size="sm" className="text-xs" asChild>
+                  <Link href="/restaurant-admin/menu">View All</Link>
+                </Button>
+              )}
+            </div>
           </CardHeader>
-          <CardContent>
+          <CardContent className="px-4 sm:px-6 pb-4 sm:pb-6">
             {menuItems.length > 0 ? (
               <div className="overflow-x-auto">
-              <Table className="min-w-[420px]">
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Name</TableHead>
-                    <TableHead>Price</TableHead>
-                    <TableHead>Status</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {menuItems.slice(0, 5).map((item) => (
-                    <TableRow key={item.id}>
-                      <TableCell className="font-medium">{item.name}</TableCell>
-                      <TableCell>Rs. {item.price}</TableCell>
-                      <TableCell>
-                        <Badge variant={item.status ? "default" : "secondary"}>
-                          {item.status ? "Active" : "Inactive"}
-                        </Badge>
-                      </TableCell>
+                <Table className="min-w-[280px] sm:min-w-[420px]">
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="text-xs">Name</TableHead>
+                      <TableHead className="text-xs">Price</TableHead>
+                      <TableHead className="text-xs">Status</TableHead>
                     </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+                  </TableHeader>
+                  <TableBody>
+                    {menuItems.slice(0, 5).map((item) => (
+                      <TableRow key={item.id} className="hover:bg-gray-50">
+                        <TableCell className="font-medium text-sm">{item.name}</TableCell>
+                        <TableCell className="text-sm">Rs. {item.price}</TableCell>
+                        <TableCell>
+                          <Badge variant={item.status ? "default" : "secondary"} 
+                            className={item.status ? "bg-green-100 text-green-700 hover:bg-green-100" : "bg-gray-100 text-gray-500 hover:bg-gray-100"}>
+                            {item.status ? "Active" : "Inactive"}
+                          </Badge>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
               </div>
             ) : (
-              <p className="text-secondary py-8 text-center">No menu items yet.</p>
+              <p className="text-gray-400 py-6 sm:py-8 text-center text-sm">No menu items yet.</p>
             )}
           </CardContent>
         </Card>
 
         {canManageMenu && (
-          <Card>
-            <CardHeader>
-              <CardTitle>{restaurant?.venue_type === 'hotel' ? 'Room QR Code' : 'Table QR Code'}</CardTitle>
+          <Card className="shadow-sm hover:shadow-md transition-shadow">
+            <CardHeader className="px-4 sm:px-6 pt-4 sm:pt-6 pb-2">
+              <CardTitle className="text-sm sm:text-base flex items-center gap-2">
+                <QrCode className="h-4 w-4 sm:h-5 sm:w-5 text-[#513012]" />
+                {restaurant?.venue_type === 'hotel' ? 'Room QR Code' : 'Table QR Code'}
+              </CardTitle>
             </CardHeader>
-            <CardContent className="flex flex-col items-center justify-center py-10 text-center">
-              <QrCode className="w-16 h-16 text-secondary mb-4" />
-              <p className="text-gray-600 mb-6">
+            <CardContent className="px-4 sm:px-6 pb-4 sm:pb-6 flex flex-col items-center justify-center py-6 sm:py-10 text-center">
+              <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-[#513012]/10 flex items-center justify-center mb-3 sm:mb-4">
+                <QrCode className="w-8 h-8 sm:w-10 sm:h-10 text-[#513012]" />
+              </div>
+              <p className="text-gray-600 text-xs sm:text-sm mb-4 sm:mb-6">
                 Generate QR code for your {restaurant?.venue_type === 'hotel' ? 'rooms' : 'tables'} so customers can easily view the menu.
               </p>
-              <Button asChild className="w-full max-w-xs">
+              <Button asChild className="w-full max-w-xs bg-[#513012] hover:bg-[#3f250e]">
                 <Link href="/restaurant-admin/menu/qr">Open QR Generator</Link>
               </Button>
             </CardContent>
@@ -476,5 +503,26 @@ export default function RestaurantAdminDashboard() {
         />
       )}
     </div>
+  );
+}
+
+// Missing CheckCircle2 import
+function CheckCircle2(props: any) {
+  return (
+    <svg
+      {...props}
+      xmlns="http://www.w3.org/2000/svg"
+      width="24"
+      height="24"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10z" />
+      <path d="m9 12 2 2 4-4" />
+    </svg>
   );
 }

@@ -119,6 +119,13 @@ const menuItems: MenuItem[] = [
     brandOnly: true,
   },
   { 
+    title: 'Plans and Subscription', 
+    href: '/restaurant-admin/subscription', 
+    icon: Sparkles,
+  permissionKey: null,
+
+  },
+  { 
     title: 'About Page', 
     href: '/restaurant-admin/about', 
     icon: FileText,
@@ -237,7 +244,7 @@ export default function AdminSidebar({ isOpen, onClose, collapsed = false, onTog
       ['/restaurant-admin/about', '/restaurant-admin/services', '/restaurant-admin/custom-domain'].includes(item.href)
     ),
     account: visibleMenuItems.filter(item => 
-      ['/restaurant-admin/subscription/history', '/restaurant-admin/settings'].includes(item.href)
+      [    '/restaurant-admin/subscription','/restaurant-admin/subscription/history', '/restaurant-admin/settings'].includes(item.href)
     ),
   };
 
@@ -280,8 +287,8 @@ export default function AdminSidebar({ isOpen, onClose, collapsed = false, onTog
           onClick={onClose}
           title={collapsed ? item.title : undefined}
           className={`
-            flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm 
-            transition-all duration-200 group relative
+  flex items-center gap-1 px-3 py-1 rounded-lg text-sm
+              transition-all duration-200 group relative
             ${collapsed ? 'justify-center px-2' : ''}
             ${isActive 
               ? 'bg-gradient-to-r from-primary/10 to-primary/5 text-primary font-medium shadow-sm' 
@@ -392,6 +399,7 @@ export default function AdminSidebar({ isOpen, onClose, collapsed = false, onTog
 
         {/* Navigation - Compact with scroll */}
         <nav className="flex-1 px-2 py-3 overflow-y-auto scrollbar-thin scrollbar-thumb-primary/10 scrollbar-track-transparent">
+        {/* <nav className="flex-1 px-2 py-3 overflow-y-hidden"> */}
           <div className="space-y-3">
             {renderSection('Overview', groupedItems.overview, <LayoutDashboard className="w-3 h-3" />)}
             {renderSection('Orders & QR', groupedItems.orders, <Store className="w-3 h-3" />)}

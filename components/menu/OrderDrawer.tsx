@@ -114,13 +114,22 @@ export default function OrderDrawer({
       if (!currentAuth) {
         if (authMode === 'register') {
           setSubmitStep('registering');
-          const regRes = await fetch(`${BASE_URL}/api/v1/user/register/`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ email: email.trim(), password1: password, password2: password, first_name: name.trim() || email.trim().split('@')[0], contact_no: phone.trim() || null, role: 'customer', restaurant: restaurantId }),
-          });
-          if (!regRes.ok) { const err = await regRes.json().catch(() => ({})); throw new Error(err.email?.[0] || err.detail || 'Registration failed'); }
-        }
+         const regRes = await fetch(`${BASE_URL}/api/v1/user/register/`, {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({
+    email: email.trim(),
+    password1: password,
+    first_name: name.trim() || email.trim().split('@')[0],
+    contact_no: phone.trim() || null,
+  }),
+});
+          if (!regRes.ok) {
+  const err = await regRes.json().catch(() => ({}));
+  const firstError = Object.values(err).flat()[0];
+  throw new Error(firstError || err.detail || 'Registration failed');
+}
+ } 
         setSubmitStep('logging_in');
         const loginRes = await fetch(`${BASE_URL}/api/v1/login/`, {
           method: 'POST', headers: { 'Content-Type': 'application/json' },

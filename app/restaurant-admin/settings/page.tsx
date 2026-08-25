@@ -540,7 +540,6 @@ export default function GlobalSettingsPage() {
           </CardContent>
         </Card>
 
-        {/* Cover Photo Card */}
         <Card className="shadow-sm hover:shadow-md transition-shadow">
           <CardHeader className="px-4 sm:px-6 pt-4 sm:pt-6 pb-3 sm:pb-4">
             <CardTitle className="flex items-center gap-2 text-sm sm:text-base text-[#513012]">
