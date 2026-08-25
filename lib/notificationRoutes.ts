@@ -1,0 +1,46 @@
+import type { Notification } from '@/context/NotificationContext';
+
+/**
+ * Map a notification to its deep-link route.
+ *
+ * Used by the NotificationBell (dropdown) and the admin notifications page.
+ * Single source of truth — keep in sync with backend notification_type choices.
+ */
+export function getNotificationPath(n: Notification): string | null {
+  const d = (n.data ?? {}) as Record<string, unknown>;
+
+  switch (n.notification_type) {
+    // ── Restaurant admin ──────────────────────────
+    case 'new_order':
+    case 'order_status_changed':
+    case 'order_ready':
+    case 'order_delivered':
+      return `/restaurant-admin/orders?highlight=${d.order_id}`;
+
+    case 'new_review':
+      return `/restaurant-admin/review?highlight=${d.review_id}`;
+
+    // ── Subscription / billing ────────────────────
+    case 'subscription_activated':
+    case 'subscription_expired':
+    case 'grace_period_ending':
+    case 'subscription_restricted':
+    case 'staff_grace_ended':
+    case 'payment_approved':
+    case 'payment_rejected':
+      return `/restaurant-admin/subscription`;
+
+    // ── Super admin ───────────────────────────────
+    case 'new_registration':
+      return `/super-admin/restaurant-applications?highlight=${d.registration_id}`;
+
+    case 'new_contact_message':
+      return `/super-admin/contact?highlight=${d.message_id}`;
+
+    case 'restaurant_created':
+      return `/super-admin/restaurants?highlight=${d.restaurant_id}`;
+
+    default:
+      return null;
+  }
+}

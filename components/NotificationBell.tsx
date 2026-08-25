@@ -4,6 +4,7 @@ import { useState ,useEffect} from 'react';
 import { useRouter } from 'next/navigation';
 import { Bell } from 'lucide-react';
 import { useNotifications, Notification } from '@/context/NotificationContext';
+import { getNotificationPath } from '@/lib/notificationRoutes';
 
 export default function NotificationBell() {
   const router = useRouter();
@@ -17,47 +18,6 @@ export default function NotificationBell() {
   } = useNotifications();
 
   const [showDropdown, setShowDropdown] = useState(false);
-
-  // ── Notification type → route mapper ─────────────────────────────
-  const getNotificationPath = (n: Notification): string | null => {
-    const d = n.data || {};
-
-    switch (n.notification_type) {
-      case 'new_order':
-      case 'order_status_changed':
-        return `/restaurant-admin/orders?highlight=${d.order_id}`;
-
-      case 'subscription_activated':
-      case 'subscription_expired':
-      // grace-period related notifications route to the same
-      // subscription management page as the existing subscription types.
-      case 'grace_period_ending':
-      case 'subscription_restricted':
-      case 'staff_grace_ended':
-        return `/dashboard/subscription`;
-
-      case 'payment_approved':
-      case 'payment_rejected':
-        return `/dashboard/subscription?highlight=${d.payment_request_id}`;
-
-      case 'new_registration':
-        return `/super-admin/restaurant-applications?highlight=${d.registration_id}`;
-
-      case 'new_contact_message':
-        return `/super-admin/contact?highlight=${d.message_id}`;
-
-      case 'new_review':
-        return `/restaurant-admin/review?highlight=${d.review_id}`;
-
-      // customer-facing routes — add/adjust as your app needs
-      case 'order_ready':
-      case 'order_delivered':
-        return `/track-order/${d.order_id}`;
-
-      default:
-        return null;
-    }
-  };
 
   // grace-period related types get an accent color + (for
   // grace_period_ending) a prominent inline "Renew Now" action button,
@@ -167,17 +127,17 @@ useEffect(() => {
                             {formatTime(n.created_on)}
                           </p>
 
-                          {/* prominent inline action for grace_period_ending */}
-                          {n.notification_type === 'grace_period_ending' && (
+                          {/* prominent inline action for urgent subscription notifications */}
+                          {graceStyle && (
                             <button
                               onClick={(e) => {
                                 e.stopPropagation();
                                 handleNotificationClick(n);
                               }}
                               className="text-[11px] font-bold px-2.5 py-1 rounded-full"
-                              style={{ background: graceStyle?.accent, color: '#fff' }}
+                              style={{ background: graceStyle.accent, color: '#fff' }}
                             >
-                              Renew Now
+                              {n.notification_type === 'staff_grace_ended' ? 'Fix Now' : 'Renew Now'}
                             </button>
                           )}
                         </div>

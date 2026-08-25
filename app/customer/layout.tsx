@@ -4,9 +4,9 @@ import { usePathname } from 'next/navigation';
 import { UserProvider } from '@/context/UserContext';
 import CustomerSidebar from '@/components/customer/CustomerSidebar';
 import CustomerHeader from '@/components/customer/CustomerHeader';
+import { RealtimeProvider } from '@/components/restaurant-admin/RealtimeProvider';
 import { NotificationProvider } from '@/context/NotificationContext';
 import NotificationToastContainer from '@/components/restaurant-admin/NotificationToastContainer';
-import { RealtimeProvider } from '@/components/restaurant-admin/RealtimeProvider';
 
 const PAGE_TITLES: { href: string; title: string }[] = [
   { href: '/customer/orders',      title: 'My Orders' },

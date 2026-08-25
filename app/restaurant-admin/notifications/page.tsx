@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Bell, Clock, CheckCircle, AlertCircle, RefreshCw, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useNotifications, Notification } from '@/context/NotificationContext';
+import { getNotificationPath } from '@/lib/notificationRoutes';
 import SubscriptionGuard from '@/components/restaurant-admin/SubscriptionGuard';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useRouter } from 'next/navigation';
@@ -55,30 +56,7 @@ function formatTime(dateStr: string) {
   return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 }
 
-function getNotificationPath(n: Notification): string | null {
-  const d = n.data || {};
-  switch (n.notification_type) {
-    case 'new_order':
-    case 'order_status_changed':
-      return `/restaurant-admin/orders?highlight=${d.order_id}`;
-    case 'order_ready':
-    case 'order_delivered':
-      return `/restaurant-admin/orders?highlight=${d.order_id}`;
-    case 'subscription_activated':
-    case 'subscription_expired':
-    case 'grace_period_ending':
-    case 'subscription_restricted':
-    case 'staff_grace_ended':
-      return `/restaurant-admin/subscription`;
-    case 'payment_approved':
-    case 'payment_rejected':
-      return `/restaurant-admin/subscription`;
-    case 'new_review':
-      return `/restaurant-admin/review?highlight=${d.review_id}`;
-    default:
-      return null;
-  }
-}
+
 
 // Mobile Card Component
 function NotificationMobileCard({ 

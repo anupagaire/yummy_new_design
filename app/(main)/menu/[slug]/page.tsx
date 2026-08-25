@@ -170,7 +170,7 @@ function OrderDrawer({
   token: string;
   onClose: () => void;
   onUpdateQty: (itemId: number, delta: number) => void;
-  onSuccess: (tableNumber: string | number, orderId?: number | null) => void;
+  onSuccess: (tableNumber: string | number, orderId?: number | null, trackingToken?: string | null) => void;
   presetTableNumber?: string | number | null;
   isHotel: boolean;
 }) {
@@ -262,15 +262,18 @@ function OrderDrawer({
       }
 
       let createdOrderId: number | null = null;
+      let createdTrackingToken: string | null = null;
       try {
         const created = JSON.parse(responseText);
         createdOrderId = typeof created?.id === 'number' ? created.id : null;
+        createdTrackingToken = created?.tracking_token ?? null;
         if (createdOrderId) {
           saveOrder(restaurant.id, {
             id: createdOrderId,
             status: created?.status,
             total_price: created?.total_price,
             created_on: created?.created_on,
+            tracking_token: createdTrackingToken ?? undefined,
           });
         }
       } catch {
@@ -283,7 +286,7 @@ function OrderDrawer({
         email: email.trim(),
       });
 
-      onSuccess(tableNumber, createdOrderId);
+      onSuccess(tableNumber, createdOrderId, createdTrackingToken);
     } catch (err: unknown) {
       setError(getCleanErrorMessage(err));
     } finally {
@@ -658,12 +661,13 @@ function OrderDrawer({
 }
 
 function OrderSuccess({
-  restaurantName, tableNumber, isHotel, orderId, onBack,
+  restaurantName, tableNumber, isHotel, orderId, trackingToken, onBack,
 }: {
   restaurantName: string;
   tableNumber: string | number;
   isHotel: boolean;
   orderId: number | null;
+  trackingToken: string | null;
   onBack: () => void;
 }) {
   const locationLabel = isHotel ? 'Room' : 'Table';
@@ -686,7 +690,7 @@ function OrderSuccess({
       </p>
       {orderId && (
         <a
-          href={`/track-order/${orderId}`}
+          href={`/track-order/${orderId}${trackingToken ? `?token=${trackingToken}` : ''}`}
           className="px-6 sm:px-8 py-3 sm:py-3.5 rounded-2xl font-bold text-sm sm:text-base mb-3"
           style={{ background: '#b8936a', color: '#fdf6ec', textDecoration: 'none', display: 'inline-block' }}
         >
@@ -800,6 +804,7 @@ function PublicMenuPageContent() {
   const [orderSuccess, setOrderSuccess] = useState(false);
   const [orderedTable, setOrderedTable] = useState<string | number>(1);
   const [successOrderId, setSuccessOrderId] = useState<number | null>(null);
+  const [successTrackingToken, setSuccessTrackingToken] = useState<string | null>(null);
   const [recentOrders, setRecentOrders] = useState<TrackedOrder[]>([]);
   const [visibleCount, setVisibleCount] = useState(50);
   const [searchQuery, setSearchQuery] = useState('');
@@ -934,6 +939,7 @@ function PublicMenuPageContent() {
         tableNumber={orderedTable}
         isHotel={restaurant.venue_type === 'hotel'}
         orderId={successOrderId}
+        trackingToken={successTrackingToken}
         onBack={() => { setOrderSuccess(false); setCart([]); }}
       />
     </>
@@ -1142,7 +1148,7 @@ function PublicMenuPageContent() {
               {recentOrders.map((o) => (
                 <a
                   key={o.id}
-                  href={`/track-order/${o.id}`}
+                  href={`/track-order/${o.id}${o.tracking_token ? `?token=${o.tracking_token}` : ''}`}
                   className="shrink-0 inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm font-semibold shadow-sm"
                   style={{
                     background: '#fffdf8',
@@ -1248,11 +1254,13 @@ function PublicMenuPageContent() {
           onUpdateQty={updateQty}
           presetTableNumber={locationFromQR}
           isHotel={restaurant.venue_type === 'hotel'}
-          onSuccess={(tableNum, orderId) => {
+          onSuccess={(tableNum, orderId, token) => {
             setOrderedTable(tableNum);
             setDrawerOpen(false);
             setOrderSuccess(true);
             setSuccessOrderId(orderId ?? null);
+            setSuccessTrackingToken(token ?? null);
+            // trackingToken is passed through onSuccess below
             if (restaurant?.id) setRecentOrders(getRecentOrders(restaurant.id));
           }}
         />

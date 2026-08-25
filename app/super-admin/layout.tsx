@@ -3,7 +3,6 @@
 import { ReactNode, useState } from 'react';
 import SuperAdminSidebar from '@/components/super-admin/SuperAdminSidebar';
 import DashboardHeader from '@/components/layout/DashboardHeader';
-import NotificationToastContainer from '@/components/restaurant-admin/NotificationToastContainer';
 
 export default function SuperAdminLayout({ children }: { children: ReactNode }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -21,7 +20,6 @@ export default function SuperAdminLayout({ children }: { children: ReactNode }) 
           {children}
         </main>
       </div>
-      <NotificationToastContainer />
     </div>
   );
 }

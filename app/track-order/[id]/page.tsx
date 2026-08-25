@@ -1,10 +1,11 @@
 'use client';
 
 import Link from 'next/link';
-import { useParams } from 'next/navigation';
+import { useParams, useSearchParams } from 'next/navigation';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { getCaptchaToken, clearCaptchaSession } from '@/lib/captcha';
 import { getCustomerDetails } from '@/lib/orderTracking';
+import { resolveGoSSEBase } from '@/lib/sse';
 
 const API = process.env.NEXT_PUBLIC_API_URL;
 const BASE_URL = API || '';
@@ -58,12 +59,13 @@ function getItemName(item: TrackOrderItem): string {
 
 export default function TrackOrderPage() {
   const { id } = useParams<{ id: string }>();
+  const searchParams = useSearchParams();
   const orderId = Number(id);
+  const trackingToken = searchParams.get('token') || '';
 
   const [order, setOrder] = useState<TrackOrder | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [lastChecked, setLastChecked] = useState<Date | null>(null);
 
   const [rating, setRating] = useState(0);
   const [reviewText, setReviewText] = useState('');
@@ -74,15 +76,16 @@ export default function TrackOrderPage() {
 
   const esRef = useRef<EventSource | null>(null);
 
-  const fetchStatus = useCallback(async () => {
+  const fetchStatus = useCallback(async (trackingToken?: string) => {
     if (!orderId) return;
     try {
-      const res = await fetch(`${API}/api/v1/orders/${orderId}/`, { cache: 'no-store' });
+      const url = new URL(`${API}/api/v1/orders/${orderId}/`);
+      if (trackingToken) url.searchParams.set('token', trackingToken);
+      const res = await fetch(url.toString(), { cache: 'no-store' });
       if (res.ok) {
         const data: TrackOrder = await res.json();
         setOrder(data);
         setError('');
-        setLastChecked(new Date());
         if (TERMINAL_STATUSES.has(data.status)) {
           esRef.current?.close();
           esRef.current = null;
@@ -99,13 +102,23 @@ export default function TrackOrderPage() {
     }
   }, [orderId]);
 
+  // Initial fetch on mount — SSE handles real-time updates after that.
+  useEffect(() => {
+    fetchStatus(trackingToken);
+  }, [fetchStatus, trackingToken]);
+
   // Connect to Go SSE server for real-time order status updates.
   useEffect(() => {
-    if (!orderId || !order?.session_id) return;
+    if (!orderId || !order?.session_id) {
+      console.log('[TrackOrder] SSE skipped — orderId:', orderId, 'session_id:', order?.session_id);
+      return;
+    }
 
     const sessionId = order.session_id;
-    const goSSEUrl = `${BASE_URL}/sse?session_id=${encodeURIComponent(sessionId)}`;
+    const goSSEBase = resolveGoSSEBase(BASE_URL || '');
+    const goSSEUrl = `${goSSEBase}/sse?session_id=${encodeURIComponent(sessionId)}`;
     const djangoSSEUrl = `${BASE_URL}/api/v1/notifications/notifications/stream/?session_id=${encodeURIComponent(sessionId)}`;
+    console.log('[TrackOrder] SSE connecting to:', goSSEUrl);
 
     let useGoSSE = true;
     let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
@@ -121,15 +134,20 @@ export default function TrackOrderPage() {
     const connectSSE = (url: string) => {
       if (disposed) return;
       closeEs();
+      console.log('[TrackOrder] SSE connecting:', url);
 
       const es = new EventSource(url);
       esRef.current = es;
 
+      es.onopen = () => {
+        console.log('[TrackOrder] SSE connected to:', url);
+      };
+
       es.onmessage = (e) => {
+        console.log('[TrackOrder] SSE message:', e.data);
         try {
           const payload = JSON.parse(e.data);
           setOrder((prev) => (prev ? { ...prev, ...payload } : prev));
-          setLastChecked(new Date());
           if (payload.status && TERMINAL_STATUSES.has(payload.status)) {
             closeEs();
           }
@@ -139,10 +157,10 @@ export default function TrackOrderPage() {
       };
 
       es.addEventListener('order_updated', (e: MessageEvent) => {
+        console.log('[TrackOrder] SSE order_updated:', e.data);
         try {
           const payload = JSON.parse(e.data);
           setOrder((prev) => (prev ? { ...prev, ...payload } : prev));
-          setLastChecked(new Date());
           if (payload.status && TERMINAL_STATUSES.has(payload.status)) {
             closeEs();
           }
@@ -151,16 +169,19 @@ export default function TrackOrderPage() {
         }
       });
 
-      es.onerror = () => {
+      es.onerror = (err) => {
+        console.error('[TrackOrder] SSE error on:', url, err);
         closeEs();
         if (disposed) return;
         // If Go SSE failed, fallback to Django SSE
         if (useGoSSE) {
+          console.log('[TrackOrder] Go SSE failed, falling back to Django SSE');
           useGoSSE = false;
           connectSSE(djangoSSEUrl);
           return;
         }
         // Both failed — retry with backoff
+        console.log('[TrackOrder] Both SSE failed, retrying in 10s...');
         reconnectTimer = setTimeout(() => connectSSE(goSSEUrl), 10_000);
       };
     };
@@ -354,11 +375,7 @@ export default function TrackOrderPage() {
                   </div>
                 )}
 
-                {lastChecked && (
-                  <p className="text-[10px] sm:text-[11px] mt-3 sm:mt-4" style={{ color: '#b8a082' }}>
-                    Last checked: {lastChecked.toLocaleTimeString()} · auto-refreshes
-                  </p>
-                )}
+
               </div>
 
               {/* Items Card - Right Column */}

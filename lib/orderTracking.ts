@@ -11,6 +11,7 @@ export interface TrackedOrder {
   status?: string;
   total_price?: string;
   created_on?: string;
+  tracking_token?: string;
 }
 
 export interface CustomerDetails {
@@ -96,50 +97,4 @@ export function getAllRecentOrders(): TrackedOrder[] {
     })
     .sort((a, b) => new Date(b.created_on ?? 0).getTime() - new Date(a.created_on ?? 0).getTime())
     .slice(0, MAX_ORDERS);
-}
-
-/**
- * Poll an order's status every `intervalMs` while the page is visible.
- * Stops polling when the tab is hidden and resumes on focus.
- * Returns an unsubscribe function.
- */
-export function pollOrder(
-  id: number,
-  fetchFn: () => Promise<void>,
-  intervalMs = 8000
-): () => void {
-  let timer: ReturnType<typeof setInterval> | null = null;
-  let disposed = false;
-
-  const stop = () => {
-    if (timer) {
-      clearInterval(timer);
-      timer = null;
-    }
-  };
-
-  const start = () => {
-    if (disposed || timer) return;
-    timer = setInterval(() => {
-      if (document.visibilityState === 'visible') {
-        fetchFn().catch(() => {
-          // transient network errors are ignored; next tick retries
-        });
-      }
-    }, intervalMs);
-  };
-
-  const onVisibility = () => {
-    if (document.visibilityState === 'visible') start();
-    else stop();
-  };
-
-  document.addEventListener('visibilitychange', onVisibility);
-  start();
-
-  return () => {
-    disposed = true;
-    stop();
-    document.removeEventListener('visibilitychange', onVisibility);
-  };
 }

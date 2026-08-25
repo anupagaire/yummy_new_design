@@ -111,7 +111,12 @@ export default function Navbar({ logo, links, loginBtn, registerBtn, darkBg = fa
     if (isOpen) setIsOpen(false);
     if (isSearchDesktop) setIsSearchDesktop(false);
     if (isSearchMobile) setIsSearchMobile(false);
-    router.push(`/track-order/${value}`);
+    // Look up tracking token from localStorage recent orders
+    const orderId = Number(value);
+    const recent = getAllRecentOrders();
+    const match = recent.find((o) => o.id === orderId);
+    const tokenParam = match?.tracking_token ? `?token=${match.tracking_token}` : '';
+    router.push(`/track-order/${value}${tokenParam}`);
   };
 
   const renderTrackDropdown = (dark = false) => (
@@ -533,7 +538,7 @@ export default function Navbar({ logo, links, loginBtn, registerBtn, darkBg = fa
             <motion.div
               initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }}
               transition={{ duration: 0.25 }}
-              className="md:hidden border-t border-[#1A0D06]/10 px-4 py-6 bg-white"
+              className="md:hidden border-t border-[#1A0D06]/10 px-4 py-6 bg-white max-h-[calc(100vh-4rem)] overflow-y-auto"
             >
               <div className="flex flex-col gap-5 text-base">
                 {resolvedLinks.map((link) => (

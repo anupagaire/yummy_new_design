@@ -4,6 +4,7 @@ import { fetchRestaurantById } from '@/lib/restaurant'
 import EnterpriseNavbar from './_components/EnterpriseNavbar'
 import EnterpriseFooter from './_components/EnterpriseFooter'
 import BranchLocationPicker from './_components/BranchLocationPicker'
+import EnterpriseProviders from './Providers'
 interface EnterpriseLayoutProps {
   children: ReactNode;
 }
@@ -22,10 +23,10 @@ export default async function EnterpriseLayout({
   const branches = (restaurant as any).branches ?? []
 
   return (
-    <>
+    <EnterpriseProviders>
       <EnterpriseNavbar restaurant={restaurant} branches={branches} />
       <main>{children}</main>
       <EnterpriseFooter restaurant={restaurant} />
-    </>
+    </EnterpriseProviders>
   )
 }

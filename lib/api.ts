@@ -217,4 +217,12 @@ export async function apiFetch(url: string, options: RequestInit = {}) {
   const scopedUrl = appendBranchParam(url);
   return cachedFetch(scopedUrl, options, () => rawFetch(scopedUrl, options));
 }
-// export { doRefresh };
+
+/**
+ * Clear the lightweight GET cache.
+ * Call this after receiving an SSE event so that the next REST fetch
+ * always returns fresh data instead of a potentially stale cached response.
+ */
+export function clearApiCache() {
+  getCache.clear();
+}

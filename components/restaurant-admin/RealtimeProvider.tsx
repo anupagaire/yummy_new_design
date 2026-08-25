@@ -11,6 +11,9 @@ import {
 } from 'react';
 import type { ReactNode } from 'react';
 
+import { resolveGoSSEBase } from '@/lib/sse';
+import { clearApiCache } from '@/lib/api';
+
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL;
 
 type EventHandler = (data: unknown) => void;
@@ -55,6 +58,9 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
         console.error(`[Realtime] handler error for "${event}":`, e);
       }
     });
+    // Invalidate the lightweight GET cache so the next REST fetch
+    // returns fresh data instead of a potentially stale cached response.
+    clearApiCache();
   }, []);
 
   const ensureBound = useCallback(
@@ -147,8 +153,8 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
       if (myAttempt !== attempt) return;
 
       // Try Go SSE server first, fallback to Django SSE
-      const goSSEUrl = `http://127.0.0.1:8080/sse?token=${encodeURIComponent(token)}`;
-      // const goSSEUrl = `${BASE_URL}/sse?token=${encodeURIComponent(token)}`;
+      const goSSEBase = resolveGoSSEBase(BASE_URL || '');
+      const goSSEUrl = `${goSSEBase}/sse?token=${encodeURIComponent(token)}`;
       const djangoSSEUrl = `${BASE_URL}/api/v1/notifications/notifications/stream/?token=${encodeURIComponent(token)}`;
 
       let useGoSSE = true; // Start with Go SSE
@@ -192,33 +198,10 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
       createEventSource(goSSEUrl);
     };
 
-    const onVisibility = () => {
-      if (document.visibilityState === 'visible') {
-        // Reconnect when the tab regains focus (stream may have been closed).
-        // Force a token refresh so an expired access token doesn't burn an
-        // extra 401→refresh cycle before the stream works again.
-        if (!esRef.current) {
-          if (retryTimer) clearTimeout(retryTimer);
-          retryTimer = null;
-          forceRefresh = true;
-          connect();
-        }
-      } else if (document.visibilityState === 'hidden') {
-        // A hidden tab's stream still occupies a server thread — release it
-        // instead of letting it pin a gunicorn thread indefinitely.
-        if (retryTimer) clearTimeout(retryTimer);
-        retryTimer = null;
-        closeEs();
-        setConnected(false);
-      }
-    };
-
-    document.addEventListener('visibilitychange', onVisibility);
     connect();
 
     return () => {
       disposed = true;
-      document.removeEventListener('visibilitychange', onVisibility);
       if (retryTimer) clearTimeout(retryTimer);
       closeEs();
     };

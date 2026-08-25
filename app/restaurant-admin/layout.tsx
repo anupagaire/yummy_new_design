@@ -4,7 +4,6 @@ import { ReactNode, useState } from 'react';
 import AdminSidebar from '@/components/restaurant-admin/AdminSidebar';
 import TopHeader from '@/components/restaurant-admin/TopHeader';
 import { NotificationProvider } from '@/context/NotificationContext';
-import NotificationToastContainer from '@/components/restaurant-admin/NotificationToastContainer';
 
 export default function RestaurantAdminLayout({ children }: { children: ReactNode }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -22,9 +21,6 @@ export default function RestaurantAdminLayout({ children }: { children: ReactNod
           </main>
         </div>
       </div>
-
-      {/* renders on top of everything, regardless of dropdown state */}
-      <NotificationToastContainer />
     </NotificationProvider>
   );
 }

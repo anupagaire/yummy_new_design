@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { apiFetch } from '@/lib/api';
+import { useRealtimeStream } from '@/components/restaurant-admin/RealtimeProvider';
 import {
   Clock, ChevronDown, ChevronUp,
   Phone, Mail, FileText, User, RefreshCw,UtensilsCrossed, Truck, ShoppingBag, Star
@@ -354,6 +355,16 @@ export default function CustomerOrdersPage() {
   }, [statusFilter]);
 
   useEffect(() => { fetchMyOrders(); }, [fetchMyOrders]);
+
+  // Real-time order status updates via SSE
+  const realtime = useRealtimeStream();
+  useEffect(() => {
+    if (!realtime) return;
+    const unUpdated = realtime.subscribe('order_updated', (updated: Order) => {
+      setOrders(prev => prev.map(o => o.id === updated.id ? { ...o, ...updated } : o));
+    });
+    return () => { unUpdated(); };
+  }, [realtime]);
 
   const totalSpent   = orders.reduce((s, o) => s + parseFloat(o.total_price || '0'), 0);
   const activeOrders = orders.filter(o =>
