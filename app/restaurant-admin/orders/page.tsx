@@ -50,7 +50,7 @@ interface Order {
   created_on: string;
 }
 
-const REFRESH_INTERVAL = 60_000;
+// REFRESH_INTERVAL removed — Go SSE handles real-time order updates.
 type TabType = "all" | "online" | "table" | "pending";
 
 const STATUS_CONFIG: Record<string, { label: string; bg: string; color: string; border: string }> = {
@@ -876,11 +876,9 @@ function OrdersPageContent() {
     });
   }, [fetchOrders]);
 
-  useEffect(() => {
-    if (!token) return;
-    const interval = setInterval(() => fetchOrders(token), REFRESH_INTERVAL);
-    return () => clearInterval(interval);
-  }, [token, fetchOrders]);
+  // NOTE: Polling removed — Go SSE handles real-time order updates.
+  // The RealtimeProvider subscribes to order_created/order_updated events
+  // and updates the orders state directly. No need for periodic polling.
 
   useEffect(() => {
     if (!highlightId || orders.length === 0 || hasScrolledToHighlight.current) return;

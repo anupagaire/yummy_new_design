@@ -4,10 +4,10 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { getCaptchaToken, clearCaptchaSession } from '@/lib/captcha';
-import { getCustomerDetails, pollOrder } from '@/lib/orderTracking';
+import { getCustomerDetails } from '@/lib/orderTracking';
 
 const API = process.env.NEXT_PUBLIC_API_URL;
-const POLL_MS = 8000;
+const BASE_URL = API || '';
 
 interface TrackOrderItem {
   id: number;
@@ -28,6 +28,7 @@ interface TrackOrder {
   venue_type?: string;
   restaurant?: number | { id?: number };
   restaurant_name?: string;
+  session_id?: string;
   created_on?: string;
   customer_name?: string;
 }
@@ -71,7 +72,7 @@ export default function TrackOrderPage() {
   const [submittingReview, setSubmittingReview] = useState(false);
   const [reviewSubmitted, setReviewSubmitted] = useState(false);
 
-  const stopPollRef = useRef<(() => void) | null>(null);
+  const esRef = useRef<EventSource | null>(null);
 
   const fetchStatus = useCallback(async () => {
     if (!orderId) return;
@@ -83,8 +84,8 @@ export default function TrackOrderPage() {
         setError('');
         setLastChecked(new Date());
         if (TERMINAL_STATUSES.has(data.status)) {
-          stopPollRef.current?.();
-          stopPollRef.current = null;
+          esRef.current?.close();
+          esRef.current = null;
         }
       } else if (res.status === 404) {
         setError('Order not found. It may have been placed from a different device.');
@@ -98,17 +99,80 @@ export default function TrackOrderPage() {
     }
   }, [orderId]);
 
+  // Connect to Go SSE server for real-time order status updates.
   useEffect(() => {
-    if (!orderId) return;
-    setLoading(true);
-    fetchStatus();
-    const stop = pollOrder(orderId, () => fetchStatus(), POLL_MS);
-    stopPollRef.current = stop;
-    return () => {
-      stop();
-      stopPollRef.current = null;
+    if (!orderId || !order?.session_id) return;
+
+    const sessionId = order.session_id;
+    const goSSEUrl = `${BASE_URL}/sse?session_id=${encodeURIComponent(sessionId)}`;
+    const djangoSSEUrl = `${BASE_URL}/api/v1/notifications/notifications/stream/?session_id=${encodeURIComponent(sessionId)}`;
+
+    let useGoSSE = true;
+    let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+    let disposed = false;
+
+    const closeEs = () => {
+      if (esRef.current) {
+        esRef.current.close();
+        esRef.current = null;
+      }
     };
-  }, [orderId, fetchStatus]);
+
+    const connectSSE = (url: string) => {
+      if (disposed) return;
+      closeEs();
+
+      const es = new EventSource(url);
+      esRef.current = es;
+
+      es.onmessage = (e) => {
+        try {
+          const payload = JSON.parse(e.data);
+          setOrder((prev) => (prev ? { ...prev, ...payload } : prev));
+          setLastChecked(new Date());
+          if (payload.status && TERMINAL_STATUSES.has(payload.status)) {
+            closeEs();
+          }
+        } catch {
+          // ignore malformed data
+        }
+      };
+
+      es.addEventListener('order_updated', (e: MessageEvent) => {
+        try {
+          const payload = JSON.parse(e.data);
+          setOrder((prev) => (prev ? { ...prev, ...payload } : prev));
+          setLastChecked(new Date());
+          if (payload.status && TERMINAL_STATUSES.has(payload.status)) {
+            closeEs();
+          }
+        } catch {
+          // ignore
+        }
+      });
+
+      es.onerror = () => {
+        closeEs();
+        if (disposed) return;
+        // If Go SSE failed, fallback to Django SSE
+        if (useGoSSE) {
+          useGoSSE = false;
+          connectSSE(djangoSSEUrl);
+          return;
+        }
+        // Both failed — retry with backoff
+        reconnectTimer = setTimeout(() => connectSSE(goSSEUrl), 10_000);
+      };
+    };
+
+    connectSSE(goSSEUrl);
+
+    return () => {
+      disposed = true;
+      closeEs();
+      if (reconnectTimer) clearTimeout(reconnectTimer);
+    };
+  }, [orderId, order?.session_id]);
 
   useEffect(() => {
     setReviewName(getCustomerDetails().name);
