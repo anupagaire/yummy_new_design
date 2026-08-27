@@ -7,6 +7,7 @@ import {
   ArrowRight, ArrowLeft, UtensilsCrossed, CreditCard, MapPin,
   User, Phone, FileText, Loader2,
 } from 'lucide-react';
+import { getCaptchaToken } from '@/lib/captcha'; // Adjust path as needed
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL || '';
 
@@ -49,7 +50,30 @@ function saveDelivery(d: DeliveryData) { localStorage.setItem(DELIVERY_KEY, JSON
 function getItemImage(item: MenuItem): string | null {
   return item.image || item.photo_url || item.photos?.[0]?.photo_url || null;
 }
-
+// Add this helper function after getItemImage
+function getErrorMessage(err: any): string {
+  if (!err) return 'Something went wrong. Please try again.';
+  if (typeof err === 'string') return err;
+  if (err.detail) return err.detail;
+  if (err.message) return err.message;
+  if (err.error) return err.error;
+  if (err.non_field_errors) {
+    return Array.isArray(err.non_field_errors) 
+      ? err.non_field_errors.join('. ') 
+      : err.non_field_errors;
+  }
+  // Field errors
+  for (const [key, value] of Object.entries(err)) {
+    if (['detail', 'message', 'error', 'non_field_errors'].includes(key)) continue;
+    if (Array.isArray(value)) return `${key}: ${value.join(', ')}`;
+    if (typeof value === 'string') return `${key}: ${value}`;
+    if (typeof value === 'object' && value !== null) {
+      const nested = getErrorMessage(value);
+      if (nested) return nested;
+    }
+  }
+  return 'Something went wrong. Please try again.';
+}
 export default function OrderDrawer({
   cart, restaurantId, auth, onClose, onUpdateQty, onSuccess, onAuthChange,
 }: OrderDrawerProps) {
@@ -65,6 +89,7 @@ export default function OrderDrawer({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [submitStep, setSubmitStep] = useState<'idle' | 'registering' | 'logging_in' | 'placing'>('idle');
+  const [captchaLoading, setCaptchaLoading] = useState(false);
 
   const isLoggedIn = !!auth;
   const totalPrice = cart.reduce((s, c) => s + (c.item.price_with_vat ?? c.item.price) * c.quantity, 0);
@@ -108,12 +133,22 @@ export default function OrderDrawer({
   const handleSubmit = async () => {
     if (!canSubmit) return;
     setSubmitting(true); setError('');
+    setCaptchaLoading(true); 
     try {
       let currentAuth = auth;
 
       if (!currentAuth) {
         if (authMode === 'register') {
           setSubmitStep('registering');
+          let captchaToken = '';
+          try {
+            captchaToken = await getCaptchaToken('register');
+            console.log('✅ CAPTCHA token obtained for registration');
+          } catch (captchaErr) {
+            console.error('CAPTCHA error:', captchaErr);
+            throw new Error('CAPTCHA verification failed. Please try again.');
+          }
+          
          const regRes = await fetch(`${BASE_URL}/api/v1/user/register/`, {
   method: 'POST',
   headers: { 'Content-Type': 'application/json' },
@@ -122,12 +157,35 @@ export default function OrderDrawer({
     password1: password,
     first_name: name.trim() || email.trim().split('@')[0],
     contact_no: phone.trim() || null,
+    captcha_token: captchaToken,
   }),
 });
-          if (!regRes.ok) {
+      if (!regRes.ok) {
   const err = await regRes.json().catch(() => ({}));
-  const firstError = Object.values(err).flat()[0];
-  throw new Error(firstError || err.detail || 'Registration failed');
+  // Parse errors more carefully
+  let errorMessage = 'Registration failed';
+  if (err) {
+    // Handle different error formats
+    if (err.detail) {
+      errorMessage = err.detail;
+    } else if (err.non_field_errors) {
+      errorMessage = err.non_field_errors.join(', ');
+    } else {
+      // Extract first error from any field
+      const firstKey = Object.keys(err)[0];
+      if (firstKey && err[firstKey]) {
+        const errorValue = err[firstKey];
+        if (Array.isArray(errorValue)) {
+          errorMessage = `${firstKey}: ${errorValue.join(', ')}`;
+        } else if (typeof errorValue === 'string') {
+          errorMessage = errorValue;
+        } else {
+          errorMessage = JSON.stringify(err);
+        }
+      }
+    }
+  }
+  throw new Error(errorMessage);
 }
  } 
         setSubmitStep('logging_in');
@@ -140,8 +198,19 @@ export default function OrderDrawer({
         currentAuth = { access: loginData.access, refresh: loginData.refresh, email: email.trim() };
         onAuthChange(currentAuth);
       }
-
+            // ✅ STEP 3: Get CAPTCHA token for order placement (if needed by backend)
       setSubmitStep('placing');
+      
+      // Some backends require CAPTCHA for order placement too
+      let orderCaptchaToken = '';
+      try {
+        // If your backend requires CAPTCHA for orders, uncomment this
+        // orderCaptchaToken = await getCaptchaToken('order');
+      } catch (captchaErr) {
+        console.warn('Order CAPTCHA failed:', captchaErr);
+        // Continue without CAPTCHA if not required
+      }
+
       const orderRes = await fetch(`${BASE_URL}/api/v1/orders/`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${currentAuth!.access}` },
@@ -152,9 +221,13 @@ export default function OrderDrawer({
           customer_email: currentAuth!.email || null,
           notes: [address.trim() ? `Delivery address: ${address.trim()}` : '', notes.trim()].filter(Boolean).join('\n') || null,
           items: cart.map(c => ({ menu_id: c.item.id, quantity: c.quantity })),
+          captcha_token: orderCaptchaToken,
         }),
       });
-      if (!orderRes.ok) { const err = await orderRes.json().catch(() => ({})); throw new Error(err.detail || err.error || err.non_field_errors?.[0] || Object.values(err).flat().flat()[0] || `Order failed (${orderRes.status})`); }
+   if (!orderRes.ok) { 
+  const err = await orderRes.json().catch(() => ({})); 
+  throw new Error(getErrorMessage(err) || `Order failed (${orderRes.status})`); 
+}
 
       saveDelivery({ name: name.trim(), phone: phone.trim(), address: address.trim() });
       onSuccess();
@@ -397,8 +470,30 @@ export default function OrderDrawer({
         {/* Sticky bottom bar */}
         {cart.length > 0 && (
           <div className="shrink-0 border-t border-gray-100 px-5 py-4 bg-white">
-            {error && <p className="text-sm text-red-500 text-center mb-3">{error}</p>}
-
+{error && (
+  <div className="mb-4 animate-in slide-in-from-top-2 duration-300">
+    <div className="relative px-4 py-3.5 rounded-xl border-2 border-red-500/50 bg-red-50 shadow-lg shadow-red-500/10">
+      <div className="flex items-center gap-3">
+        <div className="flex-shrink-0">
+          <div className="w-6 h-6 rounded-full bg-red-500 flex items-center justify-center">
+            <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+          </div>
+        </div>
+        <p className="flex-1 text-sm font-medium text-red-800">{error}</p>
+        <button 
+          onClick={() => setError('')}
+          className="flex-shrink-0 p-1 rounded-lg hover:bg-red-100 transition-colors"
+        >
+          <svg className="w-4 h-4 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </div>
+)}
             {step === 'review' ? (
               <button
                 onClick={() => {

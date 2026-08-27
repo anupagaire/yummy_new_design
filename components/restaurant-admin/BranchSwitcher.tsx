@@ -12,37 +12,89 @@ import { fetchBranches, planSupportsBranches, type Branch } from '@/lib/branches
  * - Branch manager/staff: locked badge showing their branch name
  * - Free plans: not rendered at all
  */
+// Helper to extract clean error message
+function getErrorMessage(err: any): string {
+  if (!err) return 'Something went wrong. Please try again.';
+  if (typeof err === 'string') return err;
+  if (err.detail) return err.detail;
+  if (err.message) return err.message;
+  if (err.error) return err.error;
+  if (err.errors) {
+    const errorMessages = Object.values(err.errors).flat();
+    if (errorMessages.length > 0) return errorMessages.join(', ');
+  }
+  if (err.non_field_errors) {
+    return Array.isArray(err.non_field_errors) 
+      ? err.non_field_errors.join('. ') 
+      : err.non_field_errors;
+  }
+  // Field errors
+  for (const [key, value] of Object.entries(err)) {
+    if (['detail', 'message', 'error', 'errors', 'non_field_errors'].includes(key)) continue;
+    if (Array.isArray(value)) return `${key}: ${value.join(', ')}`;
+    if (typeof value === 'string') return `${key}: ${value}`;
+    if (typeof value === 'object' && value !== null) {
+      const nested = getErrorMessage(value);
+      if (nested) return nested;
+    }
+  }
+  return 'Something went wrong. Please try again.';
+}
 export default function BranchSwitcher() {
   const { profile, isBrandOwner, branchId, setBranchId } = useAuth();
   const [branches, setBranches] = useState<Branch[]>([]);
   const [branchesEnabled, setBranchesEnabled] = useState(false);
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(true);
-
-  const load = useCallback(async () => {
-    if (!profile?.restaurant) return;
-    setLoading(true);
-    try {
-      const enabled = await planSupportsBranches();
-      setBranchesEnabled(enabled);
-      if (enabled) {
-        const list = await fetchBranches();
-        setBranches(list);
-      }
-    } catch {
-      // silently fail
-    } finally {
-      setLoading(false);
+const [error, setError] = useState('');
+ const load = useCallback(async () => {
+  if (!profile?.restaurant) return;
+  setLoading(true);
+  setError('');
+  try {
+    const enabled = await planSupportsBranches();
+    setBranchesEnabled(enabled);
+    if (enabled) {
+      const list = await fetchBranches();
+      setBranches(list);
     }
-  }, [profile?.restaurant]);
+  } catch (err) {
+    setError(getErrorMessage(err));
+    console.error('Failed to load branches:', err);
+  } finally {
+    setLoading(false);
+  }
+}, [profile?.restaurant]);
 
   useEffect(() => {
     load();
   }, [load]);
 
   // Don't render anything when branches aren't supported or loading is still happening
-  if (loading || !branchesEnabled) return null;
+// Don't render anything when branches aren't supported or loading is still happening
+if (loading || !branchesEnabled) return null;
 
+// If there's an error, show a minimal indicator
+if (error) {
+  return (
+    <div className="relative">
+      <button
+        onClick={() => setError('')}
+        className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-red-300 bg-red-50 text-red-600 hover:bg-red-100 transition-colors"
+        title={error}
+      >
+        <span>⚠️</span>
+        <span className="max-w-[100px] truncate">Error loading branches</span>
+      </button>
+      {/* Show error as tooltip on hover - optional */}
+      {error && (
+        <div className="absolute bottom-full left-0 mb-2 px-3 py-2 bg-gray-900 text-white text-xs rounded-lg shadow-lg max-w-xs z-50">
+          {error}
+        </div>
+      )}
+    </div>
+  );
+}
   // Brand owner: dropdown with branches + "All (Brand)" option
   if (isBrandOwner) {
     return (

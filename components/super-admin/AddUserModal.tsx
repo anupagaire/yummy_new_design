@@ -11,7 +11,7 @@ import {
 } from '@/components/ui/dialog';
 import type { RestaurantAdmin } from '@/types/user';
 import { apiFetch } from '@/lib/api';
-
+import { getErrorMessage } from '@/lib/errors';
 interface Role {
   id: number;
   name: string;
@@ -23,16 +23,16 @@ interface AddUserModalProps {
   onSuccess: (newUser: RestaurantAdmin) => void;
 }
 
-function formatError(data: any): string {
-  if (typeof data === 'string') return data;
-  if (Array.isArray(data)) return data.map(formatError).join(', ');
-  if (typeof data === 'object' && data !== null) {
-    return Object.entries(data)
-      .map(([k, v]) => `${k}: ${formatError(v)}`)
-      .join(' | ');
-  }
-  return JSON.stringify(data);
-}
+// function formatError(data: any): string {
+//   if (typeof data === 'string') return data;
+//   if (Array.isArray(data)) return data.map(formatError).join(', ');
+//   if (typeof data === 'object' && data !== null) {
+//     return Object.entries(data)
+//       .map(([k, v]) => `${k}: ${formatError(v)}`)
+//       .join(' | ');
+//   }
+//   return JSON.stringify(data);
+// }
 
 export default function AddUserModal({ isOpen, onClose, onSuccess }: AddUserModalProps) {
   const [step,    setStep]    = useState<1 | 2 | 3>(1); // 1=restaurant, 2=user, 3=role
@@ -104,12 +104,14 @@ const list: Role[] = (d.data ?? d.results ?? []).map((r: any) => ({ id: r.id, na
       });
       const data = await res.json();
 
-      if (!res.ok) { setError('Restaurant creation failed: ' + formatError(data)); return; }
-      setRestaurantId(data.id);
+if (!res.ok) { 
+  setError(getErrorMessage(data) || 'Restaurant creation failed'); 
+  return; 
+}      setRestaurantId(data.id);
       setStep(2);
     } catch (e: any) {
-      setError('Network error: ' + e.message);
-    } finally {
+  setError(getErrorMessage(e) || 'Network error occurred');
+} finally {
       setLoading(false);
     }
   };
@@ -134,12 +136,15 @@ const list: Role[] = (d.data ?? d.results ?? []).map((r: any) => ({ id: r.id, na
         }),
       });
     const data = await res.json();
-if (!res.ok || data.success === false) { setError(formatError(data.errors ?? data)); return; }
+if (!res.ok || data.success === false) { 
+  setError(getErrorMessage(data.errors ?? data) || 'Role assignment failed'); 
+  return; 
+}
 setCreatedUserId(data.data?.id ?? data.id);
       setStep(3);
     } catch (e: any) {
-      setError('Network error: ' + e.message);
-    } finally {
+  setError(getErrorMessage(e) || 'Network error occurred');
+} finally {
       setLoading(false);
     }
   };
@@ -213,10 +218,29 @@ if (!res.ok || data.success === false) { setError(formatError(data.errors ?? dat
         </div>
 
         {error && (
-          <div className="bg-red-50 border border-red-200 text-red-700 text-sm rounded-lg px-3 py-2">
-            {error}
+  <div className="animate-in slide-in-from-top-2 duration-300">
+    <div className="relative px-4 py-3 rounded-xl border-2 border-red-500/50 bg-red-50 shadow-lg shadow-red-500/10">
+      <div className="flex items-center gap-3">
+        <div className="flex-shrink-0">
+          <div className="w-6 h-6 rounded-full bg-red-500 flex items-center justify-center">
+            <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
           </div>
-        )}
+        </div>
+        <p className="flex-1 text-sm font-medium text-red-800">{error}</p>
+        <button 
+          onClick={() => setError('')}
+          className="flex-shrink-0 p-1 rounded-lg hover:bg-red-100 transition-colors"
+        >
+          <svg className="w-4 h-4 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </div>
+)}
 
         {/* ── Step 1: Restaurant ── */}
         {step === 1 && (

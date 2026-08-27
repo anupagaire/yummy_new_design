@@ -57,21 +57,52 @@ function resolveImage(url?: string | null): string | null {
 }
 
 function getCleanErrorMessage(error: unknown): string {
+  if (!error) return 'Something went wrong. Please try again.';
+  
   if (error instanceof Error) {
     const msg = error.message;
     if (msg.includes('<!DOCTYPE') || msg.includes('<html')) {
       return 'Server error. Please try again later.';
     }
-    if (msg.startsWith('{')) {
-      try {
-        const parsed = JSON.parse(msg);
-        return parsed.detail || parsed.message || parsed.error || 'Something went wrong.';
-      } catch {
-        return msg.slice(0, 200);
+    
+    // Try to parse JSON error
+    try {
+      const parsed = JSON.parse(msg);
+      // Extract meaningful message
+      if (parsed.detail) return parsed.detail;
+      if (parsed.message) return parsed.message;
+      if (parsed.error) return parsed.error;
+      if (parsed.non_field_errors) {
+        return Array.isArray(parsed.non_field_errors) 
+          ? parsed.non_field_errors.join('. ') 
+          : parsed.non_field_errors;
       }
+      // Field errors
+      const firstKey = Object.keys(parsed)[0];
+      if (firstKey && parsed[firstKey]) {
+        const value = parsed[firstKey];
+        if (Array.isArray(value)) return `${firstKey}: ${value.join(', ')}`;
+        if (typeof value === 'string') return `${firstKey}: ${value}`;
+        if (typeof value === 'object' && value !== null) {
+          const nested = getCleanErrorMessage(JSON.stringify(value));
+          if (nested) return nested;
+        }
+      }
+      return 'Something went wrong. Please try again.';
+    } catch {
+      return msg.slice(0, 200);
     }
-    return msg;
   }
+  
+  if (typeof error === 'string') {
+    try {
+      const parsed = JSON.parse(error);
+      return getCleanErrorMessage(parsed);
+    } catch {
+      return error.slice(0, 200);
+    }
+  }
+  
   return 'An unexpected error occurred. Please try again.';
 }
 
@@ -596,9 +627,30 @@ function OrderDrawer({
                 </div>
               </div>
 
-              {error && (
-                <p className="mt-2 sm:mt-3 text-xs sm:text-sm text-center" style={{ color: '#c0392b' }}>{error}</p>
-              )}
+            {error && (
+  <div className="mt-3 sm:mt-4 animate-in slide-in-from-top-2 duration-300">
+    <div className="relative px-4 py-3 rounded-xl border-2 border-red-500/50 bg-red-50 shadow-lg shadow-red-500/10">
+      <div className="flex items-center gap-3">
+        <div className="flex-shrink-0">
+          <div className="w-6 h-6 rounded-full bg-red-500 flex items-center justify-center">
+            <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+          </div>
+        </div>
+        <p className="flex-1 text-sm font-medium text-red-800">{error}</p>
+        <button 
+          onClick={() => setError('')}
+          className="flex-shrink-0 p-1 rounded-lg hover:bg-red-100 transition-colors"
+        >
+          <svg className="w-4 h-4 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </div>
+)}
 
               <button
                 onClick={handleSubmit}

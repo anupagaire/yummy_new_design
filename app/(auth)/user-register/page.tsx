@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Eye, EyeOff } from "lucide-react";
 import { getCaptchaToken, clearCaptchaSession } from "@/lib/captcha"; 
+import { getErrorMessage } from '@/lib/errors';
 
 const Base_URL = process.env.NEXT_PUBLIC_API_URL;
 
@@ -62,37 +63,36 @@ export default function RegisterPage() {
         throw new Error("Captcha expired");
       }
 
-      const text = await res.text();
-      if (!res.ok) {
-        let msg = "Registration failed";
-        try {
-          const err = JSON.parse(text);
-          if (err.email) msg = Array.isArray(err.email) ? err.email[0] : err.email;
-          else if (err.password1) msg = Array.isArray(err.password1) ? err.password1[0] : err.password1;
-          else if (err.detail) msg = err.detail;
-          else msg = JSON.stringify(err).slice(0, 200);
-        } catch {}
-        throw new Error(msg);
-      }
+    if (!res.ok) {
+  let err;
+  try {
+    err = await res.json();
+  } catch {
+    throw new Error("Registration failed. Please try again.");
+  }
+  throw new Error(getErrorMessage(err) || "Registration failed. Please try again.");
+}
     };
 
     try {
       const captchaToken = await getCaptchaToken("register");
       await submitRegistration(captchaToken);
       router.push("/login?registered=1");
-    } catch (err: unknown) {
-      if (err instanceof Error && err.message === "Captcha expired") {
-        try {
-          const freshToken = await getCaptchaToken("register");
-          await submitRegistration(freshToken);
-          router.push("/login?registered=1");
-        } catch (retryErr: unknown) {
-          setError(retryErr instanceof Error ? retryErr.message : "Network error. Please try again.");
-        }
-      } else {
-        setError(err instanceof Error ? err.message : "Network error. Please try again.");
-      }
-    } finally {
+    } 
+   catch (err: unknown) {
+  const errorMessage = getErrorMessage(err);
+  if (errorMessage === "Captcha expired" || errorMessage.includes("expired")) {
+    try {
+      const freshToken = await getCaptchaToken("register");
+      await submitRegistration(freshToken);
+      router.push("/login?registered=1");
+    } catch (retryErr: unknown) {
+      setError(getErrorMessage(retryErr) || "Network error. Please try again.");
+    }
+  } else {
+    setError(getErrorMessage(err) || "Network error. Please try again.");
+  }
+} finally {
       setLoading(false);
     }
   };

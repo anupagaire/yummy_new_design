@@ -4,7 +4,7 @@ import { Mail, PhoneCall, MapPin, Clock, Send, CheckCircle2, ArrowRight } from "
 import Image from "next/image";
 import { useState } from "react";
 import { getCaptchaToken, clearCaptchaSession } from "@/lib/captcha"; // Adjust path if needed
-
+import { getErrorMessage } from '@/lib/errors';
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL;
 
 interface ContactForm {
@@ -59,10 +59,10 @@ const Contact = () => {
         throw new Error("Captcha expired");
       }
 
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        throw new Error(data?.message || data?.detail || data?.error || "Something went wrong. Please try again.");
-      }
+   if (!res.ok) {
+  const data = await res.json().catch(() => ({}));
+  throw new Error(getErrorMessage(data) || "Something went wrong. Please try again.");
+}
     };
 
     try {
@@ -72,21 +72,23 @@ const Contact = () => {
       
       setSuccess(true);
       setForm(INITIAL_FORM);
-    } catch (err: unknown) {
-      // 2. If 403 (Captcha expired), retry once with a fresh token
-      if (err instanceof Error && err.message === "Captcha expired") {
-        try {
-          const freshToken = await getCaptchaToken("contact");
-          await submitForm(freshToken);
-          setSuccess(true);
-          setForm(INITIAL_FORM);
-        } catch (retryErr: unknown) {
-          setError(retryErr instanceof Error ? retryErr.message : "An unexpected error occurred.");
-        }
-      } else {
-        setError(err instanceof Error ? err.message : "An unexpected error occurred.");
-      }
-    } finally {
+    } 
+    catch (err: unknown) {
+  // 2. If 403 (Captcha expired), retry once with a fresh token
+  const errorMessage = getErrorMessage(err);
+  if (errorMessage === "Captcha expired" || errorMessage.includes("expired")) {
+    try {
+      const freshToken = await getCaptchaToken("contact");
+      await submitForm(freshToken);
+      setSuccess(true);
+      setForm(INITIAL_FORM);
+    } catch (retryErr: unknown) {
+      setError(getErrorMessage(retryErr) || "An unexpected error occurred.");
+    }
+  } else {
+    setError(getErrorMessage(err) || "An unexpected error occurred.");
+  }
+}finally {
       setLoading(false);
     }
   };
@@ -339,16 +341,7 @@ const Contact = () => {
           text-underline-offset: 2px;
         }
 
-        .error-box {
-          background: #FFF0ED;
-          border: 1px solid #F5C5B8;
-          color: #B94040;
-          border-radius: 10px;
-          padding: 12px 16px;
-          font-size: 13px;
-          margin-bottom: 12px;
-          line-height: 1.5;
-        }
+       
 
         .submit-btn {
   width: 100%;
@@ -625,7 +618,30 @@ const Contact = () => {
                     <a href="https://policies.google.com/terms" target="_blank" rel="noopener noreferrer">Terms</a> apply.
                   </p>
 
-                  {error && <div className="error-box">{error}</div>}
+            {error && (
+  <div className="animate-in slide-in-from-top-2 duration-300">
+    <div className="relative px-4 py-3 rounded-xl border-2 border-red-500/50 bg-red-50 shadow-lg shadow-red-500/10">
+      <div className="flex items-center gap-3">
+        <div className="flex-shrink-0">
+          <div className="w-6 h-6 rounded-full bg-red-500 flex items-center justify-center">
+            <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+          </div>
+        </div>
+        <p className="flex-1 text-sm font-medium text-red-800">{error}</p>
+        <button 
+          onClick={() => setError(null)}
+          className="flex-shrink-0 p-1 rounded-lg hover:bg-red-100 transition-colors"
+        >
+          <svg className="w-4 h-4 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </div>
+)}
 
                   <button type="submit" className="submit-btn" disabled={loading}>
                     {loading ? (

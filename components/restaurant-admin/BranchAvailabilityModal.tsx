@@ -24,66 +24,91 @@ interface BrandInfo {
   city: string;
 }
 
-/**
- * Modal for toggling a menu item's availability at the brand level and per branch.
- * Only visible to brand owners on Enterprise plans.
- *
- * Default: item is available everywhere (no availability row = available).
- * Brand toggle: controls visibility on the brand's main page only.
- * Branch toggle: controls visibility at that branch's QR menu only.
- */
+// Helper to extract clean error message
+function getErrorMessage(err: any): string {
+  if (!err) return 'Something went wrong. Please try again.';
+  if (typeof err === 'string') return err;
+  if (err.detail) return err.detail;
+  if (err.message) return err.message;
+  if (err.error) return err.error;
+  if (err.errors) {
+    const errorMessages = Object.values(err.errors).flat();
+    if (errorMessages.length > 0) return errorMessages.join(', ');
+  }
+  if (err.non_field_errors) {
+    return Array.isArray(err.non_field_errors) 
+      ? err.non_field_errors.join('. ') 
+      : err.non_field_errors;
+  }
+  // Field errors
+  for (const [key, value] of Object.entries(err)) {
+    if (['detail', 'message', 'error', 'errors', 'non_field_errors'].includes(key)) continue;
+    if (Array.isArray(value)) return `${key}: ${value.join(', ')}`;
+    if (typeof value === 'string') return `${key}: ${value}`;
+    if (typeof value === 'object' && value !== null) {
+      const nested = getErrorMessage(value);
+      if (nested) return nested;
+    }
+  }
+  return 'Something went wrong. Please try again.';
+}
 export default function BranchAvailabilityModal({ menuId, menuName, brandId, onClose }: Props) {
   const [brand, setBrand] = useState<BrandInfo | null>(null);
   const [branches, setBranches] = useState<Branch[]>([]);
   const [availability, setAvailability] = useState<Map<number, boolean>>(new Map());
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState<number | null>(null);
+  const [error, setError] = useState('');
+
 
   const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      const [branchList, availList, brandRes] = await Promise.all([
-        fetchBranches(),
-        fetchBranchAvailability(menuId),
-        apiFetch(`/api/v1/restaurant/${brandId}/`).then((r) => r.ok ? r.json() : null),
-      ]);
-      setBrand(brandRes);
-      setBranches(branchList);
-      // Build a map: location_id → is_available.  Missing entries = available (default).
-      const map = new Map<number, boolean>();
-      for (const a of availList) {
-        map.set(a.branch, a.is_available);
-      }
-      setAvailability(map);
-    } catch {
-      // silently fail
-    } finally {
-      setLoading(false);
+  setLoading(true);
+  setError('');
+  try {
+    const [branchList, availList, brandRes] = await Promise.all([
+      fetchBranches(),
+      fetchBranchAvailability(menuId),
+      apiFetch(`/api/v1/restaurant/${brandId}/`).then((r) => r.ok ? r.json() : null),
+    ]);
+    setBrand(brandRes);
+    setBranches(branchList);
+    // Build a map: location_id → is_available.  Missing entries = available (default).
+    const map = new Map<number, boolean>();
+    for (const a of availList) {
+      map.set(a.branch, a.is_available);
     }
-  }, [menuId, brandId]);
-
+    setAvailability(map);
+  } catch (err) {
+    setError(getErrorMessage(err));
+  } finally {
+    setLoading(false);
+  }
+}, [menuId, brandId]);
   useEffect(() => {
     load();
   }, [load]);
 
-  const handleToggle = async (locationId: number) => {
-    // Current state: if not in the map, it's available (true).  Toggle to opposite.
-    const currentAvailable = availability.get(locationId) ?? true;
-    const newAvailable = !currentAvailable;
-    setSaving(locationId);
-    try {
-      await setBranchAvailability(menuId, locationId, newAvailable);
-      setAvailability((prev) => {
-        const next = new Map(prev);
-        next.set(locationId, newAvailable);
-        return next;
-      });
-    } catch {
-      // silently fail — toggle reverts visually on next load
-    } finally {
-      setSaving(null);
-    }
-  };
+ const handleToggle = async (locationId: number) => {
+  // Current state: if not in the map, it's available (true).  Toggle to opposite.
+  const currentAvailable = availability.get(locationId) ?? true;
+  const newAvailable = !currentAvailable;
+  setSaving(locationId);
+  setError('');
+  try {
+    await setBranchAvailability(menuId, locationId, newAvailable);
+    setAvailability((prev) => {
+      const next = new Map(prev);
+      next.set(locationId, newAvailable);
+      return next;
+    });
+  } catch (err) {
+    setError(getErrorMessage(err));
+    // Reload to revert visually
+    await load();
+  } finally {
+    setSaving(null);
+  }
+};
 
   const brandAvailable = availability.get(brandId) ?? true;
   const isBrandSaving = saving === brandId;
@@ -103,13 +128,37 @@ export default function BranchAvailabilityModal({ menuId, menuName, brandId, onC
         </div>
 
         <div className="p-4">
-          {loading ? (
-            <div className="flex items-center justify-center py-8">
-              <Loader2 className="w-6 h-6 text-primary animate-spin" />
+       {loading ? (
+  <div className="flex items-center justify-center py-8">
+    <Loader2 className="w-6 h-6 text-primary animate-spin" />
+  </div>
+) : (
+  <div className="space-y-3">
+    {/* error display - add this right after the div starts */}
+    {error && (
+      <div className="animate-in slide-in-from-top-2 duration-300 mb-4">
+        <div className="relative px-4 py-3 rounded-xl border-2 border-red-500/50 bg-red-50 shadow-lg shadow-red-500/10">
+          <div className="flex items-center gap-3">
+            <div className="flex-shrink-0">
+              <div className="w-6 h-6 rounded-full bg-red-500 flex items-center justify-center">
+                <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+              </div>
             </div>
-          ) : (
-            <div className="space-y-3">
-              {/* Brand-level toggle */}
+            <p className="flex-1 text-sm font-medium text-red-800">{error}</p>
+            <button 
+              onClick={() => setError('')}
+              className="flex-shrink-0 p-1 rounded-lg hover:bg-red-100 transition-colors"
+            >
+              <svg className="w-4 h-4 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
+        </div>
+      </div>
+    )}
               {brand && (
                 <>
                   <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Brand Page</p>
