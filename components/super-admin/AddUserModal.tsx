@@ -69,8 +69,10 @@ const list: Role[] = (d.data ?? d.results ?? []).map((r: any) => ({ id: r.id, na
         // Filter out Customer role — superadmin should only assign Admin roles
         setRoles(list.filter(r => !r.name.toLowerCase().includes('customer')));
       })
-      .catch(() => setRoles([]))
-      .finally(() => setRolesLoading(false));
+.catch((err) => {
+  console.error('Failed to fetch roles:', getErrorMessage(err));
+  setRoles([]);
+})      .finally(() => setRolesLoading(false));
   }, [isOpen]);
 
   const handleClose = () => {
@@ -161,8 +163,10 @@ setCreatedUserId(data.data?.id ?? data.id);
         body: JSON.stringify({ role_id: selectedRoleId }),
       });
       const data = await res.json();
-if (!res.ok || data.success === false) { setError(formatError(data.errors ?? data)); return; }
-
+if (!res.ok || data.success === false) { 
+  setError(getErrorMessage(data.errors ?? data) || 'Role assignment failed'); 
+  return; 
+}
       const assignedRole = roles.find(r => r.id === selectedRoleId);
       onSuccess({
         id:             createdUserId,
@@ -179,8 +183,8 @@ if (!res.ok || data.success === false) { setError(formatError(data.errors ?? dat
       });
       handleClose();
     } catch (e: any) {
-      setError('Network error: ' + e.message);
-    } finally {
+  setError(getErrorMessage(e) || 'Network error occurred');
+}finally {
       setLoading(false);
     }
   };

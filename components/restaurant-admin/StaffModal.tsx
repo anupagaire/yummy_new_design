@@ -9,6 +9,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Loader2 } from 'lucide-react';
+import { getErrorMessage } from '@/lib/errors';
 
 interface Role {
   id: number;
@@ -39,15 +40,18 @@ interface StaffModalProps {
   onSubmit: (data: any) => void;
   submitting: boolean;
   roles: Role[];
-  /** When provided, shows a branch selector (brand owner creating staff for a branch). */
   branches?: Branch[];
-  /** Pre-selected branch id (for branch-scoped staff creation). */
   defaultBranchId?: number | null;
+  error?: string; 
+  onClearError?: () => void; 
 }
 
 export default function StaffModal({
   isOpen, onClose, editingStaff, onSubmit, submitting, roles, branches, defaultBranchId,
+  error: externalError, onClearError,
 }: StaffModalProps) {
+  const [error, setError] = useState('');
+
   const [formData, setFormData] = useState({
     first_name: '',
     last_name: '',
@@ -60,6 +64,7 @@ export default function StaffModal({
 
   useEffect(() => {
     if (!isOpen) return;
+    setError('');
     if (editingStaff) {
       setFormData({
         first_name: editingStaff.first_name || '',
@@ -79,15 +84,23 @@ export default function StaffModal({
     }
   }, [isOpen, editingStaff, defaultBranchId]);
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!formData.first_name || !formData.email) return;
-    if (!editingStaff && !formData.password1) {
-      alert('Password is required for new staff');
-      return;
-    }
-    onSubmit(formData);
-  };
+ const handleSubmit = (e: React.FormEvent) => {
+  e.preventDefault();
+  setError('');
+  if (!formData.first_name || !formData.email) {
+    setError('First name and email are required');
+    return;
+  }
+  if (!editingStaff && !formData.password1) {
+    setError('Password is required for new staff');
+    return;
+  }
+  if (!formData.role_id) {
+    setError('Please select a role');
+    return;
+  }
+  onSubmit(formData);
+};
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
@@ -101,6 +114,33 @@ export default function StaffModal({
               ? 'Update staff details and role.'
               : 'Create a new staff account and assign a role.'}
           </DialogDescription>
+         {(error || externalError) && (
+  <div className="animate-in slide-in-from-top-2 duration-300">
+    <div className="relative px-4 py-3 rounded-xl border-2 border-red-500/50 bg-red-50 shadow-lg shadow-red-500/10">
+      <div className="flex items-center gap-3">
+        <div className="flex-shrink-0">
+          <div className="w-6 h-6 rounded-full bg-red-500 flex items-center justify-center">
+            <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+          </div>
+        </div>
+        <p className="flex-1 text-sm font-medium text-red-800">{error || externalError}</p>
+        <button 
+          onClick={() => {
+            setError('');
+            if (onClearError) onClearError();
+          }}
+          className="flex-shrink-0 p-1 rounded-lg hover:bg-red-100 transition-colors"
+        >
+          <svg className="w-4 h-4 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </div>
+)}
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -130,11 +170,25 @@ export default function StaffModal({
           {/* Phone */}
           <div className="space-y-1">
             <Label>Phone</Label>
-            <Input placeholder="+977 98XXXXXXXX" value={formData.contact_no}
-              onChange={e => setFormData({ ...formData, contact_no: e.target.value })} />
+         <Input 
+  placeholder="+977 98XXXXXXXX" 
+  value={formData.contact_no}
+  onChange={(e) => {
+    const val = e.target.value;
+    if (!val.startsWith('+977 ')) {
+      setFormData({ ...formData, contact_no: '+977 ' });
+    } else {
+      setFormData({ ...formData, contact_no: val });
+    }
+  }}
+  onFocus={() => {
+    if (!formData.contact_no) {
+      setFormData({ ...formData, contact_no: '+977 ' });
+    }
+  }}
+/>
           </div>
 
-          {/* Password */}
           <div className="space-y-1">
             <Label>
               {editingStaff ? 'New Password (blank = no change)' : 'Password'}
@@ -147,7 +201,6 @@ export default function StaffModal({
               onChange={e => setFormData({ ...formData, password1: e.target.value })} />
           </div>
 
-          {/* Role */}
           <div className="space-y-2">
             <Label>Role <span className="text-red-500">*</span></Label>
             {roles.length === 0 ? (
@@ -172,7 +225,6 @@ export default function StaffModal({
             )}
           </div>
 
-          {/* Branch selector (only when branches are provided and user is brand owner) */}
           {branches && branches.length > 0 && (
             <div className="space-y-1">
               <Label>Assign to Branch</Label>

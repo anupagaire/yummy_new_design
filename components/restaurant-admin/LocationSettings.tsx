@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { MapPin, Loader2, CheckCircle2, AlertCircle } from 'lucide-react';
 import dynamic from 'next/dynamic';
-
+import { getErrorMessage } from '@/lib/errors';
 const InteractiveLocationPicker = dynamic(
   () => import('./InteractiveLocationPicker'),
   { 
@@ -112,9 +112,9 @@ export default function LocationSettings({
 
       setTimeout(() => setSuccess(false), 3000);
     } catch (err: any) {
-      console.error('❌ Error saving location:', err);
-      setError(err.message || 'Failed to save location');
-    } finally {
+  console.error('❌ Error saving location:', err);
+  setError(getErrorMessage(err) || 'Failed to save location');
+}finally {
       setLoading(false);
     }
   };
@@ -159,21 +159,47 @@ export default function LocationSettings({
           </div>
         )}
 
-        {error && (
-          <div className="bg-red-50 rounded-lg p-3 flex items-start gap-2">
-            <AlertCircle className="w-4 h-4 text-red-500 mt-0.5" />
-            <span className="text-sm text-red-600">{error}</span>
+       {error && (
+  <div className="animate-in slide-in-from-top-2 duration-300">
+    <div className="relative px-4 py-3 rounded-xl border-2 border-red-500/50 bg-red-50 shadow-lg shadow-red-500/10">
+      <div className="flex items-center gap-3">
+        <div className="flex-shrink-0">
+          <div className="w-6 h-6 rounded-full bg-red-500 flex items-center justify-center">
+            <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
           </div>
-        )}
+        </div>
+        <p className="flex-1 text-sm font-medium text-red-800">{error}</p>
+        <button 
+          onClick={() => setError('')}
+          className="flex-shrink-0 p-1 rounded-lg hover:bg-red-100 transition-colors"
+        >
+          <svg className="w-4 h-4 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </div>
+)}
 
-        {success && (
-          <div className="bg-green-50 rounded-lg p-3 flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 text-green-600" />
-            <span className="text-sm text-green-600">
-              Location updated successfully!
-            </span>
+       {success && (
+  <div className="animate-in slide-in-from-top-2 duration-300">
+    <div className="relative px-4 py-3 rounded-xl border-2 border-green-500/50 bg-green-50 shadow-lg shadow-green-500/10">
+      <div className="flex items-center gap-3">
+        <div className="flex-shrink-0">
+          <div className="w-6 h-6 rounded-full bg-green-500 flex items-center justify-center">
+            <CheckCircle2 className="w-4 h-4 text-white" />
           </div>
-        )}
+        </div>
+        <p className="flex-1 text-sm font-medium text-green-800">
+          Location updated successfully!
+        </p>
+      </div>
+    </div>
+  </div>
+)}
 
         <Button
           onClick={handleSave}
