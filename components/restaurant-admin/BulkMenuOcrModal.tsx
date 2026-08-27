@@ -15,8 +15,6 @@ import {
 import { Loader2, ScanLine, Trash2, Plus, ImageIcon, X } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
 
-// NOTE: requires `npm install tesseract.js` (free, runs entirely in the browser, no API key)
-
 interface Category {
   id: number;
   name: string;
@@ -36,16 +34,12 @@ interface BulkMenuOcrModalProps {
   onClose: () => void;
   categories: Category[];
   restaurantId: number;
-  onImported: () => Promise<void>; // call parent's fetchAll() when done
+  onImported: () => Promise<void>; 
 }
 
 type OcrLang = 'eng' | 'nep' | 'eng+nep';
 
-// Try to pull "name ... price" pairs out of raw OCR text.
-// Handles common paper-menu formats like:
-//   "Chicken Momo ......... 250"
-//   "Chicken Momo - Rs. 250"
-//   "Chicken Momo   Rs 250.00"
+
 function parseMenuText(rawText: string): { name: string; price: string }[] {
   const lines = rawText
     .split('\n')
@@ -70,7 +64,6 @@ function parseMenuText(rawText: string): { name: string; price: string }[] {
       .trim();
 
     if (!name || name.length < 2) continue;
-    // skip lines that are just headers, section titles etc (no digits, all caps, short)
     if (/^[A-Z\s]+$/.test(name) && name.length < 4) continue;
 
     results.push({ name, price });
@@ -124,8 +117,7 @@ export default function BulkMenuOcrModal({
     setScanProgress({ current: 0, total: images.length, note: 'Starting OCR engine...' });
 
     try {
-      // Dynamic import keeps tesseract.js (and its wasm/worker bundle) out of the
-      // main bundle until this feature is actually used.
+  
       const Tesseract = (await import('tesseract.js')).default;
       const worker = await Tesseract.createWorker(ocrLang, 1, {
         logger: (m) => {
