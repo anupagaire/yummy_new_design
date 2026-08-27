@@ -19,21 +19,6 @@ export interface CaptchaProviders {
   turnstile_site_key?: string; // present if Turnstile is configured
 }
 
-// Minimal ambient types so TS doesn't complain about the injected globals.
-// declare global {
-//   interface Window {
-//     grecaptcha?: {
-//       ready: (cb: () => void) => void;
-//       execute: (siteKey: string, opts: { action: string }) => Promise<string>;
-//     };
-//     turnstile?: {
-//       render: (
-//         container: HTMLElement,
-//         opts: { sitekey: string; action?: string; callback: (token: string) => void },
-//       ) => void;
-//     };
-//   }
-// }
 
 interface CaptchaSession {
   token: string;

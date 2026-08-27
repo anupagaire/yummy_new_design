@@ -180,7 +180,7 @@ function InvoicePreview({ payment, restaurant }: {
             <p className="text-accent-200 mt-0.5 text-xs sm:text-sm">{invoiceNo}</p>
           </div>
           <div className="text-left sm:text-right">
-            <p className="text-white font-bold text-base sm:text-lg">Restaurant SaaS</p>
+            <p className="text-white font-bold text-base sm:text-lg">Yummy Nepal </p>
             <p className="text-accent-200 text-[10px] sm:text-xs mt-0.5">Subscription Management</p>
             <p className="text-accent-200 text-[10px] sm:text-xs">Kathmandu, Nepal</p>
           </div>
@@ -567,7 +567,9 @@ function SendInvoiceModal({ payment, restaurant, onClose }: {
       : ''}
     <div class="footer">
       <p>This is a computer-generated invoice. For queries, contact support.</p>
+
       <p style="margin-top:4px">Payment processed manually and verified by superadmin.</p>
+      <p>Powered by Yummy Nepal</p>
     </div>
   </div>
 </body>

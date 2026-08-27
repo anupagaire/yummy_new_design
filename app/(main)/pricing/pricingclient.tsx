@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import Footer from '@/components/layout/Footer';
 import { plansApi } from '@/lib/subscription-api';
+import { getErrorMessage } from '@/lib/errors';
 
 interface PlanLimits {
   max_tables: number | null;
@@ -329,29 +330,31 @@ export default function PricingPage() {
   const [selectedPlan, setSelectedPlan] = useState<Plan | null>(null);
 
   useEffect(() => {
-    plansApi
-      .list('is_active=true&ordering=ordering')
-      .then((res) => {
-        const plansData = res.results as unknown as Plan[];
-        
-        // Ensure enterprise/premium plans have custom_contract set
-        const updatedPlans = plansData.map(plan => {
-          if (plan.code === 'premium' || plan.code === 'enterprise') {
-            return {
-              ...plan,
-              features: {
-                ...plan.features,
-                custom_contract: true
-              }
-            };
+  plansApi
+  .list('is_active=true&ordering=ordering')
+  .then((res) => {
+    const plansData = res.results as unknown as Plan[];
+    
+    // Ensure enterprise/premium plans have custom_contract set
+    const updatedPlans = plansData.map(plan => {
+      if (plan.code === 'premium' || plan.code === 'enterprise') {
+        return {
+          ...plan,
+          features: {
+            ...plan.features,
+            custom_contract: true
           }
-          return plan;
-        });
-        
-        setPlans(updatedPlans);
-      })
-      .catch((e: any) => setError(e.message))
-      .finally(() => setLoading(false));
+        };
+      }
+      return plan;
+    });
+    
+    setPlans(updatedPlans);
+  })
+  .catch((e: any) => {
+    setError(getErrorMessage(e) || 'Failed to load pricing plans');
+  })
+  .finally(() => setLoading(false));
   }, []);
 
   return (
@@ -376,17 +379,37 @@ export default function PricingPage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6">
               {[...Array(4)].map((_, i) => <SkeletonPlanCard key={i} />)}
             </div>
-          ) : error ? (
-            <div className="p-4 rounded-xl text-center text-sm bg-red-50 text-red-600 border border-red-200">
-              {error}
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6">
-              {plans.map((plan) => (
-                <PlanCard key={plan.id} plan={plan} onSelect={(p) => setSelectedPlan(p)} />
-              ))}
-            </div>
-          )}
+          ) 
+          : error ? (
+  <div className="animate-in slide-in-from-top-2 duration-300">
+    <div className="relative px-4 py-3 rounded-xl border-2 border-red-500/50 bg-red-50 shadow-lg shadow-red-500/10 max-w-md mx-auto">
+      <div className="flex items-center gap-3">
+        <div className="flex-shrink-0">
+          <div className="w-6 h-6 rounded-full bg-red-500 flex items-center justify-center">
+            <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+          </div>
+        </div>
+        <p className="flex-1 text-sm font-medium text-red-800">{error}</p>
+        <button 
+          onClick={() => setError('')}
+          className="flex-shrink-0 p-1 rounded-lg hover:bg-red-100 transition-colors"
+        >
+          <svg className="w-4 h-4 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </div>
+) : (
+  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6">
+    {plans.map((plan) => (
+      <PlanCard key={plan.id} plan={plan} onSelect={(p) => setSelectedPlan(p)} />
+    ))}
+  </div>
+)}
 
           <div className="mt-8 sm:mt-12 text-center">
             <p className="text-xs sm:text-sm text-secondary">

@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { ShoppingBag, Loader2, CheckCircle2 } from 'lucide-react';
+import { ShoppingBag, CheckCircle2 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL;

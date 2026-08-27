@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import { getErrorMessage } from '@/lib/errors';
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select';
@@ -196,6 +197,8 @@ export default function MenuModal({
   const [isCompressing, setIsCompressing] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [copyPhotosFrom, setCopyPhotosFrom] = useState<number | null>(null);
+  const [submitError, setSubmitError] = useState('');
+
 const [suggestedImages, setSuggestedImages] = useState<
   { photo_url: string; menu_name: string; menu_id: number }[]
 >([]);
@@ -337,18 +340,19 @@ useEffect(() => {
 
       const data = await res.json();
 
-      if (!res.ok) {
-        setCategoryError(data?.detail || 'Failed to create category');
-        return;
-      }
+    if (!res.ok) {
+  setCategoryError(getErrorMessage(data) || 'Failed to create category');
+  return;
+}
 
       await onCategoryCreated();
       setFormData((prev) => ({ ...prev, category: data.id }));
       setNewCategoryName('');
       setShowAddCategory(false);
-    } catch (err) {
-      setCategoryError('Failed to create category');
-    } finally {
+    }
+     catch (err) {
+  setCategoryError(getErrorMessage(err) || 'Failed to create category');
+}finally {
       setIsCreatingCategory(false);
     }
   };
@@ -376,14 +380,14 @@ useEffect(() => {
 };
 
     try {
-      await onSubmit(payload, selectedFile);
-      onClose();
-    } catch (err) {
-      console.error(err);
-      alert('Failed to save menu item');
-    } finally {
-      setIsSubmitting(false);
-    }
+  await onSubmit(payload, selectedFile);
+  onClose();
+} catch (err) {
+  console.error(err);
+  setSubmitError(getErrorMessage(err) || 'Failed to save menu item');
+} finally {
+  setIsSubmitting(false);
+}
   };
 
   return (
@@ -504,8 +508,30 @@ useEffect(() => {
                       )}
                     </Button>
                   </div>
-                  {categoryError && <p className="text-secondary text-sm font-medium">{categoryError}</p>}
-                </div>
+{categoryError && (
+  <div className="animate-in slide-in-from-top-2 duration-300">
+    <div className="relative px-4 py-2 rounded-lg border-2 border-red-500/50 bg-red-50">
+      <div className="flex items-center gap-2">
+        <div className="flex-shrink-0">
+          <div className="w-5 h-5 rounded-full bg-red-500 flex items-center justify-center">
+            <svg className="w-3 h-3 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+          </div>
+        </div>
+        <p className="flex-1 text-sm font-medium text-red-800">{categoryError}</p>
+        <button 
+          onClick={() => setCategoryError('')}
+          className="flex-shrink-0 p-1 rounded-lg hover:bg-red-100 transition-colors"
+        >
+          <svg className="w-3 h-3 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </div>
+)}                </div>
               )}
 
               <div className="space-y-4">
@@ -615,12 +641,54 @@ useEffect(() => {
                 />
               </div>
 
-              {uploadError && (
-                <p className="text-secondary text-sm font-medium bg-secondary/10 p-3 rounded-lg">
-                  {uploadError}
-                </p>
-              )}
-
+            {uploadError && (
+  <div className="animate-in slide-in-from-top-2 duration-300">
+    <div className="relative px-4 py-3 rounded-xl border-2 border-red-500/50 bg-red-50 shadow-lg shadow-red-500/10">
+      <div className="flex items-center gap-3">
+        <div className="flex-shrink-0">
+          <div className="w-6 h-6 rounded-full bg-red-500 flex items-center justify-center">
+            <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+          </div>
+        </div>
+        <p className="flex-1 text-sm font-medium text-red-800">{uploadError}</p>
+        <button 
+          onClick={() => setUploadError('')}
+          className="flex-shrink-0 p-1 rounded-lg hover:bg-red-100 transition-colors"
+        >
+          <svg className="w-4 h-4 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </div>
+)}
+{submitError && (
+  <div className="animate-in slide-in-from-top-2 duration-300">
+    <div className="relative px-4 py-3 rounded-xl border-2 border-red-500/50 bg-red-50 shadow-lg shadow-red-500/10">
+      <div className="flex items-center gap-3">
+        <div className="flex-shrink-0">
+          <div className="w-6 h-6 rounded-full bg-red-500 flex items-center justify-center">
+            <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+          </div>
+        </div>
+        <p className="flex-1 text-sm font-medium text-red-800">{submitError}</p>
+        <button 
+          onClick={() => setSubmitError('')}
+          className="flex-shrink-0 p-1 rounded-lg hover:bg-red-100 transition-colors"
+        >
+          <svg className="w-4 h-4 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </div>
+)}
               <DialogFooter>
                 <Button 
                   type="button" 

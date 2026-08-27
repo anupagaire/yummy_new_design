@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { getCaptchaToken } from "@/lib/captcha";
-
+import { getErrorMessage } from '@/lib/errors';
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL;
 
 interface FormData {
@@ -63,16 +63,16 @@ const RegisterRestaurant = () => {
         }),
       });
 
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        throw new Error(data?.message || data?.detail || data?.error || "Something went wrong. Please try again.");
-      }
-
+    if (!res.ok) {
+  const data = await res.json().catch(() => ({}));
+  throw new Error(getErrorMessage(data) || "Something went wrong. Please try again.");
+}
       setSuccess(true);
       setForm(INITIAL_FORM);
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "An unexpected error occurred.");
-    } finally {
+    } 
+   catch (err: unknown) {
+  setError(getErrorMessage(err) || "An unexpected error occurred.");
+}finally {
       setLoading(false);
     }
   };
@@ -202,16 +202,26 @@ const RegisterRestaurant = () => {
                   />
                 </Field>
 
-                <Field label="Phone number" required>
-                  <input
-                    name="phone"
-                    value={form.phone}
-                    onChange={handleChange}
-                    placeholder="+977 98XXXXXXXX"
-                    required
-                    className={inputClass}
-                  />
-                </Field>
+               <Field label="Phone number" required>
+  <input
+    name="phone"
+    value={form.phone}
+    onChange={(e) => {
+      const val = e.target.value;
+      if (!val.startsWith('+977 ')) {
+        setForm((prev) => ({ ...prev, phone: '+977 ' }));
+      } else {
+        setForm((prev) => ({ ...prev, phone: val }));
+      }
+    }}
+    onFocus={() => {
+      if (!form.phone) setForm((prev) => ({ ...prev, phone: '+977 ' }));
+    }}
+    placeholder="+977 98XXXXXXXX"
+    required
+    className={inputClass}
+  />
+</Field>
 
                 <Field label="Email address" required>
                   <input
@@ -261,11 +271,30 @@ const RegisterRestaurant = () => {
                 apply.
               </p>
 
-              {error && (
-                <div className="bg-[#fcf0ee] border border-[#eaccbe] text-[#8d3f28] rounded-2xl px-5 py-4 text-sm leading-relaxed">
-                  {error}
-                </div>
-              )}
+           {error && (
+  <div className="animate-in slide-in-from-top-2 duration-300">
+    <div className="relative px-4 py-3 rounded-xl border-2 border-red-500/50 bg-red-50 shadow-lg shadow-red-500/10">
+      <div className="flex items-center gap-3">
+        <div className="flex-shrink-0">
+          <div className="w-6 h-6 rounded-full bg-red-500 flex items-center justify-center">
+            <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+          </div>
+        </div>
+        <p className="flex-1 text-sm font-medium text-red-800">{error}</p>
+        <button 
+          onClick={() => setError(null)}
+          className="flex-shrink-0 p-1 rounded-lg hover:bg-red-100 transition-colors"
+        >
+          <svg className="w-4 h-4 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </div>
+)}
 
               <div className="flex flex-col-reverse sm:flex-row justify-end gap-3 pt-2">
                 <button

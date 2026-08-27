@@ -2,8 +2,7 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import {
-  Star, Send, Loader2, ChevronLeft, X,
-  LogIn, CheckCircle2, Camera, CornerDownRight,
+  Star, Send, Loader2, ChevronLeft, X, LogIn, CheckCircle2, Camera, CornerDownRight,
 } from 'lucide-react';
 import {
   getAuth,
