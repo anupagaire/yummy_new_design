@@ -268,6 +268,10 @@ export default function LoginPage() {
           </div>
         )}
 
+        <a href="/forgot-password" className="text-secondary text-sm font-medium hover:underline transition-colors">
+          Forgot Password?
+        </a>
+
         <button
           type="submit"
           disabled={loading}
