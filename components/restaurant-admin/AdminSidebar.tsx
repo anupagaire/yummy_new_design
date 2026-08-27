@@ -146,7 +146,7 @@ const menuItems: MenuItem[] = [
     permissionKey: null,
     premium: true,
     brandOnly: true,
-    featureKey: 'custom_domain',
+    featureKey: 'custom_domain_enabled',
   },
   { 
     title: 'Settings', 
