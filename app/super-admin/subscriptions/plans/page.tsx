@@ -385,15 +385,37 @@ function PlanCard({
   onEdit,
   onDelete,
   onToggleActive,
+  isExpanded,
+  onToggleExpand,
 }: {
   plan: Plan;
   onEdit: (plan: Plan) => void;
   onDelete: (plan: Plan) => void;
   onToggleActive: (plan: Plan) => void;
+  isExpanded: boolean;
+  onToggleExpand: () => void;
 }) {
   const accent = planAccent(plan);
   const features = parseKeyValuePairs(plan.features);
   const limits   = parseKeyValuePairs(plan.limits);
+  // Merge features + limits for the combined "What's Included" display
+  // Check isUnlimited first (null/None = Unlimited), then isBool, then numeric
+  const allHighlights = [
+    ...features.map(f => ({
+      key: f.key,
+      value: f.value,
+      isUnlimited: f.value === 'null' || f.value === 'None',
+      isBool: f.value === 'true' || f.value === 'True',
+      type: 'feature' as const,
+    })),
+    ...limits.map(l => ({
+      key: l.key,
+      value: l.value,
+      isUnlimited: l.value === 'null' || l.value === 'None',
+      isBool: l.value === 'true' || l.value === 'True',
+      type: 'limit' as const,
+    })),
+  ];
 
   return (
     <div
@@ -427,35 +449,40 @@ function PlanCard({
         </p>
         <p className="text-[10px] sm:text-xs text-gray-500">{plan.duration_days} days · Order {plan.ordering}</p>
         {plan.description && <p className="text-xs text-gray-600 mt-1">{plan.description}</p>}
-      </div>
-
-      {features.length > 0 && (
-        <ul className="space-y-0.5 sm:space-y-1">
-          {features.slice(0, 4).map(f => (
-            <li key={f.key} className="text-[10px] sm:text-xs text-gray-600 flex items-center gap-1.5">
-              <CheckCircle2 size={9} color={accent} className="shrink-0" /> 
-              <span className="font-medium">{f.key}:</span> {f.value}
-            </li>
-          ))}
-          {features.length > 4 && (
-            <li className="text-[10px] sm:text-xs text-gray-400">+{features.length - 4} more…</li>
+      </div>          {allHighlights.length > 0 && (
+        <>
+          <p className="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-gray-400">What's Included</p>
+          <ul className="space-y-0.5 sm:space-y-1">
+            {(isExpanded ? allHighlights : allHighlights.slice(0, 7)).map(h => {
+              const label = h.key.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+              return (
+                <li key={`${h.type}-${h.key}`} className="text-[10px] sm:text-xs text-gray-600 flex items-center gap-1.5">
+                  {h.type === 'feature'
+                    ? <CheckCircle2 size={9} color={accent} className="shrink-0" />
+                    : <XCircle size={9} color="#9ca3af" className="shrink-0" />
+                  }
+                  {h.isBool
+                    ? <span>{label}</span>
+                    : h.isUnlimited
+                      ? <><span className="font-medium">{label}:</span> <span className="text-green-600 font-semibold">Unlimited</span></>
+                      : <><span className="font-medium">{label}:</span> {h.value}</>
+                  }
+                </li>
+              );
+            })}
+          </ul>
+          {allHighlights.length > 7 && (
+            <button
+              onClick={onToggleExpand}
+              className="mt-1.5 text-[10px] sm:text-[11px] font-semibold text-[#513012] underline hover:no-underline transition"
+            >
+              {isExpanded ? 'Show less' : `+${allHighlights.length - 7} more…`}
+            </button>
           )}
-        </ul>
+        </>
       )}
 
-      {limits.length > 0 && (
-        <ul className="space-y-0.5 sm:space-y-1 pt-2 border-t border-gray-100">
-          {limits.slice(0, 3).map(l => (
-            <li key={l.key} className="text-[10px] sm:text-xs text-gray-500 flex items-center gap-1.5">
-              <XCircle size={9} color="#9ca3af" className="shrink-0" /> 
-              <span className="font-medium">{l.key}:</span> {l.value}
-            </li>
-          ))}
-          {limits.length > 3 && (
-            <li className="text-[10px] sm:text-xs text-gray-400">+{limits.length - 3} more…</li>
-          )}
-        </ul>
-      )}
+
 
       <div className="flex gap-1.5 sm:gap-2 mt-auto pt-2 border-t border-gray-100">
         <button
@@ -482,11 +509,21 @@ function PlanCard({
 }
 
 export default function SuperAdminPlansPage() {
-  const [plans,      setPlans]      = useState<Plan[]>([]);
-  const [loading,    setLoading]    = useState(true);
-  const [error,      setError]      = useState('');
-  const [refreshing, setRefreshing] = useState(false);
-  const [editPlan,   setEditPlan]   = useState<Plan | null | undefined>(undefined);
+  const [plans,         setPlans]         = useState<Plan[]>([]);
+  const [loading,       setLoading]       = useState(true);
+  const [error,         setError]         = useState('');
+  const [refreshing,    setRefreshing]    = useState(false);
+  const [editPlan,      setEditPlan]      = useState<Plan | null | undefined>(undefined);
+  const [expandedPlans, setExpandedPlans] = useState<Set<number>>(new Set());
+
+  const toggleExpand = (planId: number) => {
+    setExpandedPlans(prev => {
+      const next = new Set(prev);
+      if (next.has(planId)) next.delete(planId);
+      else next.add(planId);
+      return next;
+    });
+  };
 
   const load = useCallback(async (manual = false) => {
     if (manual) setRefreshing(true);
@@ -582,6 +619,8 @@ export default function SuperAdminPlansPage() {
               onEdit={p => setEditPlan(p)}
               onDelete={handleDelete}
               onToggleActive={handleToggleActive}
+              isExpanded={expandedPlans.has(plan.id)}
+              onToggleExpand={() => toggleExpand(plan.id)}
             />
           ))}
         </div>

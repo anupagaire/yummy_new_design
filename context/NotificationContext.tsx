@@ -93,10 +93,13 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
   };
 
  const pushToast = (n: Notification) => {
-  const toastId = `${n.id}-${Date.now()}`;
-  setToasts(prev => [...prev, { ...n, toastId }]);
-  // auto-dismiss after 6s, user can also close manually with X
-  setTimeout(() => dismissToast(toastId), 6000);
+  // Deduplicate: if a toast for this notification id already exists, skip it.
+  setToasts(prev => {
+    if (prev.some(t => t.id === n.id)) return prev;
+    const toastId = `${n.id}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    setTimeout(() => dismissToast(toastId), 6000);
+    return [...prev, { ...n, toastId }];
+  });
 };
 
   // Initial load
@@ -113,7 +116,10 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
     if (!realtime) return;
 
 const unNotif = realtime.subscribe<Notification>('notification', (notif) => {
-  setNotifications(prev => [notif, ...prev]);
+  setNotifications(prev => {
+    if (prev.some(n => n.id === notif.id)) return prev;
+    return [notif, ...prev];
+  });
   setUnreadCount(prev => prev + 1);
   pushToast(notif);
 });

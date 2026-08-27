@@ -11,7 +11,7 @@ import {
 } from '@/components/ui/dialog';
 import type { RestaurantAdmin } from '@/types/user';
 import { apiFetch } from '@/lib/api';
-import { getErrorMessage } from '@/lib/errors';
+import { getErrorMessage, formatError } from '@/lib/errors';
 interface Role {
   id: number;
   name: string;

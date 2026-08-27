@@ -108,17 +108,166 @@ function fmtDate(d: string | null) {
   if (!d) return '—';
   return new Date(d).toLocaleDateString('en-NP', { year: 'numeric', month: 'short', day: 'numeric' });
 }
-function featuresArray(features: Record<string, any> | string | null): string[] {
-  if (!features) return [];
-  if (typeof features === 'string') return features.split('\n').filter(Boolean);
-  return Object.entries(features)
-    .filter(([, v]) => v === true || v === 1)
-    .map(([k]) => k.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()));
+/**
+ * Merge features + limits into a single human-readable list.
+ * - Boolean true → capitalized label (e.g. "QR Ordering")
+ * - Number/string → "Label: value" (e.g. "Max Tables: 50")
+ * - None/unlimited → "Label: Unlimited"
+ * - falsy values → skipped
+ */
+function planHighlights(plan: { features: Record<string, any> | string | null; limits: Record<string, any> | string | null }): string[] {
+  const result: string[] = [];
+
+  function parse(obj: Record<string, any> | string | null) {
+    if (!obj) return;
+    if (typeof obj === 'string') {
+      obj.split('\n').filter(Boolean).forEach(line => result.push(line));
+      return;
+    }
+    Object.entries(obj).forEach(([k, v]) => {
+      const label = k.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+      // null = Unlimited (must check BEFORE the falsy filter)
+      if (v === null || v === 'None' || v === 'null') {
+        result.push(`${label}: Unlimited`);
+        return;
+      }
+      // Skip false/0/empty values
+      if (v === false || v === undefined || v === 0 || v === '' || v === 'false') return;
+      // Boolean true = feature flag
+      if (v === true || v === 'true') {
+        result.push(label);
+      } else {
+        result.push(`${label}: ${v}`);
+      }
+    });
+  }
+
+  parse(typeof plan.features === 'string' ? plan.features : plan.features);
+  parse(typeof plan.limits === 'string' ? plan.limits : plan.limits);
+  return result;
 }
 
-function PaymentStatusBanner({ statuses, onRefresh }: {
+function ResubmitModal({ paymentId, planName, onClose, onSuccess }: {
+  paymentId: number;
+  planName: string;
+  onClose: () => void;
+  onSuccess: () => void;
+}) {
+  const [txRef, setTxRef] = useState('');
+  const [note, setNote] = useState('');
+  const [proofFile, setProofFile] = useState<File | null>(null);
+  const [proofPreview, setProofPreview] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState('');
+
+  const handleFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const f = e.target.files?.[0];
+    if (!f) return;
+    setProofFile(f);
+    setProofPreview(URL.createObjectURL(f));
+  };
+
+  const handleResubmit = async () => {
+    if (!proofFile || !txRef.trim()) {
+      setError('Please upload a payment screenshot and enter the transaction reference.');
+      return;
+    }
+    setSubmitting(true);
+    setError('');
+    try {
+      const fd = new FormData();
+      fd.append('proof_image', proofFile);
+      fd.append('transaction_reference', txRef.trim());
+      if (note.trim()) fd.append('payment_note', note.trim());
+      await postForm(`/api/v1/subscription/payments/${paymentId}/resubmit/`, fd);
+      onSuccess();
+    } catch (e: any) {
+      setError(e.message || 'Failed to resubmit.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <>
+      <div className="fixed inset-0 z-50" style={{ background: 'rgba(0,0,0,0.5)', backdropFilter: 'blur(4px)' }} onClick={onClose} />
+      <div className="fixed z-50 rounded-3xl overflow-y-auto w-full max-w-md bg-[#fffdf8]"
+        style={{ top: '50%', left: '50%', transform: 'translate(-50%,-50%)', maxHeight: '90vh',
+          border: '1px solid rgba(184,147,106,0.3)', boxShadow: '0 24px 64px rgba(0,0,0,0.15)' }}>
+        <div className="p-6">
+          <div className="flex items-center justify-between mb-5">
+            <div>
+              <h2 className="font-bold text-xl" style={{ color: '#513012' }}>Fix & Resubmit Payment</h2>
+              <p className="text-xs text-secondary mt-0.5">{planName} · Payment #{paymentId}</p>
+            </div>
+            <button onClick={onClose}><X size={20} className="text-secondary" /></button>
+          </div>
+
+          <div className="rounded-xl p-4 mb-5 text-xs space-y-1"
+            style={{ background: '#fef3e2', border: '1px solid rgba(180,83,9,0.2)', color: '#92400e' }}>
+            <p className="font-bold">📋 What to fix:</p>
+            <p>1. Upload your payment screenshot</p>
+            <p>2. Enter the correct transaction reference</p>
+            <p>3. Submit — our team will re-review</p>
+          </div>
+
+          <div className="mb-4">
+            <label className="text-xs font-semibold mb-1 flex items-center gap-1" style={{ color: '#9a7458' }}>
+              Payment Screenshot <span style={{ color: '#dc2626' }}>*</span>
+            </label>
+            <label className="flex flex-col items-center justify-center w-full rounded-xl cursor-pointer"
+              style={{ border: `2px dashed ${proofFile ? '#16a34a' : 'rgba(184,147,106,0.4)'}`,
+                background: proofFile ? '#f0faf4' : '#fdf6ec', minHeight: 96 }}>
+              <input type="file" accept="image/*" className="hidden" onChange={handleFile} />
+              {proofPreview
+                ? <Image src={proofPreview} alt="proof" width={200} height={200}
+                    className="rounded-lg object-cover" style={{ maxHeight: 140, maxWidth: '100%' }} />
+                : <div className="flex flex-col items-center py-4 gap-2">
+                    <Upload size={20} style={{ color: '#b8936a' }} />
+                    <p className="text-xs text-secondary">Click to upload screenshot</p>
+                    <p className="text-xs text-gray-300">JPG, PNG, WEBP — max 5MB</p>
+                  </div>
+              }
+            </label>
+            {proofFile && <p className="text-xs mt-1" style={{ color: '#16a34a' }}>✓ {proofFile.name}</p>}
+          </div>
+
+          <div className="mb-4">
+            <label className="text-xs font-semibold mb-1 block" style={{ color: '#9a7458' }}>
+              Transaction Reference <span style={{ color: '#dc2626' }}>*</span>
+            </label>
+            <input type="text" value={txRef} onChange={(e) => setTxRef(e.target.value)}
+              placeholder="eSewa TXN ID / Bank ref"
+              className="w-full px-4 py-2.5 rounded-xl text-sm outline-none"
+              style={{ background: '#fdf6ec', border: '1px solid rgba(184,147,106,0.35)', color: '#E63946' }} />
+          </div>
+
+          <div className="mb-5">
+            <label className="text-xs font-semibold mb-1 block" style={{ color: '#9a7458' }}>Note (optional)</label>
+            <textarea value={note} onChange={(e) => setNote(e.target.value)}
+              placeholder="Any info for our team…" rows={2}
+              className="w-full px-4 py-2.5 rounded-xl text-sm outline-none resize-none"
+              style={{ background: '#fdf6ec', border: '1px solid rgba(184,147,106,0.35)', color: '#E63946' }} />
+          </div>
+
+          {error && <p className="mb-3 text-sm text-center text-red-600">{error}</p>}
+          <button onClick={handleResubmit} disabled={submitting || !proofFile || !txRef.trim()}
+            className="w-full py-4 rounded-2xl font-bold text-base flex items-center justify-center gap-2"
+            style={{ background: submitting || !proofFile || !txRef.trim() ? '#b8936a' : '#513012', color: '#fdf6ec',
+              opacity: !proofFile || !txRef.trim() ? 0.75 : 1, cursor: !proofFile || !txRef.trim() ? 'not-allowed' : 'pointer' }}>
+            {submitting && <Loader2 size={16} className="animate-spin" />}
+            {submitting ? 'Resubmitting…' : 'Resubmit Payment Proof ✓'}
+          </button>
+        </div>
+      </div>
+    </>
+  );
+}
+
+function PaymentStatusBanner({ statuses, onRefresh, onResubmit }: {
   statuses: PaymentStatus[];
   onRefresh: () => void;
+  onResubmit: (payment: PaymentStatus) => void;
 }) {
   if (!statuses.length) return null;
 
@@ -167,7 +316,12 @@ function PaymentStatusBanner({ statuses, onRefresh }: {
                 Reason: &quot;{latest.admin_notes}&quot;
               </div>
             )}
-            <p className="text-xs text-red-500 mt-2">You can choose a plan below to try again.</p>
+            <p className="text-xs text-red-500 mt-2 mb-3">You can fix the missing details and resubmit, or choose a different plan below.</p>
+            <button onClick={() => onResubmit(latest)}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold"
+              style={{ background: '#991b1b', color: '#fff' }}>
+              <RefreshCw size={13} /> Fix & Resubmit
+            </button>
           </div>
         </div>
       </div>
@@ -333,6 +487,20 @@ function PaymentModal({ plan, onClose, onSuccess }: {
   const [proofPreview, setProofPreview] = useState<string | null>(null);
   const [submitting, setSubmitting]     = useState(false);
   const [error, setError]               = useState('');
+  const [bankQrUrl, setBankQrUrl]       = useState<string | null>(null);
+  const [bankDetails, setBankDetails]   = useState<Record<string, string>>({});
+
+  // Fetch bank QR on mount
+  useEffect(() => {
+    if (isFree) return;
+    get<{ site_settings?: { bank_qr_image_url?: string; bank_details?: Record<string, string> } }>(
+      '/api/v1/website-content/'
+    ).then(data => {
+      const ss = data?.site_settings;
+      if (ss?.bank_qr_image_url) setBankQrUrl(ss.bank_qr_image_url);
+      if (ss?.bank_details) setBankDetails(ss.bank_details);
+    }).catch(() => {});
+  }, [isFree]);
 
   const displayPrice = promo ? parseFloat(promo.final_amount) : price;
 
@@ -437,14 +605,31 @@ function PaymentModal({ plan, onClose, onSuccess }: {
           {step === 'form' && (
             <>
               {!isFree && (
-                <div className="rounded-xl p-4 mb-5 text-xs space-y-1"
-                  style={{ background: '#f0faf4', border: '1px solid rgba(34,197,94,0.2)', color: '#16a34a' }}>
-                  <p className="font-bold">📞 How it works:</p>
-                  <p>1. Click below → get our payment details</p>
-                  <p>2. Pay via eSewa / bank / cash</p>
-                  <p>3. Upload your payment screenshot</p>
-                  <p>4. Our team verifies → plan activates</p>
-                </div>
+                <>
+                  <div className="rounded-xl p-4 mb-4 text-xs space-y-1"
+                    style={{ background: '#f0faf4', border: '1px solid rgba(34,197,94,0.2)', color: '#16a34a' }}>
+                    <p className="font-bold">📞 How it works:</p>
+                    <p>1. Scan the QR code below to pay</p>
+                    <p>2. Enter your transaction reference</p>
+                    <p>3. Upload your payment screenshot</p>
+                    <p>4. Our team verifies → plan activates</p>
+                  </div>
+
+                  {bankQrUrl && (
+                    <div className="rounded-2xl p-4 mb-5 text-center" style={{ background: '#fff', border: '2px dashed rgba(184,147,106,0.3)' }}>
+                      <p className="text-xs font-bold uppercase tracking-wider mb-3" style={{ color: '#9a7458' }}>Scan to Pay</p>
+                      <Image src={bankQrUrl} alt="Bank QR Code" width={180} height={180}
+                        className="mx-auto rounded-xl border border-gray-100" style={{ maxHeight: 180 }} />
+                      {bankDetails.bank_name && (
+                        <div className="mt-3 text-xs space-y-0.5" style={{ color: '#513012' }}>
+                          {bankDetails.bank_name && <p className="font-semibold">{bankDetails.bank_name}</p>}
+                          {bankDetails.account_name && <p>{bankDetails.account_name}</p>}
+                          {bankDetails.account_number && <p className="font-mono">{bankDetails.account_number}</p>}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </>
               )}
               <PromoInput planId={plan.id} onApply={setPromo} onClear={() => setPromo(null)} />
 
@@ -599,6 +784,17 @@ export default function SubscriptionPage() {
   const [selectedPlan,  setSelectedPlan]  = useState<Plan | null>(null);
   const [showSuccess,   setShowSuccess]   = useState(false);
   const [successPlan,   setSuccessPlan]   = useState<Plan | null>(null);
+  const [expandedPlans, setExpandedPlans] = useState<Set<number>>(new Set());
+  const [resubmitPayment, setResubmitPayment] = useState<PaymentStatus | null>(null);
+
+  const toggleExpand = (planId: number) => {
+    setExpandedPlans(prev => {
+      const next = new Set(prev);
+      if (next.has(planId)) next.delete(planId);
+      else next.add(planId);
+      return next;
+    });
+  };
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -683,7 +879,7 @@ export default function SubscriptionPage() {
         <>
           {/* Payment status banner — shows pending/approved/rejected with message */}
           {latestPayment && (
-            <PaymentStatusBanner statuses={paymentStatus} onRefresh={loadData} />
+            <PaymentStatusBanner statuses={paymentStatus} onRefresh={loadData} onResubmit={setResubmitPayment} />
           )}
           
           {currentSub && <CurrentSubCard data={currentSub} onRefresh={loadData} />}
@@ -701,9 +897,13 @@ export default function SubscriptionPage() {
 
           <div className="mb-5">
             <h2 className="font-bold text-lg text-secondary">
-              {isRenewal ? 'Renew or Change Plan' : 'Choose a Plan'}
+              {currentSub?.current_subscription ? 'Upgrade or Change Plan' : 'Choose a Plan'}
             </h2>
-            <p className="text-sm text-secondary mt-0.5">Select a plan to get started</p>
+            <p className="text-sm text-secondary mt-0.5">
+              {currentSub?.current_subscription
+                ? `You're currently on ${currentSub.current_subscription.plan.name}. Select a different plan to switch.`
+                : 'Select a plan to get started.'}
+            </p>
           </div>
 
           {hasPendingPayment ? (
@@ -725,13 +925,69 @@ export default function SubscriptionPage() {
               {plans.map((plan) => {
                 const accent   = planAccent(plan);
                 const price    = parseFloat(plan.price);
-                const isFree   = price === 0 || plan.is_trial;
-                const features = featuresArray(plan.features);
+                const isTrial  = plan.is_trial;
+                const isFree   = price === 0 || isTrial;
+                const highlights = planHighlights(plan as any);
+
+                // Is this the plan the user is currently on?
+                const currentPlanCode = currentSub?.current_subscription?.plan?.code;
+                const isCurrentPlan = currentPlanCode === plan.code;
+
+                // Is the trial plan (shown as "Free Trial") but already used?
+                // Backend hides it, but if it somehow appears, show it as used
+                const trialUsed = isTrial && currentPlanCode && currentPlanCode !== plan.code && currentSub?.current_subscription?.status === 'trialing';
+
+                // Premium/Enterprise: price=0 but not trial → custom pricing
+                const isCustomPricing = price === 0 && !isTrial && plan.code === 'premium';
+                // Free Forever: price=0, not trial, not premium → free forever plan
+                const isFreeForever = price === 0 && !isTrial && plan.code !== 'premium';
+
+                // Determine button text
+                let btnText: string;
+                let btnStyle: React.CSSProperties;
+                if (isCurrentPlan) {
+                  btnText = 'Current Plan';
+                  btnStyle = { background: '#f3f4f6', color: '#9ca3af', border: '1.5px solid #e5e7eb' };
+                } else if (isTrial) {
+                  btnText = 'Activate Free Trial';
+                  btnStyle = { background: '#f0faf4', color: '#16a34a', border: '1.5px solid #16a34a' };
+                } else if (isCustomPricing) {
+                  btnText = 'Contact for Pricing';
+                  btnStyle = { background: '#7e22ce', color: '#fff', border: 'none' };
+                } else if (isRenewal) {
+                  btnText = 'Upgrade to this Plan';
+                  btnStyle = { background: accent, color: '#fff', border: 'none' };
+                } else {
+                  btnText = `Get ${plan.name}`;
+                  btnStyle = { background: accent, color: '#fff', border: 'none' };
+                }
 
                 return (
                   <div key={plan.id}
-                    className="rounded-2xl flex flex-col overflow-hidden transition-all hover:-translate-y-0.5"
-                    style={{ border: `2px solid ${accent}33`, background: '#fff', boxShadow: `0 4px 20px ${accent}12` }}>
+                    className="rounded-2xl flex flex-col overflow-hidden transition-all hover:-translate-y-0.5 relative"
+                    style={{
+                      border: isCurrentPlan ? `2px solid ${accent}` : `2px solid ${accent}33`,
+                      background: '#fff',
+                      boxShadow: isCurrentPlan ? `0 4px 20px ${accent}30` : `0 4px 20px ${accent}12`,
+                    }}>
+                    {/* Current Plan badge */}
+                    {isCurrentPlan && (
+                      <div className="absolute top-3 right-3 z-10">
+                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold"
+                          style={{ background: accent, color: '#fff' }}>
+                          <CheckCircle2 size={10} /> Current Plan
+                        </span>
+                      </div>
+                    )}
+                    {/* Trial badge */}
+                    {isTrial && !isCurrentPlan && (
+                      <div className="absolute top-3 right-3 z-10">
+                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold"
+                          style={{ background: '#f0faf4', color: '#16a34a', border: '1px solid rgba(22,163,74,0.3)' }}>
+                          <Gift size={10} /> Free Trial
+                        </span>
+                      </div>
+                    )}
                     <div className="p-5">
                       <div className="w-9 h-9 rounded-xl flex items-center justify-center mb-3"
                         style={{ background: `${accent}15`, color: accent }}>
@@ -740,34 +996,47 @@ export default function SubscriptionPage() {
                       <p className="font-bold text-gray-800 mb-0.5">{plan.name}</p>
                       <p className="text-xs text-secondary mb-3">{plan.description}</p>
                       <div className="flex items-end gap-1.5 mb-1">
-                        {isFree
-                          ? <span className="text-3xl font-bold" style={{ color: accent }}>Free</span>
-                          : <span className="text-3xl font-bold" style={{ color: '#E63946' }}>Rs. {price.toLocaleString()}</span>
+                        {isCustomPricing
+                          ? <span className="text-2xl font-bold" style={{ color: '#7e22ce' }}>Custom</span>
+                          : isFreeForever
+                            ? <span className="text-3xl font-bold" style={{ color: '#16a34a' }}>Free</span>
+                            : isFree
+                              ? <span className="text-3xl font-bold" style={{ color: accent }}>Free</span>
+                              : <span className="text-3xl font-bold" style={{ color: '#E63946' }}>Rs. {price.toLocaleString()}</span>
                         }
                       </div>
                       <p className="text-xs text-secondary mb-4">
-                        {isFree ? 'No payment needed' : durationLabel(plan.duration_days)}
+                        {isCustomPricing ? 'Tailored to your needs' : isFreeForever ? 'Free forever — no expiration' : isFree ? 'No payment needed' : durationLabel(plan.duration_days)}
                       </p>
-                      <button onClick={() => setSelectedPlan(plan)}
-                        className="w-full py-2.5 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5"
-                        style={{ background: isFree ? '#f0faf4' : accent, color: isFree ? '#16a34a' : '#fff',
-                          border: isFree ? '1.5px solid #16a34a' : 'none' }}>
-                        {isRenewal ? 'Renew with this Plan' : isFree ? 'Activate Free Trial' : `Get ${plan.name}`}
-                        <ArrowRight size={12} />
+                      <button onClick={() => !isCurrentPlan && setSelectedPlan(plan)}
+                        disabled={isCurrentPlan}
+                        className="w-full py-2.5 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 transition-all"
+                        style={{ ...btnStyle, opacity: isCurrentPlan ? 0.7 : 1, cursor: isCurrentPlan ? 'default' : 'pointer' }}>
+                        {btnText}
+                        {!isCurrentPlan && <ArrowRight size={12} />}
                       </button>
                     </div>
-                    {features.length > 0 && (
+                    {highlights.length > 0 && (
                       <>
                         <div style={{ borderTop: '1px dashed secondary', margin: '0 16px' }} />
                         <div className="p-5 pt-3 flex-1">
+                          <p className="text-[10px] font-bold uppercase tracking-wider text-secondary/60 mb-2">What's Included</p>
                           <ul className="space-y-1.5">
-                            {features.slice(0, 5).map((f) => (
+                            {(expandedPlans.has(plan.id) ? highlights : highlights.slice(0, 8)).map((f) => (
                               <li key={f} className="flex items-start gap-1.5 text-xs text-secondary">
                                 <Check size={11} className="mt-0.5 shrink-0" style={{ color: accent }} /> {f}
                               </li>
                             ))}
-                            {features.length > 5 && <li className="text-xs text-secondary">+{features.length - 5} more…</li>}
                           </ul>
+                          {highlights.length > 8 && (
+                            <button
+                              onClick={() => toggleExpand(plan.id)}
+                              className="mt-2 text-[11px] font-semibold underline transition-colors"
+                              style={{ color: accent }}
+                            >
+                              {expandedPlans.has(plan.id) ? 'Show less' : `+${highlights.length - 8} more… Click to expand`}
+                            </button>
+                          )}
                         </div>
                       </>
                     )}
@@ -785,6 +1054,19 @@ export default function SubscriptionPage() {
                 setSuccessPlan(selectedPlan);
                 setSelectedPlan(null);
                 setShowSuccess(true);
+              }}
+            />
+          )}
+          {resubmitPayment && (
+            <ResubmitModal
+              paymentId={resubmitPayment.id}
+              planName={resubmitPayment.plan_detail?.name ?? 'your plan'}
+              onClose={() => setResubmitPayment(null)}
+              onSuccess={() => {
+                setResubmitPayment(null);
+                loadData();
+                setShowSuccess(true);
+                setSuccessPlan(null);
               }}
             />
           )}

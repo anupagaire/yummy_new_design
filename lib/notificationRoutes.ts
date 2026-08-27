@@ -38,7 +38,8 @@ export function getNotificationPath(n: Notification): string | null {
       return `/super-admin/contact?highlight=${d.message_id}`;
 
     case 'restaurant_created':
-      return `/super-admin/restaurants?highlight=${d.restaurant_id}`;
+      // No dedicated restaurants page — informational notification only.
+      return null;
 
     default:
       return null;

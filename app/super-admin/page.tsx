@@ -283,7 +283,7 @@ export default function SuperAdminDashboard() {
           <CardHeader className="flex flex-row justify-between items-center px-4 sm:px-6 pt-4 sm:pt-6">
             <CardTitle className="text-sm sm:text-base font-semibold">Recent Restaurants</CardTitle>
             <Button variant="ghost" size="sm" asChild className="text-xs sm:text-sm">
-              <Link href="/super-admin/restaurants" className="flex items-center gap-1">
+              <Link href="/super-admin/restaurant-applications" className="flex items-center gap-1">
                 View All <ChevronRight className="h-3 w-3 sm:h-4 sm:w-4" />
               </Link>
             </Button>
