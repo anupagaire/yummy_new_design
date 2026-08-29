@@ -33,10 +33,6 @@ async function apiFetch(path: string, options?: RequestInit) {
   return data
 }
 
-// NEW: which plan codes include custom-domain support. Adjust this if your
-// backend uses a different code for the Enterprise plan.
-const PLAN_CODES_WITH_CUSTOM_DOMAIN = ['ENTERPRISE']
-
 export default function CustomDomainSettings() {
   const [data, setData] = useState<DomainData | null>(null)
   const [loading, setLoading] = useState(true)
@@ -79,14 +75,14 @@ export default function CustomDomainSettings() {
       setData(null)
     }
 
-    // NEW: figure out whether the current plan supports setting up a NEW
-    // custom domain. Fails quietly — defaults to "supported" so we never
-    // wrongly block someone due to a network hiccup.
+    // Check whether the current plan supports custom domains via the
+    // plan's limits JSON (custom_domain_enabled). Falls back to true
+    // so a network hiccup never wrongly blocks someone.
     try {
       const subRes = await apiFetch('/api/v1/subscription/subscriptions/current/')
-      const planCode: string | undefined = subRes?.current_subscription?.plan?.code
+      const limits = subRes?.current_subscription?.plan?.limits
       setPlanSupportsCustomDomain(
-        planCode ? PLAN_CODES_WITH_CUSTOM_DOMAIN.includes(planCode.toUpperCase()) : true,
+        limits ? Boolean(limits.custom_domain_enabled) : true,
       )
     } catch {
       setPlanSupportsCustomDomain(true)

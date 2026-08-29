@@ -45,8 +45,6 @@ async function apiFetch(path: string, options?: RequestInit) {
 }
 
 
-const PLAN_CODES_WITH_CUSTOM_DOMAIN = ['ENTERPRISE']
-
 type Step = 'idle' | 'dns' | 'done'
 
 export default function CustomDomainPage() {
@@ -104,14 +102,14 @@ export default function CustomDomainPage() {
       setDomain(null)
     }
 
-    // NEW: figure out whether the current plan supports setting up a NEW
-    // custom domain. Fails quietly — defaults to "supported" so we never
-    // wrongly block someone due to a network hiccup.
+    // Check whether the current plan supports custom domains via the
+    // plan's limits JSON (custom_domain_enabled). Falls back to true
+    // so a network hiccup never wrongly blocks someone.
     try {
       const subRes = await apiFetch('/api/v1/subscription/subscriptions/current/')
-      const planCode: string | undefined = subRes.data?.current_subscription?.plan?.code
+      const limits = subRes.data?.current_subscription?.plan?.limits
       setPlanSupportsCustomDomain(
-        planCode ? PLAN_CODES_WITH_CUSTOM_DOMAIN.includes(planCode.toUpperCase()) : true,
+        limits ? Boolean(limits.custom_domain_enabled) : true,
       )
     } catch {
       setPlanSupportsCustomDomain(true)
@@ -164,6 +162,13 @@ export default function CustomDomainPage() {
         setInput(res.data.custom_domain)
         setStep('dns')
         setChangingDomain(false)
+        // Set Cloudflare DNS records from response
+        if (res.data.cloudflare_dns_records) {
+          setCloudflareRecords(res.data.cloudflare_dns_records)
+        }
+        if (res.data.cloudflare_status) {
+          setCloudflareStatus(res.data.cloudflare_status.active ? 'active' : 'initializing')
+        }
         showMsg('success', 'Domain connected! Add the DNS records below to your DNS provider.')
       } else {
         const domainError = res.data?.errors?.custom_domain
@@ -591,47 +596,22 @@ export default function CustomDomainPage() {
               </div>
             </div>
           ) : (
-            /* Fallback: Original TXT record (if Cloudflare not created yet) */
-            <div className="bg-accent-50 rounded-2xl border border-accent-100 p-5 space-y-4">
+            /* Setup incomplete — Cloudflare hostname not created yet */
+            <div className="bg-yellow-50 rounded-2xl border border-yellow-100 p-5 space-y-4">
               <div className="flex items-center gap-2">
-                <AlertCircle size={16} className="text-accent-500 shrink-0" />
-                <h2 className="font-semibold text-gray-800">Add This TXT Record to Your DNS</h2>
+                <AlertCircle size={16} className="text-yellow-500 shrink-0" />
+                <h2 className="font-semibold text-gray-800">Domain Setup Incomplete</h2>
               </div>
               <p className="text-sm text-gray-600 leading-relaxed">
-                Go to your DNS provider and add this record. DNS can take <strong>5 min – 48 hours</strong> to propagate.
+                Cloudflare Custom Hostname was not created for this domain. Click below to retry the setup.
               </p>
-              {/* Table */}
-              <div className="bg-white rounded-xl border border-accent-100 overflow-hidden">
-                <div className="grid grid-cols-3 bg-accent-50/80 px-4 py-2 text-[10px] font-bold text-gray-400 uppercase tracking-wider">
-                  <span>Type</span><span>Name / Host</span><span>Value</span>
-                </div>
-                <div className="grid grid-cols-3 px-4 py-3 border-t border-accent-50 gap-2 items-center">
-                  <span className="font-mono font-bold text-accent-600 text-sm">TXT</span>
-                  <span className="font-mono text-xs text-gray-700 truncate">{domain.verification_txt_name}</span>
-                  <span className="font-mono text-xs text-gray-700 truncate">{domain.verification_txt_value}</span>
-                </div>
-              </div>
-              {/* Copy fields */}
-              <div className="space-y-2.5">
-                <div>
-                  <label className="text-[10px] font-bold text-gray-400 uppercase tracking-wider block mb-1">Name / Host</label>
-                  <div className="flex items-center gap-2 bg-white border border-accent-100 rounded-xl px-3 py-2.5">
-                    <code className="text-sm text-gray-800 flex-1 break-all">{domain.verification_txt_name}</code>
-                    <button onClick={() => copy(domain.verification_txt_name!, 'name')} className="text-accent-400 hover:text-accent-600 shrink-0 p-1">
-                      {copied === 'name' ? <CheckCircle2 size={14} className="text-green-500" /> : <Copy size={14} />}
-                    </button>
-                  </div>
-                </div>
-                <div>
-                  <label className="text-[10px] font-bold text-gray-400 uppercase tracking-wider block mb-1">Value</label>
-                  <div className="flex items-center gap-2 bg-white border border-accent-100 rounded-xl px-3 py-2.5">
-                    <code className="text-xs text-gray-800 flex-1 break-all">{domain.verification_txt_value}</code>
-                    <button onClick={() => copy(domain.verification_txt_value!, 'value')} className="text-accent-400 hover:text-accent-600 shrink-0 p-1">
-                      {copied === 'value' ? <CheckCircle2 size={14} className="text-green-500" /> : <Copy size={14} />}
-                    </button>
-                  </div>
-                </div>
-              </div>
+              <button
+                onClick={handleConnect}
+                disabled={saving}
+                className="bg-accent-900 hover:bg-accent-600 text-black font-semibold px-5 py-2.5 rounded-xl text-sm disabled:opacity-40 transition-colors"
+              >
+                {saving ? 'Setting up...' : 'Retry Setup'}
+              </button>
             </div>
           )}
 
