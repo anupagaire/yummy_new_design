@@ -18,6 +18,7 @@ ShieldCheck,
 X,
 ChevronDown,
 ChevronRight,
+Activity,
 } from 'lucide-react';
 
 const API = process.env.NEXT_PUBLIC_API_URL ?? '';
@@ -68,6 +69,7 @@ items: [
   { title: 'Advertisement', href: '/super-admin/advertisements', icon: Settings },
   { title: 'Roles & Permissions', href: '/super-admin/roles', icon: ShieldCheck },
 
+{ title: 'System Monitor', href: '/super-admin/monitoring', icon: Activity },
 { title: 'Settings', href: '/super-admin/settings', icon: Settings },
 ],
 },
