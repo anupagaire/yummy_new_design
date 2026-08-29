@@ -38,6 +38,22 @@ export default function CustomerProfilePage() {
   const [pw, setPw]           = useState({ password1: '', confirm: '' });
   const [showPw1, setShowPw1] = useState(false);
   const [showPw2, setShowPw2] = useState(false);
+
+  const getPasswordStrength = (pw: string): { label: string; color: string; width: string } => {
+    if (!pw) return { label: '', color: '#e5e7eb', width: '0%' };
+    let score = 0;
+    if (pw.length >= 8) score++;
+    if (pw.length >= 12) score++;
+    if (/[A-Z]/.test(pw) && /[a-z]/.test(pw)) score++;
+    if (/[0-9]/.test(pw)) score++;
+    if (/[^A-Za-z0-9]/.test(pw)) score++;
+    if (score <= 1) return { label: 'Weak', color: '#dc2626', width: '20%' };
+    if (score <= 2) return { label: 'Fair', color: '#f59e0b', width: '40%' };
+    if (score <= 3) return { label: 'Good', color: '#3b82f6', width: '60%' };
+    if (score <= 4) return { label: 'Strong', color: '#16a34a', width: '80%' };
+    return { label: 'Very Strong', color: '#16a34a', width: '100%' };
+  };
+  const pwStrength = getPasswordStrength(pw.password1);
   const [pwSaving,  setPwSaving]  = useState(false);
   const [pwSuccess, setPwSuccess] = useState('');
   const [pwError,   setPwError]   = useState('');
@@ -285,6 +301,14 @@ export default function CustomerProfilePage() {
                   {showPw2 ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
               </div>
+              {pw.password1 && (
+                <div className="mt-1.5">
+                  <div className="h-1.5 w-full rounded-full bg-gray-100 overflow-hidden">
+                    <div className="h-full rounded-full transition-all duration-300" style={{ width: pwStrength.width, background: pwStrength.color }} />
+                  </div>
+                  <p className="text-[10px] mt-1 font-medium" style={{ color: pwStrength.color }}>{pwStrength.label}</p>
+                </div>
+              )}
               {pw.confirm && pw.confirm !== pw.password1 && <p className="text-xs text-red-500 mt-1">Passwords do not match</p>}
               {pw.confirm && pw.confirm === pw.password1 && pw.password1.length >= 8 && <p className="text-xs text-green-600 mt-1">✓ Passwords match</p>}
             </div>

@@ -260,10 +260,11 @@ function RegisterModal({ plan, onClose }: { plan: Plan; onClose: () => void }) {
         style={{ background: 'rgba(0,0,0,0.5)', backdropFilter: 'blur(4px)' }}
         onClick={onClose}
       />
+      <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <div
-        className="fixed z-50 rounded-3xl w-full max-w-sm text-center"
+        className="rounded-3xl w-full max-w-sm text-center"
         style={{
-          background: '#fffdf8', top: '50%', left: '50%', transform: 'translate(-50%, -50%)',
+          background: '#fffdf8',
           border: '1px solid rgba(184,147,106,0.3)', boxShadow: '0 24px 64px rgba(0,0,0,0.18)',
         }}
       >
@@ -319,6 +320,7 @@ function RegisterModal({ plan, onClose }: { plan: Plan; onClose: () => void }) {
             Already have an account? Login
           </button>
         </div>
+      </div>
       </div>
     </>
   );

@@ -35,6 +35,7 @@ interface OrderItem {
 
 interface Order {
   id: number;
+  restaurant: number;
   restaurant_name: string;
   status: string;
   status_display: string;
@@ -1113,9 +1114,10 @@ if (loading) return (
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
               {branches.map(branch => {
                 const branchOrders = orders.filter(o => {
-                  // Match by restaurant_name or restaurant_id if available
-                  const name = (o as any).restaurant_name || '';
-                  return name.toLowerCase().includes(branch.name.toLowerCase());
+                  // Match by restaurant FK id (reliable) or fallback to name match
+                  if (typeof o.restaurant === 'number') return o.restaurant === branch.id;
+                  const name = o.restaurant_name || '';
+                  return name.toLowerCase() === branch.name.toLowerCase();
                 });
                 const branchRevenue = branchOrders.reduce((s, o) => s + parseFloat(o.total_price || '0'), 0);
                 return (

@@ -21,19 +21,7 @@ ChevronRight,
 Activity,
 } from 'lucide-react';
 
-const API = process.env.NEXT_PUBLIC_API_URL ?? '';
-
-function token() {
-  return typeof window !== 'undefined' ? localStorage.getItem('access_token') ?? '' : '';
-}
-
-async function apiFetch(path: string) {
-  const res = await fetch(`${API}${path}`, {
-    headers: { Authorization: `Bearer ${token()}` },
-  });
-  if (!res.ok) return { count: 0 };
-  return res.json();
-}
+import { apiFetch } from '@/lib/api';
 
 const menuSections = [
 {
@@ -98,27 +86,20 @@ const [badges, setBadges] = useState<Record<string, number>>({});  useEffect(() 
     const fetchBadges = async () => {
       try {
         const [appsRes, paymentsRes, contactRes, domainsRes] = await Promise.all([
-          apiFetch('/api/v1/restaurant/register-restaurant/?status=pending&page_size=1'),
-          apiFetch('/api/v1/subscription/payments/?status=pending&page_size=1'),
-          apiFetch('/api/v1/restaurant/contact/?status=pending&page_size=1'),
+          apiFetch('/api/v1/restaurant/register-restaurant/?status=pending&page_size=1').then(r => r.ok ? r.json() : null),
+          apiFetch('/api/v1/subscription/payments/?status=pending&page_size=1').then(r => r.ok ? r.json() : null),
+          apiFetch('/api/v1/restaurant/contact/?status=pending&page_size=1').then(r => r.ok ? r.json() : null),
           // NOTE: domains can't use page_size=1 — pending count requires client-side filtering
-          // because the API doesn't support filtering by custom_domain_verified
-          apiFetch('/api/v1/admin/restaurant-domain/?page_size=50'),
+          apiFetch('/api/v1/admin/restaurant-domain/?page_size=50').then(r => r.ok ? r.json() : null),
         ]);
 
         const newBadges: Record<string, number> = {};
 
-        // Applications pending count
-        if (appsRes.count) newBadges.applications = appsRes.count;
+        if (appsRes?.count) newBadges.applications = appsRes.count;
+        if (paymentsRes?.count) newBadges.payments = paymentsRes.count;
+        if (contactRes?.count) newBadges.contact = contactRes.count;
 
-        // Payments pending count
-        if (paymentsRes.count) newBadges.payments = paymentsRes.count;
-
-        // Contact messages pending count
-        if (contactRes.count) newBadges.contact = contactRes.count;
-
-        // Custom domains pending DNS verification count
-        if (domainsRes.results) {
+        if (domainsRes?.results) {
           const pendingDomains = domainsRes.results.filter(
             (r: any) => r.custom_domain && !r.custom_domain_verified
           ).length;

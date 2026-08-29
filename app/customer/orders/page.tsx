@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import OrderReviewModal from '@/components/restaurant-admin/OrderReviewModal';
 import Image from 'next/image';
+import { Skeleton } from '@/components/ui/skeleton';
 
 interface MenuPhoto {
   id: number;
@@ -356,6 +357,12 @@ export default function CustomerOrdersPage() {
 
   useEffect(() => { fetchMyOrders(); }, [fetchMyOrders]);
 
+  // Update page title based on active filter
+  useEffect(() => {
+    const filterLabel = STATUS_FILTERS.find(f => f.value === statusFilter)?.label || 'My Orders';
+    document.title = statusFilter ? `${filterLabel} | Yummy Nepal` : 'My Orders | Yummy Nepal';
+  }, [statusFilter]);
+
   // Real-time order status updates via SSE
   const realtime = useRealtimeStream();
   useEffect(() => {
@@ -372,10 +379,23 @@ export default function CustomerOrdersPage() {
   ).length;
 
   if (loading) return (
-    <div className="flex flex-col items-center justify-center min-h-75 gap-3">
-      <div className="w-8 h-8 border-4 border-t-transparent rounded-full animate-spin"
-        style={{ borderColor: '#513012', borderTopColor: 'transparent' }} />
-      <p className="text-sm text-secondary">Loading your orders…</p>
+    <div className="space-y-5">
+      <div className="flex items-center justify-between">
+        <div className="space-y-2">
+          <Skeleton className="h-8 w-48 bg-gray-200" />
+          <Skeleton className="h-4 w-64 bg-gray-200" />
+        </div>
+        <Skeleton className="h-10 w-24 bg-gray-200 rounded-xl" />
+      </div>
+      <div className="grid grid-cols-3 gap-3">
+        {[...Array(3)].map((_, i) => <Skeleton key={i} className="h-20 bg-gray-200 rounded-2xl" />)}
+      </div>
+      <div className="flex gap-2">
+        {[...Array(7)].map((_, i) => <Skeleton key={i} className="h-10 w-24 bg-gray-200 rounded-xl" />)}
+      </div>
+      <div className="space-y-3">
+        {[...Array(3)].map((_, i) => <Skeleton key={i} className="h-24 bg-gray-200 rounded-2xl" />)}
+      </div>
     </div>
   );
 
