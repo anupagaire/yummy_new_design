@@ -101,6 +101,8 @@ const [badges, setBadges] = useState<Record<string, number>>({});  useEffect(() 
           apiFetch('/api/v1/restaurant/register-restaurant/?status=pending&page_size=1'),
           apiFetch('/api/v1/subscription/payments/?status=pending&page_size=1'),
           apiFetch('/api/v1/restaurant/contact/?status=pending&page_size=1'),
+          // NOTE: domains can't use page_size=1 — pending count requires client-side filtering
+          // because the API doesn't support filtering by custom_domain_verified
           apiFetch('/api/v1/admin/restaurant-domain/?page_size=50'),
         ]);
 
