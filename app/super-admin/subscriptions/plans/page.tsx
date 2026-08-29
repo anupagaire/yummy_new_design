@@ -250,10 +250,11 @@ function PlanFormModal({
     <>
       <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm" onClick={onClose} />
       <div
-        className="fixed z-50 rounded-2xl sm:rounded-3xl overflow-y-auto w-[95%] max-w-lg bg-white"
+        className="fixed inset-0 z-50 flex items-center justify-center p-4 pointer-events-none"
+      >
+      <div
+        className="rounded-2xl sm:rounded-3xl overflow-y-auto w-full max-w-lg bg-white pointer-events-auto"
         style={{
-          top: '50%', left: '50%',
-          transform: 'translate(-50%,-50%)',
           maxHeight: '90vh',
           boxShadow: '0 24px 64px rgba(0,0,0,0.15)',
         }}
@@ -375,6 +376,7 @@ function PlanFormModal({
             </button>
           </div>
         </div>
+      </div>
       </div>
     </>
   );

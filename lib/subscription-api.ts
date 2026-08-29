@@ -51,6 +51,16 @@ export interface Plan {
   ordering: number;
 }
 
+/** Safely parse limits/features that may be a JSON string or already a dict. */
+export function parseJsonField(val: any): Record<string, any> {
+  if (!val) return {};
+  if (typeof val === 'object') return val;
+  if (typeof val === 'string') {
+    try { return JSON.parse(val); } catch { return {}; }
+  }
+  return {};
+}
+
 export interface PromoCode {
   id: number;
   created_on: string;

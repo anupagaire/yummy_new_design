@@ -217,9 +217,9 @@ function VerifyModal({ payment, action, onClose, onDone }: {
   return (
     <>
       <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm" onClick={onClose} />
-      <div className="fixed z-50 rounded-2xl sm:rounded-3xl w-[95%] max-w-md bg-white overflow-y-auto"
-        style={{ top: '50%', left: '50%', transform: 'translate(-50%,-50%)',
-          maxHeight: '90vh', boxShadow: '0 24px 64px rgba(0,0,0,0.15)' }}>
+      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 pointer-events-none">
+      <div className="rounded-2xl sm:rounded-3xl w-full max-w-md bg-white overflow-y-auto pointer-events-auto"
+        style={{ maxHeight: '90vh', boxShadow: '0 24px 64px rgba(0,0,0,0.15)' }}>
         <div className="p-4 sm:p-6">
           <div className="flex items-center justify-between mb-4 sm:mb-5">
             <h2 className="font-bold text-lg sm:text-xl text-gray-500">
@@ -330,6 +330,7 @@ function VerifyModal({ payment, action, onClose, onDone }: {
           </div>
         </div>
       </div>
+      </div>
     </>
   );
 }
@@ -372,9 +373,9 @@ function ManualActivateModal({ plans, restaurants, onClose, onDone }: {
   return (
     <>
       <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm" onClick={onClose} />
-      <div className="fixed z-50 rounded-2xl sm:rounded-3xl w-[95%] max-w-md bg-white overflow-y-auto"
-        style={{ top: '50%', left: '50%', transform: 'translate(-50%,-50%)',
-          maxHeight: '90vh', boxShadow: '0 24px 64px rgba(0,0,0,0.15)' }}>
+      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 pointer-events-none">
+      <div className="rounded-2xl sm:rounded-3xl w-full max-w-md bg-white overflow-y-auto pointer-events-auto"
+        style={{ maxHeight: '90vh', boxShadow: '0 24px 64px rgba(0,0,0,0.15)' }}>
         <div className="p-4 sm:p-6">
           <div className="flex items-center justify-between mb-4 sm:mb-5">
             <h2 className="font-bold text-lg sm:text-xl text-gray-500">
@@ -440,6 +441,7 @@ function ManualActivateModal({ plans, restaurants, onClose, onDone }: {
             </button>
           </div>
         </div>
+      </div>
       </div>
     </>
   );

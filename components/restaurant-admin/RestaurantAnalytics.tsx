@@ -6,6 +6,7 @@ import { Lock, TrendingUp, TrendingDown, Minus } from 'lucide-react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { apiFetch } from '@/lib/api';
+import { parseJsonField } from '@/lib/subscription-api';
 
 import {
   LineChart, Line, BarChart, Bar, PieChart, Pie, Cell,
@@ -142,8 +143,8 @@ function useAnalyticsAccess() {
       try {
         const res = await apiFetch('/api/v1/subscription/subscriptions/current/');
         const data: SubscriptionResponse = await res.json();
-        const limits = data?.current_subscription?.plan?.limits;
-        setAnalyticsEnabled(Boolean(limits?.analytics_enabled));
+        const limits = parseJsonField(data?.current_subscription?.plan?.limits);
+        setAnalyticsEnabled(Boolean(limits.analytics_enabled));
         setPlanName(data?.current_subscription?.plan?.name || '');
       } catch (err) {
         console.error('Failed to fetch subscription:', err);

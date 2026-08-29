@@ -7,7 +7,7 @@ import {
   Table2, QrCode, Users, ShoppingBag,
 } from 'lucide-react';
 import Footer from '@/components/layout/Footer';
-import { plansApi } from '@/lib/subscription-api';
+import { plansApi, parseJsonField } from '@/lib/subscription-api';
 import { getErrorMessage } from '@/lib/errors';
 
 interface PlanLimits {
@@ -163,8 +163,9 @@ function PlanCard({ plan, onSelect }: { plan: Plan; onSelect: (plan: Plan) => vo
     .map(([k]) => FEATURE_LABELS[k] ?? k.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()));
 
   // Bonus checkmarks from the limits object — only shown when the plan actually includes them.
-  if (plan.limits.analytics_enabled) includedFeatures.push('Analytics dashboard');
-  if (plan.limits.custom_domain_enabled) includedFeatures.push('Custom domain support');
+  const limits = parseJsonField(plan.limits);
+  if (limits.analytics_enabled) includedFeatures.push('Analytics dashboard');
+  if (limits.custom_domain_enabled) includedFeatures.push('Custom domain support');
 
   return (
     <div
