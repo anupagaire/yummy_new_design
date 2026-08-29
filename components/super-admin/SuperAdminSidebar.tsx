@@ -1,6 +1,5 @@
-
 'use client';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname } from 'next/navigation';
@@ -21,19 +20,33 @@ ChevronDown,
 ChevronRight,
 } from 'lucide-react';
 
+const API = process.env.NEXT_PUBLIC_API_URL ?? '';
+
+function token() {
+  return typeof window !== 'undefined' ? localStorage.getItem('access_token') ?? '' : '';
+}
+
+async function apiFetch(path: string) {
+  const res = await fetch(`${API}${path}`, {
+    headers: { Authorization: `Bearer ${token()}` },
+  });
+  if (!res.ok) return { count: 0 };
+  return res.json();
+}
+
 const menuSections = [
 {
 title: 'Main',
 items: [
 { title: 'Dashboard', href: '/super-admin', icon: LayoutDashboard },
 { title: 'Users', href: '/super-admin/users', icon: Users },
-{ title: 'Applications', href: '/super-admin/restaurant-applications', icon: ClipboardList },
+{ title: 'Applications', href: '/super-admin/restaurant-applications', icon: ClipboardList, badgeKey: 'applications' },
 ],
 },
 {
 title: 'Subscriptions',
 items: [
-{ title: 'Subscriptions', href: '/super-admin/payments', icon: CreditCard },
+{ title: 'Subscriptions', href: '/super-admin/payments', icon: CreditCard, badgeKey: 'payments' },
 { title: 'Subscriptions Info', href: '/super-admin/subscription-info', icon: CreditCard },
 
 { title: 'Invoices', href: '/super-admin/subscriptions/invoices', icon: FileText },
@@ -44,9 +57,9 @@ items: [
 {
 title: 'Website',
 items: [
-{ title: 'Custom Domains', href: '/super-admin/custom-domains', icon: Globe },
+{ title: 'Custom Domains', href: '/super-admin/custom-domains', icon: Globe, badgeKey: 'customDomains' },
 { title: 'Website Content', href: '/super-admin/website-content', icon: Globe },
-{ title: 'Contact', href: '/super-admin/contact', icon: Contact },
+{ title: 'Contact', href: '/super-admin/contact', icon: Contact, badgeKey: 'contact' },
 ],
 },
 {
@@ -77,6 +90,47 @@ Subscriptions: true,
 Website: false,
 System: false,
 });
+
+// Badge counts for pending items
+const [badges, setBadges] = useState<Record<string, number>>({});
+
+useEffect(() => {
+  const fetchBadges = async () => {
+    try {
+      const [appsRes, paymentsRes, contactRes, domainsRes] = await Promise.all([
+        apiFetch('/api/v1/restaurant/register-restaurant/?status=pending&page_size=1'),
+        apiFetch('/api/v1/subscription/payments/?status=pending&page_size=1'),
+        apiFetch('/api/v1/restaurant/contact/?status=pending&page_size=1'),
+        apiFetch('/api/v1/admin/restaurant-domain/?page_size=50'),
+      ]);
+
+      const newBadges: Record<string, number> = {};
+
+      // Applications pending count
+      if (appsRes.count) newBadges.applications = appsRes.count;
+
+      // Payments pending count
+      if (paymentsRes.count) newBadges.payments = paymentsRes.count;
+
+      // Contact messages pending count
+      if (contactRes.count) newBadges.contact = contactRes.count;
+
+      // Custom domains pending DNS verification count
+      if (domainsRes.results) {
+        const pendingDomains = domainsRes.results.filter(
+          (r: any) => r.custom_domain && !r.custom_domain_verified
+        ).length;
+        if (pendingDomains > 0) newBadges.customDomains = pendingDomains;
+      }
+
+      setBadges(newBadges);
+    } catch {
+      // Silently ignore — badges just won't show
+    }
+  };
+
+  fetchBadges();
+}, [pathname]);
 
 const toggleSection = (section: keyof typeof openSections) => {
 setOpenSections((prev) => ({
@@ -191,6 +245,7 @@ return (
               <ul className="p-2 space-y-1">
                 {section.items.map((item) => {
                   const active = isActive(item.href);
+                  const badgeCount = 'badgeKey' in item ? badges[item.badgeKey as string] : undefined;
 
                   return (
                     <li key={item.href}>
@@ -207,7 +262,12 @@ return (
                         `}
                       >
                         <item.icon className="w-5 h-5" />
-                        {item.title}
+                        <span className="flex-1">{item.title}</span>
+                        {badgeCount && badgeCount > 0 && (
+                          <span className="bg-red-500 text-white text-[10px] font-bold rounded-full min-w-[18px] h-[18px] flex items-center justify-center px-1">
+                            {badgeCount > 99 ? '99+' : badgeCount}
+                          </span>
+                        )}
                       </Link>
                     </li>
                   );

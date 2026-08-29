@@ -32,10 +32,15 @@ export function getNotificationPath(n: Notification): string | null {
 
     // ── Super admin ───────────────────────────────
     case 'new_registration':
+    case 'registration_approved':
+    case 'registration_rejected':
       return `/super-admin/restaurant-applications?highlight=${d.registration_id}`;
 
     case 'new_contact_message':
       return `/super-admin/contact?highlight=${d.message_id}`;
+
+    case 'payment_request_created':
+      return `/super-admin/payments`;
 
     case 'restaurant_created':
       // No dedicated restaurants page — informational notification only.

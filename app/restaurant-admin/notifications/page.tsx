@@ -10,7 +10,7 @@ import { getNotificationPath } from '@/lib/notificationRoutes';
 import SubscriptionGuard from '@/components/restaurant-admin/SubscriptionGuard';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 
 const PAGE_SIZE = 10;
 
@@ -128,6 +128,13 @@ export default function NotificationsPage() {
   } = useNotifications();
 
   const [page, setPage] = useState(1);
+
+  // Fetch notifications on page mount if not already loaded
+  useEffect(() => {
+    if (notifications.length === 0) {
+      fetchNotifications();
+    }
+  }, []);
 
   const unreadCount = notifications.filter(n => !n.is_read).length;
   
