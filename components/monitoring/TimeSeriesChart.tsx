@@ -135,7 +135,7 @@ export default function TimeSeriesChart({
             borderRadius: '8px',
             fontSize: '12px',
           }}
-          formatter={(value: number, name: string) => [fmt(value), name === 'value' ? 'Current' : name === 'max' ? 'Max' : name]}
+          formatter={(value: any, name: any) => [fmt(Number(value)), name === 'value' ? 'Current' : name === 'max' ? 'Max' : String(name ?? '')]}
           labelFormatter={(_, payload) => {
             if (payload?.[0]) return new Date(payload[0].payload.time).toLocaleString();
             return '';

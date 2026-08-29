@@ -13,8 +13,6 @@ export function getNotificationPath(n: Notification): string | null {
     // ── Restaurant admin ──────────────────────────
     case 'new_order':
     case 'order_status_changed':
-    case 'order_ready':
-    case 'order_delivered':
       return `/restaurant-admin/orders?highlight=${d.order_id}`;
 
     case 'new_review':
@@ -43,8 +41,7 @@ export function getNotificationPath(n: Notification): string | null {
       return `/super-admin/payments`;
 
     case 'restaurant_created':
-      // No dedicated restaurants page — informational notification only.
-      return null;
+      return `/super-admin/restaurant-applications?highlight=${d.restaurant_id}`;
 
     default:
       return null;

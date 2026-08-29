@@ -556,6 +556,7 @@ export default function SuperAdminPaymentsPage() {
   const [refreshing,  setRefreshing]  = useState(false);
   const [error,       setError]       = useState('');
   const [search,      setSearch]      = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [filter,      setFilter]      = useState<FilterStatus>('pending');
   const [page,        setPage]        = useState(1);
   const [total,       setTotal]       = useState(0);
@@ -594,7 +595,7 @@ export default function SuperAdminPaymentsPage() {
         page: String(page),
         page_size: String(PAGE_SIZE),
         ...(filter !== 'all' ? { status: filter } : {}),
-        ...(search ? { search } : {}),
+        ...(debouncedSearch ? { search: debouncedSearch } : {}),
       });
       const data = await apiGet<{ count: number; results: PaymentRequest[] }>(
         `/api/v1/subscription/payments/?${params}`,
@@ -608,7 +609,13 @@ export default function SuperAdminPaymentsPage() {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [page, filter, search]);
+  }, [page, filter, debouncedSearch]);
+
+  // Debounce search input to avoid firing on every keystroke
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(search), 300);
+    return () => clearTimeout(timer);
+  }, [search]);
 
   useEffect(() => { loadPayments(); }, [loadPayments]);
   useEffect(() => { loadStatusCounts(); }, [loadStatusCounts]);
