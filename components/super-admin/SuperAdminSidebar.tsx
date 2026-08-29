@@ -94,45 +94,48 @@ System: false,
 });
 
 // Badge counts for pending items
-const [badges, setBadges] = useState<Record<string, number>>({});
+const [badges, setBadges] = useState<Record<string, number>>({});  useEffect(() => {
+    const fetchBadges = async () => {
+      try {
+        const [appsRes, paymentsRes, contactRes, domainsRes] = await Promise.all([
+          apiFetch('/api/v1/restaurant/register-restaurant/?status=pending&page_size=1'),
+          apiFetch('/api/v1/subscription/payments/?status=pending&page_size=1'),
+          apiFetch('/api/v1/restaurant/contact/?status=pending&page_size=1'),
+          apiFetch('/api/v1/admin/restaurant-domain/?page_size=50'),
+        ]);
 
-useEffect(() => {
-  const fetchBadges = async () => {
-    try {
-      const [appsRes, paymentsRes, contactRes, domainsRes] = await Promise.all([
-        apiFetch('/api/v1/restaurant/register-restaurant/?status=pending&page_size=1'),
-        apiFetch('/api/v1/subscription/payments/?status=pending&page_size=1'),
-        apiFetch('/api/v1/restaurant/contact/?status=pending&page_size=1'),
-        apiFetch('/api/v1/admin/restaurant-domain/?page_size=50'),
-      ]);
+        const newBadges: Record<string, number> = {};
 
-      const newBadges: Record<string, number> = {};
+        // Applications pending count
+        if (appsRes.count) newBadges.applications = appsRes.count;
 
-      // Applications pending count
-      if (appsRes.count) newBadges.applications = appsRes.count;
+        // Payments pending count
+        if (paymentsRes.count) newBadges.payments = paymentsRes.count;
 
-      // Payments pending count
-      if (paymentsRes.count) newBadges.payments = paymentsRes.count;
+        // Contact messages pending count
+        if (contactRes.count) newBadges.contact = contactRes.count;
 
-      // Contact messages pending count
-      if (contactRes.count) newBadges.contact = contactRes.count;
+        // Custom domains pending DNS verification count
+        if (domainsRes.results) {
+          const pendingDomains = domainsRes.results.filter(
+            (r: any) => r.custom_domain && !r.custom_domain_verified
+          ).length;
+          if (pendingDomains > 0) newBadges.customDomains = pendingDomains;
+        }
 
-      // Custom domains pending DNS verification count
-      if (domainsRes.results) {
-        const pendingDomains = domainsRes.results.filter(
-          (r: any) => r.custom_domain && !r.custom_domain_verified
-        ).length;
-        if (pendingDomains > 0) newBadges.customDomains = pendingDomains;
+        setBadges(newBadges);
+      } catch {
+        // Silently ignore — badges just won't show
       }
+    };
 
-      setBadges(newBadges);
-    } catch {
-      // Silently ignore — badges just won't show
-    }
-  };
+    fetchBadges();
 
-  fetchBadges();
-}, [pathname]);
+    // Re-fetch badges when payment actions occur on other pages
+    const handler = () => fetchBadges();
+    window.addEventListener('payments-updated', handler);
+    return () => window.removeEventListener('payments-updated', handler);
+  }, [pathname]);
 
 const toggleSection = (section: keyof typeof openSections) => {
 setOpenSections((prev) => ({

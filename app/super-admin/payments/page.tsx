@@ -582,10 +582,28 @@ export default function SuperAdminPaymentsPage() {
   const [page,        setPage]        = useState(1);
   const [total,       setTotal]       = useState(0);
   const [expandedCard, setExpandedCard] = useState<number | null>(null);
+  const [statusCounts, setStatusCounts] = useState({ pending: 0, approved: 0, rejected: 0, expired: 0, cancelled: 0 });
   const PAGE_SIZE = 20;
 
   const [verifyTarget, setVerifyTarget] = useState<{ payment: PaymentRequest; action: 'approve' | 'reject' } | null>(null);
   const [showManual,   setShowManual]   = useState(false);
+
+  const loadStatusCounts = useCallback(async () => {
+    try {
+      const statuses = ['pending', 'approved', 'rejected', 'expired', 'cancelled'] as const;
+      const counts = await Promise.all(
+        statuses.map(async (s) => {
+          const res = await get<{ count: number }>(
+            `/api/v1/subscription/payments/?status=${s}&page_size=1`,
+          );
+          return [s, res.count ?? 0] as const;
+        })
+      );
+      setStatusCounts(Object.fromEntries(counts) as typeof statusCounts);
+    } catch {
+      // Silently ignore
+    }
+  }, []);
 
   const loadPayments = useCallback(async (manual = false) => {
     if (manual) setRefreshing(true); else setLoading(true);
@@ -626,8 +644,9 @@ export default function SuperAdminPaymentsPage() {
 
   useEffect(() => { loadPayments(); }, [loadPayments]);
   useEffect(() => { loadMeta(); }, [loadMeta]);
+  useEffect(() => { loadStatusCounts(); }, [loadStatusCounts]);
 
-  const pendingCount = payments.filter(p => p.status === 'pending').length;
+  const { pending: pendingCount, approved: approvedCount } = statusCounts;
   const approvedRevenue = payments
     .filter(p => p.status === 'approved')
     .reduce((sum, p) => sum + parseFloat(p.final_amount || '0'), 0);
@@ -672,7 +691,7 @@ export default function SuperAdminPaymentsPage() {
           {[
             { label: 'Total',    value: total,                                  color: '#513012' },
             { label: 'Pending',  value: pendingCount,                           color: '#b45309' },
-            { label: 'Approved', value: payments.filter(p => p.status === 'approved').length, color: '#16a34a' },
+            { label: 'Approved', value: approvedCount, color: '#16a34a' },
             { label: 'Revenue',  value: `Rs. ${approvedRevenue.toLocaleString()}`, color: '#7e22ce' },
           ].map(({ label, value, color }) => (
             <div key={label} className="bg-white rounded-xl sm:rounded-2xl p-3 sm:p-5 border border-gray-100 shadow-sm">
@@ -697,16 +716,19 @@ export default function SuperAdminPaymentsPage() {
             className="w-full pl-8 sm:pl-9 pr-3 sm:pr-4 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm border border-gray-200 outline-none bg-white" />
         </div>
         <div className="flex gap-0.5 sm:gap-1 p-1 rounded-xl bg-gray-100 flex-wrap overflow-x-auto" style={{ scrollbarWidth: 'none' }}>
-          {(['all', 'pending', 'approved', 'rejected', 'expired', 'cancelled'] as FilterStatus[]).map(s => (
+          {(['all', 'pending', 'approved', 'rejected', 'expired', 'cancelled'] as FilterStatus[]).map(s => {
+            const count = s === 'all' ? undefined : statusCounts[s];
+            return (
             <button key={s} onClick={() => { setFilter(s); setPage(1); }}
               className="px-2 sm:px-3 py-1 sm:py-1.5 rounded-lg text-[10px] sm:text-xs font-semibold capitalize transition-all whitespace-nowrap"
               style={filter === s ? { background: '#513012', color: '#fff' } : { color: '#6b7280' }}>
-              {s}{s === 'pending' && pendingCount > 0
+              {s}{count && count > 0
                 ? <span className="ml-0.5 sm:ml-1 px-1 py-0.5 rounded-full text-[9px] sm:text-xs font-bold"
-                    style={{ background: '#b45309', color: '#fff' }}>{pendingCount}</span>
+                    style={{ background: filter === s ? 'rgba(255,255,255,0.25)' : '#e5e7eb', color: filter === s ? '#fff' : '#6b7280' }}>{count}</span>
                 : null}
             </button>
-          ))}
+            );
+          })}
         </div>
       </div>
 
@@ -865,7 +887,7 @@ export default function SuperAdminPaymentsPage() {
           payment={verifyTarget.payment}
           action={verifyTarget.action}
           onClose={() => setVerifyTarget(null)}
-          onDone={() => { setVerifyTarget(null); loadPayments(true); }}
+          onDone={() => { setVerifyTarget(null); loadPayments(true); loadStatusCounts(); window.dispatchEvent(new Event('payments-updated')); }}
         />
       )}
 
@@ -874,7 +896,7 @@ export default function SuperAdminPaymentsPage() {
           plans={plans}
           restaurants={restaurants}
           onClose={() => setShowManual(false)}
-          onDone={() => { setShowManual(false); loadPayments(true); }}
+          onDone={() => { setShowManual(false); loadPayments(true); loadStatusCounts(); window.dispatchEvent(new Event('payments-updated')); }}
         />
       )}
     </div>
