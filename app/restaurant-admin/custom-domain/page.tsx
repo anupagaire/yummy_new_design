@@ -70,6 +70,7 @@ export default function CustomDomainPage() {
   // Cloudflare DNS records and status
   const [cloudflareRecords, setCloudflareRecords] = useState<DomainData['cloudflare_dns_records']>(null)
   const [cloudflareStatus, setCloudflareStatus] = useState<string | null>(null)
+  const [cloudflareError, setCloudflareError] = useState<string | null>(null)
   const [dnsOk, setDnsOk] = useState<boolean | null>(null)
 
   const showMsg = (type: 'error' | 'success', msg: string) => {
@@ -107,7 +108,8 @@ export default function CustomDomainPage() {
     // so a network hiccup never wrongly blocks someone.
     try {
       const subRes = await apiFetch('/api/v1/subscription/subscriptions/current/')
-      const limits = subRes.data?.current_subscription?.plan?.limits
+      const rawLimits = subRes.data?.current_subscription?.plan?.limits
+      const limits = typeof rawLimits === 'string' ? JSON.parse(rawLimits) : rawLimits
       setPlanSupportsCustomDomain(
         limits ? Boolean(limits.custom_domain_enabled) : true,
       )
@@ -151,6 +153,7 @@ export default function CustomDomainPage() {
     if (!input.trim()) return
     setSaving(true)
     setError('')
+    setCloudflareError(null)
     setShowChangeWarning(false)
     try {
       const res = await apiFetch('/api/v1/restaurant/custom-domain/verify/', {
@@ -232,6 +235,35 @@ export default function CustomDomainPage() {
       showMsg('error', 'Network error')
     } finally {
       setRemoving(false)
+    }
+  }
+
+  const handleRetryCloudflare = async () => {
+    setSaving(true)
+    setCloudflareError(null)
+    setError('')
+    try {
+      const res = await apiFetch('/api/v1/restaurant/custom-domain/retry-cloudflare/', {
+        method: 'POST',
+      })
+      if (res.ok) {
+        setDomain(res.data)
+        if (res.data.cloudflare_dns_records) {
+          setCloudflareRecords(res.data.cloudflare_dns_records)
+        }
+        if (res.data.cloudflare_status) {
+          setCloudflareStatus(res.data.cloudflare_status.active ? 'active' : 'initializing')
+        }
+        setCloudflareError(null)
+        showMsg('success', 'Cloudflare Custom Hostname created! Add the DNS records below.')
+      } else {
+        const detail = res.data?.detail ?? 'Failed to create Cloudflare hostname. Check server configuration.'
+        setCloudflareError(detail)
+      }
+    } catch {
+      setCloudflareError('Network error — could not reach the server.')
+    } finally {
+      setSaving(false)
     }
   }
 
@@ -605,8 +637,11 @@ export default function CustomDomainPage() {
               <p className="text-sm text-gray-600 leading-relaxed">
                 Cloudflare Custom Hostname was not created for this domain. Click below to retry the setup.
               </p>
+              {cloudflareError && (
+                <p className="text-xs text-red-600 bg-red-50 border border-red-100 rounded-lg p-2">{cloudflareError}</p>
+              )}
               <button
-                onClick={handleConnect}
+                onClick={handleRetryCloudflare}
                 disabled={saving}
                 className="bg-accent-900 hover:bg-accent-600 text-black font-semibold px-5 py-2.5 rounded-xl text-sm disabled:opacity-40 transition-colors"
               >
