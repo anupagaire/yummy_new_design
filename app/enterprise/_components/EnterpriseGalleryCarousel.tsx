@@ -88,7 +88,9 @@ export default function EnterpriseGalleryCarousel({ photos, restaurantName, tota
     const absOff = Math.abs(offset)
     if (absOff > 2) return { opacity: 0, pointerEvents: 'none', zIndex: 0 }
 
-    const tx = offset * 240
+    const isMobile = typeof window !== 'undefined' && window.innerWidth < 640
+    const cardWidth = isMobile ? 160 : 240
+    const tx = offset * cardWidth
     const tz = absOff === 0 ? 0 : absOff === 1 ? -160 : -300
     const ry = offset * -18
     const scale = absOff === 0 ? 1 : absOff === 1 ? 0.78 : 0.58
@@ -106,8 +108,7 @@ export default function EnterpriseGalleryCarousel({ photos, restaurantName, tota
   if (isLoading) return <SkeletonGallery />
   if (galleryPhotos.length === 0) return null
 
-  return (
-    <section className="relative py-2 overflow-hidden">
+  return (      <section className="relative py-2 overflow-hidden">
       {/* Floating leaf decorations */}
       <Image
         src="/leaf.png"
@@ -142,7 +143,7 @@ export default function EnterpriseGalleryCarousel({ photos, restaurantName, tota
               <Camera size={13} className="text-accent-500" />
               Our Gallery
             </span>
-            <h2 className="text-4xl font-bold mt-3">
+            <h2 className="text-2xl sm:text-3xl md:text-4xl font-bold mt-3">
               A Glimpse Inside
             </h2>
             <p className="text-secondary mt-2 text-sm">
@@ -175,7 +176,7 @@ export default function EnterpriseGalleryCarousel({ photos, restaurantName, tota
             return (
               <div
                 key={photo.id}
-                className="absolute top-1/2 left-0 w-55 md:w-95 h-70 md:h-95 rounded-3xl overflow-hidden cursor-pointer shadow-2xl shadow-black/40"
+                className="absolute top-1/2 left-0 w-40 sm:w-55 md:w-95 h-52 sm:h-70 md:h-95 rounded-2xl sm:rounded-3xl overflow-hidden cursor-pointer shadow-2xl shadow-black/40"
                 style={getCardStyle(i)}
                 onClick={() => setCurrent(i)}
               >
@@ -206,14 +207,14 @@ export default function EnterpriseGalleryCarousel({ photos, restaurantName, tota
 
         <button
           onClick={() => move(-1)}
-          className="absolute left-4 md:left-12 top-1/2 -translate-y-1/2 z-20 bg-[#FDF8F0] text-primary hover:bg-accent-500 hover:text-white w-11 h-11 rounded-full flex items-center justify-center text-xl transition-all shadow-lg"
+          className="absolute left-2 sm:left-4 md:left-12 top-1/2 -translate-y-1/2 z-20 bg-[#FDF8F0] text-primary hover:bg-accent-500 hover:text-white w-9 h-9 sm:w-11 sm:h-11 rounded-full flex items-center justify-center text-lg sm:text-xl transition-all shadow-lg"
           aria-label="Previous"
         >
           ←
         </button>
         <button
           onClick={() => move(1)}
-          className="absolute right-4 md:right-12 top-1/2 -translate-y-1/2 z-20 bg-[#FDF8F0] text-primary hover:bg-accent-500 hover:text-white w-11 h-11 rounded-full flex items-center justify-center text-xl transition-all shadow-lg"
+          className="absolute right-2 sm:right-4 md:right-12 top-1/2 -translate-y-1/2 z-20 bg-[#FDF8F0] text-primary hover:bg-accent-500 hover:text-white w-9 h-9 sm:w-11 sm:h-11 rounded-full flex items-center justify-center text-lg sm:text-xl transition-all shadow-lg"
           aria-label="Next"
         >
           →

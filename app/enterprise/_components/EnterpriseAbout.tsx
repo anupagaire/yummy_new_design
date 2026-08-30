@@ -134,7 +134,7 @@ const isHotel = restaurant.venue_type === 'hotel'
           <div className="space-y-3">
             <motion.h1
               variants={fadeUp} initial="hidden" whileInView="show" viewport={{ once: true }} custom={0}
-              className="text-4xl sm:text-[52px] font-secondary tracking-tight leading-[1.05] text-gray-900"
+              className="text-3xl sm:text-4xl md:text-[52px] font-secondary tracking-tight leading-[1.05] text-gray-900"
             >
               Welcome to{' '}
               <span className="text-accent-500">{restaurant.name}</span>
@@ -413,7 +413,7 @@ const isHotel = restaurant.venue_type === 'hotel'
           </div>
 
           {/* Floating Card — Location */}
-          <div className="absolute top-8 right-3 lg:right-8 bg-white/95 backdrop-blur-md rounded-2xl shadow-lg border border-white/70 p-2.5 flex items-center gap-2.5 w-44 z-20">
+          <div className="absolute top-4 right-2 sm:top-8 sm:right-3 lg:right-8 bg-white/95 backdrop-blur-md rounded-2xl shadow-lg border border-white/70 p-2 sm:p-2.5 flex items-center gap-2 sm:gap-2.5 w-36 sm:w-44 z-20">
             <span className="text-lg bg-accent-50 p-1.5 rounded-xl shrink-0">📍</span>
             <div>
               <span className="text-[11.5px] font-secondary text-gray-900 leading-tight block">
@@ -424,7 +424,7 @@ const isHotel = restaurant.venue_type === 'hotel'
               </span>
             </div>
           </div>
-          <div className="absolute bottom-5 left-1/2 -translate-x-1/2 lg:left-6 lg:translate-x-0 bg-white/95 backdrop-blur-md rounded-2xl shadow-lg border border-white/70 px-4 py-2.5 flex items-center gap-3 z-20 whitespace-nowrap">
+          <div className="absolute bottom-3 sm:bottom-5 left-1/2 -translate-x-1/2 lg:left-6 lg:translate-x-0 bg-white/95 backdrop-blur-md rounded-2xl shadow-lg border border-white/70 px-3 sm:px-4 py-2 sm:py-2.5 flex items-center gap-2 sm:gap-3 z-20 whitespace-nowrap">
             <div className="w-6 h-6 rounded-full bg-accent-500 flex items-center justify-center shrink-0">
               <span className="text-white text-[10px] font-extrabold">✓</span>
             </div>

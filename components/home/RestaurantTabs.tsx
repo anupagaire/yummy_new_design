@@ -82,30 +82,15 @@ export default function RestaurantTabs({ menuItems, restaurantId, reviewCount = 
 
   return (
     <div>
-      <div style={{
-        display: 'flex',
-        gap: 0,
-        background: '#fff',
-        borderRadius: 14,
-        padding: 4,
-        border: '1px solid #eee',
-        marginBottom: 24,
-      }}>
+      <div className="flex gap-0 bg-white rounded-[14px] p-1 border border-gray-200 mb-6">
         {(['menu', ...(branches.length > 0 ? ['branches'] : []), 'reviews'] as TabKey[]).map(tab => (
           <button
             key={tab}
             onClick={() => setActiveTab(tab)}
+            className="flex-1 px-2 sm:px-4 py-2.5 sm:py-3 border-none rounded-[10px] cursor-pointer text-xs sm:text-sm font-semibold transition-all duration-200 whitespace-nowrap"
             style={{
-              flex: 1,
-              padding: '11px 16px',
-              border: 'none',
-              borderRadius: 10,
-              cursor: 'pointer',
-              fontSize: 14,
-              fontWeight: 600,
               background: activeTab === tab ? '#513012' : 'transparent',
               color: activeTab === tab ? '#fff' : '#888',
-              transition: 'all 0.2s',
             }}
           >
             {tab === 'menu' && `Menu (${menuItems.length})`}

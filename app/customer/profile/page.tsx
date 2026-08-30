@@ -187,7 +187,7 @@ export default function CustomerProfilePage() {
                   <span>{initials}</span>
                 )}
               </div>
-              <label className="absolute inset-0 rounded-full bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center cursor-pointer transition-opacity">
+              <label className="absolute inset-0 rounded-full bg-black/40 opacity-0 group-hover:opacity-100 group-active:opacity-100 flex items-center justify-center cursor-pointer transition-opacity">
                 <Camera size={20} className="text-white" />
                 <input
                   type="file"
