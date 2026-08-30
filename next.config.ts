@@ -1,21 +1,29 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   images: {
-    unoptimized: process.env.NODE_ENV === "development",
+    unoptimized: process.env.NODE_ENV === "development" || !!process.env.CLOUDFLARE,
     qualities: [75, 90], 
     remotePatterns: [
-       {
+      // Production API
+      {
+        protocol: 'https',
+        hostname: 'api.yummynepal.com',
+        pathname: '/**',
+      },
+      // Local development
+      {
         protocol: 'http',
         hostname: '127.0.0.1',
         port: '8000',
-        pathname: '/mediafiles/**',
+        pathname: '/**',
       },
       {
         protocol: 'http',
         hostname: 'localhost',
         port: '8000',
-        pathname: '/mediafiles/**',
+        pathname: '/**',
       },
+      // CDN / stock images
       {
         protocol: 'https',
         hostname: 'picsum.photos',
@@ -28,6 +36,7 @@ const nextConfig = {
         protocol: 'https',
         hostname: 'api.dicebear.com',
       },
+      // Legacy domain
       {
         protocol: 'https',
         hostname: 'restaurant.devrajsah.com.np',
