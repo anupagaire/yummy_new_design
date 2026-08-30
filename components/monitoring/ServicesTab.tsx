@@ -1,7 +1,7 @@
 'use client';
 
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Server, Activity, HardDrive, Wifi } from 'lucide-react';
+import { Server, Activity, HardDrive, Wifi, Mail } from 'lucide-react';
 
 function ServiceCard({ service }: { service: any }) {
   return (
@@ -28,11 +28,13 @@ export default function ServicesTab({
   redis,
   celery,
   sse,
+  postfix,
 }: {
   services: any;
   redis: any;
   celery: any;
   sse: any;
+  postfix?: any;
 }) {
   return (
     <div className="space-y-4">
@@ -55,7 +57,7 @@ export default function ServicesTab({
         </CardContent>
       </Card>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         {/* Redis */}
         <Card>
           <CardHeader className="pb-2">
@@ -152,8 +154,83 @@ export default function ServicesTab({
               <span className="text-gray-500">Healthy</span>
               <span className="font-medium">{sse?.healthy ? 'Yes' : 'No'}</span>
             </div>
+            <div className="flex justify-between">
+              <span className="text-gray-500">Active Connections</span>
+              <span className="font-semibold">{sse?.active_conns ?? 0}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-gray-500">Max Connections</span>
+              <span className="font-medium">{sse?.max_conns ?? 10000}</span>
+            </div>
+            {/* Connection utilization bar */}
+            {sse?.max_conns > 0 && (
+              <div className="mt-2">
+                <div className="flex justify-between text-[10px] text-gray-400 mb-1">
+                  <span>Utilization</span>
+                  <span>{Math.round(((sse?.active_conns ?? 0) / sse.max_conns) * 100)}%</span>
+                </div>
+                <div className="w-full bg-gray-200 rounded-full h-2">
+                  <div
+                    className={`h-2 rounded-full transition-all duration-500 ${
+                      ((sse?.active_conns ?? 0) / sse.max_conns) > 0.8
+                        ? 'bg-red-500'
+                        : ((sse?.active_conns ?? 0) / sse.max_conns) > 0.5
+                          ? 'bg-yellow-500'
+                          : 'bg-green-500'
+                    }`}
+                    style={{ width: `${Math.min(100, ((sse?.active_conns ?? 0) / sse.max_conns) * 100)}%` }}
+                  />
+                </div>
+              </div>
+            )}
+            <div className="flex justify-between">
+              <span className="text-gray-500">Heartbeat</span>
+              <span className="font-medium">{sse?.heartbeat_sec ?? 30}s</span>
+            </div>
             <div className="text-xs text-gray-400 mt-2">
               Real-time push notifications for orders, reviews, and alerts
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Postfix / Mail Service */}
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-medium flex items-center gap-2">
+              <Mail className="w-4 h-4" /> Mail Service (Postfix)
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-2 text-sm">
+            <div className="flex justify-between">
+              <span className="text-gray-500">Status</span>
+              <span className={`font-medium ${postfix?.healthy ? 'text-green-600' : 'text-red-600'}`}>
+                {postfix?.status || 'unknown'}
+              </span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-gray-500">Postfix (Port 25)</span>
+              <span className={`font-medium ${postfix?.running ? 'text-green-600' : 'text-red-600'}`}>
+                {postfix?.running ? 'Running' : 'Stopped'}
+              </span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-gray-500">SMTP Host</span>
+              <span className="font-medium text-xs">{postfix?.smtp_host || 'N/A'}:{postfix?.smtp_port || 587}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-gray-500">SMTP Reachable</span>
+              <span className={`font-medium ${postfix?.smtp_reachable === true ? 'text-green-600' : postfix?.smtp_reachable === false ? 'text-red-600' : 'text-gray-400'}`}>
+                {postfix?.smtp_reachable === true ? 'Yes' : postfix?.smtp_reachable === false ? 'No' : 'Unknown'}
+              </span>
+            </div>
+            {postfix?.queue_size !== null && postfix?.queue_size !== undefined && (
+              <div className="flex justify-between">
+                <span className="text-gray-500">Queue Size</span>
+                <span className="font-medium">{postfix.queue_size} emails</span>
+              </div>
+            )}
+            <div className="text-xs text-gray-400 mt-2">
+              {postfix?.healthy ? '✅ Mail delivery operational' : '⚠️ Mail delivery may be affected'}
             </div>
           </CardContent>
         </Card>

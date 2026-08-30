@@ -4,7 +4,7 @@ import { useEffect, useState, useCallback } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { RefreshCw, LayoutDashboard, Cpu, HardDrive, Database, Server, AlertTriangle } from 'lucide-react';
+import { RefreshCw, LayoutDashboard, Cpu, HardDrive, Database, Server, AlertTriangle, ChevronDown } from 'lucide-react';
 
 import OverviewTab from '@/components/monitoring/OverviewTab';
 import CpuMemoryTab from '@/components/monitoring/CpuMemoryTab';
@@ -47,6 +47,7 @@ export default function MonitoringDashboard() {
   const [redis, setRedis] = useState<any>(null);
   const [celery, setCelery] = useState<any>(null);
   const [sse, setSse] = useState<any>(null);
+  const [postfix, setPostfix] = useState<any>(null);
   const [requests, setRequests] = useState<any>(null);
   const [topProcesses, setTopProcesses] = useState<any>(null);
   const [alerts, setAlerts] = useState<any>(null);
@@ -65,13 +66,14 @@ export default function MonitoringDashboard() {
 
   const fetchRealtime = useCallback(async () => {
     try {
-      const [s, r, db, rd, ce, sse, rq, tp, al, ac] = await Promise.allSettled([
+      const [s, r, db, rd, ce, sse, pf, rq, tp, al, ac] = await Promise.allSettled([
         fetchMonitor('/api/v1/admin/system/services/'),
         fetchMonitor('/api/v1/admin/system/resources/'),
         fetchMonitor('/api/v1/admin/system/database/'),
         fetchMonitor('/api/v1/admin/system/redis/'),
         fetchMonitor('/api/v1/admin/system/celery/'),
         fetchMonitor('/api/v1/admin/system/sse/'),
+        fetchMonitor('/api/v1/admin/system/postfix/'),
         fetchMonitor('/api/v1/admin/system/requests/'),
         fetchMonitor('/api/v1/admin/system/top-processes/?n=8'),
         fetchMonitor('/api/v1/admin/system/alerts/'),
@@ -84,6 +86,7 @@ export default function MonitoringDashboard() {
       if (rd.status === 'fulfilled') setRedis(rd.value);
       if (ce.status === 'fulfilled') setCelery(ce.value);
       if (sse.status === 'fulfilled') setSse(sse.value);
+      if (pf.status === 'fulfilled') setPostfix(pf.value);
       if (rq.status === 'fulfilled') setRequests(rq.value);
       if (tp.status === 'fulfilled') setTopProcesses(tp.value);
       if (al.status === 'fulfilled') setAlerts(al.value);
@@ -132,7 +135,7 @@ export default function MonitoringDashboard() {
     };
   }, [fetchAll, fetchRealtime, fetchHistory]);
 
-  const allHealthy = [services, redis, database, sse, celery]
+  const allHealthy = [services, redis, database, sse, celery, postfix]
     .filter(Boolean)
     .every((d) => d.healthy !== false);
 
@@ -159,28 +162,50 @@ export default function MonitoringDashboard() {
         </div>
       </div>
 
-      {/* Tabs */}
+      {/* Tabs — Mobile: dropdown select, Desktop: horizontal tabs */}
       <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <TabsList className="grid grid-cols-6 w-full">
-          <TabsTrigger value="overview" className="flex items-center gap-1">
-            <LayoutDashboard className="w-3 h-3" /> Overview
-          </TabsTrigger>
-          <TabsTrigger value="cpu-memory" className="flex items-center gap-1">
-            <Cpu className="w-3 h-3" /> CPU & Memory
-          </TabsTrigger>
-          <TabsTrigger value="disk-network" className="flex items-center gap-1">
-            <HardDrive className="w-3 h-3" /> Disk & Network
-          </TabsTrigger>
-          <TabsTrigger value="database" className="flex items-center gap-1">
-            <Database className="w-3 h-3" /> Database
-          </TabsTrigger>
-          <TabsTrigger value="services" className="flex items-center gap-1">
-            <Server className="w-3 h-3" /> Services
-          </TabsTrigger>
-          <TabsTrigger value="alerts" className="flex items-center gap-1">
-            <AlertTriangle className="w-3 h-3" /> Alerts
-          </TabsTrigger>
-        </TabsList>
+        {/* Mobile: dropdown select */}
+        <div className="sm:hidden">
+          <div className="relative">
+            <select
+              value={activeTab}
+              onChange={(e) => setActiveTab(e.target.value)}
+              className="w-full appearance-none bg-white border border-gray-200 rounded-xl px-4 py-3 pr-10 text-sm font-medium text-gray-700 shadow-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors cursor-pointer"
+            >
+              <option value="overview">📊 Overview</option>
+              <option value="cpu-memory">💻 CPU & Memory</option>
+              <option value="disk-network">💽 Disk & Network</option>
+              <option value="database">🗄️ Database</option>
+              <option value="services">🖥️ Services</option>
+              <option value="alerts">🚨 Alerts</option>
+            </select>
+            <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
+          </div>
+        </div>
+
+        {/* Desktop: horizontal tabs */}
+        <div className="hidden sm:block">
+          <TabsList className="grid grid-cols-6 w-full">
+            <TabsTrigger value="overview" className="flex items-center gap-1">
+              <LayoutDashboard className="w-3 h-3" /> Overview
+            </TabsTrigger>
+            <TabsTrigger value="cpu-memory" className="flex items-center gap-1">
+              <Cpu className="w-3 h-3" /> CPU & Memory
+            </TabsTrigger>
+            <TabsTrigger value="disk-network" className="flex items-center gap-1">
+              <HardDrive className="w-3 h-3" /> Disk & Network
+            </TabsTrigger>
+            <TabsTrigger value="database" className="flex items-center gap-1">
+              <Database className="w-3 h-3" /> Database
+            </TabsTrigger>
+            <TabsTrigger value="services" className="flex items-center gap-1">
+              <Server className="w-3 h-3" /> Services
+            </TabsTrigger>
+            <TabsTrigger value="alerts" className="flex items-center gap-1">
+              <AlertTriangle className="w-3 h-3" /> Alerts
+            </TabsTrigger>
+          </TabsList>
+        </div>
 
         <TabsContent value="overview">
           <OverviewTab
@@ -225,6 +250,7 @@ export default function MonitoringDashboard() {
             redis={redis}
             celery={celery}
             sse={sse}
+            postfix={postfix}
           />
         </TabsContent>
 

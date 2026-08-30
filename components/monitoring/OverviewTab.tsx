@@ -337,7 +337,16 @@ export default function OverviewTab({
                   </Badge>
                 </div>
               </div>
-              <div className="text-xs text-gray-500">Real-time push notifications</div>
+              <div className="grid grid-cols-2 gap-2 text-xs">
+                <div>
+                  <div className="text-gray-400">Active</div>
+                  <div className="font-semibold">{sse?.active_conns ?? 0}</div>
+                </div>
+                <div>
+                  <div className="text-gray-400">Max</div>
+                  <div className="font-semibold">{sse?.max_conns ?? 10000}</div>
+                </div>
+              </div>
             </CardContent>
           </Card>
 

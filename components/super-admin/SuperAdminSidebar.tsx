@@ -76,7 +76,7 @@ const pathname = usePathname();
 
 const [openSections, setOpenSections] = useState({
 Main: true,
-Subscriptions: true,
+Subscriptions: false,
 Website: false,
 System: false,
 });
@@ -184,12 +184,6 @@ return (
             className="w-full h-full object-contain"
           />
         </Link>
-
-        <div>
-          <p className="text-xs text-primary -mt-1">
-            Super Admin Panel
-          </p>
-        </div>
       </div>
 
       <button
