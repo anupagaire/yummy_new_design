@@ -934,8 +934,9 @@ export default function SubscriptionPage() {
                 const isCurrentPlan = currentPlanCode === plan.code;
 
                 // Is the trial plan (shown as "Free Trial") but already used?
-                // Backend hides it, but if it somehow appears, show it as used
-                const trialUsed = isTrial && currentPlanCode && currentPlanCode !== plan.code && currentSub?.current_subscription?.status === 'trialing';
+                // Backend hides it from the list, but as a safety net: if the current
+                // plan is NOT the trial plan and a subscription exists, the trial was used.
+                const trialUsed = isTrial && !!currentPlanCode && currentPlanCode !== plan.code;
 
                 // Premium/Enterprise: price=0 but not trial → custom pricing
                 const isCustomPricing = price === 0 && !isTrial && plan.code === 'premium';
@@ -947,6 +948,9 @@ export default function SubscriptionPage() {
                 let btnStyle: React.CSSProperties;
                 if (isCurrentPlan) {
                   btnText = 'Current Plan';
+                  btnStyle = { background: '#f3f4f6', color: '#9ca3af', border: '1.5px solid #e5e7eb' };
+                } else if (isTrial && trialUsed) {
+                  btnText = 'Trial Already Used';
                   btnStyle = { background: '#f3f4f6', color: '#9ca3af', border: '1.5px solid #e5e7eb' };
                 } else if (isTrial) {
                   btnText = 'Activate Free Trial';
@@ -983,8 +987,10 @@ export default function SubscriptionPage() {
                     {isTrial && !isCurrentPlan && (
                       <div className="absolute top-3 right-3 z-10">
                         <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold"
-                          style={{ background: '#f0faf4', color: '#16a34a', border: '1px solid rgba(22,163,74,0.3)' }}>
-                          <Gift size={10} /> Free Trial
+                          style={trialUsed
+                            ? { background: '#f3f4f6', color: '#9ca3af', border: '1px solid #e5e7eb' }
+                            : { background: '#f0faf4', color: '#16a34a', border: '1px solid rgba(22,163,74,0.3)' }}>
+                          <Gift size={10} /> {trialUsed ? 'Trial Used' : 'Free Trial'}
                         </span>
                       </div>
                     )}
@@ -1008,12 +1014,12 @@ export default function SubscriptionPage() {
                       <p className="text-xs text-secondary mb-4">
                         {isCustomPricing ? 'Tailored to your needs' : isFreeForever ? 'Free forever — no expiration' : isFree ? 'No payment needed' : durationLabel(plan.duration_days)}
                       </p>
-                      <button onClick={() => !isCurrentPlan && setSelectedPlan(plan)}
-                        disabled={isCurrentPlan}
+                      <button onClick={() => !isCurrentPlan && !trialUsed && setSelectedPlan(plan)}
+                        disabled={isCurrentPlan || trialUsed}
                         className="w-full py-2.5 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 transition-all"
-                        style={{ ...btnStyle, opacity: isCurrentPlan ? 0.7 : 1, cursor: isCurrentPlan ? 'default' : 'pointer' }}>
+                        style={{ ...btnStyle, opacity: (isCurrentPlan || trialUsed) ? 0.7 : 1, cursor: (isCurrentPlan || trialUsed) ? 'default' : 'pointer' }}>
                         {btnText}
-                        {!isCurrentPlan && <ArrowRight size={12} />}
+                        {!(isCurrentPlan || trialUsed) && <ArrowRight size={12} />}
                       </button>
                     </div>
                     {highlights.length > 0 && (

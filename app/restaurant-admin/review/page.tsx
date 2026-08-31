@@ -137,25 +137,75 @@ function RestaurantReviewsContent() {
   };
 
   const togglePublish = async (id: number, current: boolean) => {
+    const newValue = !current;
+    // Optimistically update the list
+    setReviews((prev) =>
+      prev.map((r) => (r.id === id ? { ...r, is_published: newValue } : r))
+    );
+    // Optimistically update the selected review modal
+    setSelectedReview((prev) =>
+      prev && prev.id === id ? { ...prev, is_published: newValue } : prev
+    );
     try {
-      await apiFetch(`/api/v1/restaurant-reviews/${id}/`, {
+      const res = await apiFetch(`/api/v1/restaurant-reviews/${id}/`, {
         method: 'PATCH',
-        body: JSON.stringify({ is_published: !current }),
+        body: JSON.stringify({ is_published: newValue }),
       });
-      fetchReviews();
+      if (!res.ok) {
+        // Revert on failure
+        setReviews((prev) =>
+          prev.map((r) => (r.id === id ? { ...r, is_published: current } : r))
+        );
+        setSelectedReview((prev) =>
+          prev && prev.id === id ? { ...prev, is_published: current } : prev
+        );
+        alert('Failed to update status');
+      }
     } catch {
+      // Revert on error
+      setReviews((prev) =>
+        prev.map((r) => (r.id === id ? { ...r, is_published: current } : r))
+      );
+      setSelectedReview((prev) =>
+        prev && prev.id === id ? { ...prev, is_published: current } : prev
+      );
       alert('Failed to update status');
     }
   };
 
   const toggleMenuReviewPublish = async (id: number, current: boolean) => {
+    const newValue = !current;
+    // Optimistically update the list
+    setMenuReviews((prev) =>
+      prev.map((r) => (r.id === id ? { ...r, is_published: newValue } : r))
+    );
+    // Optimistically update the selected menu review modal
+    setSelectedMenuReview((prev) =>
+      prev && prev.id === id ? { ...prev, is_published: newValue } : prev
+    );
     try {
-      await apiFetch(`/api/v1/menu-reviews/${id}/`, {
+      const res = await apiFetch(`/api/v1/menu-reviews/${id}/`, {
         method: 'PATCH',
-        body: JSON.stringify({ is_published: !current }),
+        body: JSON.stringify({ is_published: newValue }),
       });
-      fetchMenuReviews();
+      if (!res.ok) {
+        // Revert on failure
+        setMenuReviews((prev) =>
+          prev.map((r) => (r.id === id ? { ...r, is_published: current } : r))
+        );
+        setSelectedMenuReview((prev) =>
+          prev && prev.id === id ? { ...prev, is_published: current } : prev
+        );
+        alert('Failed to update status');
+      }
     } catch {
+      // Revert on error
+      setMenuReviews((prev) =>
+        prev.map((r) => (r.id === id ? { ...r, is_published: current } : r))
+      );
+      setSelectedMenuReview((prev) =>
+        prev && prev.id === id ? { ...prev, is_published: current } : prev
+      );
       alert('Failed to update status');
     }
   };
