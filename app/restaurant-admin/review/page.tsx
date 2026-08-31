@@ -54,6 +54,8 @@ function RestaurantReviewsContent() {
   // Pagination
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
+  const [totalReviewCount, setTotalReviewCount] = useState(0);
+  const [totalMenuReviewCount, setTotalMenuReviewCount] = useState(0);
   const reviewsPerPage = 10;
 
   const restaurantId = typeof window !== 'undefined' ? localStorage.getItem('restaurant_id') : null;
@@ -94,6 +96,7 @@ function RestaurantReviewsContent() {
       if (res.ok) {
         const data = await res.json();
         setMenuReviews(data.results || []);
+        setTotalMenuReviewCount(data.count || 0);
         setMenuTotalPages(Math.ceil((data.count || 0) / reviewsPerPage) || 1);
       }
     } catch {
@@ -121,6 +124,7 @@ function RestaurantReviewsContent() {
       if (res.ok) {
         const data = await res.json();
         setReviews(data.results || []);
+        setTotalReviewCount(data.count || 0);
         setTotalPages(Math.ceil(data.count / reviewsPerPage) || 1);
       } else {
         setError('Failed to load reviews');
@@ -197,7 +201,7 @@ function RestaurantReviewsContent() {
           )}
         </div>
         <Badge variant="outline" className="text-sm px-4 py-1.5">
-          Total: {activeTab === 'restaurant' ? reviews.length : menuReviews.length}
+          Total: {activeTab === 'restaurant' ? totalReviewCount : totalMenuReviewCount}
         </Badge>
       </div>
 
@@ -213,7 +217,7 @@ function RestaurantReviewsContent() {
         >
           <MessageSquare className="w-4 h-4" />
           Restaurant Reviews
-          <span className="text-xs bg-gray-100 px-1.5 py-0.5 rounded-full">{reviews.length}</span>
+          <span className="text-xs bg-gray-100 px-1.5 py-0.5 rounded-full">{totalReviewCount}</span>
         </button>
         <button
           onClick={() => setActiveTab('menu')}
@@ -225,7 +229,7 @@ function RestaurantReviewsContent() {
         >
           <UtensilsCrossed className="w-4 h-4" />
           Menu Reviews
-          <span className="text-xs bg-gray-100 px-1.5 py-0.5 rounded-full">{menuReviews.length}</span>
+          <span className="text-xs bg-gray-100 px-1.5 py-0.5 rounded-full">{totalMenuReviewCount}</span>
         </button>
       </div>
 

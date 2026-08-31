@@ -14,21 +14,8 @@ import {
   ShieldAlert,
   ShieldOff,
 } from 'lucide-react';
-
-const API = process.env.NEXT_PUBLIC_API_URL ?? '';
-
-function token() {
-  return typeof window !== 'undefined' ? localStorage.getItem('access_token') ?? '' : '';
-}
-
-async function get<T>(path: string): Promise<T> {
-  const res = await fetch(`${API}${path}`, {
-    headers: { Authorization: `Bearer ${token()}` },
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data?.detail ?? data?.message ?? 'Failed');
-  return data as T;
-}
+import { apiFetch } from '@/lib/api';
+import { fmtDate as fmtDateShared } from '@/lib/utils';
 
 interface CurrentSub {
   is_active: boolean;
@@ -60,13 +47,6 @@ interface GracePeriodStatus {
   restriction_level?: 'none' | 'soft' | 'staff_locked' | string;
 }
 
-function fmtDate(d: string | null | undefined) {
-  if (!d) return '—';
-  return new Date(d).toLocaleDateString('en-NP', {
-    year: 'numeric', month: 'short', day: 'numeric',
-  });
-}
-
 function daysLeft(end: string) {
   const diff = Math.ceil((new Date(end).getTime() - Date.now()) / (1000 * 60 * 60 * 24));
   return diff;
@@ -88,12 +68,15 @@ export default function SubscriptionBanner() {
   const load = async (manual = false) => {
     if (manual) setRefreshing(true);
     try {
-      const [subData, payData, graceData] = await Promise.all([
-        get<CurrentSub>('/api/v1/subscription/subscriptions/current/').catch(() => null),
-        get<{ results: PaymentStatus[] } | PaymentStatus[]>('/api/v1/subscription/payments/status/').catch(() => ({ results: [] })),
+      const [subRes, payRes, graceRes] = await Promise.all([
+        apiFetch('/api/v1/subscription/subscriptions/current/').catch(() => null),
+        apiFetch('/api/v1/subscription/payments/status/').catch(() => null),
         // Not every account will have a grace period record — fail quietly.
-        get<GracePeriodStatus>('/api/v1/subscription/subscriptions/grace_period/').catch(() => null),
+        apiFetch('/api/v1/subscription/subscriptions/grace_period/').catch(() => null),
       ]);
+      const subData = subRes?.ok ? await subRes.json().catch(() => null) : null;
+      const payData = payRes?.ok ? await payRes.json().catch(() => ({ results: [] })) : { results: [] };
+      const graceData = graceRes?.ok ? await graceRes.json().catch(() => null) : null;
       setSub(subData);
       const list = Array.isArray(payData) ? payData : (payData as any).results ?? [];
       setPayments(list);
@@ -140,7 +123,7 @@ export default function SubscriptionBanner() {
             {parseFloat(latestPay.final_amount || '0').toLocaleString()} NPR is pending superadmin verification.
           </p>
           <p className="text-xs mt-1 opacity-75" style={{ color: '#b45309' }}>
-            Submitted {fmtDate(latestPay.created_on)}. Our team usually approves within a few hours.
+            Submitted {fmtDateShared(latestPay.created_on)}. Our team usually approves within a few hours.
           </p>
         </div>
       </div>
@@ -211,7 +194,7 @@ export default function SubscriptionBanner() {
             <p className="text-xs mt-0.5" style={{ color: '#b45309' }}>
               Your subscription has expired, but full access continues for{' '}
               <strong>{daysRemaining} more day{daysRemaining !== 1 ? 's' : ''}</strong>{' '}
-              (until {fmtDate(gracePeriod?.grace_period_end)}). Renew now to keep everything running smoothly.
+              (until {fmtDateShared(gracePeriod?.grace_period_end ?? null)}). Renew now to keep everything running smoothly.
             </p>
 
             {/* Mini progress bar — visual sense of urgency as days run out */}
@@ -312,7 +295,7 @@ export default function SubscriptionBanner() {
               </button>
             </div>
             <p className="text-xs mt-0.5" style={{ color: '#b45309' }}>
-              <strong>{activeSub.plan.name}</strong> — expires {fmtDate(activeSub.end_date)}.
+              <strong>{activeSub.plan.name}</strong> — expires {fmtDateShared(activeSub.end_date)}.
               Renew now to avoid interruption.
             </p>
             <Link href="/restaurant-admin/subscription"
@@ -340,8 +323,8 @@ export default function SubscriptionBanner() {
           </div>
           <p className="text-xs mt-0.5" style={{ color: '#166534' }}>
             <strong>{activeSub.plan.name}</strong> — active from{' '}
-            <strong>{fmtDate(activeSub.start_date)}</strong> to{' '}
-            <strong>{fmtDate(activeSub.end_date)}</strong>
+            <strong>{fmtDateShared(activeSub.start_date)}</strong> to{' '}
+            <strong>{fmtDateShared(activeSub.end_date)}</strong>
           </p>
         </div>
       </div>

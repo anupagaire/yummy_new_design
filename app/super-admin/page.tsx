@@ -9,6 +9,7 @@ import {
 } from '@/components/ui/table';
 import { Users, Building2, RefreshCw, AlertTriangle, Clock, ChevronRight } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
+import { fmtDate as fmtDateShared } from '@/lib/utils';
 
 interface Restaurant {
   id: number;
@@ -71,10 +72,7 @@ function daysLeft(end: string | null) {
   return Math.ceil((new Date(end).getTime() - Date.now()) / (1000 * 60 * 60 * 24));
 }
 
-function fmtDate(d: string | null) {
-  if (!d) return '—';
-  return new Date(d).toLocaleDateString('en-NP', { year: 'numeric', month: 'short', day: 'numeric' });
-}
+
 
 async function fetchAllRestaurantSubscriptions(
   maxPages = 20,
@@ -186,7 +184,7 @@ export default function SuperAdminDashboard() {
           </span>
         </div>
         <div className="flex justify-between text-xs text-gray-600">
-          <span>Expires: {fmtDate(end)}</span>
+          <span>Expires: {fmtDateShared(end)}</span>
           <span className="text-orange-600 font-medium">⚠️ Expiring soon</span>
         </div>
       </div>
@@ -375,7 +373,7 @@ export default function SuperAdminDashboard() {
                             <TableCell className="text-xs sm:text-sm hidden md:table-cell">
                               {getPlanName(sub.current_subscription)}
                             </TableCell>
-                            <TableCell className="text-xs sm:text-sm">{fmtDate(end)}</TableCell>
+                            <TableCell className="text-xs sm:text-sm">{fmtDateShared(end)}</TableCell>
                             <TableCell className="text-right">
                               <span 
                                 className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-semibold ${

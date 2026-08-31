@@ -47,10 +47,9 @@ export default function EnterpriseCta({ restaurant }: { restaurant: { name?: str
               <Ticket className="w-4 h-4 text-accent-500" />
               <span className="text-white/60 text-[10px] tracking-[0.4em] uppercase">Table Reservation</span>
             </div>
-            <h3 className="font-secondary text-3xl sm:text-4xl lg:text-5xl font-light text-white leading-tight mb-4">
+            <h3 className="font-secondary text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-light text-white leading-tight mb-4">
               Ready to Dine <span className="text-accent-500">With Us?</span>
-            </h3>
-            <p className="text-white/60 text-base font-light leading-relaxed max-w-md">
+            </h3>              <p className="text-white/60 text-sm sm:text-base font-light leading-relaxed max-w-md">
               Book your table and enjoy a memorable dining experience
               {restaurant?.city && (
                 <>

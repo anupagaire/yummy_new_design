@@ -7,36 +7,30 @@ import {
   ThumbsUp, ThumbsDown, Plus, ChevronDown, ChevronUp, AlertCircle,
 } from 'lucide-react';
 import Image from "next/image";
-const API = process.env.NEXT_PUBLIC_API_URL ?? '';
-import { Skeleton } from '@/components/ui/skeleton'
+import { apiFetch } from '@/lib/api';
+import { Skeleton } from '@/components/ui/skeleton';
+import { fmtDate, fmtMoney, getPageNumbers } from '@/lib/utils';
 
-function token() {
-  return typeof window !== 'undefined' ? localStorage.getItem('access_token') ?? '' : '';
+async function apiGet<T>(path: string): Promise<T> {
+  const res = await apiFetch(path);
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new Error(data?.detail ?? data?.errors?.detail ?? data?.message ?? 'Request failed');
+  }
+  return res.json();
 }
 
-function getPageNumbers(current: number, total: number): (number | "…")[] {
-  if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
-  if (current <= 4) return [1, 2, 3, 4, 5, "…", total];
-  if (current >= total - 3) return [1, "…", total - 4, total - 3, total - 2, total - 1, total];
-  return [1, "…", current - 1, current, current + 1, "…", total];
-}
-
-async function get<T>(path: string): Promise<T> {
-  const res = await fetch(`${API}${path}`, { headers: { Authorization: `Bearer ${token()}` } });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data?.detail ?? data?.errors?.detail ?? data?.message ?? JSON.stringify(data));
-  return data as T;
-}
-
-async function post<T>(path: string, body: Record<string, any>): Promise<T> {
-  const res = await fetch(`${API}${path}`, {
+async function apiPost<T>(path: string, body: Record<string, any>): Promise<T> {
+  const res = await apiFetch(path, {
     method: 'POST',
-    headers: { Authorization: `Bearer ${token()}`, 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data?.detail ?? data?.errors?.detail ?? data?.message ?? JSON.stringify(data));
-  return data as T;
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new Error(data?.detail ?? data?.errors?.detail ?? data?.message ?? 'Request failed');
+  }
+  return res.json();
 }
 
 interface PaymentRequest {
@@ -61,16 +55,7 @@ interface PaymentRequest {
 
 interface Restaurant { id: number; name: string; }
 
-function fmtDate(d: string | null) {
-  if (!d) return '—';
-  return new Date(d).toLocaleString('en-NP', { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
-}
 
-function fmtMoney(v: string | null) {
-  if (!v) return '—';
-  const n = parseFloat(v);
-  return isNaN(n) ? '—' : `Rs. ${n.toLocaleString()}`;
-}
 
 const STATUS_CFG = {
   pending:   { bg: '#fef3e2', color: '#b45309', icon: <Clock size={11} />,        label: 'Pending'   },
@@ -220,14 +205,7 @@ function VerifyModal({ payment, action, onClose, onDone }: {
         ? `/api/v1/subscription/payments/${payment.id}/admin-verify/`
         : `/api/v1/subscription/payments/${payment.id}/admin-reject/`;
 
-      const res = await fetch(`${API}${endpoint}`, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${token()}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ admin_notes: notes.trim() || '' }),
-      });
-
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data?.detail ?? data?.message ?? 'Request failed');
+      await apiPost(endpoint, { admin_notes: notes.trim() || '' });
       onDone();
       onClose();
     } catch (e: any) {
@@ -239,9 +217,9 @@ function VerifyModal({ payment, action, onClose, onDone }: {
   return (
     <>
       <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm" onClick={onClose} />
-      <div className="fixed z-50 rounded-2xl sm:rounded-3xl w-[95%] max-w-md bg-white overflow-y-auto"
-        style={{ top: '50%', left: '50%', transform: 'translate(-50%,-50%)',
-          maxHeight: '90vh', boxShadow: '0 24px 64px rgba(0,0,0,0.15)' }}>
+      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 pointer-events-none">
+      <div className="rounded-2xl sm:rounded-3xl w-full max-w-md bg-white overflow-y-auto pointer-events-auto"
+        style={{ maxHeight: '90vh', boxShadow: '0 24px 64px rgba(0,0,0,0.15)' }}>
         <div className="p-4 sm:p-6">
           <div className="flex items-center justify-between mb-4 sm:mb-5">
             <h2 className="font-bold text-lg sm:text-xl text-gray-500">
@@ -352,6 +330,7 @@ function VerifyModal({ payment, action, onClose, onDone }: {
           </div>
         </div>
       </div>
+      </div>
     </>
   );
 }
@@ -374,7 +353,7 @@ function ManualActivateModal({ plans, restaurants, onClose, onDone }: {
     setSaving(true);
     setError('');
     try {
-      await post('/api/v1/subscription/admin/subscriptions/manual-activate/', {
+      await apiPost('/api/v1/subscription/admin/subscriptions/manual-activate/', {
         restaurant: parseInt(restaurantId),
         plan: parseInt(planId),
         notes,
@@ -394,9 +373,9 @@ function ManualActivateModal({ plans, restaurants, onClose, onDone }: {
   return (
     <>
       <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm" onClick={onClose} />
-      <div className="fixed z-50 rounded-2xl sm:rounded-3xl w-[95%] max-w-md bg-white overflow-y-auto"
-        style={{ top: '50%', left: '50%', transform: 'translate(-50%,-50%)',
-          maxHeight: '90vh', boxShadow: '0 24px 64px rgba(0,0,0,0.15)' }}>
+      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 pointer-events-none">
+      <div className="rounded-2xl sm:rounded-3xl w-full max-w-md bg-white overflow-y-auto pointer-events-auto"
+        style={{ maxHeight: '90vh', boxShadow: '0 24px 64px rgba(0,0,0,0.15)' }}>
         <div className="p-4 sm:p-6">
           <div className="flex items-center justify-between mb-4 sm:mb-5">
             <h2 className="font-bold text-lg sm:text-xl text-gray-500">
@@ -462,6 +441,7 @@ function ManualActivateModal({ plans, restaurants, onClose, onDone }: {
             </button>
           </div>
         </div>
+      </div>
       </div>
     </>
   );
@@ -578,14 +558,37 @@ export default function SuperAdminPaymentsPage() {
   const [refreshing,  setRefreshing]  = useState(false);
   const [error,       setError]       = useState('');
   const [search,      setSearch]      = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [filter,      setFilter]      = useState<FilterStatus>('pending');
   const [page,        setPage]        = useState(1);
   const [total,       setTotal]       = useState(0);
-  const [expandedCard, setExpandedCard] = useState<number | null>(null);
+  const [mobileExpandedCard, setMobileExpandedCard] = useState<number | null>(null);
+  const [statusCounts, setStatusCounts] = useState({ pending: 0, approved: 0, rejected: 0, expired: 0, cancelled: 0 });
+  const [countsLoading, setCountsLoading] = useState(true);
   const PAGE_SIZE = 20;
 
   const [verifyTarget, setVerifyTarget] = useState<{ payment: PaymentRequest; action: 'approve' | 'reject' } | null>(null);
   const [showManual,   setShowManual]   = useState(false);
+
+  const loadStatusCounts = useCallback(async () => {
+    setCountsLoading(true);
+    try {
+      const statuses = ['pending', 'approved', 'rejected', 'expired', 'cancelled'] as const;
+      const counts = await Promise.all(
+        statuses.map(async (s) => {
+          const res = await apiGet<{ count: number }>(
+            `/api/v1/subscription/payments/?status=${s}&page_size=1`,
+          );
+          return [s, res.count ?? 0] as const;
+        })
+      );
+      setStatusCounts(Object.fromEntries(counts) as typeof statusCounts);
+    } catch {
+      // Silently ignore
+    } finally {
+      setCountsLoading(false);
+    }
+  }, []);
 
   const loadPayments = useCallback(async (manual = false) => {
     if (manual) setRefreshing(true); else setLoading(true);
@@ -594,9 +597,9 @@ export default function SuperAdminPaymentsPage() {
         page: String(page),
         page_size: String(PAGE_SIZE),
         ...(filter !== 'all' ? { status: filter } : {}),
-        ...(search ? { search } : {}),
+        ...(debouncedSearch ? { search: debouncedSearch } : {}),
       });
-      const data = await get<{ count: number; results: PaymentRequest[] }>(
+      const data = await apiGet<{ count: number; results: PaymentRequest[] }>(
         `/api/v1/subscription/payments/?${params}`,
       );
       setPayments(data.results ?? []);
@@ -608,13 +611,23 @@ export default function SuperAdminPaymentsPage() {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [page, filter, search]);
+  }, [page, filter, debouncedSearch]);
 
-  const loadMeta = useCallback(async () => {
+  // Debounce search input to avoid firing on every keystroke
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(search), 300);
+    return () => clearTimeout(timer);
+  }, [search]);
+
+  useEffect(() => { loadPayments(); }, [loadPayments]);
+  useEffect(() => { loadStatusCounts(); }, [loadStatusCounts]);
+  // Lazy-load meta only when manual activation modal opens
+  const loadMetaIfNeeded = useCallback(async () => {
+    if (plans.length > 0 && restaurants.length > 0) return; // already loaded
     try {
       const [plansData, restData] = await Promise.all([
-        get<{ results: { id: number; name: string }[] }>('/api/v1/subscription/plans/?page_size=50'),
-        get<{ results: Restaurant[] } | Restaurant[]>('/api/v1/restaurant/?page_size=200'),
+        apiGet<{ results: { id: number; name: string }[] }>('/api/v1/subscription/plans/?page_size=50'),
+        apiGet<{ results: Restaurant[] } | Restaurant[]>('/api/v1/restaurant/?page_size=200'),
       ]);
       setPlans(plansData.results ?? []);
       const rList = Array.isArray(restData) ? restData : (restData as any).results ?? [];
@@ -622,12 +635,9 @@ export default function SuperAdminPaymentsPage() {
     } catch (e) {
       console.warn('Could not load meta:', e);
     }
-  }, []);
+  }, [plans.length, restaurants.length]);
 
-  useEffect(() => { loadPayments(); }, [loadPayments]);
-  useEffect(() => { loadMeta(); }, [loadMeta]);
-
-  const pendingCount = payments.filter(p => p.status === 'pending').length;
+  const { pending: pendingCount, approved: approvedCount } = statusCounts;
   const approvedRevenue = payments
     .filter(p => p.status === 'approved')
     .reduce((sum, p) => sum + parseFloat(p.final_amount || '0'), 0);
@@ -649,7 +659,7 @@ export default function SuperAdminPaymentsPage() {
             <RefreshCw size={14} className={refreshing ? 'animate-spin' : ''} />
             <span className="hidden xs:inline">Refresh</span>
           </button>
-          <button onClick={() => setShowManual(true)}
+          <button onClick={() => { setShowManual(true); loadMetaIfNeeded(); }}
             className="flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-bold"
             style={{ background: '#513012', color: '#fff' }}>
             <Plus size={14} /> <span className="hidden xs:inline">Manual Activate</span>
@@ -658,7 +668,7 @@ export default function SuperAdminPaymentsPage() {
       </div>
 
       {/* Stats */}
-      {loading ? (
+      {(loading || countsLoading) ? (
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
           {[...Array(4)].map((_, i) => (
             <div key={i} className="bg-white rounded-xl sm:rounded-2xl p-3 sm:p-5 border border-gray-100 shadow-sm">
@@ -672,8 +682,8 @@ export default function SuperAdminPaymentsPage() {
           {[
             { label: 'Total',    value: total,                                  color: '#513012' },
             { label: 'Pending',  value: pendingCount,                           color: '#b45309' },
-            { label: 'Approved', value: payments.filter(p => p.status === 'approved').length, color: '#16a34a' },
-            { label: 'Revenue',  value: `Rs. ${approvedRevenue.toLocaleString()}`, color: '#7e22ce' },
+            { label: 'Approved', value: approvedCount, color: '#16a34a' },
+            { label: 'Revenue (page)',  value: `Rs. ${approvedRevenue.toLocaleString()}`, color: '#7e22ce' },
           ].map(({ label, value, color }) => (
             <div key={label} className="bg-white rounded-xl sm:rounded-2xl p-3 sm:p-5 border border-gray-100 shadow-sm">
               <p className="text-[10px] sm:text-xs font-bold uppercase tracking-widest text-gray-500 mb-0.5">{label}</p>
@@ -697,16 +707,19 @@ export default function SuperAdminPaymentsPage() {
             className="w-full pl-8 sm:pl-9 pr-3 sm:pr-4 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm border border-gray-200 outline-none bg-white" />
         </div>
         <div className="flex gap-0.5 sm:gap-1 p-1 rounded-xl bg-gray-100 flex-wrap overflow-x-auto" style={{ scrollbarWidth: 'none' }}>
-          {(['all', 'pending', 'approved', 'rejected', 'expired', 'cancelled'] as FilterStatus[]).map(s => (
+          {(['all', 'pending', 'approved', 'rejected', 'expired', 'cancelled'] as FilterStatus[]).map(s => {
+            const count = s === 'all' ? undefined : statusCounts[s];
+            return (
             <button key={s} onClick={() => { setFilter(s); setPage(1); }}
               className="px-2 sm:px-3 py-1 sm:py-1.5 rounded-lg text-[10px] sm:text-xs font-semibold capitalize transition-all whitespace-nowrap"
               style={filter === s ? { background: '#513012', color: '#fff' } : { color: '#6b7280' }}>
-              {s}{s === 'pending' && pendingCount > 0
+              {s}{typeof count === 'number' && count > 0
                 ? <span className="ml-0.5 sm:ml-1 px-1 py-0.5 rounded-full text-[9px] sm:text-xs font-bold"
-                    style={{ background: '#b45309', color: '#fff' }}>{pendingCount}</span>
+                    style={{ background: filter === s ? 'rgba(255,255,255,0.25)' : '#e5e7eb', color: filter === s ? '#fff' : '#6b7280' }}>{count}</span>
                 : null}
             </button>
-          ))}
+            );
+          })}
         </div>
       </div>
 
@@ -802,8 +815,8 @@ export default function SuperAdminPaymentsPage() {
                   key={p.id}
                   payment={p}
                   onAction={(payment, action) => setVerifyTarget({ payment, action })}
-                  expanded={expandedCard === p.id}
-                  setExpanded={(v) => setExpandedCard(v ? p.id : null)}
+                  expanded={mobileExpandedCard === p.id}
+                  setExpanded={(v) => setMobileExpandedCard(v ? p.id : null)}
                 />
               ))}
             </div>
@@ -865,7 +878,7 @@ export default function SuperAdminPaymentsPage() {
           payment={verifyTarget.payment}
           action={verifyTarget.action}
           onClose={() => setVerifyTarget(null)}
-          onDone={() => { setVerifyTarget(null); loadPayments(true); }}
+          onDone={() => { setVerifyTarget(null); loadPayments(true); loadStatusCounts(); window.dispatchEvent(new Event('payments-updated')); }}
         />
       )}
 
@@ -874,7 +887,7 @@ export default function SuperAdminPaymentsPage() {
           plans={plans}
           restaurants={restaurants}
           onClose={() => setShowManual(false)}
-          onDone={() => { setShowManual(false); loadPayments(true); }}
+          onDone={() => { setShowManual(false); loadPayments(true); loadStatusCounts(); window.dispatchEvent(new Event('payments-updated')); }}
         />
       )}
     </div>

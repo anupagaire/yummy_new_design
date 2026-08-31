@@ -5,7 +5,7 @@ import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Plus, QrCode, Settings, Menu,CreditCard, Eye, Building2, TrendingUp, UtensilsCrossed, Tag, DollarSign, Calendar, Clock } from 'lucide-react';
+import { Plus, QrCode, Settings, Menu,CreditCard, Eye, Building2, TrendingUp, UtensilsCrossed, Tag, DollarSign, Calendar, Clock, CheckCircle2 } from 'lucide-react';
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from '@/components/ui/table';
@@ -389,12 +389,13 @@ export default function RestaurantAdminDashboard() {
             <Building2 className="h-4 w-4 sm:h-5 sm:w-5 text-[#513012]" />
             <h2 className="text-base sm:text-lg md:text-xl font-semibold text-gray-800">Branch Overview</h2>
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2 sm:gap-3">
-            {branches.map(branch => {
-              const branchOrders = orders.filter(o => {
-                const name = (o as any).restaurant_name || '';
-                return name.toLowerCase().includes(branch.name.toLowerCase());
-              });
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2 sm:gap-3">              {branches.map(branch => {
+                const branchOrders = orders.filter(o => {
+                  const rid = (o as any).restaurant;
+                  if (typeof rid === 'number') return rid === branch.id;
+                  const name = (o as any).restaurant_name || '';
+                  return name.toLowerCase() === branch.name.toLowerCase();
+                });
               const branchRevenue = branchOrders.reduce((s: number, o: any) => s + parseFloat(o.total_price || '0'), 0);
               return (
                 <Card key={branch.id} className="hover:shadow-md transition-shadow cursor-pointer border-l-4 border-l-[#513012]/30">
@@ -503,26 +504,5 @@ export default function RestaurantAdminDashboard() {
         />
       )}
     </div>
-  );
-}
-
-// Missing CheckCircle2 import
-function CheckCircle2(props: any) {
-  return (
-    <svg
-      {...props}
-      xmlns="http://www.w3.org/2000/svg"
-      width="24"
-      height="24"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10z" />
-      <path d="m9 12 2 2 4-4" />
-    </svg>
   );
 }

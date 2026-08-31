@@ -25,7 +25,8 @@ import {
   Bell,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
-import { useState, useEffect } from 'react';
+import { useNotifications } from '@/context/NotificationContext';
+import { useState, useEffect, useCallback } from 'react';
 
 interface MenuItem {
   title: string;
@@ -40,6 +41,8 @@ interface MenuItem {
   /** Subscription plan feature key — if set, the Pro tag shows when
    *  the user's current plan doesn't include this feature. */
   featureKey?: string;
+  /** Badge key for pending count display */
+  badgeKey?: string;
 }
 
 const menuItems: MenuItem[] = [
@@ -55,6 +58,7 @@ const menuItems: MenuItem[] = [
     href: '/restaurant-admin/orders', 
     icon: Store,
     permissionKey: null,
+    badgeKey: 'orders',
   },
   { 
     title: 'Hero Slider', 
@@ -110,6 +114,7 @@ const menuItems: MenuItem[] = [
     href: '/restaurant-admin/notifications', 
     icon: Bell,
     permissionKey: null,
+    badgeKey: 'notifications',
   },
   { 
     title: 'Subscription History', 
@@ -122,8 +127,8 @@ const menuItems: MenuItem[] = [
     title: 'Plans and Subscription', 
     href: '/restaurant-admin/subscription', 
     icon: Sparkles,
-  permissionKey: null,
-
+    permissionKey: null,
+    badgeKey: 'subscription',
   },
   { 
     title: 'About Page', 
@@ -146,7 +151,7 @@ const menuItems: MenuItem[] = [
     permissionKey: null,
     premium: true,
     brandOnly: true,
-    featureKey: 'custom_domain',
+    featureKey: 'custom_domain_enabled',
   },
   { 
     title: 'Settings', 
@@ -191,8 +196,40 @@ export default function AdminSidebar({ isOpen, onClose, collapsed = false, onTog
     const val = planFeatures[feature];
     if (val === null || val === undefined) return val === null; // null = unlimited = supported
     if (typeof val === 'number') return val > 0;
-    return Boolean(val);
-  };  const visibleMenuItems = isLoading ? [] : menuItems.filter((item) => {
+    return Boolean(val);  };
+
+  // Real-time unread notification count from NotificationContext
+  const { unreadCount } = useNotifications();
+
+  // Badge counts for pending items (orders, subscription)
+  const [badges, setBadges] = useState<Record<string, number>>({});
+
+  const fetchBadges = useCallback(async () => {
+    try {
+      const token = typeof window !== 'undefined' ? localStorage.getItem('access_token') ?? '' : '';
+      const base = process.env.NEXT_PUBLIC_API_URL ?? '';
+      const headers = { Authorization: `Bearer ${token}` };
+
+      const [ordersRes, subRes] = await Promise.all([
+        fetch(`${base}/api/v1/restaurant/orders/?status=pending&page_size=1`, { headers }),
+        fetch(`${base}/api/v1/subscription/payments/status/`, { headers }),
+      ]);
+
+      const ordersData = ordersRes.ok ? await ordersRes.json() : { count: 0 };
+      const subData = subRes.ok ? await subRes.json() : [];
+      const pendingPayments = Array.isArray(subData) ? subData.filter((p: any) => p.status === 'pending').length : 0;
+
+      const newBadges: Record<string, number> = {};
+      if (ordersData.count) newBadges.orders = ordersData.count;
+      if (pendingPayments > 0) newBadges.subscription = pendingPayments;
+      setBadges(newBadges);
+    } catch { /* ignore */ }
+  }, []);
+
+  // Fetch on mount and re-fetch on navigation
+  useEffect(() => { fetchBadges(); }, [fetchBadges, pathname]);
+
+  const visibleMenuItems = isLoading ? [] : menuItems.filter((item) => {
     // brandOnly items are hidden from branch managers and staff.
     // Use both isBrandOwner AND role as fallback — the async restaurant
     // fetch that sets isBrandOwner may fail or be slow, but the role
@@ -309,6 +346,30 @@ export default function AdminSidebar({ isOpen, onClose, collapsed = false, onTog
               Pro
             </span>
           )}
+          
+          {!collapsed && item.badgeKey && (() => {
+            const count = item.badgeKey === 'notifications' ? unreadCount : (badges[item.badgeKey] ?? 0);
+            if (count > 0 && !needsUpgrade) {
+              return (
+                <span className="bg-red-500 text-white text-[10px] font-bold rounded-full min-w-[18px] h-[18px] flex items-center justify-center px-1 shrink-0">
+                  {count > 99 ? '99+' : count}
+                </span>
+              );
+            }
+            return null;
+          })()}
+          
+          {collapsed && item.badgeKey && (() => {
+            const count = item.badgeKey === 'notifications' ? unreadCount : (badges[item.badgeKey] ?? 0);
+            if (count > 0) {
+              return (
+                <span className="absolute -top-1 -right-1 bg-red-500 text-white text-[9px] font-bold rounded-full min-w-[14px] h-[14px] flex items-center justify-center px-0.5">
+                  {count > 9 ? '9+' : count}
+                </span>
+              );
+            }
+            return null;
+          })()}
           
           {isActive && !needsUpgrade && (
             <span className={`absolute w-1 h-6 rounded-full bg-primary ${collapsed ? 'right-0' : 'right-2'}`} />

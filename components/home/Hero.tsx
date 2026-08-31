@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { useRouter } from "next/navigation";
 import { Search ,MapPin} from "lucide-react";
 const POPULAR_SEARCHES = ["Momo", "Chowmein", "Pasta", "Coffee", "Newari Khaja", "Pizza"];
 
@@ -27,6 +28,7 @@ function formatCity(city: string) {
 
 
 export default function HeroSection() {
+  const router = useRouter();
   const [query, setQuery] = useState("");
   const [location, setLocation] = useState("");
 
@@ -48,9 +50,9 @@ export default function HeroSection() {
     if (q) {
       const params = new URLSearchParams({ q });
       if (city) params.set("city", formatCity(city));
-      window.location.href = `/menusearch?${params.toString()}`;
+      router.push(`/menusearch?${params.toString()}`);
     } else {
-      window.location.href = `/restaurants?city=${encodeURIComponent(formatCity(city))}`;
+      router.push(`/restaurants?city=${encodeURIComponent(formatCity(city))}`);
     }
   };
 
@@ -162,7 +164,7 @@ export default function HeroSection() {
                   key={tag}
                   onClick={() => {
                     setQuery(tag);
-                    window.location.href = `/menusearch?q=${encodeURIComponent(tag)}`;
+                    router.push(`/menusearch?q=${encodeURIComponent(tag)}`);
                   }}
                   className="text-xs tracking-wide text-[#F2E8D5]/70 border border-[#F2E8D5]/20 rounded px-3 py-1.5 hover:text-accent hover:border-accent/50 hover:bg-accent/5 transition-colors"
                 >

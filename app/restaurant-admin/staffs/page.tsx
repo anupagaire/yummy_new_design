@@ -54,7 +54,11 @@ function StaffMobileCard({
   branches: Branch[];
 }) {
   const hasRole = staff.roles && staff.roles.length > 0;
-  const isUnassigned = staff.restaurant === null;
+  // User is "unassigned" if they have no restaurant OR if their restaurant
+  // is the brand itself (not a specific branch) — these users came from a
+  // deleted branch and need to be reassigned to a branch or removed.
+  const isUnassigned = staff.restaurant === null ||
+    (branchesEnabled && staff.restaurant !== null && !branchMap[staff.restaurant!]);
 
   return (
     <div className="bg-white rounded-xl border border-gray-200 p-4 mb-3 shadow-sm hover:shadow-md transition-shadow">
@@ -480,7 +484,8 @@ export default function StaffsPage() {
                       </TableRow>
                     ) : (
                       staffList.map((staff) => {
-                        const isUnassigned = staff.restaurant === null;
+                        const isUnassigned = staff.restaurant === null ||
+                          (branchesEnabled && staff.restaurant !== null && !branchMap[staff.restaurant!]);
                         return (
                           <TableRow key={staff.id} className="hover:bg-gray-50 transition">
                             <TableCell className="font-medium text-sm">

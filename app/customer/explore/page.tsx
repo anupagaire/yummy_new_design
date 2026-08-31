@@ -2,8 +2,15 @@
 
 import { useState, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
-import { Search, Star, MapPin, UtensilsCrossed, ArrowRight, Clock, TrendingUp, Filter } from 'lucide-react';
+import { Search, Star, MapPin, UtensilsCrossed, ArrowRight, Clock, TrendingUp, Filter, AlertCircle, RefreshCw } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
+import { Skeleton } from '@/components/ui/skeleton';
+
+/** Generate a URL-safe slug from restaurant name + id. */
+function restaurantSlug(r: { id: number; name: string }) {
+  const slug = r.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  return `/restaurants/${r.id}-${slug}`;
+}
 
 interface Restaurant {
   id: number;
@@ -36,6 +43,7 @@ export default function ExplorePage() {
   const router = useRouter();
   const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [activeFilter, setActiveFilter] = useState('all');
   const [visitedIds, setVisitedIds] = useState<Set<number>>(new Set());
@@ -55,8 +63,9 @@ export default function ExplorePage() {
         const data = await res.json();
         const list = Array.isArray(data) ? data : (data.results ?? []);
         setRestaurants(list);
-      } catch (e) {
-        console.error(e);
+        setError('');
+      } catch (e: any) {
+        setError(e?.message || 'Failed to load restaurants');
       } finally {
         setLoading(false);
       }
@@ -118,9 +127,26 @@ export default function ExplorePage() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center min-h-75">
-        <div className="w-8 h-8 border-4 border-t-transparent rounded-full animate-spin"
-          style={{ borderColor: COLORS.primary, borderTopColor: 'transparent' }} />
+      <div className="space-y-6">
+        <div className="space-y-2">
+          <Skeleton className="h-8 w-64 bg-gray-200" />
+          <Skeleton className="h-4 w-48 bg-gray-200" />
+        </div>
+        <Skeleton className="h-12 w-full bg-gray-200 rounded-2xl" />
+        <div className="flex gap-2">
+          {[...Array(4)].map((_, i) => <Skeleton key={i} className="h-10 w-24 bg-gray-200 rounded-xl" />)}
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          {[...Array(4)].map((_, i) => (
+            <div key={i} className="bg-white rounded-2xl border border-gray-100 overflow-hidden">
+              <Skeleton className="h-36 w-full bg-gray-200" />
+              <div className="p-4 space-y-2">
+                <Skeleton className="h-5 w-3/4 bg-gray-200" />
+                <Skeleton className="h-3 w-1/2 bg-gray-200" />
+              </div>
+            </div>
+          ))}
+        </div>
       </div>
     );
   }
@@ -137,6 +163,15 @@ export default function ExplorePage() {
         </p>
       </div>
 
+      {/* Error */}
+      {error && (
+        <div className="flex items-center gap-3 p-4 bg-red-50 border border-red-200 rounded-xl text-red-700 text-sm">
+          <AlertCircle className="w-5 h-5 shrink-0" />
+          <span>{error}</span>
+          <button onClick={() => { setError(''); setLoading(true); window.location.reload(); }} className="ml-auto underline">Retry</button>
+        </div>
+      )}
+
       {/* Search */}
       <div className="relative">
         <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4" style={{ color: COLORS.accent }} />
@@ -148,6 +183,11 @@ export default function ExplorePage() {
           className="w-full pl-10 pr-4 py-3 rounded-2xl border text-sm focus:outline-none focus:ring-2 transition-all bg-white"
           style={{ borderColor: `${COLORS.accent}40` }}
         />
+        {searchQuery && (
+          <button onClick={() => setSearchQuery('')} className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
+            ✕
+          </button>
+        )}
       </div>
 
       {/* Filters */}
@@ -178,7 +218,7 @@ export default function ExplorePage() {
             {visitedRestaurants.map(r => (
               <div
                 key={r.id}
-                onClick={() => router.push(`/restaurants/${r.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`)}
+                onClick={() => router.push(restaurantSlug(r))}
                 className="shrink-0 w-48 bg-white rounded-2xl border border-gray-100 overflow-hidden cursor-pointer hover:shadow-md transition-all group"
               >
                 <div className="h-24 relative overflow-hidden bg-gray-100">
@@ -231,7 +271,7 @@ export default function ExplorePage() {
             {filtered.map(r => (
               <div
                 key={r.id}
-                onClick={() => router.push(`/restaurants/${r.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`)}
+                onClick={() => router.push(restaurantSlug(r))}
                 className="bg-white rounded-2xl border border-gray-100 overflow-hidden cursor-pointer hover:shadow-md transition-all group"
               >
                 {/* Cover */}

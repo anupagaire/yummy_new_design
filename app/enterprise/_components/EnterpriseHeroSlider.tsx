@@ -52,7 +52,7 @@ export default function EnterpriseHeroSlider({ photos, restaurant }: Props) {
   }
 
   return (
-    <section className="relative h-[85vh] min-h-125 flex items-end overflow-hidden">
+    <section className="relative h-[70vh] sm:h-[85vh] min-h-100 sm:min-h-125 flex items-end overflow-hidden">
       {sliderPhotos.map((photo, idx) => (
         <div
           key={photo.id}
@@ -117,16 +117,16 @@ function HeroContent({ restaurant }: { restaurant: Props['restaurant'] }) {
         <UtensilsCrossed size={12} />
         {restaurant?.city ?? 'Fine Dining'}
       </div>
-      <h1 className="text-5xl md:text-7xl font-bold text-white mb-4 leading-tight">
+      <h1 className="text-3xl sm:text-5xl md:text-7xl font-bold text-white mb-4 leading-tight">
         {restaurant?.name}
       </h1>
-      <p className="text-gray-300 text-lg max-w-xl mb-8">
+      <p className="text-gray-300 text-sm sm:text-lg max-w-xl mb-8">
         {restaurant?.amenities ?? 'Experience the finest dining. Reserve your table today.'}
       </p>
       <div className="flex flex-wrap gap-3">
         <Link
           href="/menu"
-          className="bg-secondary backdrop-blur border border-white/20 hover:bg-white/20 text-white font-semibold px-8 py-3.5 rounded-full transition-all flex items-center gap-2"
+          className="bg-secondary backdrop-blur border border-white/20 hover:bg-white/20 text-white font-semibold px-6 sm:px-8 py-3 sm:py-3.5 rounded-full transition-all flex items-center gap-2 text-sm sm:text-base"
         >
           Check Today&apos;s Menu <ChevronRight size={16} />
         </Link>

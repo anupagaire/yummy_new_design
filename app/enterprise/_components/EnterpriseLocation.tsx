@@ -233,7 +233,7 @@ export default function RestaurantLocation({ restaurant, branches = [], isLoadin
                 href={buildDirectionsUrl(lat, lng)}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="hidden sm:inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-sm font-light text-accent transition-all duration-300 hover:bg-accent/10 group"
+                className="inline-flex items-center gap-2 px-4 sm:px-5 py-2 sm:py-2.5 rounded-full text-xs sm:text-sm font-light text-accent transition-all duration-300 hover:bg-accent/10 group"
                 style={{ border: '1px solid rgba(200,145,74,0.3)' }}
               >
                 <Navigation className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />

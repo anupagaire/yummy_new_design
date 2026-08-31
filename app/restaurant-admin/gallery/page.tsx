@@ -1,10 +1,10 @@
 'use client';
 import { useEffect, useState, useRef } from 'react';
 import { Plus, Trash2, Image as ImageIcon, Upload, X } from 'lucide-react';
-import Image from "next/image";
-
-const BASE_URL = process.env.NEXT_PUBLIC_API_URL;
+import Image from 'next/image';
+import { apiFetch } from '@/lib/api';
 import { Skeleton } from '@/components/ui/skeleton';
+import Swal from 'sweetalert2';
 
 async function compressImage(
   file: File,
@@ -63,8 +63,6 @@ export default function GalleryAdminPage() {
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
   const [message, setMessage] = useState('');
-  const [token, setToken] = useState<string | null>(null);
-  const [restaurantId, setRestaurantId] = useState<string | null>(null);
   const [altText, setAltText] = useState('');
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
@@ -72,26 +70,17 @@ export default function GalleryAdminPage() {
   const [isDragging, setIsDragging] = useState(false);
 
   useEffect(() => {
-    setToken(localStorage.getItem('access_token'));
-    setRestaurantId(localStorage.getItem('restaurant_id'));
-  }, []);
-
-  useEffect(() => {
-    if (!token || !restaurantId) return;
     fetchPhotos();
-  }, [token, restaurantId]);
+  }, []);
 
   const fetchPhotos = async () => {
     setLoading(true);
     try {
-      const res = await fetch(
-        `${BASE_URL}/api/v1/photo/?type=restaurant&object_id=${restaurantId}&purpose=gallery&page_size=100`,
-        { headers: { Authorization: `Bearer ${token}` } }
-      );
-      if (res.status === 401) { window.location.href = '/login'; return; }
+      const res = await apiFetch('/api/v1/photo/?type=restaurant&purpose=gallery&page_size=100');
+      if (!res.ok) return;
       const data = await res.json();
       const list: Photo[] = Array.isArray(data) ? data : data.results ?? [];
-      setPhotos(list.filter(p => String(p.object_id) === restaurantId && p.purpose === 'gallery'));
+      setPhotos(list.filter(p => p.purpose === 'gallery'));
     } catch (err) {
       console.error(err);
     } finally {
@@ -133,7 +122,7 @@ export default function GalleryAdminPage() {
   };
 
   const handleUpload = async () => {
-    if (!selectedFile || !restaurantId) return;
+    if (!selectedFile) return;
     setUploading(true);
     setMessage('');
 
@@ -142,14 +131,12 @@ export default function GalleryAdminPage() {
 
       const formData = new FormData();
       formData.append('type', 'restaurant');
-      formData.append('object_id', restaurantId);
       formData.append('purpose', 'gallery');
       formData.append('alt', altText || 'Gallery photo');
       formData.append('photo', compressedFile);
 
-      const res = await fetch(`${BASE_URL}/api/v1/photo/`, {
+      const res = await apiFetch('/api/v1/photo/', {
         method: 'POST',
-        headers: { Authorization: `Bearer ${token}` },
         body: formData,
       });
 
@@ -170,11 +157,18 @@ export default function GalleryAdminPage() {
   };
 
   const handleDelete = async (id: number) => {
-    if (!confirm('Delete this photo?')) return;
+    const result = await Swal.fire({
+      title: 'Delete Photo?',
+      text: 'This action cannot be undone.',
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonText: 'Yes, delete it',
+      cancelButtonText: 'Cancel',
+    });
+    if (!result.isConfirmed) return;
     try {
-      const res = await fetch(`${BASE_URL}/api/v1/photo/${id}/`, {
+      const res = await apiFetch(`/api/v1/photo/${id}/`, {
         method: 'DELETE',
-        headers: { Authorization: `Bearer ${token}` },
       });
       if (res.ok) {
         setPhotos(prev => prev.filter(p => p.id !== id));
