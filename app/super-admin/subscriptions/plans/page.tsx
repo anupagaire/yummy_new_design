@@ -80,6 +80,72 @@ const EMPTY_FORM: PlanFormData = {
   ordering: 0,
 };
 
+// ✅ FIX: Extract KeyValueInput as a separate component outside PlanFormModal
+function KeyValueInput({ 
+  items, 
+  onAdd, 
+  onRemove, 
+  onUpdate,
+  label,
+  addLabel,
+}: {
+  items: { key: string; value: string }[];
+  onAdd: () => void;
+  onRemove: (index: number) => void;
+  onUpdate: (index: number, field: 'key' | 'value', val: string) => void;
+  label: string;
+  addLabel: string;
+}) {
+  return (
+    <div>
+      <div className="flex items-center justify-between mb-2">
+        <label className="text-xs font-semibold" style={{ color: '#9a7458' }}>
+          {label}
+        </label>
+        <button
+          type="button"
+          onClick={onAdd}
+          className="flex items-center gap-1 text-xs font-medium text-[#513012] hover:text-[#3f250e] transition"
+        >
+          <PlusCircle size={14} /> {addLabel}
+        </button>
+      </div>
+      {items.length === 0 ? (
+        <p className="text-xs text-gray-400 italic">No items added yet. Click &quot;{addLabel}&quot; to add.</p>
+      ) : (
+        <div className="space-y-2">
+          {items.map((item, index) => (
+            <div key={`${label}-${index}`} className="flex items-center gap-2">
+              <input
+                type="text"
+                value={item.key}
+                onChange={(e) => onUpdate(index, 'key', e.target.value)}
+                placeholder="Key (e.g. max_tables)"
+                className="flex-1 px-3 py-2 rounded-lg text-sm outline-none border border-gray-200 bg-white focus:border-[#513012] focus:ring-2 focus:ring-[#513012]/10 transition-all"
+              />
+              <span className="text-gray-400 text-xs">:</span>
+              <input
+                type="text"
+                value={item.value}
+                onChange={(e) => onUpdate(index, 'value', e.target.value)}
+                placeholder="Value (e.g. 20)"
+                className="flex-1 px-3 py-2 rounded-lg text-sm outline-none border border-gray-200 bg-white focus:border-[#513012] focus:ring-2 focus:ring-[#513012]/10 transition-all"
+              />
+              <button
+                type="button"
+                onClick={() => onRemove(index)}
+                className="p-1.5 text-red-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition"
+              >
+                <MinusCircle size={16} />
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function PlanFormModal({
   initial,
   onClose,
@@ -183,69 +249,6 @@ function PlanFormModal({
 
   const inputCls = "w-full px-3 py-2.5 rounded-xl text-sm outline-none border border-gray-200 bg-white focus:border-[#513012] focus:ring-2 focus:ring-[#513012]/10 transition-all";
 
-  const KeyValueInput = ({ 
-    items, 
-    onAdd, 
-    onRemove, 
-    onUpdate,
-    label,
-    addLabel,
-  }: {
-    items: { key: string; value: string }[];
-    onAdd: () => void;
-    onRemove: (index: number) => void;
-    onUpdate: (index: number, field: 'key' | 'value', val: string) => void;
-    label: string;
-    addLabel: string;
-  }) => (
-    <div>
-      <div className="flex items-center justify-between mb-2">
-        <label className="text-xs font-semibold" style={{ color: '#9a7458' }}>
-          {label}
-        </label>
-        <button
-          type="button"
-          onClick={onAdd}
-          className="flex items-center gap-1 text-xs font-medium text-[#513012] hover:text-[#3f250e] transition"
-        >
-          <PlusCircle size={14} /> {addLabel}
-        </button>
-      </div>
-      {items.length === 0 ? (
-        <p className="text-xs text-gray-400 italic">No items added yet. Click &quot;{addLabel}&quot; to add.</p>
-      ) : (
-        <div className="space-y-2">
-          {items.map((item, index) => (
-            <div key={index} className="flex items-center gap-2">
-              <input
-                type="text"
-                value={item.key}
-                onChange={(e) => onUpdate(index, 'key', e.target.value)}
-                placeholder="Key (e.g. max_tables)"
-                className="flex-1 px-3 py-2 rounded-lg text-sm outline-none border border-gray-200 bg-white focus:border-[#513012] focus:ring-2 focus:ring-[#513012]/10 transition-all"
-              />
-              <span className="text-gray-400 text-xs">:</span>
-              <input
-                type="text"
-                value={item.value}
-                onChange={(e) => onUpdate(index, 'value', e.target.value)}
-                placeholder="Value (e.g. 20)"
-                className="flex-1 px-3 py-2 rounded-lg text-sm outline-none border border-gray-200 bg-white focus:border-[#513012] focus:ring-2 focus:ring-[#513012]/10 transition-all"
-              />
-              <button
-                type="button"
-                onClick={() => onRemove(index)}
-                className="p-1.5 text-red-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition"
-              >
-                <MinusCircle size={16} />
-              </button>
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-
   return (
     <>
       <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm" onClick={onClose} />
@@ -304,6 +307,7 @@ function PlanFormModal({
               </Field>
             </div>
 
+            {/* ✅ Features - Using extracted component */}
             <KeyValueInput
               items={form.features}
               onAdd={addFeature}
@@ -313,6 +317,7 @@ function PlanFormModal({
               addLabel="Add Feature"
             />
 
+            {/* ✅ Limits - Using extracted component */}
             <KeyValueInput
               items={form.limits}
               onAdd={addLimit}

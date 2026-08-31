@@ -7,6 +7,7 @@ import {
   ThumbsUp, ThumbsDown, AlertCircle,
 } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton'
+import Image from 'next/image';
 
 const API = process.env.NEXT_PUBLIC_API_URL ?? '';
 
@@ -160,6 +161,8 @@ function InvoiceMobileCard({
   );
 }
 
+// ─── FIXED InvoicePreview Component ────────────────────────────────────────
+
 function InvoicePreview({ payment, restaurant }: {
   payment: PaymentRequest;
   restaurant: Restaurant | null;
@@ -167,12 +170,12 @@ function InvoicePreview({ payment, restaurant }: {
   const invoiceNo = `INV-${String(payment.id).padStart(5, '0')}`;
   const discount = parseFloat(payment.discount_amount || '0');
   const amount   = parseFloat(payment.amount || '0');
-  const final    = parseFloat(payment.final_amount || '0');
 
   return (
     <div id="invoice-print-area" className="bg-white rounded-2xl border border-gray-200 overflow-hidden"
       style={{ fontFamily: 'Georgia, serif' }}>
 
+      {/* Header */}
       <div className="p-6 sm:p-8 pb-4 sm:pb-6" style={{ background: 'linear-gradient(135deg, #513012 0%, #7c4a1e 100%)' }}>
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div>
@@ -180,14 +183,28 @@ function InvoicePreview({ payment, restaurant }: {
             <p className="text-accent-200 mt-0.5 text-xs sm:text-sm">{invoiceNo}</p>
           </div>
           <div className="text-left sm:text-right">
-            <p className="text-white font-bold text-base sm:text-lg">Yummy Nepal </p>
-            <p className="text-accent-200 text-[10px] sm:text-xs mt-0.5">Subscription Management</p>
-            <p className="text-accent-200 text-[10px] sm:text-xs">Kathmandu, Nepal</p>
+            <div className="flex items-center justify-end gap-2">
+              <div className="relative w-8 h-8 sm:w-10 sm:h-10">
+                <Image 
+                  src="/logo.png"
+                  alt="Yummy Nepal"
+                  fill
+                  className="object-contain invert brightness-0" 
+                />
+              </div>
+              <div>
+                <p className="text-white font-bold text-base sm:text-lg">Yummy Nepal</p>
+                <p className="text-accent-200 text-[10px] sm:text-xs mt-0.5">Subscription Management</p>
+                <p className="text-accent-200 text-[10px] sm:text-xs">Kathmandu, Nepal</p>
+              </div>
+            </div>
           </div>
         </div>
       </div>
 
+      {/* Body */}
       <div className="p-4 sm:p-8">
+        {/* Bill To & Invoice Details */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-8 mb-6 sm:mb-8">
           <div>
             <p className="text-[10px] sm:text-xs font-bold uppercase tracking-widest text-gray-500 mb-2 sm:mb-3">Bill To</p>
@@ -228,6 +245,7 @@ function InvoicePreview({ payment, restaurant }: {
           </div>
         </div>
 
+        {/* Invoice Table */}
         <div className="mb-6 sm:mb-8 overflow-x-auto">
           <table className="w-full min-w-[280px]">
             <thead>
@@ -256,6 +274,7 @@ function InvoicePreview({ payment, restaurant }: {
           </table>
         </div>
 
+        {/* Totals */}
         <div className="flex justify-end mb-6 sm:mb-8">
           <div className="w-full sm:w-64 space-y-1.5 sm:space-y-2">
             <div className="flex justify-between text-xs sm:text-sm">
@@ -275,6 +294,7 @@ function InvoicePreview({ payment, restaurant }: {
           </div>
         </div>
 
+        {/* Transaction Reference */}
         {payment.transaction_reference && (
           <div className="mb-4 sm:mb-6 p-3 sm:p-4 rounded-xl" style={{ background: '#f8f4f0', border: '1px solid rgba(184,147,106,0.25)' }}>
             <p className="text-[10px] sm:text-xs font-bold uppercase tracking-widest text-gray-500 mb-0.5">Transaction Reference</p>
@@ -282,6 +302,7 @@ function InvoicePreview({ payment, restaurant }: {
           </div>
         )}
 
+        {/* Admin Notes */}
         {payment.admin_notes && (
           <div className="mb-4 sm:mb-6 p-3 sm:p-4 rounded-xl" style={{ background: '#f0faf4', border: '1px solid rgba(22,163,74,0.2)' }}>
             <p className="text-[10px] sm:text-xs font-bold uppercase tracking-widest mb-0.5" style={{ color: '#166534' }}>Verified Note</p>
@@ -289,6 +310,7 @@ function InvoicePreview({ payment, restaurant }: {
           </div>
         )}
 
+        {/* Footer */}
         <div className="border-t border-gray-100 pt-4 sm:pt-6 text-center">
           <p className="text-[10px] sm:text-xs text-gray-500">
             This is a computer-generated invoice. For queries, contact support.
@@ -437,7 +459,6 @@ function SendInvoiceModal({ payment, restaurant, onClose }: {
 }) {
   const [sending,  setSending]  = useState(false);
   const [sent,     setSent]     = useState(false);
-  const [error,    setError]    = useState('');
 
   const handleDownloadAndSend = () => {
     setSending(true);
@@ -507,7 +528,7 @@ function SendInvoiceModal({ payment, restaurant, onClose }: {
         <p class="header-sub">${invoiceNo}</p>
       </div>
       <div class="header-right">
-        <p style="font-weight:bold;font-size:1.1rem;color:white">Restaurant SaaS</p>
+        <p style="font-weight:bold;font-size:1.1rem;color:white">Yummy Nepal</p>
         <p style="color:#fbbf89;font-size:0.8rem">Subscription Management</p>
         <p style="color:#fbbf89;font-size:0.8rem">Kathmandu, Nepal</p>
       </div>
@@ -567,7 +588,6 @@ function SendInvoiceModal({ payment, restaurant, onClose }: {
       : ''}
     <div class="footer">
       <p>This is a computer-generated invoice. For queries, contact support.</p>
-
       <p style="margin-top:4px">Payment processed manually and verified by superadmin.</p>
       <p>Powered by Yummy Nepal</p>
     </div>

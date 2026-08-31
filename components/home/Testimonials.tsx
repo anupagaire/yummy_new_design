@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useRef, useState } from "react";
+import React, { useRef, useState, useEffect } from "react";
 import Image from "next/image";
 import { Star, Heart, BarChart3, Users, ShieldCheck } from "lucide-react";
 import { motion, Variants } from "framer-motion";
@@ -54,6 +54,13 @@ const trustStats = [
     subtitle: "Your data is always safe",
   },
 ];
+
+// ✅ Helper function that doesn't use document (safe for SSR)
+const stripHtml = (html: string) => {
+  if (!html) return '';
+  // Simple regex-based stripping for SSR safety
+  return html.replace(/<[^>]*>/g, '').trim();
+};
 
 const Testimonials = ({ data }: Props) => {
   const scrollerRef = useRef<HTMLDivElement>(null);
@@ -138,9 +145,11 @@ const Testimonials = ({ data }: Props) => {
 
             <div className="w-10 sm:w-14 h-0.5 bg-accent mb-4 sm:mb-6" />
 
-            <p className="text-xs sm:text-sm lg:text-base font-light leading-relaxed text-primary/60 mb-6 sm:mb-8 max-w-sm">
-              {description}
-            </p>
+            {/* Description - render as HTML */}
+            <div 
+              className="text-xs sm:text-sm lg:text-base font-light leading-relaxed text-primary/60 mb-6 sm:mb-8 max-w-sm prose prose-sm"
+              dangerouslySetInnerHTML={{ __html: description }}
+            />
 
             {/* Avatar stack */}
             <div className="flex items-center gap-2 sm:gap-3">
@@ -261,6 +270,9 @@ const Testimonials = ({ data }: Props) => {
 };
 
 function TestimonialCard({ item, index }: { item: Restaurant; index: number }) {
+  // ✅ Use a safe stripHtml function that doesn't use document
+  const cleanDescription = stripHtml(item.description || '');
+  
   return (
     <motion.div
       variants={cardVariants}
@@ -281,24 +293,36 @@ function TestimonialCard({ item, index }: { item: Restaurant; index: number }) {
         </span>
       </div>
 
-      {/* Review text */}
-      <p className="text-sm sm:text-base font-light leading-relaxed italic flex-1 mb-6 sm:mb-8 line-clamp-4 sm:line-clamp-5">
-        {item.description}
-      </p>
+      {/* ✅ FIXED: Render description as HTML */}
+      <div 
+        className="text-sm sm:text-base font-light leading-relaxed italic flex-1 mb-6 sm:mb-8 prose prose-sm max-w-none"
+        style={{ 
+          display: '-webkit-box',
+          WebkitLineClamp: 5,
+          WebkitBoxOrient: 'vertical',
+          overflow: 'hidden'
+        }}
+      >
+        <div 
+          dangerouslySetInnerHTML={{ __html: item.description || '' }}
+          className="[&>p]:mb-2 [&>p]:last:mb-0"
+        />
+      </div>
 
-    <div className="flex items-center gap-0.5 sm:gap-1 mb-4 sm:mb-6">
-  {[...Array(5)].map((_, i) => (
-    <Star
-      key={i}
-      size={11}
-      className={`sm:w-[13px] sm:h-[13px] ${i < Math.round(item.rating || 5) ? "text-primary" : "text-primary/15"}`}
-      fill={i < Math.round(item.rating || 5) ? "currentColor" : "none"}
-    />
-  ))}
-  <span className="text-[10px] sm:text-xs text-primary/30 ml-1.5 sm:ml-2 font-light">
-    {(item.rating || 5).toFixed(1)}
-  </span>
-</div>
+      {/* Rating */}
+      <div className="flex items-center gap-0.5 sm:gap-1 mb-4 sm:mb-6">
+        {[...Array(5)].map((_, i) => (
+          <Star
+            key={i}
+            size={11}
+            className={`sm:w-[13px] sm:h-[13px] ${i < Math.round(item.rating || 5) ? "text-primary" : "text-primary/15"}`}
+            fill={i < Math.round(item.rating || 5) ? "currentColor" : "none"}
+          />
+        ))}
+        <span className="text-[10px] sm:text-xs text-primary/30 ml-1.5 sm:ml-2 font-light">
+          {(item.rating || 5).toFixed(1)}
+        </span>
+      </div>
 
       {/* Thin separator */}
       <div className="w-full h-px bg-primary/8 mb-4 sm:mb-6" />

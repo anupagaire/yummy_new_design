@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { Plus, Trash2, Upload, Loader2 } from 'lucide-react';
+import { Plus, Trash2, Upload, Loader2, ArrowLeft } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 import dynamic from 'next/dynamic';
@@ -9,6 +9,7 @@ const ReactQuill = dynamic(() => import('react-quill-new'), { ssr: false });
 import 'react-quill-new/dist/quill.snow.css';
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL;
+
 async function compressImage(
   file: File,
   targetSizeKB = 300,
@@ -66,12 +67,17 @@ export default function AboutAdminPage() {
   useEffect(() => {
     if (!token) return;
     const fetchData = async () => {
-      const res = await fetch(`${BASE_URL}/api/v1/website-content/about-page/`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (res.status === 401) { window.location.href = '/login'; return; }
-      const json = await res.json();
-      setData(json.aboutPageContent ?? json);
+      try {
+        const res = await fetch(`${BASE_URL}/api/v1/website-content/about-page/`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (res.status === 401) { window.location.href = '/login'; return; }
+        const json = await res.json();
+        setData(json.aboutPageContent ?? json);
+      } catch (error) {
+        console.error('Error fetching data:', error);
+        setMessage('✗ Failed to load data');
+      }
     };
     fetchData();
   }, [token]);
@@ -90,6 +96,7 @@ export default function AboutAdminPage() {
       formData.append('purpose', section);
       formData.append('type', 'about_page_content');
       formData.append('alt', '');
+      formData.append('object_id', '1');
 
       const res = await fetch(`${BASE_URL}/api/v1/photo/`, {
         method: 'POST',
@@ -100,11 +107,9 @@ export default function AboutAdminPage() {
       const responseData = await res.json();
       
       if (res.ok) {
-        const imageUrl = responseData.photo_url;
+        const imageUrl = responseData.photo_url || responseData.url;
         
-        if (section === 'hero') {
-          updatePath(['hero', 'image'], imageUrl);
-        } else if (section === 'introSection') {
+        if (section === 'introSection') {
           updatePath(['introSection', 'image'], imageUrl);
         } else if (section === 'vibes.images' && index !== null) {
           const arr = [...(data.vibes?.images ?? [])];
@@ -115,28 +120,37 @@ export default function AboutAdminPage() {
           arr[index] = { ...arr[index], image: imageUrl };
           updatePath(['features'], arr);
         }
+        setMessage('✓ Image uploaded successfully!');
       } else {
         console.error('Upload failed:', responseData);
-        alert(`Upload failed: ${JSON.stringify(responseData.errors || responseData.message)}`);
+        setMessage(`✗ Upload failed: ${responseData.message || 'Unknown error'}`);
       }
     } catch (error) {
       console.error('Upload error:', error);
-      alert('Something went wrong during upload.');
+      setMessage('✗ Something went wrong during upload.');
     } finally {
       setUploading(null);
+      e.target.value = '';
     }
   };
 
   const handleSave = async () => {
     setSaving(true);
     setMessage('');
-    const res = await fetch(`${BASE_URL}/api/v1/website-content/update-about-page/`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ aboutPageContent: data }),
-    });
-    setSaving(false);
-    setMessage(res.ok ? '✓ Saved successfully!' : '✗ Error saving.');
+    try {
+      const res = await fetch(`${BASE_URL}/api/v1/website-content/update-about-page/`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ aboutPageContent: data }),
+      });
+      if (!res.ok) throw new Error('Save failed');
+      setMessage('✓ Saved successfully!');
+    } catch (error) {
+      console.error('Error saving:', error);
+      setMessage('✗ Error saving.');
+    } finally {
+      setSaving(false);
+    }
   };
 
   const updatePath = (path: string[], value: any) => {
@@ -149,315 +163,452 @@ export default function AboutAdminPage() {
     });
   };
 
-  if (!data) return <div className="p-6 text-gray-500">Loading...</div>;
+  if (!data) {
+    return (
+      <div className="max-w-7xl mx-auto p-6">
+        <div className="flex items-center justify-center h-64">
+          <div className="text-gray-500">Loading...</div>
+        </div>
+      </div>
+    );
+  }
 
   return (
-    <div className="max-w-2xl mx-auto p-6 space-y-8">
-      <button onClick={() => router.back()} className="flex items-center gap-1 text-sm text-gray-500 hover:text-gray-700 mb-2">
-        ← Back
-      </button>
-      <h1 className="text-2xl font-bold text-gray-900">About Page Content</h1>
-
-      {/* ── INTRO ─ */}
-      <section className="border border-gray-200 rounded-xl p-5 space-y-3">
-        <h2 className="font-semibold text-lg">Intro Section</h2>
+    <div className="max-w-7xl mx-auto p-4 sm:p-6 space-y-6">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
-          <label className="block text-sm font-medium mb-1">Heading</label>
-          <input
-            className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-gray-300"
-            value={data.introSection?.heading ?? ''}
-            onChange={e => updatePath(['introSection', 'heading'], e.target.value)}
-          />
+          <button 
+            onClick={() => router.back()} 
+            className="flex items-center gap-2 text-sm text-gray-500 hover:text-gray-700 transition-colors mb-2"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            Back
+          </button>
+          <h1 className="text-2xl sm:text-3xl font-bold text-gray-900">About Page Content</h1>
         </div>
         
-        {/* ✅ Sub Heading with React Quill (FIXED) */}
-        <div>
-          <label className="block text-sm font-medium mb-1">Sub Heading</label>
-          <ReactQuill
-            value={data.introSection?.subHeading ?? ''}
-            onChange={(val, delta, source) => {
-              if (source === 'user') {
-                updatePath(['introSection', 'subHeading'], val);
-              }
-            }}
-            theme="snow"
-            className="rounded-lg bg-white"
-            placeholder="Enter sub heading..."
-          />
+        {/* Save Button */}
+        <div className="flex items-center gap-4 w-full sm:w-auto">
+          <button
+            onClick={handleSave}
+            disabled={saving}
+            className="w-full sm:w-auto bg-[#513012] text-white px-8 py-2.5 rounded-lg hover:opacity-90 disabled:opacity-50 transition font-medium"
+          >
+            {saving ? 'Saving...' : 'Save Changes'}
+          </button>
+          {message && (
+            <span className={`text-sm font-medium ${message.startsWith('✓') ? 'text-green-600' : 'text-red-500'}`}>
+              {message}
+            </span>
+          )}
         </div>
+      </div>
 
-        {/* ✅ IMAGE UPLOAD */}
-        <div>
-          <label className="block text-sm font-medium mb-1">Intro Image</label>
-          <div className="flex items-center gap-4">
-            {data.introSection?.image && (
-              <div className="relative w-20 h-20 rounded-lg overflow-hidden border border-gray-300">
-                <Image src={data.introSection.image} alt="Intro"
-                 width={300}
-                 height={96}
-                 className="object-cover" />
-              </div>
-            )}
-            <label className="cursor-pointer flex items-center gap-2 text-sm bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-2 rounded-lg transition">
-              {uploading === 'introSection' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
-              {uploading === 'introSection' ? 'Uploading...' : 'Choose File'}
-              <input
-                type="file"
-                accept="image/*"
-                className="hidden"
-                onChange={(e) => handleImageUpload('introSection', null, e)}
-                disabled={uploading !== null}
-              />
-            </label>
+      {/* ── INTRO SECTION ── */}
+      <section className="bg-white border border-gray-200 rounded-xl p-4 sm:p-6">
+        <h2 className="font-semibold text-lg sm:text-xl mb-4 text-gray-800">Intro Section</h2>
+        
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {/* Heading */}
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1.5">Heading</label>
+            <input
+              className="w-full border rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#513012] focus:border-transparent"
+              value={data.introSection?.heading ?? ''}
+              onChange={e => updatePath(['introSection', 'heading'], e.target.value)}
+              placeholder="Enter heading"
+            />
           </div>
-          {data.introSection?.image && <p className="text-xs text-gray-500 mt-1 truncate">{data.introSection.image}</p>}
-        </div>
+          
+          {/* Sub Heading */}
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1.5">Sub Heading</label>
+            <ReactQuill
+              value={data.introSection?.subHeading ?? ''}
+              onChange={(val) => updatePath(['introSection', 'subHeading'], val)}
+              theme="snow"
+              className="rounded-lg bg-white"
+              placeholder="Enter sub heading..."
+              modules={{
+                toolbar: [
+                  ['bold', 'italic', 'underline'],
+                  [{ 'list': 'ordered'}, { 'list': 'bullet' }],
+                  ['clean']
+                ]
+              }}
+            />
+          </div>
 
-        {/* ✅ Paragraphs with React Quill (FIXED) */}
-        <div>
-          <label className="block text-sm font-medium mb-2">Paragraphs</label>
-          <div className="space-y-4">
-            {(data.introSection?.paragraphs ?? []).map((p: string, i: number) => (
-              <div key={i} className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-gray-500">Paragraph #{i + 1}</span>
-                  <button
-                    onClick={() => updatePath(['introSection', 'paragraphs'], data.introSection.paragraphs.filter((_: any, j: number) => j !== i))}
-                    className="p-2 text-red-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
+          {/* Image Upload - Full width */}
+          <div className="md:col-span-2">
+            <label className="block text-sm font-medium text-gray-700 mb-1.5">Intro Image</label>
+            <div className="flex flex-col sm:flex-row items-start gap-4">
+              {data.introSection?.image && (
+                <div className="relative w-24 h-24 rounded-lg overflow-hidden border border-gray-300 shrink-0">
+                  <Image 
+                    src={data.introSection.image} 
+                    alt="Intro"
+                    fill
+                    className="object-cover"
+                    sizes="96px"
+                  />
                 </div>
-                <ReactQuill
-                  value={p}
-                  onChange={(val, delta, source) => {
-                    if (source === 'user') {
+              )}
+              <label className="cursor-pointer flex items-center gap-2 text-sm bg-gray-100 hover:bg-gray-200 text-gray-700 px-4 py-2.5 rounded-lg transition">
+                {uploading === 'introSection' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
+                {uploading === 'introSection' ? 'Uploading...' : 'Choose File'}
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={(e) => handleImageUpload('introSection', null, e)}
+                  disabled={uploading !== null}
+                />
+              </label>
+              {data.introSection?.image && (
+                <p className="text-xs text-gray-500 truncate max-w-full">{data.introSection.image}</p>
+              )}
+            </div>
+          </div>
+
+          {/* Paragraphs - Full width */}
+          <div className="md:col-span-2">
+            <label className="block text-sm font-medium text-gray-700 mb-2">Paragraphs</label>
+            <div className="space-y-4">
+              {(data.introSection?.paragraphs ?? []).map((p: string, i: number) => (
+                <div key={i} className="space-y-2 border border-gray-100 rounded-lg p-4">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-semibold text-gray-500">Paragraph #{i + 1}</span>
+                    <button
+                      onClick={() => {
+                        const arr = data.introSection.paragraphs.filter((_: any, j: number) => j !== i);
+                        updatePath(['introSection', 'paragraphs'], arr);
+                      }}
+                      className="p-2 text-red-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                  <ReactQuill
+                    value={p}
+                    onChange={(val) => {
                       const arr = [...data.introSection.paragraphs];
                       arr[i] = val;
                       updatePath(['introSection', 'paragraphs'], arr);
-                    }
-                  }}
-                  theme="snow"
-                  className="rounded-lg bg-white"
-                  placeholder="Enter paragraph content..."
-                />
-              </div>
-            ))}
+                    }}
+                    theme="snow"
+                    className="rounded-lg bg-white"
+                    placeholder="Enter paragraph content..."
+                    modules={{
+                      toolbar: [
+                        ['bold', 'italic', 'underline'],
+                        [{ 'list': 'ordered'}, { 'list': 'bullet' }],
+                        ['link', 'clean']
+                      ]
+                    }}
+                  />
+                </div>
+              ))}
+            </div>
+            <button
+              onClick={() => updatePath(['introSection', 'paragraphs'], [...(data.introSection?.paragraphs ?? []), ''])}
+              className="flex items-center justify-center gap-2 text-sm text-gray-600 hover:text-[#513012] hover:bg-gray-50 px-3 py-2 rounded-lg transition mt-3 w-full sm:w-auto"
+            >
+              <Plus className="w-4 h-4" /> Add Paragraph
+            </button>
           </div>
-          <button
-            onClick={() => updatePath(['introSection', 'paragraphs'], [...(data.introSection?.paragraphs ?? []), ''])}
-            className="flex items-center gap-2 text-sm text-gray-500 hover:bg-gray-100 px-3 py-2 rounded-lg transition mt-2"
-          >
-            <Plus className="w-4 h-4" /> Add Paragraph
-          </button>
         </div>
       </section>
 
-      {/* ── VISION ── */}
-      <section className="border border-gray-200 rounded-xl p-5 space-y-5">
-        <h2 className="font-semibold text-lg">Vision Section</h2>
-        {(['left', 'right'] as const).map(side => (
-          <div key={side} className="space-y-3">
-            <p className="text-sm font-semibold text-gray-600 capitalize">{side} Column</p>
-            <div>
-              <label className="block text-sm font-medium mb-1">Title</label>
-              <input
-                className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-gray-300"
-                value={data.visionSection?.[side]?.title ?? ''}
-                onChange={e => updatePath(['visionSection', side, 'title'], e.target.value)}
-              />
-            </div>
-            
-            {/* ✅ Content Lines with React Quill (FIXED) */}
-            <div>
-              <label className="block text-sm font-medium mb-2">Content Lines</label>
-              <div className="space-y-4">
-                {(data.visionSection?.[side]?.content ?? []).map((line: string, i: number) => (
-                  <div key={i} className="space-y-2">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-semibold text-gray-500">Line #{i + 1}</span>
-                      <button
-                        onClick={() => updatePath(['visionSection', side, 'content'], data.visionSection[side].content.filter((_: any, j: number) => j !== i))}
-                        className="p-2 text-red-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
-                    <ReactQuill
-                      value={line}
-                      onChange={(val, delta, source) => {
-                        if (source === 'user') {
+      {/* ── VISION SECTION ── */}
+      <section className="bg-white border border-gray-200 rounded-xl p-4 sm:p-6">
+        <h2 className="font-semibold text-lg sm:text-xl mb-4 text-gray-800">Vision Section</h2>
+        
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          {(['left', 'right'] as const).map(side => (
+            <div key={side} className="space-y-4">
+              <p className="text-sm font-semibold text-gray-600 capitalize border-b pb-2">{side} Column</p>
+              
+              {/* Title */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1.5">Title</label>
+                <input
+                  className="w-full border rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#513012] focus:border-transparent"
+                  value={data.visionSection?.[side]?.title ?? ''}
+                  onChange={e => updatePath(['visionSection', side, 'title'], e.target.value)}
+                  placeholder={`Enter ${side} column title`}
+                />
+              </div>
+              
+              {/* Content Lines */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">Content Lines</label>
+                <div className="space-y-3">
+                  {(data.visionSection?.[side]?.content ?? []).map((line: string, i: number) => (
+                    <div key={i} className="space-y-2 border border-gray-100 rounded-lg p-3">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-semibold text-gray-500">Line #{i + 1}</span>
+                        <button
+                          onClick={() => {
+                            const arr = data.visionSection[side].content.filter((_: any, j: number) => j !== i);
+                            updatePath(['visionSection', side, 'content'], arr);
+                          }}
+                          className="p-2 text-red-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                      <ReactQuill
+                        value={line}
+                        onChange={(val) => {
                           const arr = [...data.visionSection[side].content];
                           arr[i] = val;
                           updatePath(['visionSection', side, 'content'], arr);
-                        }
-                      }}
-                      theme="snow"
-                      className="rounded-lg bg-white"
-                      placeholder="Enter content line..."
-                    />
-                  </div>
-                ))}
+                        }}
+                        theme="snow"
+                        className="rounded-lg bg-white"
+                        placeholder="Enter content line..."
+                        modules={{
+                          toolbar: [
+                            ['bold', 'italic', 'underline'],
+                            [{ 'list': 'ordered'}, { 'list': 'bullet' }],
+                            ['clean']
+                          ]
+                        }}
+                      />
+                    </div>
+                  ))}
+                </div>
+                <button
+                  onClick={() => updatePath(['visionSection', side, 'content'], [...(data.visionSection?.[side]?.content ?? []), ''])}
+                  className="flex items-center justify-center gap-2 text-sm text-gray-600 hover:text-[#513012] hover:bg-gray-50 px-3 py-2 rounded-lg transition mt-3 w-full"
+                >
+                  <Plus className="w-4 h-4" /> Add Line
+                </button>
               </div>
-              <button
-                onClick={() => updatePath(['visionSection', side, 'content'], [...(data.visionSection?.[side]?.content ?? []), ''])}
-                className="flex items-center gap-2 text-sm text-gray-500 hover:bg-gray-100 px-3 py-2 rounded-lg transition mt-2"
-              >
-                <Plus className="w-4 h-4" /> Add Line
-              </button>
             </div>
-          </div>
-        ))}
+          ))}
+        </div>
       </section>
 
-      {/* ── VIBES ── */}
-      <section className="border border-gray-200 rounded-xl p-5 space-y-3">
-        <h2 className="font-semibold text-lg">Vibes Section</h2>
-        <div>
-          <label className="block text-sm font-medium mb-1">Section Title</label>
-          <input
-            className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-gray-300"
-            value={data.vibes?.title ?? ''}
-            onChange={e => updatePath(['vibes', 'title'], e.target.value)}
-          />
+      {/* ── VIBES SECTION ── */}
+      <section className="bg-white border border-gray-200 rounded-xl p-4 sm:p-6">
+        <h2 className="font-semibold text-lg sm:text-xl mb-4 text-gray-800">Vibes Section</h2>
+        
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {/* Title */}
+          <div className="md:col-span-2">
+            <label className="block text-sm font-medium text-gray-700 mb-1.5">Section Title</label>
+            <input
+              className="w-full border rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#513012] focus:border-transparent"
+              value={data.vibes?.title ?? ''}
+              onChange={e => updatePath(['vibes', 'title'], e.target.value)}
+              placeholder="Enter vibes section title"
+            />
+          </div>
+          
+          {/* Images */}
+          <div className="md:col-span-2">
+            <label className="block text-sm font-medium text-gray-700 mb-2">Images</label>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {(data.vibes?.images ?? []).map((url: string, i: number) => (
+                <div key={i} className="space-y-2 border border-gray-100 rounded-lg p-3">
+                  <div className="flex flex-wrap gap-2 items-center">
+                    <label className="cursor-pointer flex items-center gap-2 text-sm bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-2 rounded-lg transition flex-1">
+                      {uploading === `vibes.images-${i}` ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
+                      {uploading === `vibes.images-${i}` ? 'Uploading...' : 'Upload'}
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={(e) => handleImageUpload('vibes.images', i, e)}
+                        disabled={uploading !== null}
+                      />
+                    </label>
+                    <button
+                      onClick={() => {
+                        const arr = data.vibes.images.filter((_: any, j: number) => j !== i);
+                        updatePath(['vibes', 'images'], arr);
+                      }}
+                      className="p-2 text-red-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition shrink-0"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                  {url && (
+                    <div className="relative w-full h-32 rounded-lg overflow-hidden border border-gray-200">
+                      <Image 
+                        src={url} 
+                        alt={`Vibe ${i + 1}`}
+                        fill
+                        className="object-cover"
+                        sizes="(max-width: 640px) 100vw, 300px"
+                      />
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+            <button
+              onClick={() => updatePath(['vibes', 'images'], [...(data.vibes?.images ?? []), ''])}
+              className="flex items-center justify-center gap-2 text-sm text-gray-600 hover:text-[#513012] hover:bg-gray-50 px-3 py-2 rounded-lg transition mt-3 w-full sm:w-auto"
+            >
+              <Plus className="w-4 h-4" /> Add Image Slot
+            </button>
+          </div>
         </div>
-        <div>
-          <label className="block text-sm font-medium mb-2">Images</label>
-          <div className="space-y-3">
-            {(data.vibes?.images ?? []).map((url: string, i: number) => (
-              <div key={i} className="space-y-1">
-                <div className="flex gap-2 items-center">
-                  <label className="cursor-pointer flex items-center gap-2 text-sm bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-2 rounded-lg transition">
-                    {uploading === `vibes.images-${i}` ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
-                    {uploading === `vibes.images-${i}` ? 'Uploading...' : 'Upload'}
+      </section>
+
+      {/* ── FEATURES SECTION ── */}
+      <section className="bg-white border border-gray-200 rounded-xl p-4 sm:p-6">
+        <h2 className="font-semibold text-lg sm:text-xl mb-4 text-gray-800">Features</h2>
+        
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {(data.features ?? []).map((feature: any, idx: number) => (
+            <div key={idx} className="border border-gray-200 rounded-xl p-4 space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-sm font-semibold text-gray-600">Feature #{idx + 1}</span>
+                <button
+                  onClick={() => {
+                    const arr = data.features.filter((_: any, i: number) => i !== idx);
+                    updatePath(['features'], arr);
+                  }}
+                  className="p-1.5 text-red-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              </div>
+              
+              {/* Title */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1.5">Title</label>
+                <input
+                  className="w-full border rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#513012] focus:border-transparent"
+                  value={feature.title ?? ''}
+                  onChange={e => {
+                    const arr = [...data.features];
+                    arr[idx] = { ...arr[idx], title: e.target.value };
+                    updatePath(['features'], arr);
+                  }}
+                  placeholder="Enter feature title"
+                />
+              </div>
+              
+              {/* Description */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1.5">Description</label>
+                <ReactQuill
+                  value={feature.description ?? ''}
+                  onChange={(val) => {
+                    const arr = [...data.features];
+                    arr[idx] = { ...arr[idx], description: val };
+                    updatePath(['features'], arr);
+                  }}
+                  theme="snow"
+                  className="rounded-lg bg-white"
+                  placeholder="Enter feature description..."
+                  modules={{
+                    toolbar: [
+                      ['bold', 'italic', 'underline'],
+                      [{ 'list': 'ordered'}, { 'list': 'bullet' }],
+                      ['clean']
+                    ]
+                  }}
+                />
+              </div>
+              
+              {/* Feature Image */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1.5">Feature Image (optional)</label>
+                <div className="flex flex-col sm:flex-row items-start gap-4">
+                  {feature.image && (
+                    <div className="relative w-20 h-20 rounded-lg overflow-hidden border border-gray-300 shrink-0">
+                      <Image 
+                        src={feature.image} 
+                        alt={feature.title || 'Feature image'}
+                        fill
+                        className="object-cover"
+                        sizes="80px"
+                      />
+                    </div>
+                  )}
+                  <label className="cursor-pointer flex items-center gap-2 text-sm bg-gray-100 hover:bg-gray-200 text-gray-700 px-4 py-2.5 rounded-lg transition">
+                    {uploading === `features-${idx}` ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
+                    {uploading === `features-${idx}` ? 'Uploading...' : 'Choose File'}
                     <input
                       type="file"
                       accept="image/*"
                       className="hidden"
-                      onChange={(e) => handleImageUpload('vibes.images', i, e)}
+                      onChange={(e) => handleImageUpload('features', idx, e)}
                       disabled={uploading !== null}
                     />
                   </label>
-                  <button
-                    onClick={() => updatePath(['vibes', 'images'], data.vibes.images.filter((_: any, j: number) => j !== i))}
-                    className="p-2 text-red-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
                 </div>
-                {url && <Image src={url} alt={`Vibe ${i + 1}`} 
-                 width={300}
-                 height={96}
-                 className="w-full h-24 object-cover rounded-lg" />}
-              </div>
-            ))}
-          </div>
-          <button
-            onClick={() => updatePath(['vibes', 'images'], [...(data.vibes?.images ?? []), ''])}
-            className="flex items-center gap-2 text-sm text-gray-500 hover:bg-gray-100 px-3 py-2 rounded-lg transition mt-2"
-          >
-            <Plus className="w-4 h-4" /> Add Image Slot
-          </button>
-        </div>
-      </section>
-
-      {/* ── FEATURES ── */}
-      <section className="space-y-4">
-        <h2 className="font-semibold text-lg">Features</h2>
-        {(data.features ?? []).map((feature: any, idx: number) => (
-          <div key={idx} className="border border-gray-200 rounded-xl p-5 space-y-3">
-            <div className="flex items-center justify-between">
-              <span className="text-sm font-semibold text-gray-600">Feature #{idx + 1}</span>
-              <button
-                onClick={() => updatePath(['features'], data.features.filter((_: any, i: number) => i !== idx))}
-                className="p-1.5 text-red-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition"
-              >
-                <Trash2 className="w-4 h-4" />
-              </button>
-            </div>
-            <div>
-              <label className="block text-sm font-medium mb-1">Title</label>
-              <input
-                className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-gray-300"
-                value={feature.title ?? ''}
-                onChange={e => {
-                  const arr = [...data.features];
-                  arr[idx] = { ...arr[idx], title: e.target.value };
-                  updatePath(['features'], arr);
-                }}
-              />
-            </div>
-            
-            {/* ✅ Description with React Quill (FIXED) */}
-            <div>
-              <label className="block text-sm font-medium mb-1">Description</label>
-              <ReactQuill
-                value={feature.description ?? ''}
-                onChange={(val, delta, source) => {
-                  if (source === 'user') {
-                    const arr = [...data.features];
-                    arr[idx] = { ...arr[idx], description: val };
-                    updatePath(['features'], arr);
-                  }
-                }}
-                theme="snow"
-                className="rounded-lg bg-white"
-                placeholder="Enter feature description..."
-              />
-            </div>
-            
-            {/* ✅ IMAGE UPLOAD FOR FEATURE */}
-            <div>
-              <label className="block text-sm font-medium mb-1">Feature Image (optional)</label>
-              <div className="flex items-center gap-4">
                 {feature.image && (
-                  <div className="relative w-16 h-16 rounded-lg overflow-hidden border border-gray-300">
-                    <Image 
-                    src={feature.image} alt={feature.title}
-                     width={300}
-                     height={96}
-                     className="object-contain" />
-                  </div>
+                  <p className="text-xs text-gray-500 mt-2 truncate max-w-full">{feature.image}</p>
                 )}
-                <label className="cursor-pointer flex items-center gap-2 text-sm bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-2 rounded-lg transition">
-                  {uploading === `features-${idx}` ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
-                  {uploading === `features-${idx}` ? 'Uploading...' : 'Choose File'}
-                  <input
-                    type="file"
-                    accept="image/*"
-                    className="hidden"
-                    onChange={(e) => handleImageUpload('features', idx, e)}
-                    disabled={uploading !== null}
-                  />
-                </label>
               </div>
-              {feature.image && <p className="text-xs text-gray-500 mt-1 truncate">{feature.image}</p>}
             </div>
-          </div>
-        ))}
+          ))}
+        </div>
+        
         <button
           onClick={() => updatePath(['features'], [...(data.features ?? []), { title: '', description: '', image: '' }])}
-          className="flex items-center gap-2 text-sm text-gray-500 hover:bg-gray-100 px-3 py-2 rounded-lg transition"
+          className="flex items-center justify-center gap-2 text-sm text-gray-600 border border-dashed border-gray-300 hover:border-[#513012] hover:text-[#513012] hover:bg-gray-50 px-4 py-3 rounded-lg transition w-full mt-4"
         >
           <Plus className="w-4 h-4" /> Add Feature
         </button>
       </section>
 
-      {/* ── SAVE ── */}
-      <div className="flex items-center gap-4 pb-8">
+      {/* ── SAVE BUTTON (Bottom) ── */}
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pt-4 pb-8 border-t border-gray-200">
+        <div className="text-sm text-gray-500">
+          {message && (
+            <span className={`font-medium ${message.startsWith('✓') ? 'text-green-600' : 'text-red-500'}`}>
+              {message}
+            </span>
+          )}
+        </div>
         <button
           onClick={handleSave}
           disabled={saving}
-          className="bg-[#513012] text-white px-8 py-2.5 rounded-lg hover:opacity-90 disabled:opacity-50 transition font-medium"
+          className="w-full sm:w-auto bg-[#513012] text-white px-8 py-3 rounded-lg hover:bg-[#6b441a] disabled:opacity-50 transition font-medium"
         >
-          {saving ? 'Saving...' : 'Save Changes'}
+          {saving ? (
+            <span className="flex items-center justify-center gap-2">
+              <Loader2 className="w-4 h-4 animate-spin" />
+              Saving...
+            </span>
+          ) : (
+            'Save Changes'
+          )}
         </button>
-        {message && (
-          <span className={`text-sm font-medium ${message.startsWith('✓') ? 'text-green-600' : 'text-red-500'}`}>
-            {message}
-          </span>
-        )}
       </div>
+
+      {/* Custom styles for Quill editor responsiveness */}
+      <style jsx global>{`
+        .quill-wrapper .ql-container {
+          min-height: 80px;
+          font-size: 14px;
+        }
+        .quill-wrapper .ql-editor {
+          min-height: 80px;
+        }
+        @media (max-width: 640px) {
+          .quill-wrapper .ql-toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 2px;
+          }
+          .quill-wrapper .ql-toolbar .ql-formats {
+            margin-right: 2px;
+          }
+          .quill-wrapper .ql-toolbar button {
+            padding: 2px 4px;
+          }
+        }
+      `}</style>
     </div>
   );
 }

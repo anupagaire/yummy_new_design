@@ -173,11 +173,11 @@ function PaymentSettingsCard() {
 
 export default function WebsiteContentPage() {
   return (
-    <div className="max-w-3xl mx-auto p-6">
+    <div className="max-w-5xl mx-auto p-6">
       <h1 className="text-2xl font-bold mb-2 text-primary">Website Content</h1>
       <p className="text-primary mb-8">Manage your public website content from here.</p>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         {contentSections.map((section) => (
           <Link
             key={section.href}
