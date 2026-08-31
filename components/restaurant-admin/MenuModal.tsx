@@ -395,6 +395,7 @@ useEffect(() => {
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
         {isLoading ? (
           <>
+            <DialogTitle className="sr-only">Loading menu item</DialogTitle>
             <DialogHeader>
               <div className="h-6 w-48 bg-primary/10 rounded-full animate-pulse" />
               <div className="h-4 w-64 bg-primary/5 rounded-full animate-pulse" />
