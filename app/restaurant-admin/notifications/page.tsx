@@ -107,7 +107,7 @@ function NotificationMobileCard({
               className="text-[9px] px-1.5 py-0.5"
               style={{ background: style.bg, color: style.color }}
             >
-              {notification.notification_type.replace(/_/g, ' ')}
+              {(notification.notification_type || 'info').replace(/_/g, ' ')}
             </Badge>
           </div>
         </div>
@@ -269,7 +269,7 @@ export default function NotificationsPage() {
                               className="text-[10px] px-2 py-0.5"
                               style={{ background: style.bg, color: style.color }}
                             >
-                              {notification.notification_type.replace(/_/g, ' ')}
+                              {(notification.notification_type || 'info').replace(/_/g, ' ')}
                             </Badge>
                           </div>
                         </div>

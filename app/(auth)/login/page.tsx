@@ -3,8 +3,8 @@
 import { useState, useEffect } from "react";
 import { apiFetch } from "@/lib/api";
 import { useAuth } from '@/context/AuthContext';
-import { Eye, EyeOff } from 'lucide-react';
-import { useRouter } from "next/navigation";
+import { Eye, EyeOff, CheckCircle } from 'lucide-react';
+import { useRouter, useSearchParams } from "next/navigation";
 
 const Base_URL = process.env.NEXT_PUBLIC_API_URL;
 
@@ -48,7 +48,9 @@ export default function LoginPage() {
   const [initialLoading, setInitialLoading] = useState(true);
   const { login } = useAuth();
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { isAuthenticated, isLoading, currentUser } = useAuth();
+  const registered = searchParams.get('registered') === '1';
 
   useEffect(() => {
     const timer = setTimeout(() => setInitialLoading(false), 500);
@@ -261,6 +263,13 @@ export default function LoginPage() {
             </button>
           </div>
         </div>
+
+        {registered && (
+          <div className="bg-green-50 border border-green-200 text-green-700 text-xs sm:text-sm px-3 sm:px-4 py-2.5 sm:py-3 rounded-xl flex items-center gap-2">
+            <CheckCircle className="w-4 h-4 shrink-0" />
+            <span className="font-medium">Account created successfully! Please sign in.</span>
+          </div>
+        )}
 
         {error && (
           <div className="bg-secondary/10 border border-secondary/30 text-secondary text-xs sm:text-sm px-3 sm:px-4 py-2.5 sm:py-3 rounded-xl text-center font-medium">

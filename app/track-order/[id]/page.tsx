@@ -51,8 +51,6 @@ const STATUS_LABEL: Record<string, string> = {
   cancelled: 'Cancelled',
 };
 
-const TERMINAL_STATUSES = new Set(['delivered', 'cancelled']);
-
 function getItemName(item: TrackOrderItem): string {
   return item.menu_name || item.name || `Item #${item.id}`;
 }
@@ -86,10 +84,6 @@ export default function TrackOrderPage() {
         const data: TrackOrder = await res.json();
         setOrder(data);
         setError('');
-        if (TERMINAL_STATUSES.has(data.status)) {
-          esRef.current?.close();
-          esRef.current = null;
-        }
       } else if (res.status === 404) {
         setError('Order not found. It may have been placed from a different device.');
       } else {
@@ -118,71 +112,64 @@ export default function TrackOrderPage() {
     const goSSEBase = resolveGoSSEBase(BASE_URL || '');
     const goSSEUrl = `${goSSEBase}/sse?session_id=${encodeURIComponent(sessionId)}`;
     const djangoSSEUrl = `${BASE_URL}/api/v1/notifications/notifications/stream/?session_id=${encodeURIComponent(sessionId)}`;
-    console.log('[TrackOrder] SSE connecting to:', goSSEUrl);
 
-    let useGoSSE = true;
-    let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
     let disposed = false;
+    let failCount = 0;
+    let activeUrl = goSSEUrl;
+    let es: EventSource | null = null;
 
     const closeEs = () => {
-      if (esRef.current) {
-        esRef.current.close();
-        esRef.current = null;
+      if (es) {
+        es.close();
+        es = null;
       }
     };
 
     const connectSSE = (url: string) => {
       if (disposed) return;
       closeEs();
-      console.log('[TrackOrder] SSE connecting:', url);
+      activeUrl = url;
 
-      const es = new EventSource(url);
-      esRef.current = es;
+      const source = new EventSource(url);
+      es = source;
+      esRef.current = source;
 
-      es.onopen = () => {
-        console.log('[TrackOrder] SSE connected to:', url);
+      source.onopen = () => {
+        // Reset fail counter on successful connection
+        failCount = 0;
       };
 
-      es.onmessage = (e) => {
-        console.log('[TrackOrder] SSE message:', e.data);
+      source.onmessage = (e) => {
         try {
           const payload = JSON.parse(e.data);
           setOrder((prev) => (prev ? { ...prev, ...payload } : prev));
-          if (payload.status && TERMINAL_STATUSES.has(payload.status)) {
-            closeEs();
-          }
         } catch {
           // ignore malformed data
         }
       };
 
-      es.addEventListener('order_updated', (e: MessageEvent) => {
-        console.log('[TrackOrder] SSE order_updated:', e.data);
+      source.addEventListener('order_updated', (e: MessageEvent) => {
         try {
           const payload = JSON.parse(e.data);
           setOrder((prev) => (prev ? { ...prev, ...payload } : prev));
-          if (payload.status && TERMINAL_STATUSES.has(payload.status)) {
-            closeEs();
-          }
         } catch {
           // ignore
         }
       });
 
-      es.onerror = (err) => {
-        console.error('[TrackOrder] SSE error on:', url, err);
-        closeEs();
+      // NOTE: EventSource auto-reconnects on its own. We only intercept
+      // to switch from Go → Django after multiple consecutive failures.
+      source.onerror = () => {
         if (disposed) return;
-        // If Go SSE failed, fallback to Django SSE
-        if (useGoSSE) {
-          console.log('[TrackOrder] Go SSE failed, falling back to Django SSE');
-          useGoSSE = false;
+        // EventSource is already attempting to reconnect — do NOT close it.
+        // Track consecutive failures to decide when to switch servers.
+        failCount++;
+        if (failCount >= 3 && activeUrl === goSSEUrl) {
+          // Go SSE failed 3+ times — switch to Django SSE
+          closeEs();
           connectSSE(djangoSSEUrl);
-          return;
         }
-        // Both failed — retry with backoff
-        console.log('[TrackOrder] Both SSE failed, retrying in 10s...');
-        reconnectTimer = setTimeout(() => connectSSE(goSSEUrl), 10_000);
+        // Otherwise let EventSource auto-reconnect naturally.
       };
     };
 
@@ -191,7 +178,6 @@ export default function TrackOrderPage() {
     return () => {
       disposed = true;
       closeEs();
-      if (reconnectTimer) clearTimeout(reconnectTimer);
     };
   }, [orderId, order?.session_id]);
 
