@@ -30,6 +30,7 @@ interface TrackOrder {
   restaurant?: number | { id?: number };
   restaurant_name?: string;
   session_id?: string;
+  user_id?: number;
   created_on?: string;
   customer_name?: string;
 }
@@ -71,6 +72,7 @@ export default function TrackOrderPage() {
   const [reviewError, setReviewError] = useState('');
   const [submittingReview, setSubmittingReview] = useState(false);
   const [reviewSubmitted, setReviewSubmitted] = useState(false);
+  const [menuUrl, setMenuUrl] = useState('');
 
   const esRef = useRef<EventSource | null>(null);
 
@@ -102,16 +104,28 @@ export default function TrackOrderPage() {
   }, [fetchStatus, trackingToken]);
 
   // Connect to Go SSE server for real-time order status updates.
+  // Anonymous orders use session_id, logged-in orders use a JWT token.
   useEffect(() => {
-    if (!orderId || !order?.session_id) {
-      console.log('[TrackOrder] SSE skipped — orderId:', orderId, 'session_id:', order?.session_id);
+    if (!orderId) return;
+    const sessionId = order?.session_id;
+    const accessToken = typeof window !== 'undefined' ? localStorage.getItem('access_token') : null;
+    if (!sessionId && !accessToken) {
+      // No way to identify the client for SSE — skip
       return;
     }
 
-    const sessionId = order.session_id;
     const goSSEBase = resolveGoSSEBase(BASE_URL || '');
-    const goSSEUrl = `${goSSEBase}/sse?session_id=${encodeURIComponent(sessionId)}`;
-    const djangoSSEUrl = `${BASE_URL}/api/v1/notifications/notifications/stream/?session_id=${encodeURIComponent(sessionId)}`;
+    let goSSEUrl: string;
+    let djangoSSEUrl: string;
+    if (sessionId) {
+      goSSEUrl = `${goSSEBase}/sse?session_id=${encodeURIComponent(sessionId)}`;
+      djangoSSEUrl = `${BASE_URL}/api/v1/notifications/notifications/stream/?session_id=${encodeURIComponent(sessionId)}`;
+    } else if (accessToken) {
+      goSSEUrl = `${goSSEBase}/sse?token=${encodeURIComponent(accessToken)}`;
+      djangoSSEUrl = `${BASE_URL}/api/v1/notifications/notifications/stream/?token=${encodeURIComponent(accessToken)}`;
+    } else {
+      return;
+    }
 
     let disposed = false;
     let failCount = 0;
@@ -184,6 +198,23 @@ export default function TrackOrderPage() {
   useEffect(() => {
     setReviewName(getCustomerDetails().name);
   }, []);
+
+  // Fetch active menu token when order loads so "Order More" can link to the menu
+  useEffect(() => {
+    if (!order?.restaurant) return;
+    const restaurantId = typeof order.restaurant === 'number' ? order.restaurant : order.restaurant?.id;
+    if (!restaurantId) return;
+    fetch(`${API}/api/v1/qr-menu/active_token/?restaurant_id=${restaurantId}&order_id=${orderId}`)
+      .then(r => r.ok ? r.json() : null)
+      .then(data => {
+        if (data?.menu_url) {
+          setMenuUrl(data.menu_url);
+        } else if (data?.token) {
+          setMenuUrl(`/menu/${restaurantId}?token=${data.token}`);
+        }
+      })
+      .catch(() => {});
+  }, [order?.restaurant, API]);
 
   const isHotel = order?.venue_type === 'hotel';
   const locationLabel = isHotel ? 'Room' : 'Table';
@@ -496,8 +527,36 @@ export default function TrackOrderPage() {
               </div>
             )}
 
-            {/* Back to menu */}
-            {order.restaurant_name && (
+            {/* Order More + Back */}
+            {order.restaurant_name && !['delivered', 'cancelled'].includes(order.status) && (
+              <div className="flex gap-2">
+                {menuUrl ? (
+                  <a
+                    href={menuUrl}
+                    className="flex-1 text-center py-2.5 sm:py-3 rounded-xl text-xs sm:text-sm font-bold hover:opacity-80 transition"
+                    style={{ background: '#513012', color: '#fdf6ec', textDecoration: 'none' }}
+                  >
+                    🛒 Order More Items
+                  </a>
+                ) : (
+                  <Link
+                    href="/"
+                    className="flex-1 text-center py-2.5 sm:py-3 rounded-xl text-xs sm:text-sm font-bold hover:opacity-80 transition"
+                    style={{ background: '#513012', color: '#fdf6ec', textDecoration: 'none' }}
+                  >
+                    🛒 Order More Items
+                  </Link>
+                )}
+                <Link
+                  href="/"
+                  className="flex-1 text-center py-2.5 sm:py-3 rounded-xl text-xs sm:text-sm font-bold hover:opacity-80 transition"
+                  style={{ background: '#f0e6d3', color: '#7a4820', textDecoration: 'none' }}
+                >
+                  Back to Home
+                </Link>
+              </div>
+            )}
+            {order.restaurant_name && ['delivered', 'cancelled'].includes(order.status) && (
               <Link
                 href="/"
                 className="block text-center py-2.5 sm:py-3 rounded-xl text-xs sm:text-sm font-bold hover:opacity-80 transition"

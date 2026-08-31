@@ -97,11 +97,11 @@ export async function getCaptchaToken(action: string = 'submit'): Promise<string
       const container = document.createElement('div');
       container.style.cssText = 'position:fixed;left:-9999px;width:1px;height:1px;opacity:0;pointer-events:none;';
       document.body.appendChild(container);
-      // Timeout after 8 seconds
+      // Timeout after 15 seconds — Turnstile can be slow on mobile/slow connections
       const timeoutId = setTimeout(() => {
         try { document.body.removeChild(container); } catch {}
-        reject(new Error('Turnstile timed out'));
-      }, 8000);
+        reject(new Error('Captcha timed out. Please try again.'));
+      }, 15000);
       try {
         window.turnstile!.render(container, {
           sitekey: providers.turnstile_site_key!,
@@ -153,4 +153,18 @@ export async function getCaptchaToken(action: string = 'submit'): Promise<string
 export function clearCaptchaSession(action?: string): void {
   if (action) sessions.delete(action);
   else sessions.clear();
+}
+
+/**
+ * Pre-fetch a captcha token so it's ready when the user clicks submit.
+ * Call this when the order drawer opens — the token is cached and reused.
+ */
+export async function prefetchCaptchaToken(action: string = 'submit'): Promise<void> {
+  const cached = sessions.get(action);
+  if (cached && Date.now() < cached.expiresAt) return;
+  try {
+    await getCaptchaToken(action);
+  } catch {
+    // Silently ignore — will retry at submit time
+  }
 }

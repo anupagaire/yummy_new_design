@@ -3,7 +3,7 @@
 import { useParams, useSearchParams } from 'next/navigation';
 import { useState, useEffect, Suspense } from 'react';
 import Image from 'next/image';
-import { getCaptchaToken, clearCaptchaSession } from '@/lib/captcha';
+import { getCaptchaToken, clearCaptchaSession, prefetchCaptchaToken } from '@/lib/captcha';
 import {
   saveOrder, getRecentOrders, saveCustomerDetails, getCustomerDetails, TrackedOrder,
 } from '@/lib/orderTracking';
@@ -105,6 +105,29 @@ function getCleanErrorMessage(error: unknown): string {
   
   return 'An unexpected error occurred. Please try again.';
 }
+
+// Country codes for phone input
+const COUNTRY_CODES = [
+  { code: '+977', label: 'NP', name: 'Nepal' },
+  { code: '+91', label: 'IN', name: 'India' },
+  { code: '+1', label: 'US', name: 'USA' },
+  { code: '+44', label: 'UK', name: 'United Kingdom' },
+  { code: '+61', label: 'AU', name: 'Australia' },
+  { code: '+971', label: 'AE', name: 'UAE' },
+  { code: '+974', label: 'QA', name: 'Qatar' },
+  { code: '+966', label: 'SA', name: 'Saudi Arabia' },
+  { code: '+975', label: 'BT', name: 'Bhutan' },
+  { code: '+86', label: 'CN', name: 'China' },
+  { code: '+81', label: 'JP', name: 'Japan' },
+  { code: '+82', label: 'KR', name: 'South Korea' },
+  { code: '+49', label: 'DE', name: 'Germany' },
+  { code: '+33', label: 'FR', name: 'France' },
+  { code: '+65', label: 'SG', name: 'Singapore' },
+  { code: '+60', label: 'MY', name: 'Malaysia' },
+  { code: '+66', label: 'TH', name: 'Thailand' },
+  { code: '+855', label: 'KH', name: 'Cambodia' },
+  { code: '+856', label: 'LA', name: 'Laos' },
+];
 
 function getCategoryEmoji(category?: string): string {
   const map: Record<string, string> = {
@@ -209,24 +232,75 @@ function OrderDrawer({
   const locationLabel = isHotel ? 'Room' : 'Table';
   const locationCount = isHotel ? (restaurant.room_count ?? 0) : (restaurant.table_count ?? 0);
   const [name, setName] = useState(() => getCustomerDetails().name);
-  const [phone, setPhone] = useState(() => getCustomerDetails().phone);
+  const savedPhone = getCustomerDetails().phone;
+  // Parse saved phone into country code + number
+  const savedCountryCode = savedPhone ? COUNTRY_CODES.find(c => savedPhone.startsWith(c.code))?.code || '+977' : '+977';
+  const savedPhoneNum = savedPhone ? savedPhone.replace(savedCountryCode, '').trim() : '';
+  const [countryCode, setCountryCode] = useState(savedCountryCode);
+  const [phoneNum, setPhoneNum] = useState(savedPhoneNum);
   const [email, setEmail] = useState(() => getCustomerDetails().email);
   const [notes, setNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [userEmail, setUserEmail] = useState('');
+  const API = process.env.NEXT_PUBLIC_API_URL;
+
+  // Check if user is logged in and pre-fill from profile
+  useEffect(() => {
+    prefetchCaptchaToken('order');
+    // Check for auth token
+    const accessToken = localStorage.getItem('access_token');
+    if (accessToken) {
+      // Fetch user profile to pre-fill details
+      fetch(`${API}/api/v1/user/me/`, {
+        headers: { Authorization: `Bearer ${accessToken}` },
+      })
+        .then(r => r.ok ? r.json() : null)
+        .then(data => {
+          if (!data) return;
+          const user = data.data ?? data;
+          if (user) {
+            setIsLoggedIn(true);
+            const userName = [user.first_name, user.last_name].filter(Boolean).join(' ');
+            if (userName) setName(userName);
+            if (user.email) {
+              setEmail(user.email);
+              setUserEmail(user.email);
+            }
+            if (user.contact_no) {
+              const phone = String(user.contact_no);
+              const cc = COUNTRY_CODES.find(c => phone.startsWith(c.code));
+              if (cc) {
+                setCountryCode(cc.code);
+                setPhoneNum(phone.replace(cc.code, '').trim());
+              } else {
+                setPhoneNum(phone);
+              }
+            }
+          }
+        })
+        .catch(() => {});
+    }
+  }, []);
 
   const totalPrice = cart.reduce((s, c) => s + parseFloat(c.menuItem.price_with_vat || c.menuItem.price) * c.quantity, 0);
-  const API = process.env.NEXT_PUBLIC_API_URL;
+
+  const phone = phoneNum.trim() ? `${countryCode} ${phoneNum.trim()}` : '';
 
   const handleSubmit = async () => {
     if (cart.length === 0) return;
 
+    if (!name.trim()) {
+      setError('Please enter your name.');
+      return;
+    }
     if (!tableNumber) {
       setError(`Please select your ${locationLabel.toLowerCase()} number before placing the order.`);
       return;
     }
-    if (!phone.trim() && !email.trim()) {
-      setError('Please provide your phone number or email so we can reach you.');
+    if (!isLoggedIn && !phone.trim() && !email.trim()) {
+      setError('Please provide at least a phone number or email so we can reach you.');
       return;
     }
     setSubmitting(true);
@@ -247,6 +321,7 @@ function OrderDrawer({
         items: cart.map((c) => ({ menu_id: c.menuItem.id, quantity: c.quantity })),
       };
 
+      const accessToken = localStorage.getItem('access_token');
       const doSubmit = (capToken: string) =>
         fetch(`${API}/api/v1/orders/?token=${encodeURIComponent(token)}`, {
           method: 'POST',
@@ -254,6 +329,7 @@ function OrderDrawer({
             'Content-Type': 'application/json',
             Accept: 'application/json',
             'X-Captcha-Token': capToken,
+            ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
           },
           body: JSON.stringify(payload),
         });
@@ -313,8 +389,8 @@ function OrderDrawer({
 
       saveCustomerDetails({
         name: name.trim() || 'Guest',
-        phone: phone.trim(),
-        email: email.trim(),
+        phone: phone.trim() || '',
+        email: email.trim() || '',
       });
 
       onSuccess(tableNumber, createdOrderId, createdTrackingToken);
@@ -544,71 +620,98 @@ function OrderDrawer({
 
               <div className="my-3 sm:my-5" style={{ borderTop: '1px solid rgba(184,147,106,0.2)' }} />
 
-              <p
-                className="text-[11px] sm:text-[13px] font-bold uppercase tracking-widest mb-1 flex items-center gap-1.5"
-                style={{ color: '#513012' }}
-              >
-                🙍 GUEST DETAILS <span className="normal-case font-medium text-[10px] sm:text-xs" style={{ color: '#b8936a' }}>(optional)</span>
-              </p>
-              <p className="text-[10px] sm:text-xs mb-3 sm:mb-4" style={{ color: '#9a7458' }}>Optional — help us serve you better</p>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 mb-3 sm:mb-4">
+              {isLoggedIn ? (
+                /* ── Logged-in: show confirmation, skip form ── */
                 <div>
-                  <label htmlFor="order-name" className="text-xs sm:text-sm font-semibold mb-1.5 block" style={{ color: '#513012' }}>Name</label>
+                  <div className="flex items-center gap-2 p-3 rounded-xl" style={{ background: '#f0faf4', border: '1px solid rgba(34,197,94,0.3)' }}>
+                    <span style={{ fontSize: 14 }}>✅</span>
+                    <div>
+                      <p className="text-xs font-semibold" style={{ color: '#065f46' }}>Logged in as</p>
+                      <p className="text-xs" style={{ color: '#065f46' }}>{userEmail}</p>
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                /* ── Not logged in: show guest details form ── */
+                <>
+                  <p
+                    className="text-[11px] sm:text-[13px] font-bold uppercase tracking-widest mb-1 flex items-center gap-1.5"
+                    style={{ color: '#513012' }}
+                  >
+                    🙍 GUEST DETAILS
+                  </p>
+                  <p className="text-[10px] sm:text-xs mb-3 sm:mb-4" style={{ color: '#9a7458' }}>Your name is required. Phone or email is needed to track your order.</p>
+
+                  <div className="mb-3 sm:mb-4">
+                    <label htmlFor="order-name" className="text-xs sm:text-sm font-semibold mb-1.5 block" style={{ color: '#513012' }}>Name <span style={{ color: '#c0392b' }}>*</span></label>
+                    <div className="relative">
+                      <span className="absolute left-3 sm:left-4 top-1/2 -translate-y-1/2" style={{ color: '#b8936a' }}>👤</span>
+                      <input
+                        id="order-name"
+                        name="name"
+                        type="text"
+                        value={name}
+                        onChange={(e) => setName(e.target.value)}
+                        placeholder="Your name"
+                        required
+                        className="w-full pl-8 sm:pl-11 pr-3 sm:pr-4 py-2 sm:py-3 rounded-xl text-xs sm:text-sm outline-none"
+                        style={inputStyle}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="mb-3 sm:mb-4">
+                    <label htmlFor="order-phone" className="text-xs sm:text-sm font-semibold mb-1.5 block" style={{ color: '#513012' }}>Phone Number</label>
+                    <div className="flex gap-2">
+                      <select
+                        value={countryCode}
+                        onChange={(e) => setCountryCode(e.target.value)}
+                        className="shrink-0 rounded-xl text-xs sm:text-sm outline-none px-2 sm:px-3 py-2 sm:py-3"
+                        style={{ ...inputStyle, minWidth: 90 }}
+                      >
+                        {COUNTRY_CODES.map((c) => (
+                          <option key={c.code} value={c.code}>{c.label} {c.code}</option>
+                        ))}
+                      </select>
+                      <div className="relative flex-1">
+                        <span className="absolute left-3 sm:left-4 top-1/2 -translate-y-1/2" style={{ color: '#b8936a' }}>📞</span>
+                        <input
+                          id="order-phone"
+                          name="phone"
+                          type="tel"
+                          value={phoneNum}
+                          onChange={(e) => {
+                            const val = e.target.value.replace(/[^0-9\s-]/g, '');
+                            if (val.length <= 15) setPhoneNum(val);
+                          }}
+                          placeholder="98XXXXXXXX"
+                          className="w-full pl-8 sm:pl-11 pr-3 sm:pr-4 py-2 sm:py-3 rounded-xl text-xs sm:text-sm outline-none"
+                          style={inputStyle}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </>
+              )}
+
+              {!isLoggedIn && (
+                <div className="mb-3 sm:mb-4">
+                  <label htmlFor="order-email" className="text-xs sm:text-sm font-semibold mb-1.5 block" style={{ color: '#513012' }}>Email</label>
                   <div className="relative">
-                    <span className="absolute left-3 sm:left-4 top-1/2 -translate-y-1/2" style={{ color: '#b8936a' }}>👤</span>
+                    <span className="absolute left-3 sm:left-4 top-1/2 -translate-y-1/2" style={{ color: '#b8936a' }}>✉️</span>
                     <input
-                      id="order-name"
-                      name="name"
-                      type="text"
-                      value={name}
-                      onChange={(e) => setName(e.target.value)}
-                      placeholder="Your name"
+                      id="order-email"
+                      name="email"
+                      type="email"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="you@email.com"
                       className="w-full pl-8 sm:pl-11 pr-3 sm:pr-4 py-2 sm:py-3 rounded-xl text-xs sm:text-sm outline-none"
                       style={inputStyle}
                     />
                   </div>
                 </div>
-                <div>
-                  <label htmlFor="order-phone" className="text-xs sm:text-sm font-semibold mb-1.5 block" style={{ color: '#513012' }}>Phone</label>
-                  <div className="relative">
-                    <span className="absolute left-3 sm:left-4 top-1/2 -translate-y-1/2" style={{ color: '#b8936a' }}>📞</span>
-                    <input
-                      id="order-phone"
-                      name="phone"
-                      type="tel"
-                      value={phone}
-                      onChange={(e) => {
-                        let val = e.target.value;
-                        if (!val.startsWith('+977')) val = '+977 ';
-                        if (val.length > 15) val = val.slice(0, 15);
-                        setPhone(val);
-                      }}
-                      onFocus={() => { if (!phone || phone === '+977') setPhone('+977 '); }}
-                      placeholder="+977 98XXXXXXXX"
-                      className="w-full pl-8 sm:pl-11 pr-3 sm:pr-4 py-2 sm:py-3 rounded-xl text-xs sm:text-sm outline-none"
-                      style={inputStyle}
-                    />
-                  </div>
-                </div>
-              </div>
-
-              <div className="mb-3 sm:mb-4">
-                <label htmlFor="order-email" className="text-xs sm:text-sm font-semibold mb-1.5 block" style={{ color: '#513012' }}>Email</label>
-                <div className="relative">
-                  <span className="absolute left-3 sm:left-4 top-1/2 -translate-y-1/2" style={{ color: '#b8936a' }}>✉️</span>
-                  <input
-                    id="order-email"
-                    name="email"
-                    type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="you@email.com"
-                    className="w-full pl-8 sm:pl-11 pr-3 sm:pr-4 py-2 sm:py-3 rounded-xl text-xs sm:text-sm outline-none"
-                    style={inputStyle}
-                  />
-                </div>
-              </div>
+              )}
 
               <div className="mb-2">
                 <label htmlFor="order-notes" className="text-xs sm:text-sm font-semibold mb-1.5 block" style={{ color: '#513012' }}>Special requests</label>
@@ -655,7 +758,7 @@ function OrderDrawer({
               <button
                 onClick={handleSubmit}
                 disabled={submitting || cart.length === 0 || !tableNumber}
-                className="mt-3 sm:mt-4 w-full py-3 sm:py-4 rounded-2xl font-bold text-xs sm:text-base tracking-wide flex items-center justify-center gap-2"
+                className="mt-3 sm:mt-4 w-full py-3 sm:py-4 rounded-2xl font-bold tracking-wide"
                 style={{
                   background: submitting || !tableNumber ? '#b8936a' : '#513012',
                   color: '#fdf6ec',
@@ -666,15 +769,21 @@ function OrderDrawer({
                 }}
               >
                 {submitting ? (
-                  'Placing Order...'
+                  <span className="flex items-center justify-center gap-2">
+                    <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                    Placing Order...
+                  </span>
                 ) : !tableNumber ? (
-                  `Select a ${locationLabel.toLowerCase()} to continue`
+                  <span className="flex items-center justify-center gap-2">
+                    🪑 Select a {locationLabel.toLowerCase()} to continue
+                  </span>
                 ) : (
-                  <>
-                    <span>🛎️</span>
-                    <span style={{ letterSpacing: '0.05em' }}>PLACE ORDER</span>
-                    <span style={{ marginLeft: 'auto' }}>Rs. {totalPrice.toFixed(0)}</span>
-                  </>
+                  <div className="flex items-center justify-center">
+                    <span className="text-base sm:text-lg">🛎️</span>
+                    <span className="ml-2" style={{ letterSpacing: '0.05em' }}>PLACE ORDER</span>
+                    <span className="ml-3 text-sm sm:text-base opacity-80">·</span>
+                    <span className="ml-3 text-sm sm:text-base">Rs. {totalPrice.toFixed(0)}</span>
+                  </div>
                 )}
               </button>
 

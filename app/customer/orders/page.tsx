@@ -33,6 +33,9 @@ interface OrderItem {
   price_at_order: string;
   subtotal: string;
   notes?: string;
+  custom_name?: string;
+  display_name?: string;
+  name?: string;
 }
 
 interface Order {
@@ -84,12 +87,36 @@ function formatTime(dateStr: string) {
 }
 
 function getItemName(item: OrderItem): string {
-  return item.menu?.name ?? item.menu_name ?? `Item #${item.id}`;
+  if (item.display_name) return item.display_name;
+  if (item.custom_name) return item.custom_name;
+  if (item.menu?.name) return item.menu.name;
+  if (item.menu_name) return item.menu_name;
+  if (item.name) return item.name;
+  return `Item #${item.id}`;
 }
 
 function OrderCard({ order }: { order: Order }) {
   const [expanded, setExpanded] = useState(false);
   const [showReview, setShowReview] = useState(false);
+  const [menuUrl, setMenuUrl] = useState('');
+
+  // Fetch active menu token for active orders so customer can order more
+  useEffect(() => {
+    if (!order.restaurant) return;
+    const isActive = !['delivered', 'cancelled'].includes(order.status?.toLowerCase());
+    if (!isActive) return;
+    const API = process.env.NEXT_PUBLIC_API_URL;
+    fetch(`${API}/api/v1/qr-menu/active_token/?restaurant_id=${order.restaurant}&order_id=${order.id}`)
+      .then(r => r.ok ? r.json() : null)
+      .then(data => {
+        if (data?.menu_url) {
+          setMenuUrl(data.menu_url);
+        } else if (data?.token) {
+          setMenuUrl(`/menu/${order.restaurant}?token=${data.token}`);
+        }
+      })
+      .catch(() => {});
+  }, [order.restaurant, order.status]);
   const s = STATUS_CONFIG[order.status?.toLowerCase()] ?? { bg: '#f3f4f6', color: '#6b7280', icon: '📋', label: order.status };
   const isDelivered = order.status?.toLowerCase() === 'delivered';
 
@@ -181,16 +208,10 @@ const isDelivery = !isTableOrder && !isRoomOrder;
                 {order.items.map(item => (
                   <div key={item.id} className="flex items-center justify-between gap-3">
                     <div className="flex items-center gap-2 min-w-0">
-                      {item.menu?.photos?.[0]?.photo_url ? (
-                        <div className="w-8 h-8 rounded-lg overflow-hidden bg-gray-100 shrink-0">
-                          <Image src={item.menu.photos[0].photo_url} alt={getItemName(item)} width={32} height={32} className="w-full h-full object-cover" />
-                        </div>
-                      ) : (
-                        <span className="w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold shrink-0"
-                          style={{ background: '#513012', color: '#fff' }}>
-                          {item.quantity}
-                        </span>
-                      )}
+                      <span className="w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold shrink-0"
+                        style={{ background: '#513012', color: '#fff' }}>
+                        {item.quantity}x
+                      </span>
                       <div className="min-w-0">
                         <p className="text-sm text-gray-700 truncate">{getItemName(item)}</p>
                         {item.notes && (
@@ -211,6 +232,17 @@ const isDelivery = !isTableOrder && !isRoomOrder;
                   Rs. {parseFloat(order.total_price || '0').toFixed(0)}
                 </span>
               </div>
+
+              {/* Order More button for active orders */}
+              {!isDelivered && order.status?.toLowerCase() !== 'cancelled' && menuUrl && (
+                <a
+                  href={menuUrl}
+                  className="mt-3 w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all"
+                  style={{ background: '#513012', color: '#fdf6ec', textDecoration: 'none' }}
+                >
+                  🛒 Order More Items
+                </a>
+              )}
 
               {/* Review button for delivered orders */}
               {isDelivered && (
