@@ -394,7 +394,6 @@ export default function GlobalSettingsPage() {
 
         {error && <Alert type="error" msg={error} />}
 
-        {/* VAT Info for Branches (read-only) */}
         <Card>
           <CardHeader>
             <CardTitle className="text-secondary font-bold">VAT / Tax Settings</CardTitle>
@@ -432,84 +431,114 @@ export default function GlobalSettingsPage() {
 
       {/* Restaurant Information */}
       <Card>
-        <CardHeader>
-          <CardTitle className="text-secondary font-bold">Restaurant Information</CardTitle>
+        <CardHeader className="px-4 sm:px-6 pt-4 sm:pt-6 pb-2 sm:pb-3">
+          <CardTitle className="text-secondary font-bold text-sm sm:text-base">Restaurant Information</CardTitle>
         </CardHeader>
-        <CardContent className="space-y-4">
+        <CardContent className="px-4 sm:px-6 pb-4 sm:pb-6 space-y-3 sm:space-y-4">
           <div className="space-y-1">
-            <Label>Restaurant Name <span className="text-red-500">*</span></Label>
-            <Input value={restaurantForm.name} onChange={e => setRestaurantForm({ ...restaurantForm, name: e.target.value })} placeholder="Restaurant name" />
+            <Label className="text-xs sm:text-sm">Restaurant Name <span className="text-red-500">*</span></Label>
+            <Input 
+              value={restaurantForm.name} 
+              onChange={e => setRestaurantForm({ ...restaurantForm, name: e.target.value })} 
+              placeholder="Restaurant name"
+              className="text-sm sm:text-base h-9 sm:h-10"
+            />
           </div>
           <div className="space-y-1">
-            <Label>Address <span className="text-red-500">*</span></Label>
-            <Textarea value={restaurantForm.address} rows={3} onChange={e => setRestaurantForm({ ...restaurantForm, address: e.target.value })} placeholder="Full address" />
+            <Label className="text-xs sm:text-sm">Address <span className="text-red-500">*</span></Label>
+            <Textarea 
+              value={restaurantForm.address} 
+              rows={3} 
+              onChange={e => setRestaurantForm({ ...restaurantForm, address: e.target.value })} 
+              placeholder="Full address"
+              className="text-sm sm:text-base resize-none"
+            />
           </div>
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-2 gap-3 sm:gap-4">
             <div className="space-y-1">
-              <Label>City <span className="text-red-500">*</span></Label>
-              <Input value={restaurantForm.city} onChange={e => setRestaurantForm({ ...restaurantForm, city: e.target.value })} placeholder="Kathmandu" />
+              <Label className="text-xs sm:text-sm">City <span className="text-red-500">*</span></Label>
+              <Input 
+                value={restaurantForm.city} 
+                onChange={e => setRestaurantForm({ ...restaurantForm, city: e.target.value })} 
+                placeholder="Kathmandu"
+                className="text-sm sm:text-base h-9 sm:h-10"
+              />
             </div>
             <div className="space-y-1">
-              <Label>ZIP Code</Label>
-              <Input value={restaurantForm.zip} onChange={e => setRestaurantForm({ ...restaurantForm, zip: e.target.value })} placeholder="44600" />
+              <Label className="text-xs sm:text-sm">ZIP Code</Label>
+              <Input 
+                value={restaurantForm.zip} 
+                onChange={e => setRestaurantForm({ ...restaurantForm, zip: e.target.value })} 
+                placeholder="44600"
+                className="text-sm sm:text-base h-9 sm:h-10"
+              />
             </div>
           </div>
-          <Button onClick={handleSaveRestaurantInfo} disabled={isSavingInfo} className="w-full bg-secondary hover:bg-secondary/90">
+          <Button 
+            onClick={handleSaveRestaurantInfo} 
+            disabled={isSavingInfo} 
+            className="w-full bg-secondary hover:bg-secondary/90 text-sm sm:text-base h-9 sm:h-10"
+          >
             {isSavingInfo ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving...</> : <><Save className="mr-2 h-4 w-4" /> Save Restaurant Info</>}
           </Button>
         </CardContent>
       </Card>
 
-      {/* Online Ordering Toggle */}
-      <OnlineOrderingToggle restaurantId={restaurantId} />
+      {/* Online Ordering & VAT in Grid */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
+        {/* Online Ordering Toggle */}
+        <div className="h-full">
+          <OnlineOrderingToggle restaurantId={restaurantId} />
+        </div>
 
-      {/* VAT Settings */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-secondary font-bold">VAT / Tax Settings</CardTitle>
-        </CardHeader>
-        <CardContent className="px-4 sm:px-6 pb-4 sm:pb-6 space-y-3">
-          <p className="text-xs text-gray-500">
-            Set the VAT percentage applied to all menu prices. Customers will see prices inclusive of VAT.
-            Default is 13% (Nepal standard).
-          </p>
-          {vatSuccess && <Alert type="success" msg={vatSuccess} />}
-          <div className="flex items-end gap-3">
-            <div className="flex-1 max-w-[160px]">
-              <Label className="text-xs font-bold text-gray-500">VAT Percentage (%)</Label>
-              <Input
-                type="number"
-                min={0}
-                max={100}
-                step={0.5}
-                value={vatPercent}
-                onChange={e => setVatPercent(e.target.value)}
-                className="mt-1"
-              />
+        {/* VAT Settings */}
+        <Card className="h-full">
+          <CardHeader className="px-4 sm:px-6 pt-4 sm:pt-6 pb-2 sm:pb-3">
+            <CardTitle className="text-secondary font-bold text-sm sm:text-base">VAT / Tax Settings</CardTitle>
+          </CardHeader>
+          <CardContent className="px-4 sm:px-6 pb-4 sm:pb-6 space-y-3">
+            <p className="text-[10px] sm:text-xs text-gray-500 leading-relaxed">
+              Set the VAT percentage applied to all menu prices. Customers will see prices inclusive of VAT.
+              Default is 13% (Nepal standard).
+            </p>
+            {vatSuccess && <Alert type="success" msg={vatSuccess} />}
+            <div className="flex flex-col sm:flex-row sm:items-end gap-3">
+              <div className="w-full sm:max-w-[140px]">
+                <Label className="text-xs font-bold text-gray-500">VAT (%)</Label>
+                <Input
+                  type="number"
+                  min={0}
+                  max={100}
+                  step={0.5}
+                  value={vatPercent}
+                  onChange={e => setVatPercent(e.target.value)}
+                  className="mt-1 text-sm sm:text-base h-9 sm:h-10"
+                />
+              </div>
+              <Button
+                onClick={handleSaveVat}
+                disabled={isSavingVat}
+                className="bg-[#513012] hover:bg-[#3f250e] text-white text-sm sm:text-base h-9 sm:h-10 px-4 sm:px-6 w-full sm:w-auto"
+              >
+                {isSavingVat ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving...</> : <><Save className="mr-2 h-4 w-4" /> Save VAT</>}
+              </Button>
             </div>
-            <Button
-              onClick={handleSaveVat}
-              disabled={isSavingVat}
-              className="bg-[#513012] hover:bg-[#3f250e] text-white"
-            >
-              {isSavingVat ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving...</> : <><Save className="mr-2 h-4 w-4" /> Save VAT</>}
-            </Button>
-          </div>
-          <p className="text-[10px] text-gray-400">
-            This rate is applied to all orders. Menu prices on the public page will show the VAT-inclusive amount.
-          </p>
-        </CardContent>
-      </Card>
+            <p className="text-[9px] sm:text-[10px] text-gray-400 leading-relaxed">
+              This rate is applied to all orders. Menu prices on the public page will show the VAT-inclusive amount.
+            </p>
+          </CardContent>
+        </Card>
+      </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-secondary font-bold">Restaurant Logo</CardTitle>
+      {/* Logo & Cover Photo Grid */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
+        <Card className="shadow-sm hover:shadow-md transition-shadow">
+          <CardHeader className="px-4 sm:px-6 pt-4 sm:pt-6 pb-2 sm:pb-3">
+            <CardTitle className="text-secondary font-bold text-sm sm:text-base">Restaurant Logo</CardTitle>
           </CardHeader>
           <CardContent className="px-4 sm:px-6 pb-4 sm:pb-6 space-y-4">
             {logoPhoto ? (
-              <div className="relative group w-full h-40 sm:h-48 bg-gray-50 rounded-xl overflow-hidden border border-gray-200">
+              <div className="relative group w-full h-32 sm:h-40 md:h-48 bg-gray-50 rounded-xl overflow-hidden border border-gray-200">
                 <Image
                   src={logoPhoto.photo_url}
                   alt="Logo"
@@ -526,8 +555,8 @@ export default function GlobalSettingsPage() {
                 </button>
               </div>
             ) : (
-              <div className="flex flex-col items-center justify-center border-2 border-dashed border-gray-200 rounded-xl p-6 sm:p-8 text-center bg-gray-50/50">
-                <Upload className="w-8 h-8 text-gray-400 mb-2" />
+              <div className="flex flex-col items-center justify-center border-2 border-dashed border-gray-200 rounded-xl p-4 sm:p-6 md:p-8 text-center bg-gray-50/50 min-h-[100px] sm:min-h-[120px] md:min-h-[140px]">
+                <Upload className="w-6 h-6 sm:w-8 sm:h-8 text-gray-400 mb-1 sm:mb-2" />
                 <p className="text-gray-400 text-xs sm:text-sm font-medium">No logo uploaded yet</p>
               </div>
             )}
@@ -541,14 +570,14 @@ export default function GlobalSettingsPage() {
         </Card>
 
         <Card className="shadow-sm hover:shadow-md transition-shadow">
-          <CardHeader className="px-4 sm:px-6 pt-4 sm:pt-6 pb-3 sm:pb-4">
+          <CardHeader className="px-4 sm:px-6 pt-4 sm:pt-6 pb-2 sm:pb-3">
             <CardTitle className="flex items-center gap-2 text-sm sm:text-base text-[#513012]">
               <ImageIcon className="w-4 h-4 sm:w-5 sm:h-5" /> Cover Photo
             </CardTitle>
           </CardHeader>
           <CardContent className="px-4 sm:px-6 pb-4 sm:pb-6 space-y-4">
             {coverPhoto ? (
-              <div className="relative group w-full h-40 sm:h-48 bg-gray-50 rounded-xl overflow-hidden border border-gray-200">
+              <div className="relative group w-full h-32 sm:h-40 md:h-48 bg-gray-50 rounded-xl overflow-hidden border border-gray-200">
                 <Image
                   src={coverPhoto.photo_url}
                   alt="Cover photo"
@@ -566,8 +595,8 @@ export default function GlobalSettingsPage() {
                 </button>
               </div>
             ) : (
-              <div className="flex flex-col items-center justify-center border-2 border-dashed border-gray-200 rounded-xl p-6 sm:p-8 text-center bg-gray-50/50">
-                <Upload className="w-8 h-8 text-gray-400 mb-2" />
+              <div className="flex flex-col items-center justify-center border-2 border-dashed border-gray-200 rounded-xl p-4 sm:p-6 md:p-8 text-center bg-gray-50/50 min-h-[100px] sm:min-h-[120px] md:min-h-[140px]">
+                <Upload className="w-6 h-6 sm:w-8 sm:h-8 text-gray-400 mb-1 sm:mb-2" />
                 <p className="text-gray-400 text-xs sm:text-sm font-medium">No cover photo uploaded yet</p>
               </div>
             )}
@@ -581,66 +610,9 @@ export default function GlobalSettingsPage() {
         </Card>
       </div>
 
-      {/* Restaurant Information */}
-      <Card className="shadow-sm hover:shadow-md transition-shadow">
-        <CardHeader className="px-4 sm:px-6 pt-4 sm:pt-6 pb-3 sm:pb-4">
-          <CardTitle className="flex items-center gap-2 text-sm sm:text-base text-[#513012]">
-            <Building2 className="w-4 h-4 sm:w-5 sm:h-5" /> Restaurant Information
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="px-4 sm:px-6 pb-4 sm:pb-6 space-y-3 sm:space-y-4">
-          <div className="space-y-1.5">
-            <Label className="text-xs sm:text-sm font-medium text-gray-700">Restaurant Name <span className="text-red-500">*</span></Label>
-            <Input 
-              value={restaurantForm.name} 
-              onChange={e => setRestaurantForm({ ...restaurantForm, name: e.target.value })} 
-              placeholder="Restaurant name"
-              className="h-9 sm:h-10 text-sm rounded-lg border-gray-200 focus:border-[#513012] focus:ring-[#513012]/20"
-            />
-          </div>
-          <div className="space-y-1.5">
-            <Label className="text-xs sm:text-sm font-medium text-gray-700">Address <span className="text-red-500">*</span></Label>
-            <Textarea 
-              value={restaurantForm.address} 
-              rows={3} 
-              onChange={e => setRestaurantForm({ ...restaurantForm, address: e.target.value })} 
-              placeholder="Full address"
-              className="text-sm rounded-lg border-gray-200 focus:border-[#513012] focus:ring-[#513012]/20 resize-none"
-            />
-          </div>
-          <div className="grid grid-cols-2 gap-3 sm:gap-4">
-            <div className="space-y-1.5">
-              <Label className="text-xs sm:text-sm font-medium text-gray-700">City <span className="text-red-500">*</span></Label>
-              <Input 
-                value={restaurantForm.city} 
-                onChange={e => setRestaurantForm({ ...restaurantForm, city: e.target.value })} 
-                placeholder="Kathmandu"
-                className="h-9 sm:h-10 text-sm rounded-lg border-gray-200 focus:border-[#513012] focus:ring-[#513012]/20"
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label className="text-xs sm:text-sm font-medium text-gray-700">ZIP Code</Label>
-              <Input 
-                value={restaurantForm.zip} 
-                onChange={e => setRestaurantForm({ ...restaurantForm, zip: e.target.value })} 
-                placeholder="44600"
-                className="h-9 sm:h-10 text-sm rounded-lg border-gray-200 focus:border-[#513012] focus:ring-[#513012]/20"
-              />
-            </div>
-          </div>
-          <Button 
-            onClick={handleSaveRestaurantInfo} 
-            disabled={isSavingInfo} 
-            className="w-full bg-[#513012] hover:bg-[#3f250e] text-white rounded-lg h-9 sm:h-10 text-sm font-medium transition-colors"
-          >
-            {isSavingInfo ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving...</> : <><Save className="mr-2 h-4 w-4" /> Save Restaurant Info</>}
-          </Button>
-        </CardContent>
-      </Card>
-
       {/* Location Settings */}
       <Card className="shadow-sm hover:shadow-md transition-shadow overflow-hidden">
-        <CardHeader className="px-4 sm:px-6 pt-4 sm:pt-6 pb-3 sm:pb-4 bg-gray-50/50 border-b border-gray-100">
+        <CardHeader className="px-4 sm:px-6 pt-4 sm:pt-6 pb-2 sm:pb-3 bg-gray-50/50 border-b border-gray-100">
           <CardTitle className="flex items-center gap-2 text-sm sm:text-base text-[#513012]">
             <MapPin className="w-4 h-4 sm:w-5 sm:h-5" /> Restaurant Location
           </CardTitle>

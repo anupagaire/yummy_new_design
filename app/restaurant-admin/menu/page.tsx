@@ -1202,7 +1202,7 @@ const handleUpdateCategory = async () => {
 
       {previewImage && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-secondary/70 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center  backdrop-blur-sm"
           onClick={() => setPreviewImage(null)}
         >
           <div className="relative max-w-lg w-full mx-4" onClick={(e) => e.stopPropagation()}>

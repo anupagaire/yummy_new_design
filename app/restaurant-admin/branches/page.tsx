@@ -10,12 +10,14 @@ import {
   X,
   Loader2,
   AlertTriangle,
- 
+ MapPin,
   AlertCircle,
   Store,
   Hotel,
  
 } from 'lucide-react';
+import dynamic from 'next/dynamic';
+import { getErrorMessage } from '@/lib/errors';
 import { useAuth } from '@/context/AuthContext';
 import { apiFetch } from '@/lib/api';
 import {
@@ -30,6 +32,17 @@ import {
 } from '@/lib/branches';
 import SubscriptionGuard from '@/components/restaurant-admin/SubscriptionGuard';
 import { Skeleton } from '@/components/ui/skeleton';
+const InteractiveLocationPicker = dynamic(
+  () => import('@/components/restaurant-admin/InteractiveLocationPicker'),
+  { 
+    ssr: false,
+    loading: () => (
+      <div className="flex items-center justify-center h-[300px] bg-gray-50 rounded-xl border border-gray-200">
+        <Loader2 className="w-6 h-6 animate-spin text-gray-400" />
+      </div>
+    )
+  }
+);
 
 // ─── Branch Form ─────────────────────────────────────────────────────────────
 
@@ -80,7 +93,18 @@ function BranchFormModal({
   );
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
+  // ✅ Handle location selection from map
+  const handleLocationSelect = (lat: number, lng: number) => {
+    // Format to 6 decimal places
+    const formattedLat = lat.toFixed(6);
+    const formattedLng = lng.toFixed(6);
+    
+    setForm({
+      ...form,
+      latitude: formattedLat,
+      longitude: formattedLng,
+    });
+  };
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
@@ -97,21 +121,21 @@ function BranchFormModal({
       venue_type: form.venue_type,
     };
 
-    try {
-      if (branch) {
-        await updateBranch(branch.id, body);
-      } else {
-        await createBranch(body as any);
-      }
-      onSaved();
-    } catch (err: any) {
-      setError(err.message || 'Failed to save branch');
-    } finally {
-      setSaving(false);
+   try {
+    if (branch) {
+      await updateBranch(branch.id, body);
+    } else {
+      await createBranch(body as any);
     }
-  };
+    onSaved();
+  } catch (err: any) {
+    setError(getErrorMessage(err) || 'Failed to save branch');
+  } finally {
+    setSaving(false);
+  }
+};
 
-  return (
+return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4">
       <div className="fixed inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose} />
       <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto z-10">
@@ -125,12 +149,30 @@ function BranchFormModal({
         </div>
 
         <form onSubmit={handleSubmit} className="p-4 sm:p-6 space-y-3 sm:space-y-4">
-          {error && (
-            <div className="bg-red-50 border border-red-200 rounded-xl px-3 sm:px-4 py-2.5 sm:py-3 text-xs sm:text-sm text-red-700 flex items-center gap-2">
-              <AlertTriangle className="w-4 h-4 shrink-0" />
-              <span className="flex-1">{error}</span>
-            </div>
-          )}
+         {error && (
+  <div className="animate-in slide-in-from-top-2 duration-300">
+    <div className="relative px-4 py-3 rounded-xl border-2 border-red-500/50 bg-red-50 shadow-lg shadow-red-500/10">
+      <div className="flex items-center gap-3">
+        <div className="flex-shrink-0">
+          <div className="w-6 h-6 rounded-full bg-red-500 flex items-center justify-center">
+            <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+          </div>
+        </div>
+        <p className="flex-1 text-sm font-medium text-red-800">{error}</p>
+        <button 
+          onClick={() => setError(null)}
+          className="flex-shrink-0 p-1 rounded-lg hover:bg-red-100 transition-colors"
+        >
+          <svg className="w-4 h-4 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </div>
+)}
 
           <div>
             <label className="block text-xs font-semibold text-gray-500 mb-1">Branch Name *</label>
@@ -206,30 +248,34 @@ function BranchFormModal({
               />
             </div>
           </div>
+<div>
+            <label className="block text-xs font-semibold text-gray-500 mb-1.5 flex items-center gap-1.5">
+              <MapPin className="w-3.5 h-3.5" />
+              Branch Location
+            </label>
+            <p className="text-[10px] text-gray-400 mb-2">
+              Click on the map or drag the pin to set your branch location
+            </p>
+            
+            <div className="rounded-xl overflow-hidden border border-gray-200">
+              <InteractiveLocationPicker
+                latitude={form.latitude || null}
+                longitude={form.longitude || null}
+                onLocationSelect={handleLocationSelect}
+                address={form.address}
+                restaurantName={form.name}
+              />
+            </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-semibold text-gray-500 mb-1">Latitude</label>
-              <input
-                type="number"
-                step="any"
-                value={form.latitude}
-                onChange={(e) => setForm({ ...form, latitude: e.target.value })}
-                className="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#513012]/20 focus:border-[#513012]/40"
-                placeholder="27.7172"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-gray-500 mb-1">Longitude</label>
-              <input
-                type="number"
-                step="any"
-                value={form.longitude}
-                onChange={(e) => setForm({ ...form, longitude: e.target.value })}
-                className="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#513012]/20 focus:border-[#513012]/40"
-                placeholder="85.3240"
-              />
-            </div>
+            {/* Show coordinates if selected */}
+            {form.latitude && form.longitude && (
+              <div className="mt-2 bg-blue-50 rounded-lg px-3 py-2 flex items-center gap-2">
+                <MapPin className="w-3.5 h-3.5 text-blue-600" />
+                <span className="text-xs text-gray-600">
+                  📍 {parseFloat(form.latitude).toFixed(6)}, {parseFloat(form.longitude).toFixed(6)}
+                </span>
+              </div>
+            )}
           </div>
 
           <div className="flex flex-col-reverse sm:flex-row justify-end gap-2 pt-2">
@@ -272,21 +318,19 @@ function DeleteBranchModal({
 
   const matches = typedName === branch.name;
 
-  const handleDelete = async () => {
-    if (!matches) return;
-    setDeleting(true);
-    setError(null);
-    try {
-      await deleteBranch(branch.id, branch.name);
-      onDeleted();
-    } catch (err: any) {
-      setError(err.message || 'Failed to delete branch');
-    } finally {
-      setDeleting(false);
-    }
-  };
-
-  return (
+ const handleDelete = async () => {
+  if (!matches) return;
+  setDeleting(true);
+  setError(null);
+  try {
+    await deleteBranch(branch.id, branch.name);
+    onDeleted();
+  } catch (err: any) {
+    setError(getErrorMessage(err) || 'Failed to delete branch');
+  } finally {
+    setDeleting(false);
+  }
+};  return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4">
       <div className="fixed inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose} />
       <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-md z-10 overflow-hidden">
@@ -324,12 +368,30 @@ function DeleteBranchModal({
             autoFocus
           />
 
-          {error && (
-            <div className="bg-red-50 border border-red-200 rounded-xl px-3 sm:px-4 py-2.5 sm:py-3 text-xs sm:text-sm text-red-700 flex items-center gap-2">
-              <AlertTriangle className="w-4 h-4 shrink-0" />
-              <span className="flex-1">{error}</span>
-            </div>
-          )}
+         {error && (
+  <div className="animate-in slide-in-from-top-2 duration-300">
+    <div className="relative px-4 py-3 rounded-xl border-2 border-red-500/50 bg-red-50 shadow-lg shadow-red-500/10">
+      <div className="flex items-center gap-3">
+        <div className="flex-shrink-0">
+          <div className="w-6 h-6 rounded-full bg-red-500 flex items-center justify-center">
+            <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+          </div>
+        </div>
+        <p className="flex-1 text-sm font-medium text-red-800">{error}</p>
+        <button 
+          onClick={() => setError(null)}
+          className="flex-shrink-0 p-1 rounded-lg hover:bg-red-100 transition-colors"
+        >
+          <svg className="w-4 h-4 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </div>
+)}
 
           <div className="flex flex-col-reverse sm:flex-row justify-end gap-2 pt-2">
             <button
@@ -487,50 +549,49 @@ export default function BranchesPage() {
   const [deletingBranch, setDeletingBranch] = useState<Branch | null>(null);
 
   const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      const enabled = await planSupportsBranches();
-      setBranchesEnabled(enabled);
-      if (enabled) {
-        const list = await fetchBranches();
-        setBranches(list);
-      }
-    } catch {
-      // silently fail
-    } finally {
-      setLoading(false);
+  setLoading(true);
+  try {
+    const enabled = await planSupportsBranches();
+    setBranchesEnabled(enabled);
+    if (enabled) {
+      const list = await fetchBranches();
+      setBranches(list);
     }
-  }, []);
+  } catch (err) {
+    console.error('Failed to load branches:', getErrorMessage(err));
+  } finally {
+    setLoading(false);
+  }
+}, []);
 
   useEffect(() => {
     load();
   }, [load]);
 
-  const handleDeactivate = async (branch: Branch) => {
-    if (!confirm(`Deactivate "${branch.name}"? Its QR codes will stop working. The branch data is preserved and can be restored by upgrading to Enterprise.`)) return;
-    setDeactivating(branch.id);
-    try {
-      await deactivateBranch(branch.id);
-      await load();
-    } catch (err: any) {
-      alert(err.message || 'Failed to deactivate branch');
-    } finally {
-      setDeactivating(null);
-    }
-  };
+const handleDeactivate = async (branch: Branch) => {
+  if (!confirm(`Deactivate "${branch.name}"? Its QR codes will stop working. The branch data is preserved and can be restored by upgrading to Enterprise.`)) return;
+  setDeactivating(branch.id);
+  try {
+    await deactivateBranch(branch.id);
+    await load();
+  } catch (err: any) {
+    alert(getErrorMessage(err) || 'Failed to deactivate branch');
+  } finally {
+    setDeactivating(null);
+  }
+};
 
-  const handleActivate = async (branch: Branch) => {
-    setActivating(branch.id);
-    try {
-      await activateBranch(branch.id);
-      await load();
-    } catch (err: any) {
-      alert(err.message || 'Failed to activate branch');
-    } finally {
-      setActivating(null);
-    }
-  };
-
+ const handleActivate = async (branch: Branch) => {
+  setActivating(branch.id);
+  try {
+    await activateBranch(branch.id);
+    await load();
+  } catch (err: any) {
+    alert(getErrorMessage(err) || 'Failed to activate branch');
+  } finally {
+    setActivating(null);
+  }
+};
   if (!loading && profileLoading) {
     return (
       <div className="flex items-center justify-center py-16 sm:py-20">

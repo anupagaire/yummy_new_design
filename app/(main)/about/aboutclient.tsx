@@ -398,11 +398,13 @@ export default function About({ promos, ads }: { promos: PromoData[]; ads: AdBan
                 </div>
 
                 <motion.div variants={fadeUp} className="space-y-3 sm:space-y-4">
-                  {introSection.paragraphs.map((p, i) => (
-                    <p key={i} className="text-sm sm:text-base lg:text-lg font-light leading-relaxed text-gray-700">
-                      {p}
-                    </p>
-                  ))}
+                 {introSection.paragraphs.map((p, i) => (
+  <div 
+    key={i} 
+    className="text-sm sm:text-base lg:text-lg font-light leading-relaxed text-gray-700 prose prose-sm max-w-none"
+    dangerouslySetInnerHTML={{ __html: p }}
+  />
+))}
                 </motion.div>
 
                 {/* Feature Cards */}
@@ -718,37 +720,41 @@ export default function About({ promos, ads }: { promos: PromoData[]; ads: AdBan
                 viewport={{ once: true }}
                 className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4 lg:gap-5"
               >
-                {features.map((feature, index) => (
-                  <motion.article
-                    key={index}
-                    variants={fadeUp}
-                    className="group relative flex flex-col rounded-[1.5rem] sm:rounded-[1.75rem] bg-white border border-amber-100 hover:border-amber-300 p-5 sm:p-6 lg:p-8 transition-all duration-500 overflow-hidden"
-                  >
-                    <div className="mb-3 sm:mb-4 w-12 h-12 sm:w-14 sm:h-14 lg:w-16 lg:h-16 rounded-2xl bg-amber-50 border border-amber-100 flex items-center justify-center overflow-hidden group-hover:bg-amber-100 transition-colors duration-400">
-                      {feature.image ? (
-                        <Image
-                          src={feature.image}
-                          alt={feature.title}
-                          width={32}
-                          height={32}
-                          className="w-8 h-8 sm:w-9 sm:h-9 lg:w-10 lg:h-10 object-contain"
-                        />
-                      ) : (
-                        <span className="text-xl sm:text-2xl">🍽️</span>
-                      )}
-                    </div>
+               // Find this section around line 455-470 and replace with:
 
-                    <h3 className="text-base sm:text-lg lg:text-xl font-bold text-gray-900 mb-2 sm:mb-3 leading-snug">
-                      {feature.title}
-                    </h3>
+{features.map((feature, index) => (
+  <motion.article
+    key={index}
+    variants={fadeUp}
+    className="group relative flex flex-col rounded-[1.5rem] sm:rounded-[1.75rem] bg-white border border-amber-100 hover:border-amber-300 p-5 sm:p-6 lg:p-8 transition-all duration-500 overflow-hidden"
+  >
+    <div className="mb-3 sm:mb-4 w-12 h-12 sm:w-14 sm:h-14 lg:w-16 lg:h-16 rounded-2xl bg-amber-50 border border-amber-100 flex items-center justify-center overflow-hidden group-hover:bg-amber-100 transition-colors duration-400">
+      {feature.image ? (
+        <Image
+          src={feature.image}
+          alt={feature.title}
+          width={32}
+          height={32}
+          className="w-8 h-8 sm:w-9 sm:h-9 lg:w-10 lg:h-10 object-contain"
+        />
+      ) : (
+        <span className="text-xl sm:text-2xl">🍽️</span>
+      )}
+    </div>
 
-                    <p className="text-sm sm:text-base text-gray-600 font-light leading-relaxed flex-1">
-                      {feature.description}
-                    </p>
+    <h3 className="text-base sm:text-lg lg:text-xl font-bold text-gray-900 mb-2 sm:mb-3 leading-snug">
+      {feature.title}
+    </h3>
 
-                    <div className="mt-4 sm:mt-6 h-px w-0 group-hover:w-full bg-amber-400 transition-all duration-500 ease-out" />
-                  </motion.article>
-                ))}
+    {/* ✅ FIX: Render description as HTML */}
+    <div 
+      className="text-sm sm:text-base text-gray-600 font-light leading-relaxed flex-1 prose prose-sm max-w-none"
+      dangerouslySetInnerHTML={{ __html: feature.description || '' }}
+    />
+
+    <div className="mt-4 sm:mt-6 h-px w-0 group-hover:w-full bg-amber-400 transition-all duration-500 ease-out" />
+  </motion.article>
+))}
               </motion.div>
             </div>
           </section>
