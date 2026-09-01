@@ -339,7 +339,7 @@ function AnalyticsLocked({ planName }: { planName: string }) {
             Upgrade to see revenue trends, top items, peak hours, and order insights.
           </p>
           <Button asChild className="mt-3">
-            <Link href="/restaurant-admin/settings/billing">View plans</Link>
+            <Link href="/restaurant-admin/subscription">View plans</Link>
           </Button>
         </div>
       </CardContent>

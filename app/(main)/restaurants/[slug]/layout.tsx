@@ -18,7 +18,6 @@ async function getBranchCount(brandId: number): Promise<number> {
   }
 }
 
-// 🔽 Helper function - यहाँ पनि राख्न सक्नुहुन्छ
 async function checkPageExists(restaurantId: number, type: 'about' | 'services') {
   try {
     const res = await fetch(

@@ -213,7 +213,7 @@ export default async function RestaurantServicesPage({ params }: PageProps) {
     <div className="min-h-screen bg-[#faf8f5] overflow-x-hidden">
 
       {/* FRAMED HERO — boutique card style */}
-      <section className="relative pt-10 pb-28 md:pt-14 md:pb-36 overflow-hidden">
+      <section className="relative pt-10 pb-8 md:pt-14 md:pb-6 overflow-hidden">
         <div
           className="absolute inset-0 opacity-[0.4] pointer-events-none"
           style={{ backgroundImage: 'radial-gradient(circle at 15% 20%, rgba(217,163,74,0.08) 0%, transparent 45%), radial-gradient(circle at 85% 80%, rgba(217,163,74,0.06) 0%, transparent 40%)' }}
@@ -245,7 +245,7 @@ export default async function RestaurantServicesPage({ params }: PageProps) {
 
           {/* Overlapping title card */}
           <div className="relative -mt-16 md:-mt-20 mx-4 md:mx-10">
-            <div className="bg-white rounded-[1.75rem] shadow-xl border border-amber-100/70 p-8 md:p-12 max-w-2xl">
+            <div className="bg-white rounded-[1.75rem] shadow-xl border border-amber-100/70 p-8 md:p-8 max-w-2xl">
               <div className="flex items-center gap-3 mb-5">
                 <span className="w-2 h-2 rounded-full bg-amber-400" />
                 <span className="text-[0.65rem] font-bold uppercase tracking-[0.3em] text-amber-600">What We Offer</span>
@@ -278,9 +278,9 @@ export default async function RestaurantServicesPage({ params }: PageProps) {
       <main>
 
         {/* FEATURE CARDS */}
-        <section className="pt-6 pb-20 md:pb-28">
+        <section className="pt-6 pb-2 md:pb-8">
           <div className="max-w-7xl mx-auto px-6 md:px-12">
-            <div className="flex items-center gap-4 mb-12">
+            <div className="flex items-center gap-4 mb-1">
               <div className="w-10 h-10 rounded-full bg-amber-50 border border-amber-100 flex items-center justify-center text-amber-600 text-xs font-bold">
                 Sv
               </div>
@@ -288,7 +288,7 @@ export default async function RestaurantServicesPage({ params }: PageProps) {
               <div className="flex-1 h-px bg-gray-200" />
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
               {featureCards.map((card, index) => (
                 <div
                   key={index}
