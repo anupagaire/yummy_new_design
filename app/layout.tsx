@@ -48,7 +48,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   } : null;
 
   return (
-    <html lang="en">
+    <html lang="en" data-scroll-behavior="smooth">
       <body className="antialiased">
         <ClientLayout
           navbarProps={navbarProps}

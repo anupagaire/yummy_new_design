@@ -30,6 +30,7 @@ interface TrackOrder {
   restaurant?: number | { id?: number };
   restaurant_name?: string;
   session_id?: string;
+  user_id?: number;
   created_on?: string;
   customer_name?: string;
 }
@@ -51,8 +52,6 @@ const STATUS_LABEL: Record<string, string> = {
   cancelled: 'Cancelled',
 };
 
-const TERMINAL_STATUSES = new Set(['delivered', 'cancelled']);
-
 function getItemName(item: TrackOrderItem): string {
   return item.menu_name || item.name || `Item #${item.id}`;
 }
@@ -73,6 +72,7 @@ export default function TrackOrderPage() {
   const [reviewError, setReviewError] = useState('');
   const [submittingReview, setSubmittingReview] = useState(false);
   const [reviewSubmitted, setReviewSubmitted] = useState(false);
+  const [menuUrl, setMenuUrl] = useState('');
 
   const esRef = useRef<EventSource | null>(null);
 
@@ -86,10 +86,6 @@ export default function TrackOrderPage() {
         const data: TrackOrder = await res.json();
         setOrder(data);
         setError('');
-        if (TERMINAL_STATUSES.has(data.status)) {
-          esRef.current?.close();
-          esRef.current = null;
-        }
       } else if (res.status === 404) {
         setError('Order not found. It may have been placed from a different device.');
       } else {
@@ -108,81 +104,86 @@ export default function TrackOrderPage() {
   }, [fetchStatus, trackingToken]);
 
   // Connect to Go SSE server for real-time order status updates.
+  // Anonymous orders use session_id, logged-in orders use a JWT token.
   useEffect(() => {
-    if (!orderId || !order?.session_id) {
-      console.log('[TrackOrder] SSE skipped — orderId:', orderId, 'session_id:', order?.session_id);
+    if (!orderId) return;
+    const sessionId = order?.session_id;
+    const accessToken = typeof window !== 'undefined' ? localStorage.getItem('access_token') : null;
+    if (!sessionId && !accessToken) {
+      // No way to identify the client for SSE — skip
       return;
     }
 
-    const sessionId = order.session_id;
     const goSSEBase = resolveGoSSEBase(BASE_URL || '');
-    const goSSEUrl = `${goSSEBase}/sse?session_id=${encodeURIComponent(sessionId)}`;
-    const djangoSSEUrl = `${BASE_URL}/api/v1/notifications/notifications/stream/?session_id=${encodeURIComponent(sessionId)}`;
-    console.log('[TrackOrder] SSE connecting to:', goSSEUrl);
+    let goSSEUrl: string;
+    let djangoSSEUrl: string;
+    if (sessionId) {
+      goSSEUrl = `${goSSEBase}/sse?session_id=${encodeURIComponent(sessionId)}`;
+      djangoSSEUrl = `${BASE_URL}/api/v1/notifications/notifications/stream/?session_id=${encodeURIComponent(sessionId)}`;
+    } else if (accessToken) {
+      goSSEUrl = `${goSSEBase}/sse?token=${encodeURIComponent(accessToken)}`;
+      djangoSSEUrl = `${BASE_URL}/api/v1/notifications/notifications/stream/?token=${encodeURIComponent(accessToken)}`;
+    } else {
+      return;
+    }
 
-    let useGoSSE = true;
-    let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
     let disposed = false;
+    let failCount = 0;
+    let activeUrl = goSSEUrl;
+    let es: EventSource | null = null;
 
     const closeEs = () => {
-      if (esRef.current) {
-        esRef.current.close();
-        esRef.current = null;
+      if (es) {
+        es.close();
+        es = null;
       }
     };
 
     const connectSSE = (url: string) => {
       if (disposed) return;
       closeEs();
-      console.log('[TrackOrder] SSE connecting:', url);
+      activeUrl = url;
 
-      const es = new EventSource(url);
-      esRef.current = es;
+      const source = new EventSource(url);
+      es = source;
+      esRef.current = source;
 
-      es.onopen = () => {
-        console.log('[TrackOrder] SSE connected to:', url);
+      source.onopen = () => {
+        // Reset fail counter on successful connection
+        failCount = 0;
       };
 
-      es.onmessage = (e) => {
-        console.log('[TrackOrder] SSE message:', e.data);
+      source.onmessage = (e) => {
         try {
           const payload = JSON.parse(e.data);
           setOrder((prev) => (prev ? { ...prev, ...payload } : prev));
-          if (payload.status && TERMINAL_STATUSES.has(payload.status)) {
-            closeEs();
-          }
         } catch {
           // ignore malformed data
         }
       };
 
-      es.addEventListener('order_updated', (e: MessageEvent) => {
-        console.log('[TrackOrder] SSE order_updated:', e.data);
+      source.addEventListener('order_updated', (e: MessageEvent) => {
         try {
           const payload = JSON.parse(e.data);
           setOrder((prev) => (prev ? { ...prev, ...payload } : prev));
-          if (payload.status && TERMINAL_STATUSES.has(payload.status)) {
-            closeEs();
-          }
         } catch {
           // ignore
         }
       });
 
-      es.onerror = (err) => {
-        console.error('[TrackOrder] SSE error on:', url, err);
-        closeEs();
+      // NOTE: EventSource auto-reconnects on its own. We only intercept
+      // to switch from Go → Django after multiple consecutive failures.
+      source.onerror = () => {
         if (disposed) return;
-        // If Go SSE failed, fallback to Django SSE
-        if (useGoSSE) {
-          console.log('[TrackOrder] Go SSE failed, falling back to Django SSE');
-          useGoSSE = false;
+        // EventSource is already attempting to reconnect — do NOT close it.
+        // Track consecutive failures to decide when to switch servers.
+        failCount++;
+        if (failCount >= 3 && activeUrl === goSSEUrl) {
+          // Go SSE failed 3+ times — switch to Django SSE
+          closeEs();
           connectSSE(djangoSSEUrl);
-          return;
         }
-        // Both failed — retry with backoff
-        console.log('[TrackOrder] Both SSE failed, retrying in 10s...');
-        reconnectTimer = setTimeout(() => connectSSE(goSSEUrl), 10_000);
+        // Otherwise let EventSource auto-reconnect naturally.
       };
     };
 
@@ -191,13 +192,29 @@ export default function TrackOrderPage() {
     return () => {
       disposed = true;
       closeEs();
-      if (reconnectTimer) clearTimeout(reconnectTimer);
     };
   }, [orderId, order?.session_id]);
 
   useEffect(() => {
     setReviewName(getCustomerDetails().name);
   }, []);
+
+  // Fetch active menu token when order loads so "Order More" can link to the menu
+  useEffect(() => {
+    if (!order?.restaurant) return;
+    const restaurantId = typeof order.restaurant === 'number' ? order.restaurant : order.restaurant?.id;
+    if (!restaurantId) return;
+    fetch(`${API}/api/v1/qr-menu/active_token/?restaurant_id=${restaurantId}&order_id=${orderId}`)
+      .then(r => r.ok ? r.json() : null)
+      .then(data => {
+        if (data?.menu_url) {
+          setMenuUrl(data.menu_url);
+        } else if (data?.token) {
+          setMenuUrl(`/menu/${restaurantId}?token=${data.token}`);
+        }
+      })
+      .catch(() => {});
+  }, [order?.restaurant, API]);
 
   const isHotel = order?.venue_type === 'hotel';
   const locationLabel = isHotel ? 'Room' : 'Table';
@@ -510,8 +527,36 @@ export default function TrackOrderPage() {
               </div>
             )}
 
-            {/* Back to menu */}
-            {order.restaurant_name && (
+            {/* Order More + Back */}
+            {order.restaurant_name && !['delivered', 'cancelled'].includes(order.status) && (
+              <div className="flex gap-2">
+                {menuUrl ? (
+                  <a
+                    href={menuUrl}
+                    className="flex-1 text-center py-2.5 sm:py-3 rounded-xl text-xs sm:text-sm font-bold hover:opacity-80 transition"
+                    style={{ background: '#513012', color: '#fdf6ec', textDecoration: 'none' }}
+                  >
+                    🛒 Order More Items
+                  </a>
+                ) : (
+                  <Link
+                    href="/"
+                    className="flex-1 text-center py-2.5 sm:py-3 rounded-xl text-xs sm:text-sm font-bold hover:opacity-80 transition"
+                    style={{ background: '#513012', color: '#fdf6ec', textDecoration: 'none' }}
+                  >
+                    🛒 Order More Items
+                  </Link>
+                )}
+                <Link
+                  href="/"
+                  className="flex-1 text-center py-2.5 sm:py-3 rounded-xl text-xs sm:text-sm font-bold hover:opacity-80 transition"
+                  style={{ background: '#f0e6d3', color: '#7a4820', textDecoration: 'none' }}
+                >
+                  Back to Home
+                </Link>
+              </div>
+            )}
+            {order.restaurant_name && ['delivered', 'cancelled'].includes(order.status) && (
               <Link
                 href="/"
                 className="block text-center py-2.5 sm:py-3 rounded-xl text-xs sm:text-sm font-bold hover:opacity-80 transition"

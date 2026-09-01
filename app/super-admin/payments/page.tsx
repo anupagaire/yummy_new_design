@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import Image from "next/image";
 import { apiFetch } from '@/lib/api';
+import { useMarkNotificationsRead } from '@/hooks/useMarkNotificationsRead';
 import { Skeleton } from '@/components/ui/skeleton';
 import { fmtDate, fmtMoney, getPageNumbers } from '@/lib/utils';
 
@@ -193,6 +194,7 @@ function VerifyModal({ payment, action, onClose, onDone }: {
   onDone: () => void;
 }) {
   const [notes, setNotes]     = useState('');
+  const [expiryDate, setExpiryDate] = useState('');
   const [saving, setSaving]   = useState(false);
   const [error, setError]     = useState('');
   const isApprove = action === 'approve';
@@ -205,7 +207,12 @@ function VerifyModal({ payment, action, onClose, onDone }: {
         ? `/api/v1/subscription/payments/${payment.id}/admin-verify/`
         : `/api/v1/subscription/payments/${payment.id}/admin-reject/`;
 
-      await apiPost(endpoint, { admin_notes: notes.trim() || '' });
+      const body: Record<string, any> = { admin_notes: notes.trim() || '' };
+      if (isApprove && expiryDate) {
+        body.custom_end_date = new Date(expiryDate).toISOString();
+      }
+
+      await apiPost(endpoint, body);
       onDone();
       onClose();
     } catch (e: any) {
@@ -297,6 +304,23 @@ function VerifyModal({ payment, action, onClose, onDone }: {
               className="w-full px-3 sm:px-4 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm outline-none resize-none border border-gray-200" />
           </div>
 
+          {isApprove && (
+            <div className="mb-4">
+              <label className="text-xs font-semibold mb-1 block" style={{ color: '#9a7458' }}>
+                Custom Expiry Date <span className="text-gray-400 font-normal">(optional)</span>
+              </label>
+              <input
+                type="datetime-local"
+                value={expiryDate}
+                onChange={(e) => setExpiryDate(e.target.value)}
+                className="w-full px-3 sm:px-4 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm outline-none border border-gray-200"
+              />
+              <p className="text-[10px] sm:text-xs text-gray-400 mt-1">
+                Leave empty to use the plan’s default duration ({payment.plan_detail?.duration_days ?? '—'} days).
+              </p>
+            </div>
+          )}
+
           {isApprove && !payment.proof_image_url && (
             <div className="mb-4 p-3 rounded-xl text-xs"
               style={{ background: '#fef3e2', border: '1px solid rgba(180,83,9,0.2)', color: '#b45309' }}>
@@ -336,7 +360,7 @@ function VerifyModal({ payment, action, onClose, onDone }: {
 }
 
 function ManualActivateModal({ plans, restaurants, onClose, onDone }: {
-  plans: { id: number; name: string }[];
+  plans: { id: number; name: string; duration_days?: number }[];
   restaurants: Restaurant[];
   onClose: () => void;
   onDone: () => void;
@@ -345,20 +369,27 @@ function ManualActivateModal({ plans, restaurants, onClose, onDone }: {
   const [planId, setPlanId]             = useState('');
   const [notes, setNotes]               = useState('');
   const [unlimited, setUnlimited]       = useState(false);
+  const [expiryDate, setExpiryDate]     = useState('');
   const [saving, setSaving]             = useState(false);
   const [error, setError]               = useState('');
+
+  const selectedPlan = plans.find(p => String(p.id) === planId);
 
   const handleSubmit = async () => {
     if (!restaurantId || !planId) return;
     setSaving(true);
     setError('');
     try {
-      await apiPost('/api/v1/subscription/admin/subscriptions/manual-activate/', {
+      const body: Record<string, any> = {
         restaurant: parseInt(restaurantId),
         plan: parseInt(planId),
         notes,
         unlimited,
-      });
+      };
+      if (expiryDate) {
+        body.custom_end_date = new Date(expiryDate).toISOString();
+      }
+      await apiPost('/api/v1/subscription/admin/subscriptions/manual-activate/', body);
       onDone();
       onClose();
     } catch (e: any) {
@@ -418,6 +449,24 @@ function ManualActivateModal({ plans, restaurants, onClose, onDone }: {
               </button>
               <span className="text-xs sm:text-sm text-gray-600">Unlimited access (no expiry)</span>
             </label>
+            {!unlimited && (
+              <div>
+                <label className="text-xs font-semibold mb-1 block" style={{ color: '#9a7458' }}>
+                  Custom Expiry Date <span className="text-gray-400 font-normal">(optional)</span>
+                </label>
+                <input
+                  type="datetime-local"
+                  value={expiryDate}
+                  onChange={(e) => setExpiryDate(e.target.value)}
+                  className="w-full px-3 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm outline-none border border-gray-200 bg-white"
+                />
+                {selectedPlan && (
+                  <p className="text-[10px] sm:text-xs text-gray-400 mt-1">
+                    Leave empty to use the plan’s default duration ({selectedPlan.duration_days ?? '—'} days).
+                  </p>
+                )}
+              </div>
+            )}
           </div>
 
           {error && (
@@ -566,6 +615,9 @@ export default function SuperAdminPaymentsPage() {
   const [statusCounts, setStatusCounts] = useState({ pending: 0, approved: 0, rejected: 0, expired: 0, cancelled: 0 });
   const [countsLoading, setCountsLoading] = useState(true);
   const PAGE_SIZE = 20;
+
+  // Mark payment request notifications as read when visiting this page
+  useMarkNotificationsRead(['payment_request_created']);
 
   const [verifyTarget, setVerifyTarget] = useState<{ payment: PaymentRequest; action: 'approve' | 'reject' } | null>(null);
   const [showManual,   setShowManual]   = useState(false);

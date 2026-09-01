@@ -316,7 +316,7 @@ export default function StaffOrderModal({ isOpen, onClose, onOrderCreated }: Sta
                 return (
                   <div
                     key={index}
-                    className="flex items-center gap-3 p-3 rounded-xl border transition-colors"
+                    className="flex flex-wrap items-center gap-x-2 gap-y-1.5 p-3 rounded-xl border transition-colors"
                     style={{
                       borderColor: isMenu ? 'rgba(22,163,74,0.2)' : item.custom_name ? 'rgba(180,83,9,0.2)' : '#e5e7eb',
                       background: isMenu ? '#f8fffa' : item.custom_name ? '#fffcf5' : '#fafafa',
@@ -335,44 +335,44 @@ export default function StaffOrderModal({ isOpen, onClose, onOrderCreated }: Sta
 
                     {/* For menu items: show name. For custom: show inputs */}
                     {isMenu ? (
-                      <span className="flex-1 text-sm font-medium text-gray-800 truncate">{display.name}</span>
+                      <span className="text-sm font-medium text-gray-800 truncate min-w-0 flex-1 basis-0 sm:basis-auto">{display.name}</span>
                     ) : (
-                      <div className="flex-1 flex items-center gap-2 min-w-0">
+                      <div className="flex items-center gap-2 min-w-0 flex-1 basis-full sm:basis-0">
                         <input
                           type="text" value={item.custom_name || ''} onChange={e => updateItem(index, 'custom_name', e.target.value)}
                           placeholder="Item name"
-                          className="flex-1 min-w-0 px-2 py-1 rounded-lg border border-gray-200 text-xs focus:outline-none focus:ring-1 focus:ring-secondary/30"
+                          className="flex-1 min-w-0 px-2 py-1.5 rounded-lg border border-gray-200 text-xs focus:outline-none focus:ring-1 focus:ring-secondary/30"
                         />
                         <input
                           type="number" value={item.custom_price || ''} onChange={e => updateItem(index, 'custom_price', parseFloat(e.target.value) || 0)}
                           placeholder="Rs."
-                          className="w-20 px-2 py-1 rounded-lg border border-gray-200 text-xs text-right focus:outline-none focus:ring-1 focus:ring-secondary/30"
+                          className="w-20 px-2 py-1.5 rounded-lg border border-gray-200 text-xs text-right focus:outline-none focus:ring-1 focus:ring-secondary/30"
                         />
                       </div>
                     )}
 
-                    {/* Quantity */}
+                    {/* Quantity controls */}
                     <div className="flex items-center gap-1 shrink-0">
                       <button
                         onClick={() => updateItem(index, 'quantity', Math.max(1, item.quantity - 1))}
-                        className="w-6 h-6 rounded-md flex items-center justify-center text-xs font-bold border border-gray-200 hover:bg-gray-100"
+                        className="w-8 h-8 rounded-lg flex items-center justify-center text-sm font-bold border border-gray-200 hover:bg-gray-100 active:bg-gray-200 transition-colors"
                       >−</button>
-                      <span className="w-6 text-center text-sm font-bold text-gray-800">{item.quantity}</span>
+                      <span className="w-8 text-center text-sm font-bold text-gray-800">{item.quantity}</span>
                       <button
                         onClick={() => updateItem(index, 'quantity', item.quantity + 1)}
-                        className="w-6 h-6 rounded-md flex items-center justify-center text-xs font-bold border border-gray-200 hover:bg-gray-100"
+                        className="w-8 h-8 rounded-lg flex items-center justify-center text-sm font-bold border border-gray-200 hover:bg-gray-100 active:bg-gray-200 transition-colors"
                       >+</button>
                     </div>
 
                     {/* Subtotal */}
-                    <span className="text-xs font-bold shrink-0 w-16 text-right" style={{ color: '#513012' }}>
+                    <span className="text-sm font-bold shrink-0 min-w-[60px] text-right" style={{ color: '#513012' }}>
                       Rs. {(display.unitPrice * item.quantity).toFixed(0)}
                     </span>
 
                     {/* Remove */}
                     <button
                       onClick={() => removeItem(index)}
-                      className="p-1 rounded-lg hover:bg-red-50 text-gray-300 hover:text-red-500 transition-colors shrink-0"
+                      className="p-1.5 rounded-lg hover:bg-red-50 text-gray-300 hover:text-red-500 transition-colors shrink-0"
                     >
                       <Trash2 size={14} />
                     </button>

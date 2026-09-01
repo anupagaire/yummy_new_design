@@ -95,6 +95,11 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
   );
 
   useEffect(() => {
+    // Skip SSE connection entirely for unauthenticated users (public pages).
+    // The track-order page has its own EventSource and doesn't use this provider.
+    const token = localStorage.getItem('access_token');
+    if (!token) return;
+
     let disposed = false;
     let retryTimer: ReturnType<typeof setTimeout> | null = null;
     let reconnectDelay = 3000;
@@ -158,6 +163,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
       const djangoSSEUrl = `${BASE_URL}/api/v1/notifications/notifications/stream/?token=${encodeURIComponent(token)}`;
 
       let useGoSSE = true; // Start with Go SSE
+      let failCount = 0;
 
       const createEventSource = (url: string) => {
         const es = new EventSource(url);
@@ -166,29 +172,32 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
         es.onopen = () => {
           if (!disposed) {
             setConnected(true);
+            failCount = 0;
             reconnectDelay = 3000; // healthy connection → reset backoff
           }
         };
 
+        // EventSource auto-reconnects on its own.
+        // Only intercept to switch from Go → Django after repeated failures.
         es.onerror = () => {
-          closeEs();
           if (disposed) return;
           setConnected(false);
-
-          // If Go SSE failed, fallback to Django SSE
-          if (useGoSSE) {
-            console.warn('[Realtime] Go SSE failed, falling back to Django SSE');
+          failCount++;
+          if (failCount >= 3 && useGoSSE) {
+            // Go SSE failed 3+ times — switch to Django SSE
+            closeEs();
             useGoSSE = false;
             createEventSource(djangoSSEUrl);
             return;
           }
-
-          if (retryTimer) clearTimeout(retryTimer);
-          forceRefresh = true;
-          // Exponential backoff (3s → 6s → 12s → … 30s max) so a flapping
-          // stream doesn't hammer the server with reconnect attempts.
-          retryTimer = setTimeout(connect, reconnectDelay);
-          reconnectDelay = Math.min(reconnectDelay * 2, 30000);
+          // Otherwise let EventSource auto-reconnect naturally.
+          // Only force reconnect with token refresh after prolonged failure.
+          if (failCount > 5) {
+            if (retryTimer) clearTimeout(retryTimer);
+            forceRefresh = true;
+            retryTimer = setTimeout(connect, Math.min(reconnectDelay, 30000));
+            reconnectDelay = Math.min(reconnectDelay * 2, 30000);
+          }
         };
 
         // Bind every event name that is (or will be) subscribed

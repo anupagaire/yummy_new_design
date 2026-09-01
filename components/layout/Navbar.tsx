@@ -67,7 +67,7 @@ export default function Navbar({ logo, links, loginBtn, registerBtn, darkBg = fa
     alt: logo?.alt || 'Logo',
   };
 
-  const resolvedLinks = links ?? DEFAULT_LINKS;
+  const resolvedLinks = (links && links.length > 0) ? links : DEFAULT_LINKS;
   const resolvedLoginBtn = loginBtn ?? { text: 'Login', url: '/login' };
   const resolvedRegisterBtn = registerBtn ?? { text: 'List Your Venue', url: '/register' };
 
@@ -526,6 +526,8 @@ export default function Navbar({ logo, links, loginBtn, registerBtn, darkBg = fa
                   alt={resolvedLogo.alt}
                   fill
                   sizes="112px"
+                  loading="eager"
+                  priority
                   className={`object-contain object-left ${isTransparent ? '' : ''}`}
                 />
               )}

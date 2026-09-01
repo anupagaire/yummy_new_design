@@ -43,6 +43,9 @@ export function getNotificationPath(n: Notification): string | null {
     case 'restaurant_created':
       return `/super-admin/restaurant-applications?highlight=${d.restaurant_id}`;
 
+    case 'enterprise_inquiry':
+      return `/super-admin/restaurant-applications?highlight=${d.restaurant_id}`;
+
     default:
       return null;
   }

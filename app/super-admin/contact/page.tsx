@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { apiFetch } from "@/lib/api";
+import { useMarkNotificationsRead } from '@/hooks/useMarkNotificationsRead';
 import { Skeleton } from '@/components/ui/skeleton'
 
 type Status = "pending" | "resolved" | "rejected";
@@ -251,6 +252,9 @@ const DetailModal = ({
 function ContactMessagesContent() {
   const searchParams = useSearchParams();
   const highlightId = searchParams.get("highlight");
+
+  // Mark contact message notifications as read when visiting this page
+  useMarkNotificationsRead(['new_contact_message']);
 
   const [messages, setMessages] = useState<ContactMessage[]>([]);
   const [count, setCount] = useState(0);

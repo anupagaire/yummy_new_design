@@ -153,6 +153,97 @@ function GenerateConfirmDialog({
   );
 }
 
+/**
+ * Reusable confirmation dialog — replaces native `confirm()` with a
+ * professional, branded modal that matches the app's design system.
+ */
+function ConfirmDialog({
+  title,
+  message,
+  confirmLabel,
+  cancelLabel = 'Cancel',
+  variant = 'danger',
+  onConfirm,
+  onCancel,
+}: {
+  title: string;
+  message: string;
+  confirmLabel: string;
+  cancelLabel?: string;
+  variant?: 'danger' | 'warning' | 'info';
+  onConfirm: () => void;
+  onCancel: () => void;
+}) {
+  const accentColor = variant === 'danger' ? '#dc2626' : variant === 'warning' ? '#b45309' : '#15803d';
+  const bgColor = variant === 'danger' ? '#fdf0f0' : variant === 'warning' ? '#fef9ec' : '#f0faf4';
+  const textColor = variant === 'danger' ? '#922b21' : variant === 'warning' ? '#7a5c3a' : '#166534';
+  return (
+    <>
+      <div
+        className="fixed inset-0 z-50"
+        style={{ background: 'rgba(30,15,2,0.6)', backdropFilter: 'blur(3px)' }}
+        onClick={onCancel}
+      />
+      <div
+        className="fixed z-50 rounded-2xl shadow-2xl p-6 w-full max-w-sm"
+        style={{
+          background: '#fffdf8',
+          border: '1px solid rgba(184,147,106,0.3)',
+          top: '50%',
+          left: '50%',
+          transform: 'translate(-50%, -50%)',
+        }}
+      >
+        <button
+          onClick={onCancel}
+          className="absolute top-4 right-4"
+          style={{ color: '#9a7458', background: 'none', border: 'none', cursor: 'pointer' }}
+        >
+          <X size={18} />
+        </button>
+        <div className="flex justify-center mb-4">
+          <div className="w-14 h-14 rounded-full flex items-center justify-center" style={{ background: bgColor }}>
+            <AlertTriangle size={28} style={{ color: accentColor }} />
+          </div>
+        </div>
+        <h2
+          className="text-center font-bold text-xl mb-2"
+          style={{ color: '#513012', fontFamily: 'Georgia, serif' }}
+        >
+          {title}
+        </h2>
+        <div className="flex items-center gap-2 my-3">
+          <div className="h-px flex-1" style={{ background: 'rgba(184,147,106,0.3)' }} />
+          <span style={{ color: '#b8936a', fontSize: 12 }}>⚠️</span>
+          <div className="h-px flex-1" style={{ background: 'rgba(184,147,106,0.3)' }} />
+        </div>
+        <div
+          className="rounded-xl p-4 mb-5 text-sm text-center"
+          style={{ background: bgColor, border: `1px solid ${accentColor}30`, color: textColor }}
+        >
+          <p>{message}</p>
+        </div>
+        <div className="flex gap-3">
+          <button
+            onClick={onCancel}
+            className="flex-1 py-3 rounded-xl font-semibold text-sm"
+            style={{ background: 'transparent', border: '1.5px solid rgba(184,147,106,0.5)', color: '#9a7458', cursor: 'pointer' }}
+          >
+            {cancelLabel}
+          </button>
+          <button
+            onClick={onConfirm}
+            className="flex-1 py-3 rounded-xl font-bold text-sm"
+            style={{ background: accentColor, color: '#fff', border: 'none', cursor: 'pointer' }}
+          >
+            {confirmLabel}
+          </button>
+        </div>
+      </div>
+    </>
+  );
+}
+
 function ModeSelectionScreen({ onSelect, isHotel }: { onSelect: (mode: 'table' | 'restaurant') => void; isHotel: boolean }) {
     return (
     <Card className="border-accent">
@@ -253,7 +344,17 @@ const [activeTab, setActiveTab] = useState<TabKey>('restaurant');
   const [refreshingImage, setRefreshingImage] = useState(false);
   const [deletingTokenId, setDeletingTokenId] = useState<number | null>(null);
   const [activatingTokenId, setActivatingTokenId] = useState<number | null>(null);
+  const [deactivatingTokenId, setDeactivatingTokenId] = useState<number | null>(null);
   const [togglingLocationId, setTogglingLocationId] = useState<number | null>(null);
+
+  // Confirmation dialog state
+  const [confirmDialog, setConfirmDialog] = useState<{
+    title: string;
+    message: string;
+    confirmLabel: string;
+    variant: 'danger' | 'warning' | 'info';
+    onConfirm: () => void;
+  } | null>(null);
   const [qrError, setQrError] = useState('');
 
   // Auto-clear qrError after 5 seconds
@@ -465,8 +566,24 @@ const getMenuUrl = (tokenItem: MenuToken): string | null => {
     const frontendMenuUrl = `${BASE_URL}/menu/${restaurantId}?token=${newToken.raw_token}`;
     localStorage.setItem(`qr_token_url_${newToken.id}`, frontendMenuUrl);
 
-    await saveQRImageForToken({ ...newToken, menu_url: frontendMenuUrl }, false);
     setTokens((prev) => [...prev, newToken]);
+
+    // Try to save the QR poster image with one retry.
+    // The SVG→canvas→upload pipeline can be flaky on first attempt.
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        await saveQRImageForToken({ ...newToken, menu_url: frontendMenuUrl }, false);
+        break; // success
+      } catch (err) {
+        console.warn(`QR poster upload attempt ${attempt + 1} failed:`, err);
+        if (attempt === 0) {
+          // Wait 500ms before retry — DOM may need a moment to settle
+          await new Promise((r) => setTimeout(r, 500));
+        } else {
+          setQrError('QR code created, but the poster image failed to upload. Click Refresh QR Image to retry.');
+        }
+      }
+    }
     return newToken;
   };
 
@@ -635,7 +752,19 @@ const handleAddSingleLocation = async () => {
 
 // Delete a label
 const handleDeleteLocation = async (id: number) => {
-  if (!confirm(`Remove this ${locationLabel}?`)) return;
+  setConfirmDialog({
+    title: `Remove ${locationLabelCap}?`,
+    message: `This will permanently remove this ${locationLabel} and its QR code.`,
+    confirmLabel: 'Yes, Remove',
+    variant: 'danger',
+    onConfirm: () => {
+      setConfirmDialog(null);
+      executeDeleteLocation(id);
+    },
+  });
+};
+
+const executeDeleteLocation = async (id: number) => {
   try {
     await apiFetch(`/api/v1/dine-locations/${id}/`, { method: 'DELETE' });
     await fetchDineLocations();
@@ -651,7 +780,20 @@ const handleToggleLocationActive = async (location: DineLocation) => {
   const hint = location.is_active
     ? `Customers scanning the QR at ${locationLabelCap} ${location.label} will no longer be able to place orders.`
     : `Customers will be able to place orders from ${locationLabelCap} ${location.label} again.`;
-  if (!confirm(`${action} ${locationLabelCap} ${location.label}?\n\n${hint}`)) return;
+  setConfirmDialog({
+    title: `${action} ${locationLabelCap} ${location.label}?`,
+    message: hint,
+    confirmLabel: `Yes, ${action}`,
+    variant: location.is_active ? 'warning' : 'info',
+    onConfirm: () => {
+      setConfirmDialog(null);
+      executeToggleLocationActive(location);
+    },
+  });
+};
+
+const executeToggleLocationActive = async (location: DineLocation) => {
+  const action = location.is_active ? 'Deactivate' : 'Activate';
   setTogglingLocationId(location.id);
   try {
     const res = await apiFetch(`/api/v1/dine-locations/${location.id}/`, {
@@ -879,37 +1021,41 @@ const drawQRPoster = (
       return;
     }
     const svgData = new XMLSerializer().serializeToString(svgNode);
-      const svgBlob = new Blob([svgData], { type: 'image/svg+xml;charset=utf-8' });
-      const svgUrl = URL.createObjectURL(svgBlob);
+      // Use a data URL instead of blob URL to avoid tainted-canvas CORS issues.
+      const svgDataUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgData);
       const canvas = document.createElement('canvas');
       canvas.width = QR_POSTER_W;
       canvas.height = QR_POSTER_H;
       const ctx = canvas.getContext('2d')!;
       const img = new Image();
+      img.crossOrigin = 'anonymous';
       img.onload = async () => {
-        const logo = await loadLogoImage();
-        drawQRPoster(ctx, img, {
-          name: restaurantName || 'Restaurant Menu',
-          tableLabel: altText,
-          logo,
-        });
-        URL.revokeObjectURL(svgUrl);
+        try {
+          const logo = await loadLogoImage();
+          drawQRPoster(ctx, img, {
+            name: restaurantName || 'Restaurant Menu',
+            tableLabel: altText,
+            logo,
+          });
+        } catch (drawErr) {
+          console.error('QR poster draw error:', drawErr);
+        }
         root.unmount();
         document.body.removeChild(tempDiv);
 
         canvas.toBlob(async (blob) => {
-          if (!blob) { resolve(); return; }
+          if (!blob) {
+            console.error('QR poster: canvas.toBlob returned null');
+            reject(new Error('Failed to render QR poster image.'));
+            return;
+          }
           try {
             const formData = new FormData();
             formData.append('object_id', String(token.id));
-            // 'type' is the backend MODEL type (MenuToken = 'qr'); the per-table vs
-            // restaurant-wide distinction lives in 'purpose' ('qr', 'qr-table-1', ...)
-            // so the backend keeps one photo per purpose on the same token.
             formData.append('type', 'qr');
             formData.append('photo', blob, `qr-${token.id}-${altText || 'main'}.png`);
             formData.append('purpose', getQrType(altText));
             formData.append('alt', altText || `QR Token #${token.id}`);
-            formData.append('id', String(token.id));
             let res: Response;
             if (replaceExisting) {
               const existing = await fetchQrPhotoRecord(token.id, getQrType(altText));
@@ -942,11 +1088,12 @@ const drawQRPoster = (
         }, 'image/png');
       };
       img.onerror = () => {
+        console.error('QR poster: failed to load SVG as image');
         root.unmount();
         document.body.removeChild(tempDiv);
-        resolve();
+        reject(new Error('Failed to render QR poster image.'));
       };
-      img.src = svgUrl;
+      img.src = svgDataUrl;
   });
 };
 
@@ -980,10 +1127,34 @@ useEffect(() => {
   // re-activate it without reprinting.
   tokens.forEach((t) => {
     fetchQrPhoto(t.id, 'qr').then((url) => {
-      if (url) setQrPhotoMap((prev) => ({ ...prev, [`base-${t.id}`]: url }));
+      if (url) {
+        setQrPhotoMap((prev) => ({ ...prev, [`base-${t.id}`]: url }));
+      }
     });
   });
 }, [tokens]);
+
+// Auto-generate missing posters once restaurantName is loaded.
+// Tokens created when restaurantName was empty won't have a poster —
+// this effect retries generation after a short delay to let the DOM settle.
+useEffect(() => {
+  if (!restaurantName || tokens.length === 0) return;
+  tokens.forEach((t) => {
+    if (qrPhotoMap[`base-${t.id}`]) return; // already has poster
+    const menuUrl = t.menu_url || getMenuUrl(t);
+    if (!menuUrl) return;
+    // Wait 1s for DOM to be fully ready, then try generating the poster
+    const timer = setTimeout(() => {
+      saveQRImageForToken({ ...t, menu_url: menuUrl }, false, undefined, true)
+        .then(() => fetchQrPhoto(t.id, 'qr'))
+        .then((newUrl) => {
+          if (newUrl) setQrPhotoMap((prev) => ({ ...prev, [`base-${t.id}`]: newUrl }));
+        })
+        .catch(() => { /* will show raw QR as fallback — user can click Refresh */ });
+    }, 1000);
+    return () => clearTimeout(timer);
+  });
+}, [tokens, restaurantName]);
 
 // Fetch all table/room QR photos in parallel (one HTTP round-trip, not N
 // sequential). A cancelled flag drops stale results if the list changes
@@ -1045,8 +1216,8 @@ const downloadQR = (svgElementId: string, filename: string, tableNumber?: string
     const tableLabel = tableNumber != null ? `${locationLabelCap} ${tableNumber}` : undefined;
 
     const svgData = new XMLSerializer().serializeToString(svgEl);
-    const svgBlob = new Blob([svgData], { type: 'image/svg+xml;charset=utf-8' });
-    const svgUrl = URL.createObjectURL(svgBlob);
+    // Use data URL to avoid tainted-canvas CORS issues
+    const svgDataUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgData);
 
     const canvas = document.createElement('canvas');
     canvas.width = QR_POSTER_W;
@@ -1054,6 +1225,7 @@ const downloadQR = (svgElementId: string, filename: string, tableNumber?: string
     const ctx = canvas.getContext('2d')!;
 
     const img = new Image();
+    img.crossOrigin = 'anonymous';
     img.onload = async () => {
       const logo = await loadLogoImage();
       drawQRPoster(ctx, img, {
@@ -1061,22 +1233,30 @@ const downloadQR = (svgElementId: string, filename: string, tableNumber?: string
         tableLabel,
         logo,
       });
-      URL.revokeObjectURL(svgUrl);
 
       const link = document.createElement('a');
       link.download = filename;
       link.href = canvas.toDataURL('image/png');
       link.click();
     };
-    img.onerror = () => {
-      URL.revokeObjectURL(svgUrl);
-    };
-    img.src = svgUrl;
+    img.src = svgDataUrl;
   };
 
 // Permanently delete an (inactive) QR token, its saved QR photo, and local state.
 const handleDeleteToken = async (token: MenuToken) => {
-  if (!confirm(`Delete this QR code permanently? Any printed copies of this QR will stop working.`)) return;
+  setConfirmDialog({
+    title: 'Delete QR Code?',
+    message: 'Any printed copies of this QR will stop working permanently. This cannot be undone.',
+    confirmLabel: 'Yes, Delete',
+    variant: 'danger',
+    onConfirm: () => {
+      setConfirmDialog(null);
+      executeDeleteToken(token);
+    },
+  });
+};
+
+const executeDeleteToken = async (token: MenuToken) => {
   setDeletingTokenId(token.id);
   try {
     const res = await apiFetch(`/api/v1/menu-tokens/${token.id}/`, { method: 'DELETE' });
@@ -1120,7 +1300,19 @@ const handleDeleteToken = async (token: MenuToken) => {
 // Switch back to an already-printed QR: makes this token active again and
 // deactivates the current one (only one token can be active per restaurant).
 const handleActivateToken = async (token: MenuToken) => {
-  if (!confirm(`Activate this QR code?\n\nThe currently active QR will stop working and this one will become active again — so any copies already printed with this QR will work once more.`)) return;
+  setConfirmDialog({
+    title: 'Activate This QR?',
+    message: 'The currently active QR will stop working. This QR will become active again — any printed copies will work once more.',
+    confirmLabel: 'Yes, Activate',
+    variant: 'info',
+    onConfirm: () => {
+      setConfirmDialog(null);
+      executeActivateToken(token);
+    },
+  });
+};
+
+const executeActivateToken = async (token: MenuToken) => {
   setActivatingTokenId(token.id);
   try {
     const res = await apiFetch(`/api/v1/menu-tokens/${token.id}/activate/`, { method: 'POST' });
@@ -1142,6 +1334,47 @@ const handleActivateToken = async (token: MenuToken) => {
     setQrError(err instanceof Error ? err.message : 'Failed to activate QR code.');
   } finally {
     setActivatingTokenId(null);
+  }
+};
+
+// Deactivate an active QR token so it can be deleted.
+const handleDeactivateToken = async (token: MenuToken) => {
+  setConfirmDialog({
+    title: 'Make QR Inactive?',
+    message: 'QR ordering will stop working until you generate a new QR code or reactivate this one.',
+    confirmLabel: 'Yes, Make Inactive',
+    variant: 'warning',
+    onConfirm: () => {
+      setConfirmDialog(null);
+      executeDeactivateToken(token);
+    },
+  });
+};
+
+const executeDeactivateToken = async (token: MenuToken) => {
+  setDeactivatingTokenId(token.id);
+  try {
+    const res = await apiFetch(`/api/v1/menu-tokens/${token.id}/deactivate/`, {
+      method: 'POST',
+    });
+    if (!res.ok) {
+      let msg = '';
+      try {
+        const body = await res.text();
+        try {
+          const d = JSON.parse(body);
+          msg = d?.detail || d?.message || d?.error || '';
+        } catch {
+          msg = /<[a-z][\s\S]*>/i.test(body) ? '' : body.trim();
+        }
+      } catch {}
+      throw new Error(msg || `Failed to deactivate QR code (HTTP ${res.status}).`);
+    }
+    await fetchTokens();
+  } catch (err) {
+    setQrError(err instanceof Error ? err.message : 'Failed to deactivate QR code.');
+  } finally {
+    setDeactivatingTokenId(null);
   }
 };
 
@@ -1246,8 +1479,20 @@ const refreshQRImage = async (
               style={{ color: '#9a7458' }}
             >
               <RefreshCw className={`mr-2 h-3.5 w-3.5 ${refreshingImage ? 'animate-spin' : ''}`} />
-              Refresh QR Image (same link)
+              {savedPhotoUrl ? 'Refresh QR Image (same link)' : 'Regenerate Poster (same link)'}
             </Button>
+            {token.is_active && (
+              <Button
+                onClick={() => handleDeactivateToken(token)}
+                disabled={deactivatingTokenId === token.id}
+                className="w-full text-xs"
+                variant="outline"
+                style={{ borderColor: '#b45309', color: '#b45309' }}
+              >
+                <Power className={`mr-2 h-3.5 w-3.5 ${deactivatingTokenId === token.id ? 'animate-spin' : ''}`} />
+                {deactivatingTokenId === token.id ? 'Deactivating...' : 'Make Inactive'}
+              </Button>
+            )}
             {!token.is_active && (
               <>
                 <Button
@@ -1426,6 +1671,16 @@ const renderTableQRCard = (location: DineLocation) => {
     onConfirm={handleBulkAddLocations}
     onCancel={() => setShowTableConfirm(false)}
   />
+      )}
+      {confirmDialog && (
+        <ConfirmDialog
+          title={confirmDialog.title}
+          message={confirmDialog.message}
+          confirmLabel={confirmDialog.confirmLabel}
+          variant={confirmDialog.variant}
+          onConfirm={confirmDialog.onConfirm}
+          onCancel={() => setConfirmDialog(null)}
+        />
       )}
 
       <div className="px-4 sm:px-6 py-8 space-y-8 max-w-3xl mx-auto">

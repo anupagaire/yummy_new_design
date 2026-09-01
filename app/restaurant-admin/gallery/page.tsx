@@ -58,6 +58,11 @@ interface Photo {
   photo_url: string;
 }
 
+function getRestaurantId(): string {
+  if (typeof window === 'undefined') return '';
+  return localStorage.getItem('restaurant_id') ?? '';
+}
+
 export default function GalleryAdminPage() {
   const [photos, setPhotos] = useState<Photo[]>([]);
   const [loading, setLoading] = useState(true);
@@ -76,7 +81,8 @@ export default function GalleryAdminPage() {
   const fetchPhotos = async () => {
     setLoading(true);
     try {
-      const res = await apiFetch('/api/v1/photo/?type=restaurant&purpose=gallery&page_size=100');
+      const rid = getRestaurantId();
+      const res = await apiFetch(`/api/v1/photo/?type=restaurant&object_id=${rid}&purpose=gallery&page_size=100`);
       if (!res.ok) return;
       const data = await res.json();
       const list: Photo[] = Array.isArray(data) ? data : data.results ?? [];
@@ -129,8 +135,15 @@ export default function GalleryAdminPage() {
     try {
       const compressedFile = await compressImage(selectedFile);
 
+      const rid = getRestaurantId();
+      if (!rid) {
+        setMessage('Restaurant ID not found. Please login again.');
+        return;
+      }
+
       const formData = new FormData();
       formData.append('type', 'restaurant');
+      formData.append('object_id', rid);
       formData.append('purpose', 'gallery');
       formData.append('alt', altText || 'Gallery photo');
       formData.append('photo', compressedFile);

@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { useRealtimeStream } from "@/components/restaurant-admin/RealtimeProvider";
+import { useMarkNotificationsRead } from '@/hooks/useMarkNotificationsRead';
 import { useRequirePermission } from "@/hooks/usePermission";
 import { useAuth } from '@/context/AuthContext';
 import SubscriptionGuard from '@/components/restaurant-admin/SubscriptionGuard';
@@ -286,6 +287,7 @@ function OrderRow({
   onReviewClick,
   onAddItem,
   onPrintBill,
+  onSendBill,
 }: {
   order: Order;
   expanded: boolean;
@@ -295,6 +297,7 @@ function OrderRow({
   onReviewClick?: (order: Order) => void;
   onAddItem?: (orderId: number) => void;
   onPrintBill?: (orderId: number) => void;
+  onSendBill?: (orderId: number) => void;
 }) {
   const online = isOnlineOrder(order);
   const firstItem = order.items[0];
@@ -431,6 +434,7 @@ function OrderRow({
               onReviewClick={onReviewClick}
               onAddItem={onAddItem}
               onPrintBill={onPrintBill}
+              onSendBill={onSendBill}
             />
           </td>
         </tr>
@@ -450,6 +454,7 @@ function OrderDetails({
   onReviewClick,
   onAddItem,
   onPrintBill,
+  onSendBill,
 }: {
   order: Order;
   online: boolean;
@@ -459,6 +464,7 @@ function OrderDetails({
   onReviewClick?: (order: Order) => void;
   onAddItem?: (orderId: number) => void;
   onPrintBill?: (orderId: number) => void;
+  onSendBill?: (orderId: number) => void;
 }) {
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
@@ -539,6 +545,18 @@ function OrderDetails({
               style={{ background: '#fef3c7', color: '#b45309', border: '1.5px solid rgba(180,83,9,0.2)' }}
             >
               <Printer size={12} /> Print Bill
+            </button>
+          )}
+          {onSendBill && order.customer_email && (
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                onSendBill(order.id);
+              }}
+              className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition-all"
+              style={{ background: '#eff6ff', color: '#1d4ed8', border: '1.5px solid rgba(29,78,216,0.2)' }}
+            >
+              📧 Send Bill
             </button>
           )}
         </div>
@@ -634,6 +652,7 @@ function MobileOrderCard({
   onReviewClick,
   onAddItem,
   onPrintBill,
+  onSendBill,
 }: {
   order: Order;
   expanded: boolean;
@@ -643,6 +662,7 @@ function MobileOrderCard({
   onReviewClick?: (order: Order) => void;
   onAddItem?: (orderId: number) => void;
   onPrintBill?: (orderId: number) => void;
+  onSendBill?: (orderId: number) => void;
 }) {
   const online = isOnlineOrder(order);
   const firstImg = order.items.length > 0 ? getItemImage(order.items[0]) : null;
@@ -720,6 +740,7 @@ function MobileOrderCard({
             onReviewClick={onReviewClick}
             onAddItem={onAddItem}
             onPrintBill={onPrintBill}
+            onSendBill={onSendBill}
           />
         </div>
       )}
@@ -757,12 +778,35 @@ function OrdersPageContent() {
   
   // Review modal state
   const [reviewModalOpen, setReviewModalOpen] = useState(false);
+
+  // Mark order-related notifications as read when visiting this page
+  useMarkNotificationsRead(['new_order', 'order_status_changed']);
   const [reviewOrder, setReviewOrder] = useState<Order | null>(null);
 
   // Staff order, add item, print bill modals
   const [staffOrderOpen, setStaffOrderOpen] = useState(false);
   const [addItemOrderId, setAddItemOrderId] = useState<number | null>(null);
   const [printBillOrderId, setPrintBillOrderId] = useState<number | null>(null);
+  const [sendingBillId, setSendingBillId] = useState<number | null>(null);
+
+  const handleSendBill = async (orderId: number) => {
+    setSendingBillId(orderId);
+    try {
+      const res = await apiFetch(`/api/v1/admin/orders/${orderId}/send-bill/`, {
+        method: 'POST',
+      });
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        alert(errData.error || errData.detail || 'Failed to send bill email');
+        return;
+      }
+      alert('📧 Bill email sent to customer!');
+    } catch {
+      alert('Failed to send bill email');
+    } finally {
+      setSendingBillId(null);
+    }
+  };
 
   useRequirePermission("viewOrders");
   const currentMonth = new Date().getMonth();
@@ -1233,6 +1277,7 @@ if (loading) return (
                           onReviewClick={handleReviewClick}
                           onAddItem={setAddItemOrderId}
                           onPrintBill={setPrintBillOrderId}
+                          onSendBill={handleSendBill}
                         />
                       ))}
                     </tbody>
@@ -1252,6 +1297,7 @@ if (loading) return (
                       onReviewClick={handleReviewClick}
                       onAddItem={setAddItemOrderId}
                       onPrintBill={setPrintBillOrderId}
+                      onSendBill={handleSendBill}
                     />
                   ))}
                 </div>

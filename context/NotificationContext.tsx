@@ -29,6 +29,20 @@ interface NotificationContextValue {
   dismissToast: (toastId: string) => void;
 }
 
+// Normalize notification objects from SSE (which may use different field names
+// than the REST API). Ensures notification_type and created_on are always set.
+function normalizeNotification(raw: any): Notification {
+  return {
+    id: raw.id,
+    notification_type: raw.notification_type || raw.type || 'info',
+    title: raw.title || '',
+    body: raw.body || '',
+    data: raw.data || {},
+    is_read: raw.is_read ?? false,
+    created_on: raw.created_on || raw.created_at || new Date().toISOString(),
+  };
+}
+
 const NotificationContext = createContext<NotificationContextValue | null>(null);
 
 export function useNotifications() {
@@ -60,12 +74,18 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const fetchNotifications = useCallback(async () => {
+    const token = localStorage.getItem('access_token');
+    if (!token) return;
     try {
       setLoading(true);
       const res = await apiFetch('/api/v1/notifications/notifications/?page_size=20');
       if (res.ok) {
         const data = await res.json();
-        setNotifications(data.results || []);
+        const results = (data.results || []).map(normalizeNotification);
+        setNotifications(results);
+        // Sync unread count from the authoritative server list
+        const unreadFromServer = results.filter((n: Notification) => !n.is_read).length;
+        setUnreadCount(unreadFromServer);
       }
     } finally {
       setLoading(false);
@@ -102,10 +122,11 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
   });
 };
 
-  // Initial load
+  // Initial load — fetch both the unread count and the notifications list
   useEffect(() => {
     fetchUnreadCount();
-  }, [fetchUnreadCount]);
+    fetchNotifications();
+  }, [fetchUnreadCount, fetchNotifications]);
 
   // Subscribe to the shared RealtimeProvider stream instead of opening a
   // second EventSource. If this context is mounted somewhere RealtimeProvider
@@ -115,13 +136,14 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!realtime) return;
 
-const unNotif = realtime.subscribe<Notification>('notification', (notif) => {
+const unNotif = realtime.subscribe<any>('notification', (notif) => {
+  const normalized = normalizeNotification(notif);
   setNotifications(prev => {
-    if (prev.some(n => n.id === notif.id)) return prev;
-    return [notif, ...prev];
+    if (prev.some(n => n.id === normalized.id)) return prev;
+    return [normalized, ...prev];
   });
   setUnreadCount(prev => prev + 1);
-  pushToast(notif);
+  pushToast(normalized);
 });
 
    const unHeart = realtime.subscribe<{ unread_count?: number }>('heartbeat', (ev) => {
