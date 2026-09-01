@@ -720,7 +720,6 @@ export default function About({ promos, ads }: { promos: PromoData[]; ads: AdBan
                 viewport={{ once: true }}
                 className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4 lg:gap-5"
               >
-               // Find this section around line 455-470 and replace with:
 
 {features.map((feature, index) => (
   <motion.article

@@ -95,6 +95,7 @@ export default function SubscriptionBanner() {
   const activeSub    = sub?.current_subscription;
   const latestPay    = payments[0] ?? null;
   const isPending    = latestPay?.status === 'pending';
+const hasPendingRequests = payments.some(p => p.status === 'pending');
   const isRejected   = latestPay?.status === 'rejected';
   const isActive     = sub?.is_active && activeSub;
   const isExpired    = !sub?.is_active && !isPending;
@@ -104,32 +105,64 @@ export default function SubscriptionBanner() {
   const isStaffLocked      = gracePeriod?.in_grace_period === false && gracePeriod?.restriction_level === 'staff_locked';
 
   if (isPending && latestPay) {
-    return (
-      <div className="rounded-2xl p-4 mb-6 flex items-start gap-3"
-        style={{ background: '#fef3e2', border: '1px solid rgba(180,83,9,0.25)' }}>
-        <Clock size={18} style={{ color: '#b45309', flexShrink: 0, marginTop: 1 }} />
-        <div className="flex-1">
-          <div className="flex items-center justify-between">
-            <p className="font-bold text-sm" style={{ color: '#92400e' }}>
-              ⏳ Payment Under Review
-            </p>
+  // Check if there are multiple pending requests
+  const pendingCount = payments.filter(p => p.status === 'pending').length;
+  const isMultiple = pendingCount > 1;
+  
+  return (
+    <div className="rounded-2xl p-4 mb-6 flex items-start gap-3"
+      style={{ background: '#fef3e2', border: '2px solid rgba(180,83,9,0.25)' }}>
+      <Clock size={18} style={{ color: '#b45309', flexShrink: 0, marginTop: 1 }} />
+      <div className="flex-1">
+        <div className="flex items-center justify-between">
+          <p className="font-bold text-sm" style={{ color: '#92400e' }}>
+            ⏳ {isMultiple ? `${pendingCount} Pending Requests` : 'Payment Under Review'}
+          </p>
+          <div className="flex items-center gap-2">
             <button onClick={() => load(true)} className="p-1 rounded hover:bg-accent-100" title="Refresh">
               <RefreshCw size={13} style={{ color: '#b45309' }}
                 className={refreshing ? 'animate-spin' : ''} />
             </button>
+            <button onClick={() => setDismissed(true)} className="p-1 rounded hover:bg-accent-100">
+              <X size={14} style={{ color: '#b45309' }} />
+            </button>
           </div>
-          <p className="text-xs mt-0.5" style={{ color: '#b45309' }}>
-            Payment #{latestPay.id} for <strong>{latestPay.plan_detail?.name ?? 'your plan'}</strong> — Rs.{' '}
-            {parseFloat(latestPay.final_amount || '0').toLocaleString()} NPR is pending superadmin verification.
-          </p>
-          <p className="text-xs mt-1 opacity-75" style={{ color: '#b45309' }}>
-            Submitted {fmtDateShared(latestPay.created_on)}. Our team usually approves within a few hours.
-          </p>
         </div>
+        
+        {/* Show latest pending request details */}
+        <p className="text-xs mt-0.5" style={{ color: '#b45309' }}>
+          {isMultiple ? `You have ${pendingCount} pending requests.` : 
+            `Payment #${latestPay.id} for ${latestPay.plan_detail?.name ?? 'your plan'}`}
+          {!isMultiple && ` — Rs. ${parseFloat(latestPay.final_amount || '0').toLocaleString()} NPR`}
+          {isMultiple && ' Our team will review them shortly.'}
+        </p>
+        
+        {/* Show all pending requests summary */}
+        {isMultiple && (
+          <div className="mt-2 space-y-1.5">
+            {payments.filter(p => p.status === 'pending').map((req, index) => (
+              <div key={req.id} className="text-xs flex items-center gap-2" style={{ color: '#b45309' }}>
+                <span className="w-1.5 h-1.5 rounded-full" style={{ background: '#b45309' }}></span>
+                <span>#{req.id} — {req.plan_detail?.name || 'Plan Request'} (Submitted: {fmtDateShared(req.created_on)})</span>
+              </div>
+            ))}
+          </div>
+        )}
+        
+        <p className="text-xs mt-2 opacity-75" style={{ color: '#b45309' }}>
+          {isMultiple ? 'All requests are waiting for admin approval.' : 
+            `Submitted ${fmtDateShared(latestPay.created_on)}. Our team usually approves within a few hours.`}
+        </p>
+        
+        <Link href="/restaurant-admin/subscription"
+          className="inline-flex items-center gap-1 mt-2 text-xs font-bold underline"
+          style={{ color: '#b45309' }}>
+          View All Requests <ArrowRight size={11} />
+        </Link>
       </div>
-    );
-  }
-
+    </div>
+  );
+}
   // ── Payment rejected ──────────────────────────────────────────────────────
   if (isRejected && latestPay) {
     return (
@@ -274,9 +307,53 @@ export default function SubscriptionBanner() {
       </div>
     );
   }
+// ── Active subscription ───────────────────────────────────────────────────
+// Even if active, show pending requests if they exist
+if (hasPendingRequests && payments.length > 0) {
+  // Show pending requests banner (same as above)
+  const pendingCount = payments.filter(p => p.status === 'pending').length;
+  return (
+    <div className="rounded-2xl p-4 mb-6 flex items-start gap-3"
+      style={{ background: '#fef3e2', border: '2px solid rgba(180,83,9,0.25)' }}>
+      <Clock size={18} style={{ color: '#b45309', flexShrink: 0, marginTop: 1 }} />
+      <div className="flex-1">
+        <div className="flex items-center justify-between">
+          <p className="font-bold text-sm" style={{ color: '#92400e' }}>
+            ⏳ {pendingCount} Pending Request{pendingCount > 1 ? 's' : ''}
+          </p>
+          <div className="flex items-center gap-2">
+            <button onClick={() => load(true)} className="p-1 rounded hover:bg-accent-100" title="Refresh">
+              <RefreshCw size={13} style={{ color: '#b45309' }}
+                className={refreshing ? 'animate-spin' : ''} />
+            </button>
+            <button onClick={() => setDismissed(true)} className="p-1 rounded hover:bg-accent-100">
+              <X size={14} style={{ color: '#b45309' }} />
+            </button>
+          </div>
+        </div>
+        <p className="text-xs mt-0.5" style={{ color: '#b45309' }}>
+          You have {pendingCount} pending request{pendingCount > 1 ? 's' : ''} waiting for admin approval.
+        </p>
+        <div className="mt-2 space-y-1.5">
+          {payments.filter(p => p.status === 'pending').map((req) => (
+            <div key={req.id} className="text-xs flex items-center gap-2" style={{ color: '#b45309' }}>
+              <span className="w-1.5 h-1.5 rounded-full" style={{ background: '#b45309' }}></span>
+              <span>#{req.id} — {req.plan_detail?.name || 'Plan Request'}</span>
+              <span className="opacity-60">({fmtDateShared(req.created_on)})</span>
+            </div>
+          ))}
+        </div>
+        <Link href="/restaurant-admin/subscription"
+          className="inline-flex items-center gap-1 mt-2 text-xs font-bold underline"
+          style={{ color: '#b45309' }}>
+          View All Requests <ArrowRight size={11} />
+        </Link>
+      </div>
+    </div>
+  );
+}
 
-  // ── Active subscription ───────────────────────────────────────────────────
-  if (isActive && activeSub) {
+if (isActive && activeSub) {
     const days = daysLeft(activeSub.end_date);
     const expiringSoon = days <= EXPIRING_SOON_THRESHOLD_DAYS;
 

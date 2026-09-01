@@ -6,14 +6,7 @@ function buildUrl(path: string) {
   return `${base}${cleanPath}`;
 }
 
-// -- Lightweight GET cache: in-flight dedup + short TTL ---------------
-// Admin pages fire many identical GETs at the same time (e.g. the
-// subscription status is fetched by both the banner and the analytics
-// block, the restaurant name by both the header and the dashboard).
-// Deduping in-flight requests removes those duplicate round-trips, and
-// a short TTL (5s) lets rapid page navigation reuse data without ever
-// showing stale data for long. Non-GET calls invalidate the whole cache
-// so admin refetches after mutations always see fresh data.
+
 const GET_CACHE_TTL_MS = 5_000;
 const MAX_CACHE_ENTRIES = 100;
 const getCache = new Map<string, { promise: Promise<Response>; expiresAt: number }>();
