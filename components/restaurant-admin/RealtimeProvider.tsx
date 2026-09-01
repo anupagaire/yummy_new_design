@@ -95,6 +95,11 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
   );
 
   useEffect(() => {
+    // Skip SSE connection entirely for unauthenticated users (public pages).
+    // The track-order page has its own EventSource and doesn't use this provider.
+    const token = localStorage.getItem('access_token');
+    if (!token) return;
+
     let disposed = false;
     let retryTimer: ReturnType<typeof setTimeout> | null = null;
     let reconnectDelay = 3000;

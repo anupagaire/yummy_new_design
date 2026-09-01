@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { Suspense, useState, useEffect } from "react";
 import { apiFetch } from "@/lib/api";
 import { useAuth } from '@/context/AuthContext';
 import { Eye, EyeOff, CheckCircle } from 'lucide-react';
@@ -39,7 +39,7 @@ function LoginSkeleton() {
   );
 }
 
-export default function LoginPage() {
+function LoginForm() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
@@ -48,8 +48,8 @@ export default function LoginPage() {
   const [initialLoading, setInitialLoading] = useState(true);
   const { login } = useAuth();
   const router = useRouter();
-  const searchParams = useSearchParams();
   const { isAuthenticated, isLoading, currentUser } = useAuth();
+  const searchParams = useSearchParams();
   const registered = searchParams.get('registered') === '1';
 
   useEffect(() => {
@@ -307,5 +307,13 @@ export default function LoginPage() {
         </p>
       </form>
     </div>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense fallback={<LoginSkeleton />}>
+      <LoginForm />
+    </Suspense>
   );
 }

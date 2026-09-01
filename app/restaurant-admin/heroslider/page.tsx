@@ -124,8 +124,8 @@ useEffect(() => {
         headers: { Authorization: `Bearer ${getToken()}` },
       })
       const data = await res.json()
-      const planName = data?.current_subscription?.plan?.name?.toLowerCase() ?? ''
-      setIsEnterprisePlan(planName.includes('enterprise'))
+      const hasFeature = data?.current_subscription?.plan?.limits?.hero_slider === true
+      setIsEnterprisePlan(hasFeature)
     } catch {}
     finally { setCheckingPlan(false) }
   }

@@ -3,28 +3,22 @@
 import { useState, useEffect, useCallback } from 'react';
 import {
   CheckCircle2, Clock, XCircle, Crown, Zap, Gift,
-  Tag, ArrowRight, Upload, Loader2, X, Check, RefreshCw, AlertCircle,
+  Tag, ArrowRight, Upload, Loader2, X, Check, RefreshCw, AlertCircle, Trash2,
 } from 'lucide-react';
 import Image from "next/image";
-const API = process.env.NEXT_PUBLIC_API_URL ?? '';
-
-function token() {
-  return typeof window !== 'undefined' ? localStorage.getItem('access_token') ?? '' : '';
-}
+import { apiFetch } from '@/lib/api';
 
 async function get<T>(path: string): Promise<T> {
-  const res = await fetch(`${API}${path}`, {
-    headers: { Authorization: `Bearer ${token()}` },
-  });
+  const res = await apiFetch(path);
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data?.detail ?? data?.errors?.detail ?? data?.message ?? JSON.stringify(data));
   return data as T;
 }
 
 async function post<T>(path: string, body: Record<string, any>): Promise<T> {
-  const res = await fetch(`${API}${path}`, {
+  const res = await apiFetch(path, {
     method: 'POST',
-    headers: { Authorization: `Bearer ${token()}`, 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   });
   const data = await res.json().catch(() => ({}));
@@ -33,9 +27,8 @@ async function post<T>(path: string, body: Record<string, any>): Promise<T> {
 }
 
 async function postForm<T>(path: string, fd: FormData): Promise<T> {
-  const res = await fetch(`${API}${path}`, {
+  const res = await apiFetch(path, {
     method: 'POST',
-    headers: { Authorization: `Bearer ${token()}` },
     body: fd,
   });
   const data = await res.json().catch(() => ({}));
@@ -170,6 +163,47 @@ function planHighlights(plan: { features: Record<string, any> | string | null; l
   return result;
 }
 
+function ConfirmCancelModal({ onClose, onConfirm, cancelling }: {
+  onClose: () => void;
+  onConfirm: () => void;
+  cancelling: boolean;
+}) {
+  return (
+    <>
+      <div className="fixed inset-0 z-50" style={{ background: 'rgba(0,0,0,0.5)', backdropFilter: 'blur(4px)' }} onClick={onClose} />
+      <div className="fixed z-50 rounded-3xl overflow-hidden w-full max-w-sm bg-[#fffdf8]"
+        style={{ top: '50%', left: '50%', transform: 'translate(-50%,-50%)',
+          border: '1px solid rgba(220,38,38,0.3)', boxShadow: '0 24px 64px rgba(0,0,0,0.15)' }}>
+        <div className="p-6 text-center">
+          <div className="w-14 h-14 rounded-full mx-auto mb-4 flex items-center justify-center"
+            style={{ background: '#fef2f2' }}>
+            <Trash2 size={24} style={{ color: '#dc2626' }} />
+          </div>
+          <h2 className="font-bold text-xl mb-2" style={{ color: '#513012' }}>Cancel Payment Request?</h2>
+          <p className="text-sm mb-6" style={{ color: '#9a7458' }}>
+            This will cancel your payment request. You can still choose a different plan afterwards.
+          </p>
+          <div className="flex gap-3">
+            <button onClick={onClose} disabled={cancelling}
+              className="flex-1 py-3 rounded-2xl font-bold text-sm"
+              style={{ background: '#fdf6ec', color: '#513012', border: '1.5px solid rgba(184,147,106,0.35)',
+                opacity: cancelling ? 0.6 : 1 }}>
+              Keep Request
+            </button>
+            <button onClick={onConfirm} disabled={cancelling}
+              className="flex-1 py-3 rounded-2xl font-bold text-sm flex items-center justify-center gap-2"
+              style={{ background: cancelling ? '#fca5a5' : '#dc2626', color: '#fff',
+                opacity: cancelling ? 0.7 : 1 }}>
+              {cancelling && <Loader2 size={14} className="animate-spin" />}
+              {cancelling ? 'Cancelling…' : 'Yes, Cancel'}
+            </button>
+          </div>
+        </div>
+      </div>
+    </>
+  );
+}
+
 function ResubmitModal({ paymentId, planName, onClose, onSuccess }: {
   paymentId: number;
   planName: string;
@@ -287,11 +321,97 @@ function ResubmitModal({ paymentId, planName, onClose, onSuccess }: {
   );
 }
 
-function PaymentStatusBanner({ statuses, currentSub, onRefresh, onResubmit }: {
+function EnterpriseInquiryModal({ plan, onClose, onSuccess }: {
+  plan: Plan;
+  onClose: () => void;
+  onSuccess: () => void;
+}) {
+  const [note, setNote] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState('');
+
+  const handleSubmit = async () => {
+    setSubmitting(true);
+    setError('');
+    try {
+      await post('/api/v1/subscription/subscriptions/enterprise-inquiry/', {
+        plan: plan.id,
+        note: note.trim(),
+      });
+      onSuccess();
+    } catch (e: any) {
+      setError(e.message || 'Failed to submit inquiry.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <>
+      <div className="fixed inset-0 z-50" style={{ background: 'rgba(0,0,0,0.5)', backdropFilter: 'blur(4px)' }} onClick={onClose} />
+      <div className="fixed z-50 rounded-3xl overflow-y-auto w-full max-w-md bg-[#fffdf8]"
+        style={{ top: '50%', left: '50%', transform: 'translate(-50%,-50%)', maxHeight: '90vh',
+          border: '1px solid rgba(124,34,246,0.3)', boxShadow: '0 24px 64px rgba(0,0,0,0.15)' }}>
+        <div className="p-6">
+          <div className="flex items-center justify-between mb-5">
+            <div className="flex items-center gap-2">
+              <div className="w-10 h-10 rounded-xl flex items-center justify-center" style={{ background: '#f3e8ff' }}>
+                <Crown size={20} style={{ color: '#7e22ce' }} />
+              </div>
+              <div>
+                <h2 className="font-bold text-xl" style={{ color: '#513012' }}>Enterprise Plan Inquiry</h2>
+                <p className="text-xs text-secondary mt-0.5">{plan.name}</p>
+              </div>
+            </div>
+            <button onClick={onClose}><X size={20} className="text-secondary" /></button>
+          </div>
+
+          <div className="rounded-2xl p-5 mb-5" style={{ background: '#f8f4f0', border: '1px solid rgba(184,147,106,0.25)' }}>
+            <div className="flex items-center gap-2 mb-3">
+              <Crown size={16} style={{ color: '#7e22ce' }} />
+              <p className="font-bold text-sm" style={{ color: '#513012' }}>{plan.name}</p>
+            </div>
+            <div className="rounded-xl p-4 text-sm space-y-2" style={{ background: '#f3e8ff', border: '1px solid rgba(124,34,246,0.15)' }}>
+              <p className="font-semibold" style={{ color: '#7e22ce' }}>✨ What happens next?</p>
+              <ol className="text-xs space-y-1" style={{ color: '#6b21a8' }}>
+                <li>1. Our team receives your inquiry instantly</li>
+                <li>2. We&apos;ll contact you within 24 hours</li>
+                <li>3. We&apos;ll discuss a custom plan tailored to your needs</li>
+              </ol>
+            </div>
+          </div>
+
+          <div className="mb-5">
+            <label className="text-xs font-semibold mb-1 block" style={{ color: '#9a7458' }}>
+              Anything you&apos;d like us to know? <span className="text-gray-400 font-normal">(optional)</span>
+            </label>
+            <textarea value={note} onChange={(e) => setNote(e.target.value)}
+              placeholder="e.g. We have 50+ tables and need advanced analytics..."
+              rows={3}
+              className="w-full px-4 py-2.5 rounded-xl text-sm outline-none resize-none"
+              style={{ background: '#fdf6ec', border: '1px solid rgba(184,147,106,0.35)', color: '#513012' }} />
+          </div>
+
+          {error && <p className="mb-3 text-sm text-center text-red-600">{error}</p>}
+          <button onClick={handleSubmit} disabled={submitting}
+            className="w-full py-4 rounded-2xl font-bold text-base flex items-center justify-center gap-2"
+            style={{ background: submitting ? '#a855f7' : '#7e22ce', color: '#fff',
+              opacity: submitting ? 0.7 : 1, cursor: submitting ? 'not-allowed' : 'pointer' }}>
+            {submitting && <Loader2 size={16} className="animate-spin" />}
+            {submitting ? 'Submitting...' : 'Submit Inquiry ✓'}
+          </button>
+        </div>
+      </div>
+    </>
+  );
+}
+
+function PaymentStatusBanner({ statuses, currentSub, onRefresh, onResubmit, onCancel }: {
   statuses: PaymentStatus[];
   currentSub: CurrentSub | null;
   onRefresh: () => void;
   onResubmit: (payment: PaymentStatus) => void;
+  onCancel: (paymentId: number) => void;
 }) {
   if (!statuses.length) return null;
 
@@ -370,12 +490,19 @@ function PaymentStatusBanner({ statuses, currentSub, onRefresh, onResubmit }: {
                 Reason: &quot;{latest.admin_notes}&quot;
               </div>
             )}
-            <p className="text-xs text-red-500 mt-2 mb-3">You can fix the missing details and resubmit, or choose a different plan below.</p>
-            <button onClick={() => onResubmit(latest)}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold"
-              style={{ background: '#991b1b', color: '#fff' }}>
-              <RefreshCw size={13} /> Fix & Resubmit
-            </button>
+            <p className="text-xs text-red-500 mt-2 mb-3">You can fix the missing details and resubmit, cancel this request, or choose a different plan below.</p>
+            <div className="flex items-center gap-2">
+              <button onClick={() => onResubmit(latest)}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold"
+                style={{ background: '#991b1b', color: '#fff' }}>
+                <RefreshCw size={13} /> Fix & Resubmit
+              </button>
+              <button onClick={() => onCancel(latest.id)}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold"
+                style={{ background: '#fff', color: '#991b1b', border: '1.5px solid #fca5a5' }}>
+                <Trash2 size={13} /> Cancel
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -396,7 +523,7 @@ function PaymentStatusBanner({ statuses, currentSub, onRefresh, onResubmit }: {
               </button>
             </div>
             <p className="text-sm mt-1" style={{ color: '#92400e' }}>
-              Payment #{latest.id} for <strong>{latest.plan_detail?.name ?? 'your plan'}</strong> — Rs. {parseFloat(latest.final_amount).toLocaleString()} NPR
+              Payment #{latest.id} for <strong>{latest.plan_detail?.name ?? 'your plan'}</strong> — {parseFloat(latest.final_amount) > 0 ? `Rs. ${parseFloat(latest.final_amount).toLocaleString()} NPR` : 'Custom pricing — admin will confirm'}
             </p>
             <p className="text-xs mt-2" style={{ color: '#b45309' }}>
               Our team is verifying your payment. This usually takes a few hours. Hit refresh to check status.
@@ -840,6 +967,35 @@ export default function SubscriptionPage() {
   const [successPlan,   setSuccessPlan]   = useState<Plan | null>(null);
   const [expandedPlans, setExpandedPlans] = useState<Set<number>>(new Set());
   const [resubmitPayment, setResubmitPayment] = useState<PaymentStatus | null>(null);
+  const [enterpriseInquiry, setEnterpriseInquiry] = useState<Plan | null>(null);
+  const [cancelling, setCancelling] = useState(false);
+  const [cancelSuccess, setCancelSuccess] = useState(false);
+  const [cancelError, setCancelError] = useState('');
+  const [cancelConfirmId, setCancelConfirmId] = useState<number | null>(null);
+
+  const handleCancelPayment = async (paymentId: number) => {
+    setCancelConfirmId(paymentId);
+  };
+
+  const confirmCancelPayment = async () => {
+    if (cancelConfirmId === null) return;
+    const paymentId = cancelConfirmId;
+    setCancelConfirmId(null);
+    setCancelling(true);
+    setCancelSuccess(false);
+    setCancelError('');
+    try {
+      await post(`/api/v1/subscription/payments/${paymentId}/cancel/`, {});
+      setCancelSuccess(true);
+      await loadData();
+      setTimeout(() => setCancelSuccess(false), 4000);
+    } catch (e: any) {
+      setCancelError(e.message || 'Failed to cancel payment request.');
+      setTimeout(() => setCancelError(''), 5000);
+    } finally {
+      setCancelling(false);
+    }
+  };
 
   const toggleExpand = (planId: number) => {
     setExpandedPlans(prev => {
@@ -865,7 +1021,8 @@ export default function SubscriptionPage() {
           '/api/v1/subscription/payments/status/',
         );
         const list = Array.isArray(statusData) ? statusData : (statusData as any).results ?? [];
-        setPaymentStatus(list);
+        // Filter out cancelled payments — they should not block plan selection or show banners
+        setPaymentStatus(list.filter((p: PaymentStatus) => p.status !== 'cancelled'));
       } catch {}
     } catch (e) {
       console.error('Failed to load subscription data:', e);
@@ -887,18 +1044,30 @@ export default function SubscriptionPage() {
 
   if (showSuccess && successPlan) {
     const isFree = parseFloat(successPlan.price) === 0 || successPlan.is_trial;
+    const isEnterpriseInquiry = successPlan.code === 'premium' && !successPlan.is_trial;
     return (
       <div className="flex flex-col items-center justify-center text-center py-16 px-6 max-w-lg mx-auto">
-        <div className="text-6xl mb-5">🎉</div>
+        <div className="text-6xl mb-5">{isEnterpriseInquiry ? '💜' : '🎉'}</div>
         <h2 className="text-2xl font-bold mb-2 text-primary">
-          {isFree ? 'Trial Activated!' : 'Payment Submitted!'}
+          {isEnterpriseInquiry ? 'Inquiry Submitted!' : isFree ? 'Trial Activated!' : 'Payment Submitted!'}
         </h2>
         <p className="text-secondary text-sm mb-6 max-w-sm">
-          {isFree
-            ? 'Your free trial is now active. Enjoy full access!'
-            : 'Our team will verify your payment screenshot and activate your plan shortly. You will see the status update here.'}
+          {isEnterpriseInquiry
+            ? 'Our team has received your Enterprise plan inquiry and will contact you within 24 hours.'
+            : isFree
+              ? 'Your free trial is now active. Enjoy full access!'
+              : 'Our team will verify your payment screenshot and activate your plan shortly. You will see the status update here.'}
         </p>
-        {!isFree && (
+        {isEnterpriseInquiry && (
+          <div className="rounded-xl p-4 mb-6 text-sm text-left w-full"
+            style={{ background: '#f3e8ff', border: '1px solid rgba(124,34,246,0.2)', color: '#6b21a8' }}>
+            <p className="font-bold mb-1">What happens next?</p>
+            <p>1. Our team reviews your inquiry</p>
+            <p>2. We&apos;ll contact you to discuss your needs</p>
+            <p>3. We&apos;ll create a custom plan tailored to your restaurant</p>
+          </div>
+        )}
+        {!isFree && !isEnterpriseInquiry && (
           <div className="rounded-xl p-4 mb-6 text-sm text-left w-full"
             style={{ background: '#fef3e2', border: '1px solid rgba(180,83,9,0.2)', color: '#92400e' }}>
             <p className="font-bold mb-1">What happens next?</p>
@@ -931,9 +1100,37 @@ export default function SubscriptionPage() {
         </div>
       ) : (
         <>
+          {/* Success message after cancellation */}
+          {cancelSuccess && (
+            <div className="rounded-2xl p-5 mb-6"
+              style={{ background: '#f0faf4', border: '2px solid rgba(22,163,74,0.3)' }}>
+              <div className="flex items-start gap-3">
+                <CheckCircle2 size={20} style={{ color: '#16a34a', flexShrink: 0, marginTop: 2 }} />
+                <div className="flex-1">
+                  <p className="font-bold text-base" style={{ color: '#166534' }}>✅ Payment Request Cancelled</p>
+                  <p className="text-sm text-green-700 mt-1">
+                    The payment request has been cancelled successfully. You can now choose a new plan below.
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
+          {/* Inline error after failed cancellation */}
+          {cancelError && (
+            <div className="rounded-2xl p-5 mb-6"
+              style={{ background: '#fef2f2', border: '2px solid rgba(220,38,38,0.3)' }}>
+              <div className="flex items-start gap-3">
+                <XCircle size={20} style={{ color: '#dc2626', flexShrink: 0, marginTop: 2 }} />
+                <div className="flex-1">
+                  <p className="font-bold text-base" style={{ color: '#991b1b' }}>❌ Cancel Failed</p>
+                  <p className="text-sm text-red-700 mt-1">{cancelError}</p>
+                </div>
+              </div>
+            </div>
+          )}
           {/* Payment status banner — shows pending/approved/rejected with message */}
-          {latestPayment && (
-            <PaymentStatusBanner statuses={paymentStatus} currentSub={currentSub} onRefresh={loadData} onResubmit={setResubmitPayment} />
+          {!cancelSuccess && !cancelError && latestPayment && (
+            <PaymentStatusBanner statuses={paymentStatus} currentSub={currentSub} onRefresh={loadData} onResubmit={setResubmitPayment} onCancel={handleCancelPayment} />
           )}
           
           {currentSub && <CurrentSubCard data={currentSub} onRefresh={loadData} />}
@@ -1068,7 +1265,14 @@ export default function SubscriptionPage() {
                       <p className="text-xs text-secondary mb-4">
                         {isCustomPricing ? 'Tailored to your needs' : isFreeForever ? 'Free forever — no expiration' : isFree ? 'No payment needed' : durationLabel(plan.duration_days)}
                       </p>
-                      <button onClick={() => !isCurrentPlan && !trialUsed && setSelectedPlan(plan)}
+                      <button onClick={() => {
+                        if (isCurrentPlan || trialUsed) return;
+                        if (isCustomPricing) {
+                          setEnterpriseInquiry(plan);
+                        } else {
+                          setSelectedPlan(plan);
+                        }
+                      }}
                         disabled={isCurrentPlan || trialUsed}
                         className="w-full py-2.5 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 transition-all"
                         style={{ ...btnStyle, opacity: (isCurrentPlan || trialUsed) ? 0.7 : 1, cursor: (isCurrentPlan || trialUsed) ? 'default' : 'pointer' }}>
@@ -1128,6 +1332,24 @@ export default function SubscriptionPage() {
                 setShowSuccess(true);
                 setSuccessPlan(null);
               }}
+            />
+          )}
+          {enterpriseInquiry && (
+            <EnterpriseInquiryModal
+              plan={enterpriseInquiry}
+              onClose={() => setEnterpriseInquiry(null)}
+              onSuccess={() => {
+                setEnterpriseInquiry(null);
+                setShowSuccess(true);
+                setSuccessPlan(enterpriseInquiry);
+              }}
+            />
+          )}
+          {cancelConfirmId !== null && (
+            <ConfirmCancelModal
+              onClose={() => setCancelConfirmId(null)}
+              onConfirm={confirmCancelPayment}
+              cancelling={cancelling}
             />
           )}
         </>
