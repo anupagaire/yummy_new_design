@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Upload, Trash2, Loader2, MapPin, CheckCircle2, AlertCircle, Save, Building2, Image as ImageIcon, Globe } from 'lucide-react';
+import { Upload, Trash2, Loader2, MapPin, CheckCircle2, AlertCircle, Save, Building2, Image as ImageIcon, Globe, Hash, Receipt, Camera } from 'lucide-react';
 import Image from 'next/image';
 import { apiFetch } from '@/lib/api';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -26,91 +26,134 @@ interface RestaurantData {
   longitude?: string | number | null;
   parent?: number | null;
   vat_percentage?: number;
+  pan_vat_number?: string;
 }
 
-async function compressImage(
-  file: File,
-  targetSizeKB = 300,
-  maxWidth = 1600,
-): Promise<File> {
-  if (file.size / 1024 <= targetSizeKB) {
-    return file;
-  }
-
+async function compressImage(file: File, targetSizeKB = 300, maxWidth = 1600): Promise<File> {
+  if (file.size / 1024 <= targetSizeKB) return file;
   const imageBitmap = await createImageBitmap(file);
-
   let { width, height } = imageBitmap;
   if (width > maxWidth) {
     height = Math.round((height * maxWidth) / width);
     width = maxWidth;
   }
-
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
   const ctx = canvas.getContext('2d');
   if (!ctx) return file;
   ctx.drawImage(imageBitmap, 0, 0, width, height);
-
   let quality = 0.9;
   let blob: Blob | null = await new Promise((resolve) =>
     canvas.toBlob(resolve, 'image/jpeg', quality),
   );
-
   while (blob && blob.size / 1024 > targetSizeKB && quality > 0.1) {
     quality -= 0.1;
     blob = await new Promise((resolve) =>
       canvas.toBlob(resolve, 'image/jpeg', quality),
     );
   }
-
   if (!blob) return file;
-
   return new File([blob], file.name.replace(/\.[^/.]+$/, '.jpg'), {
     type: 'image/jpeg',
     lastModified: Date.now(),
   });
 }
 
+function resolveUrl(url: string): string {
+  if (!url) return '';
+  if (url.startsWith('http')) return url;
+  const base = process.env.NEXT_PUBLIC_API_URL ?? '';
+  return `${base}${url.startsWith('/') ? '' : '/'}${url}`;
+}
+
+/* ───────── Reusable section component ───────── */
+
+function SettingsSection({
+  icon,
+  title,
+  description,
+  children,
+}: {
+  icon: React.ReactNode;
+  title: string;
+  description?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="bg-white rounded-2xl border border-gray-200/80 shadow-sm overflow-hidden">
+      <div className="px-5 sm:px-6 pt-5 sm:pt-6 pb-4 sm:pb-5 border-b border-gray-100">
+        <div className="flex items-center gap-3">
+          <div className="flex items-center justify-center w-9 h-9 rounded-xl bg-[#513012]/5 text-[#513012]">
+            {icon}
+          </div>
+          <div>
+            <h3 className="text-[#513012] font-bold text-sm sm:text-base">{title}</h3>
+            {description && (
+              <p className="text-xs text-gray-500 mt-0.5 leading-relaxed">{description}</p>
+            )}
+          </div>
+        </div>
+      </div>
+      <div className="px-5 sm:px-6 py-5 sm:py-6">
+        {children}
+      </div>
+    </div>
+  );
+}
+
+/* ───────── Alert ───────── */
+
 function Alert({ type, msg }: { type: 'success' | 'error'; msg: string }) {
   return (
-    <div className={`flex items-start gap-2.5 p-3 sm:p-4 rounded-xl text-xs sm:text-sm border ${
-      type === 'success'
-        ? 'bg-green-50 border-green-200 text-green-700'
-        : 'bg-red-50 border-red-200 text-red-700'
-    }`}>
-      {type === 'success'
-        ? <CheckCircle2 className="w-4 h-4 sm:w-5 sm:h-5 shrink-0 mt-0.5" />
-        : <AlertCircle className="w-4 h-4 sm:w-5 sm:h-5 shrink-0 mt-0.5" />}
+    <div
+      className={`flex items-start gap-2.5 p-3 sm:p-4 rounded-xl text-xs sm:text-sm border ${
+        type === 'success'
+          ? 'bg-green-50 border-green-200 text-green-700'
+          : 'bg-red-50 border-red-200 text-red-700'
+      }`}
+    >
+      {type === 'success' ? (
+        <CheckCircle2 className="w-4 h-4 sm:w-5 sm:h-5 shrink-0 mt-0.5" />
+      ) : (
+        <AlertCircle className="w-4 h-4 sm:w-5 sm:h-5 shrink-0 mt-0.5" />
+      )}
       <span className="leading-relaxed">{msg}</span>
     </div>
   );
 }
 
+/* ───────── Main Page ───────── */
+
 export default function GlobalSettingsPage() {
-  const [restaurant, setRestaurant]       = useState<RestaurantData | null>(null);
-  const [loadingPage, setLoadingPage]     = useState(true);
+  const [restaurant, setRestaurant] = useState<RestaurantData | null>(null);
+  const [loadingPage, setLoadingPage] = useState(true);
 
   const [locationUpdated, setLocationUpdated] = useState(false);
   const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
   const [isUploadingCover, setIsUploadingCover] = useState(false);
   const [isDeletingPhoto, setIsDeletingPhoto] = useState<number | null>(null);
 
-  const [error, setError]                 = useState('');
-  const [successMsg, setSuccessMsg]       = useState('');
-  const coverPhoto = restaurant?.photos?.find(p => p.purpose === 'cover');
-  const logoPhoto = restaurant?.photos?.find(p => p.purpose === 'logo');
-  const [isEnterprisePlan, setIsEnterprisePlan] = useState(false);
+  const [error, setError] = useState('');
+  const [successMsg, setSuccessMsg] = useState('');
+  const coverPhoto = restaurant?.photos?.find((p) => p.purpose === 'cover');
+  const logoPhoto = restaurant?.photos?.find((p) => p.purpose === 'logo');
 
   const [restaurantForm, setRestaurantForm] = useState({ name: '', address: '', city: '', zip: '' });
   const [isSavingInfo, setIsSavingInfo] = useState(false);
   const [infoSuccess, setInfoSuccess] = useState('');
+
   const [vatPercent, setVatPercent] = useState<string>('13');
   const [isSavingVat, setIsSavingVat] = useState(false);
   const [vatSuccess, setVatSuccess] = useState('');
 
+  const [panVatNumber, setPanVatNumber] = useState('');
+  const [isSavingPanVat, setIsSavingPanVat] = useState(false);
+  const [panVatSuccess, setPanVatSuccess] = useState('');
+
+
   const handleLocationUpdate = () => {
-    setLocationUpdated(prev => !prev);
+    setLocationUpdated((prev) => !prev);
   };
   const restaurantId =
     typeof window !== 'undefined' ? localStorage.getItem('restaurant_id') : null;
@@ -133,20 +176,9 @@ export default function GlobalSettingsPage() {
         zip: restaurant.zip ?? '',
       });
       setVatPercent(String(restaurant.vat_percentage ?? 13));
+      setPanVatNumber(restaurant.pan_vat_number ?? '');
     }
   }, [restaurant]);
-
-  useEffect(() => {
-    const checkPlan = async () => {
-      try {
-        const res = await apiFetch('/api/v1/subscription/subscriptions/current/')
-        const data = await res.json()
-        const planName = data?.current_subscription?.plan?.name?.toLowerCase() ?? ''
-        setIsEnterprisePlan(planName.includes('enterprise'))
-      } catch {}
-    }
-    checkPlan()
-  }, [])
 
   const handleSaveRestaurantInfo = async () => {
     if (!restaurantId) return;
@@ -163,10 +195,13 @@ export default function GlobalSettingsPage() {
           zip: restaurantForm.zip || null,
         }),
       });
-      if (!res.ok) { setError('Failed to save restaurant info.'); return; }
+      if (!res.ok) {
+        setError('Failed to save restaurant info.');
+        return;
+      }
       const raw = await res.json();
       setRestaurant(raw.data ?? raw);
-      setInfoSuccess('✅ Restaurant info saved successfully!');
+      setInfoSuccess('Restaurant info saved successfully!');
       setTimeout(() => setInfoSuccess(''), 3000);
     } catch {
       setError('Network error while saving.');
@@ -190,10 +225,13 @@ export default function GlobalSettingsPage() {
         method: 'PATCH',
         body: JSON.stringify({ vat_percentage: val }),
       });
-      if (!res.ok) { setError('Failed to save VAT percentage.'); return; }
+      if (!res.ok) {
+        setError('Failed to save VAT percentage.');
+        return;
+      }
       const raw = await res.json();
       setRestaurant(raw.data ?? raw);
-      setVatSuccess('✅ VAT percentage updated successfully!');
+      setVatSuccess('VAT percentage updated!');
       setTimeout(() => setVatSuccess(''), 3000);
     } catch {
       setError('Network error while saving VAT.');
@@ -202,12 +240,40 @@ export default function GlobalSettingsPage() {
     }
   };
 
+  const handleSavePanVat = async () => {
+    if (!restaurantId) return;
+    setIsSavingPanVat(true);
+    setError('');
+    setPanVatSuccess('');
+    try {
+      const res = await apiFetch(`/api/v1/restaurant/${restaurantId}/`, {
+        method: 'PATCH',
+        body: JSON.stringify({ pan_vat_number: panVatNumber }),
+      });
+      if (!res.ok) {
+        setError('Failed to save PAN/VAT number.');
+        return;
+      }
+      const raw = await res.json();
+      setRestaurant(raw.data ?? raw);
+      setPanVatSuccess('PAN/VAT number saved!');
+      setTimeout(() => setPanVatSuccess(''), 3000);
+    } catch {
+      setError('Network error while saving PAN/VAT.');
+    } finally {
+      setIsSavingPanVat(false);
+    }
+  };
+
   const fetchRestaurant = async () => {
     try {
       setLoadingPage(true);
-      const res  = await apiFetch(`/api/v1/restaurant/${restaurantId}/`);
-      if (!res.ok) { setError('Failed to load restaurant data.'); return; }
-      const raw  = await res.json();
+      const res = await apiFetch(`/api/v1/restaurant/${restaurantId}/`);
+      if (!res.ok) {
+        setError('Failed to load restaurant data.');
+        return;
+      }
+      const raw = await res.json();
       const data: RestaurantData = raw.data ?? raw;
       setRestaurant(data);
     } catch {
@@ -224,22 +290,24 @@ export default function GlobalSettingsPage() {
     setError('');
     try {
       const file = await compressImage(rawFile);
-
       const formData = new FormData();
       formData.append('type', 'restaurant');
       formData.append('object_id', restaurantId);
       formData.append('photo', file);
       formData.append('purpose', 'logo');
 
-      const existingLogo = restaurant?.photos?.find(p => p.purpose === 'logo');
+      const existingLogo = restaurant?.photos?.find((p) => p.purpose === 'logo');
 
       const res = existingLogo
         ? await apiFetch(`/api/v1/photo/${existingLogo.id}/`, { method: 'PATCH', body: formData })
         : await apiFetch('/api/v1/photo/', { method: 'POST', body: formData });
 
-      if (!res.ok) { setError(`Photo upload failed (${res.status}).`); return; }
+      if (!res.ok) {
+        setError(`Photo upload failed (${res.status}).`);
+        return;
+      }
       await fetchRestaurant();
-      setSuccessMsg('✅ Logo updated successfully!');
+      setSuccessMsg('Logo updated successfully!');
       setTimeout(() => setSuccessMsg(''), 3000);
     } catch {
       setError('Network error uploading photo.');
@@ -255,22 +323,24 @@ export default function GlobalSettingsPage() {
     setError('');
     try {
       const file = await compressImage(rawFile);
-
       const formData = new FormData();
       formData.append('type', 'restaurant');
       formData.append('object_id', restaurantId);
       formData.append('photo', file);
       formData.append('purpose', 'cover');
 
-      const existingCover = restaurant?.photos?.find(p => p.purpose === 'cover');
+      const existingCover = restaurant?.photos?.find((p) => p.purpose === 'cover');
 
       const res = existingCover
         ? await apiFetch(`/api/v1/photo/${existingCover.id}/`, { method: 'PATCH', body: formData })
         : await apiFetch('/api/v1/photo/', { method: 'POST', body: formData });
 
-      if (!res.ok) { setError(`Cover photo upload failed (${res.status}).`); return; }
+      if (!res.ok) {
+        setError(`Cover photo upload failed (${res.status}).`);
+        return;
+      }
       await fetchRestaurant();
-      setSuccessMsg('✅ Cover photo updated successfully!');
+      setSuccessMsg('Cover photo updated successfully!');
       setTimeout(() => setSuccessMsg(''), 3000);
     } catch {
       setError('Network error uploading cover photo.');
@@ -284,9 +354,12 @@ export default function GlobalSettingsPage() {
     setIsDeletingPhoto(photoId);
     try {
       const res = await apiFetch(`/api/v1/photo/${photoId}/`, { method: 'DELETE' });
-      if (!res.ok && res.status !== 204) { setError('Failed to delete photo.'); return; }
-      setRestaurant(prev =>
-        prev ? { ...prev, photos: prev.photos.filter(p => p.id !== photoId) } : prev
+      if (!res.ok && res.status !== 204) {
+        setError('Failed to delete photo.');
+        return;
+      }
+      setRestaurant((prev) =>
+        prev ? { ...prev, photos: prev.photos.filter((p) => p.id !== photoId) } : prev,
       );
       setSuccessMsg('Photo deleted.');
       setTimeout(() => setSuccessMsg(''), 2000);
@@ -297,337 +370,395 @@ export default function GlobalSettingsPage() {
     }
   };
 
+  /* ─────── Loading skeleton ─────── */
+
   if (loadingPage) {
     return (
-      <div className="px-3 sm:px-4 md:px-6 lg:px-8 py-4 sm:py-6 space-y-4 sm:space-y-6">
-        {/* Header Skeleton */}
-        <div className="space-y-1.5">
-          <Skeleton className="h-6 sm:h-9 w-32 sm:w-48 bg-gray-200" />
-          <Skeleton className="h-3 sm:h-5 w-48 sm:w-72 bg-gray-200" />
+      <div className="px-4 sm:px-6 lg:px-8 py-6 sm:py-8 max-w-4xl mx-auto space-y-6">
+        <div className="space-y-2">
+          <Skeleton className="h-8 w-48 bg-gray-200" />
+          <Skeleton className="h-4 w-72 bg-gray-200" />
         </div>
-
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
-          {/* Logo Card Skeleton */}
-          <Card className="shadow-sm">
-            <CardHeader className="px-4 sm:px-6 pt-4 sm:pt-6 pb-2">
-              <Skeleton className="h-5 sm:h-6 w-32 sm:w-40 bg-gray-200" />
-            </CardHeader>
-            <CardContent className="px-4 sm:px-6 pb-4 sm:pb-6 space-y-4">
-              <div className="flex flex-col items-center justify-center border-2 border-dashed border-gray-200 rounded-2xl p-6 sm:p-8 text-center">
-                <Skeleton className="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-gray-200" />
-                <Skeleton className="h-3 sm:h-4 w-24 sm:w-32 mt-2 bg-gray-200" />
-              </div>
-              <div className="flex justify-center">
-                <Skeleton className="h-9 sm:h-10 w-28 sm:w-32 bg-gray-200" />
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Cover Photo Card Skeleton */}
-          <Card className="shadow-sm">
-            <CardHeader className="px-4 sm:px-6 pt-4 sm:pt-6 pb-2">
-              <Skeleton className="h-5 sm:h-6 w-32 sm:w-40 bg-gray-200" />
-            </CardHeader>
-            <CardContent className="px-4 sm:px-6 pb-4 sm:pb-6 space-y-4">
-              <div className="flex flex-col items-center justify-center border-2 border-dashed border-gray-200 rounded-2xl p-6 sm:p-8 text-center">
-                <Skeleton className="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-gray-200" />
-                <Skeleton className="h-3 sm:h-4 w-24 sm:w-32 mt-2 bg-gray-200" />
-              </div>
-              <div className="flex justify-center">
-                <Skeleton className="h-9 sm:h-10 w-32 sm:w-40 bg-gray-200" />
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-
-        {/* Restaurant Info Card Skeleton */}
-        <Card className="shadow-sm">
-          <CardHeader className="px-4 sm:px-6 pt-4 sm:pt-6 pb-2">
-            <Skeleton className="h-5 sm:h-6 w-40 sm:w-48 bg-gray-200" />
-          </CardHeader>
-          <CardContent className="px-4 sm:px-6 pb-4 sm:pb-6 space-y-4">
-            <div className="space-y-1.5">
-              <Skeleton className="h-3 sm:h-4 w-24 sm:w-32 bg-gray-200" />
-              <Skeleton className="h-9 sm:h-10 w-full bg-gray-200" />
-            </div>
-            <div className="space-y-1.5">
-              <Skeleton className="h-3 sm:h-4 w-16 sm:w-20 bg-gray-200" />
-              <Skeleton className="h-20 sm:h-24 w-full bg-gray-200" />
-            </div>
-            <div className="grid grid-cols-2 gap-4">
+        {[1, 2, 3].map((i) => (
+          <div key={i} className="bg-white rounded-2xl border border-gray-200 p-6 space-y-4">
+            <div className="flex items-center gap-3">
+              <Skeleton className="w-9 h-9 rounded-xl bg-gray-200" />
               <div className="space-y-1.5">
-                <Skeleton className="h-3 sm:h-4 w-12 sm:w-16 bg-gray-200" />
-                <Skeleton className="h-9 sm:h-10 w-full bg-gray-200" />
-              </div>
-              <div className="space-y-1.5">
-                <Skeleton className="h-3 sm:h-4 w-16 sm:w-20 bg-gray-200" />
-                <Skeleton className="h-9 sm:h-10 w-full bg-gray-200" />
+                <Skeleton className="h-4 w-36 bg-gray-200" />
+                <Skeleton className="h-3 w-48 bg-gray-200" />
               </div>
             </div>
-            <Skeleton className="h-9 sm:h-10 w-full bg-gray-200" />
-          </CardContent>
-        </Card>
-
-        {/* Location Card Skeleton */}
-        <Card className="shadow-sm">
-          <CardHeader className="px-4 sm:px-6 pt-4 sm:pt-6 pb-2">
-            <Skeleton className="h-5 sm:h-6 w-40 sm:w-48 bg-gray-200" />
-          </CardHeader>
-          <CardContent className="px-4 sm:px-6 pb-4 sm:pb-6">
-            <Skeleton className="h-48 sm:h-64 w-full bg-gray-200" />
-          </CardContent>
-        </Card>
+            <div className="space-y-3">
+              <Skeleton className="h-10 w-full bg-gray-200" />
+              <Skeleton className="h-10 w-full bg-gray-200" />
+            </div>
+          </div>
+        ))}
       </div>
     );
   }
 
   const isBranch = !!restaurant?.parent;
 
-  // Branch managers see only the Online Delivery toggle
+  /* ─────── Branch view ─────── */
+
   if (isBranch) {
     return (
-      <div className="px-4 sm:px-6 lg:px-8 py-6 space-y-8">
-        <div>
-          <h2 className="text-3xl font-bold text-secondary">Branch Settings</h2>
-          <p className="text-gray-600 mt-1">Manage online delivery for your branch</p>
+      <div className="px-4 sm:px-6 lg:px-8 py-6 sm:py-8 max-w-4xl mx-auto space-y-6">
+        <div className="space-y-1">
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-[#513012]">Branch Settings</h1>
+          <p className="text-gray-500 text-sm">Manage online delivery for your branch</p>
         </div>
 
         {error && <Alert type="error" msg={error} />}
 
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-secondary font-bold">VAT / Tax Settings</CardTitle>
-          </CardHeader>
-          <CardContent className="px-4 sm:px-6 pb-4 sm:pb-6">
-            <div className="flex items-center gap-3 p-3 rounded-xl bg-gray-50 border border-gray-100">
-              <span className="text-2xl font-bold" style={{ color: '#513012' }}>{restaurant?.vat_percentage ?? 13}%</span>
-              <div>
-                <p className="text-sm font-medium text-gray-700">VAT Rate (set by brand owner)</p>
-                <p className="text-xs text-gray-400">Contact your brand owner to change this rate</p>
-              </div>
+        <SettingsSection
+          icon={<Receipt size={18} />}
+          title="VAT / Tax Settings"
+          description="View the VAT rate set by the brand owner"
+        >
+          <div className="flex items-center gap-4 p-4 rounded-xl bg-gray-50 border border-gray-100">
+            <span className="text-3xl font-extrabold text-[#513012]">
+              {restaurant?.vat_percentage ?? 13}%
+            </span>
+            <div>
+              <p className="text-sm font-semibold text-gray-700">VAT Rate</p>
+              <p className="text-xs text-gray-400">Contact your brand owner to change this rate</p>
             </div>
-          </CardContent>
-        </Card>
+          </div>
+        </SettingsSection>
 
         <OnlineOrderingToggle restaurantId={restaurantId} />
       </div>
     );
   }
 
+  /* ─────── Owner view ─────── */
+
+  const initials = (restaurant?.name?.charAt(0) || 'R').toUpperCase();
+
   return (
-    <div className="px-3 sm:px-4 md:px-6 lg:px-8 py-4 sm:py-6 space-y-4 sm:space-y-6">
-      {/* Header */}
-      <div className="space-y-1">
-        <h2 className="text-xl sm:text-2xl md:text-3xl font-bold text-[#513012] flex items-center gap-2">
-          <Globe className="w-5 h-5 sm:w-6 sm:h-6" /> Global Settings
-        </h2>
-        <p className="text-gray-500 text-xs sm:text-sm">Manage your restaurant information, logo, cover photo, and location</p>
+    <div className="px-4 sm:px-6 lg:px-8 py-6 sm:py-8 max-w-4xl mx-auto space-y-6">
+
+      {/* ─── Page Header with visual anchor ─── */}
+      <div className="flex items-start gap-4">
+        {logoPhoto ? (
+          <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl overflow-hidden border-2 border-gray-200 shrink-0">
+            <Image
+              src={resolveUrl(logoPhoto.photo_url)}
+              alt="Logo"
+              width={64}
+              height={64}
+              className="w-full h-full object-contain bg-gray-50"
+            />
+          </div>
+        ) : (
+          <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-gradient-to-br from-[#513012] to-[#513012]/70 flex items-center justify-center text-white text-xl sm:text-2xl font-extrabold shrink-0 shadow-md">
+            {initials}
+          </div>
+        )}
+        <div className="min-w-0">
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-[#513012] truncate">
+            {restaurant?.name || 'Restaurant Settings'}
+          </h1>
+          <p className="text-gray-500 text-sm mt-0.5">
+            Manage your restaurant profile, branding, tax, and location
+          </p>
+        </div>
       </div>
 
-      {/* Messages */}
+      {/* ─── Alerts ─── */}
       {error && <Alert type="error" msg={error} />}
       {successMsg && <Alert type="success" msg={successMsg} />}
       {infoSuccess && <Alert type="success" msg={infoSuccess} />}
 
-      {/* Restaurant Information */}
-      <Card>
-        <CardHeader className="px-4 sm:px-6 pt-4 sm:pt-6 pb-2 sm:pb-3">
-          <CardTitle className="text-secondary font-bold text-sm sm:text-base">Restaurant Information</CardTitle>
-        </CardHeader>
-        <CardContent className="px-4 sm:px-6 pb-4 sm:pb-6 space-y-3 sm:space-y-4">
-          <div className="space-y-1">
-            <Label className="text-xs sm:text-sm">Restaurant Name <span className="text-red-500">*</span></Label>
-            <Input 
-              value={restaurantForm.name} 
-              onChange={e => setRestaurantForm({ ...restaurantForm, name: e.target.value })} 
-              placeholder="Restaurant name"
-              className="text-sm sm:text-base h-9 sm:h-10"
+      {/* ═══════════ SECTION 1: Restaurant Information ═══════════ */}
+      <SettingsSection
+        icon={<Building2 size={18} />}
+        title="Restaurant Information"
+        description="Your restaurant's public details and contact info"
+      >
+        <div className="space-y-4">
+          <div className="space-y-1.5">
+            <Label className="text-xs font-semibold text-gray-600">
+              Restaurant Name <span className="text-red-500">*</span>
+            </Label>
+            <Input
+              value={restaurantForm.name}
+              onChange={(e) => setRestaurantForm({ ...restaurantForm, name: e.target.value })}
+              placeholder="e.g. Namasta Restaurant"
+              className="h-10 sm:h-11 text-sm rounded-xl border-gray-200 focus:border-[#513012] focus:ring-[#513012]/20"
             />
           </div>
-          <div className="space-y-1">
-            <Label className="text-xs sm:text-sm">Address <span className="text-red-500">*</span></Label>
-            <Textarea 
-              value={restaurantForm.address} 
-              rows={3} 
-              onChange={e => setRestaurantForm({ ...restaurantForm, address: e.target.value })} 
-              placeholder="Full address"
-              className="text-sm sm:text-base resize-none"
+
+          <div className="space-y-1.5">
+            <Label className="text-xs font-semibold text-gray-600">
+              Address <span className="text-red-500">*</span>
+            </Label>
+            <Textarea
+              value={restaurantForm.address}
+              rows={3}
+              onChange={(e) => setRestaurantForm({ ...restaurantForm, address: e.target.value })}
+              placeholder="Full street address"
+              className="text-sm rounded-xl border-gray-200 focus:border-[#513012] focus:ring-[#513012]/20 resize-none"
             />
           </div>
+
           <div className="grid grid-cols-2 gap-3 sm:gap-4">
-            <div className="space-y-1">
-              <Label className="text-xs sm:text-sm">City <span className="text-red-500">*</span></Label>
-              <Input 
-                value={restaurantForm.city} 
-                onChange={e => setRestaurantForm({ ...restaurantForm, city: e.target.value })} 
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold text-gray-600">
+                City <span className="text-red-500">*</span>
+              </Label>
+              <Input
+                value={restaurantForm.city}
+                onChange={(e) => setRestaurantForm({ ...restaurantForm, city: e.target.value })}
                 placeholder="Kathmandu"
-                className="text-sm sm:text-base h-9 sm:h-10"
+                className="h-10 sm:h-11 text-sm rounded-xl border-gray-200 focus:border-[#513012] focus:ring-[#513012]/20"
               />
             </div>
-            <div className="space-y-1">
-              <Label className="text-xs sm:text-sm">ZIP Code</Label>
-              <Input 
-                value={restaurantForm.zip} 
-                onChange={e => setRestaurantForm({ ...restaurantForm, zip: e.target.value })} 
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold text-gray-600">ZIP Code</Label>
+              <Input
+                value={restaurantForm.zip}
+                onChange={(e) => setRestaurantForm({ ...restaurantForm, zip: e.target.value })}
                 placeholder="44600"
-                className="text-sm sm:text-base h-9 sm:h-10"
+                className="h-10 sm:h-11 text-sm rounded-xl border-gray-200 focus:border-[#513012] focus:ring-[#513012]/20"
               />
             </div>
           </div>
-          <Button 
-            onClick={handleSaveRestaurantInfo} 
-            disabled={isSavingInfo} 
-            className="w-full bg-secondary hover:bg-secondary/90 text-sm sm:text-base h-9 sm:h-10"
-          >
-            {isSavingInfo ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving...</> : <><Save className="mr-2 h-4 w-4" /> Save Restaurant Info</>}
-          </Button>
-        </CardContent>
-      </Card>
 
-      {/* Online Ordering & VAT in Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
-        {/* Online Ordering Toggle */}
-        <div className="h-full">
-          <OnlineOrderingToggle restaurantId={restaurantId} />
+          <div className="flex justify-end pt-2">
+            <Button
+              onClick={handleSaveRestaurantInfo}
+              disabled={isSavingInfo}
+              className="bg-[#513012] hover:bg-[#3f250e] text-white text-sm font-semibold h-10 sm:h-11 px-6 rounded-xl transition-colors"
+            >
+              {isSavingInfo ? (
+                <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving...</>
+              ) : (
+                <><Save className="mr-2 h-4 w-4" /> Save Info</>
+              )}
+            </Button>
+          </div>
         </div>
+      </SettingsSection>
 
-        {/* VAT Settings */}
-        <Card className="h-full">
-          <CardHeader className="px-4 sm:px-6 pt-4 sm:pt-6 pb-2 sm:pb-3">
-            <CardTitle className="text-secondary font-bold text-sm sm:text-base">VAT / Tax Settings</CardTitle>
-          </CardHeader>
-          <CardContent className="px-4 sm:px-6 pb-4 sm:pb-6 space-y-3">
-            <p className="text-[10px] sm:text-xs text-gray-500 leading-relaxed">
-              Set the VAT percentage applied to all menu prices. Customers will see prices inclusive of VAT.
-              Default is 13% (Nepal standard).
-            </p>
-            {vatSuccess && <Alert type="success" msg={vatSuccess} />}
+      {/* ═══════════ SECTION 2: Branding ═══════════ */}
+      <SettingsSection
+        icon={<ImageIcon size={18} />}
+        title="Branding"
+        description="Click on any image to upload a new one instantly"
+      >
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          {/* Logo */}
+          <div className="space-y-3">
+            <Label className="text-xs font-semibold text-gray-600 uppercase tracking-wider">Logo</Label>
+            <label
+              htmlFor="photo-upload"
+              className={`relative block w-full aspect-[4/3] rounded-xl overflow-hidden cursor-pointer transition-all ${
+                logoPhoto ? 'border border-gray-200 hover:border-[#513012]/40' : 'border-2 border-dashed border-gray-200 hover:border-[#513012]/40 bg-gray-50/50'
+              } ${isUploadingPhoto ? 'pointer-events-none' : ''}`}
+            >
+              {logoPhoto ? (
+                <>
+                  <Image
+                    src={resolveUrl(logoPhoto.photo_url)}
+                    alt="Logo"
+                    fill
+                    sizes="(max-width: 768px) 100vw, 50vw"
+                    className="object-contain p-3"
+                  />
+                  <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-all flex flex-col items-center justify-center opacity-0 hover:opacity-100">
+                    <div className="bg-white/90 rounded-full px-3 py-1.5 flex items-center gap-1.5 shadow-lg">
+                      <Camera className="w-4 h-4 text-[#513012]" />
+                      <span className="text-xs font-semibold text-[#513012]">Change</span>
+                    </div>
+                  </div>
+                  {/* Delete button - stays on top of everything */}
+                  <button
+                    type="button"
+                    onClick={(e) => { e.preventDefault(); e.stopPropagation(); handleDeletePhoto(logoPhoto.id); }}
+                    disabled={isDeletingPhoto === logoPhoto.id}
+                    className="absolute top-2 right-2 bg-red-500 hover:bg-red-600 text-white rounded-full w-7 h-7 flex items-center justify-center shadow-lg z-10"
+                  >
+                    {isDeletingPhoto === logoPhoto.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <Trash2 className="w-3 h-3" />}
+                  </button>
+                </>
+              ) : (
+                <div className="flex flex-col items-center justify-center p-8 text-center h-full">
+                  <div className="w-12 h-12 rounded-full bg-gray-100 flex items-center justify-center mb-3">
+                    <Upload className="w-5 h-5 text-gray-400" />
+                  </div>
+                  <p className="text-gray-400 text-sm font-medium">Click to upload logo</p>
+                  <p className="text-gray-300 text-xs mt-1">Recommended: 512x512px</p>
+                </div>
+              )}
+              {/* Uploading overlay */}
+              {isUploadingPhoto && (
+                <div className="absolute inset-0 bg-black/40 flex flex-col items-center justify-center gap-2">
+                  <Loader2 className="w-8 h-8 text-white animate-spin" />
+                  <span className="text-white text-xs font-medium">Uploading...</span>
+                </div>
+              )}
+            </label>
+            <input id="photo-upload" type="file" accept="image/*" className="hidden" onChange={handlePhotoUpload} disabled={isUploadingPhoto} />
+          </div>
+
+          {/* Cover */}
+          <div className="space-y-3">
+            <Label className="text-xs font-semibold text-gray-600 uppercase tracking-wider">Cover Photo</Label>
+            <label
+              htmlFor="cover-photo-upload"
+              className={`relative block w-full aspect-[4/3] rounded-xl overflow-hidden cursor-pointer transition-all ${
+                coverPhoto ? 'border border-gray-200 hover:border-[#513012]/40' : 'border-2 border-dashed border-gray-200 hover:border-[#513012]/40 bg-gray-50/50'
+              } ${isUploadingCover ? 'pointer-events-none' : ''}`}
+            >
+              {coverPhoto ? (
+                <>
+                  <Image
+                    src={resolveUrl(coverPhoto.photo_url)}
+                    alt="Cover"
+                    fill
+                    sizes="(max-width: 768px) 100vw, 50vw"
+                    priority
+                    className="object-cover"
+                  />
+                  <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-all flex flex-col items-center justify-center opacity-0 hover:opacity-100">
+                    <div className="bg-white/90 rounded-full px-3 py-1.5 flex items-center gap-1.5 shadow-lg">
+                      <Camera className="w-4 h-4 text-[#513012]" />
+                      <span className="text-xs font-semibold text-[#513012]">Change</span>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={(e) => { e.preventDefault(); e.stopPropagation(); handleDeletePhoto(coverPhoto.id); }}
+                    disabled={isDeletingPhoto === coverPhoto.id}
+                    className="absolute top-2 right-2 bg-red-500 hover:bg-red-600 text-white rounded-full w-7 h-7 flex items-center justify-center shadow-lg z-10"
+                  >
+                    {isDeletingPhoto === coverPhoto.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <Trash2 className="w-3 h-3" />}
+                  </button>
+                </>
+              ) : (
+                <div className="flex flex-col items-center justify-center p-8 text-center h-full">
+                  <div className="w-12 h-12 rounded-full bg-gray-100 flex items-center justify-center mb-3">
+                    <Upload className="w-5 h-5 text-gray-400" />
+                  </div>
+                  <p className="text-gray-400 text-sm font-medium">Click to upload cover</p>
+                  <p className="text-gray-300 text-xs mt-1">Recommended: 1200x630px</p>
+                </div>
+              )}
+              {isUploadingCover && (
+                <div className="absolute inset-0 bg-black/40 flex flex-col items-center justify-center gap-2">
+                  <Loader2 className="w-8 h-8 text-white animate-spin" />
+                  <span className="text-white text-xs font-medium">Uploading...</span>
+                </div>
+              )}
+            </label>
+            <input id="cover-photo-upload" type="file" accept="image/*" className="hidden" onChange={handleCoverUpload} disabled={isUploadingCover} />
+          </div>
+        </div>
+      </SettingsSection>
+
+      {/* ═══════════ SECTION 3: Tax & Compliance ═══════════ */}
+      <SettingsSection
+        icon={<Receipt size={18} />}
+        title="Tax & Compliance"
+        description="VAT rate and PAN/VAT registration - required for invoices"
+      >
+        <div className="space-y-5">
+          {/* VAT */}
+          <div className="p-4 rounded-xl bg-gray-50 border border-gray-100">
             <div className="flex flex-col sm:flex-row sm:items-end gap-3">
-              <div className="w-full sm:max-w-[140px]">
-                <Label className="text-xs font-bold text-gray-500">VAT (%)</Label>
+              <div className="flex-1 space-y-1.5">
+                <Label className="text-xs font-semibold text-gray-600">VAT Rate (%)</Label>
                 <Input
                   type="number"
                   min={0}
                   max={100}
                   step={0.5}
                   value={vatPercent}
-                  onChange={e => setVatPercent(e.target.value)}
-                  className="mt-1 text-sm sm:text-base h-9 sm:h-10"
+                  onChange={(e) => setVatPercent(e.target.value)}
+                  className="h-10 sm:h-11 text-sm rounded-xl border-gray-200 focus:border-[#513012] focus:ring-[#513012]/20 bg-white"
                 />
+                <p className="text-[11px] text-gray-400">
+                  Applied to all orders. Default: 13% (Nepal standard).
+                </p>
               </div>
               <Button
                 onClick={handleSaveVat}
                 disabled={isSavingVat}
-                className="bg-[#513012] hover:bg-[#3f250e] text-white text-sm sm:text-base h-9 sm:h-10 px-4 sm:px-6 w-full sm:w-auto"
+                className="bg-[#513012] hover:bg-[#3f250e] text-white text-sm font-semibold h-10 sm:h-11 px-5 rounded-xl transition-colors shrink-0"
               >
-                {isSavingVat ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving...</> : <><Save className="mr-2 h-4 w-4" /> Save VAT</>}
+                {isSavingVat ? (
+                  <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving...</>
+                ) : (
+                  <><Save className="mr-2 h-4 w-4" /> Save VAT</>
+                )}
               </Button>
             </div>
-            <p className="text-[9px] sm:text-[10px] text-gray-400 leading-relaxed">
-              This rate is applied to all orders. Menu prices on the public page will show the VAT-inclusive amount.
-            </p>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Logo & Cover Photo Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
-        <Card className="shadow-sm hover:shadow-md transition-shadow">
-          <CardHeader className="px-4 sm:px-6 pt-4 sm:pt-6 pb-2 sm:pb-3">
-            <CardTitle className="text-secondary font-bold text-sm sm:text-base">Restaurant Logo</CardTitle>
-          </CardHeader>
-          <CardContent className="px-4 sm:px-6 pb-4 sm:pb-6 space-y-4">
-            {logoPhoto ? (
-              <div className="relative group w-full h-32 sm:h-40 md:h-48 bg-gray-50 rounded-xl overflow-hidden border border-gray-200">
-                <Image
-                  src={logoPhoto.photo_url}
-                  alt="Logo"
-                  fill
-                  sizes="(max-width: 1024px) 100vw, 50vw"
-                  className="object-contain p-2"
-                />
-                <button
-                  onClick={() => handleDeletePhoto(logoPhoto.id)}
-                  disabled={isDeletingPhoto === logoPhoto.id}
-                  className="absolute top-2 right-2 bg-red-500 hover:bg-red-600 text-white rounded-full w-7 h-7 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity shadow-sm disabled:opacity-50"
-                >
-                  {isDeletingPhoto === logoPhoto.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <Trash2 className="w-3 h-3" />}
-                </button>
-              </div>
-            ) : (
-              <div className="flex flex-col items-center justify-center border-2 border-dashed border-gray-200 rounded-xl p-4 sm:p-6 md:p-8 text-center bg-gray-50/50 min-h-[100px] sm:min-h-[120px] md:min-h-[140px]">
-                <Upload className="w-6 h-6 sm:w-8 sm:h-8 text-gray-400 mb-1 sm:mb-2" />
-                <p className="text-gray-400 text-xs sm:text-sm font-medium">No logo uploaded yet</p>
+            {vatSuccess && (
+              <div className="mt-3">
+                <Alert type="success" msg={vatSuccess} />
               </div>
             )}
-            <div className="flex justify-center">
-              <label htmlFor="photo-upload" className={`inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-1.5 sm:py-2 rounded-lg border border-[#513012] text-[#513012] text-xs sm:text-sm font-medium cursor-pointer hover:bg-[#513012]/5 transition-colors ${isUploadingPhoto ? 'opacity-50 pointer-events-none' : ''}`}>
-                {isUploadingPhoto ? <><Loader2 className="h-3.5 w-3.5 sm:h-4 sm:w-4 animate-spin" /> Uploading...</> : <><Upload className="h-3.5 w-3.5 sm:h-4 sm:w-4" /> {logoPhoto ? 'Change Logo' : 'Upload Logo'}</>}
-              </label>
-              <input id="photo-upload" type="file" accept="image/*" className="hidden" onChange={handlePhotoUpload} disabled={isUploadingPhoto} />
-            </div>
-          </CardContent>
-        </Card>
+          </div>
 
-        <Card className="shadow-sm hover:shadow-md transition-shadow">
-          <CardHeader className="px-4 sm:px-6 pt-4 sm:pt-6 pb-2 sm:pb-3">
-            <CardTitle className="flex items-center gap-2 text-sm sm:text-base text-[#513012]">
-              <ImageIcon className="w-4 h-4 sm:w-5 sm:h-5" /> Cover Photo
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="px-4 sm:px-6 pb-4 sm:pb-6 space-y-4">
-            {coverPhoto ? (
-              <div className="relative group w-full h-32 sm:h-40 md:h-48 bg-gray-50 rounded-xl overflow-hidden border border-gray-200">
-                <Image
-                  src={coverPhoto.photo_url}
-                  alt="Cover photo"
-                  fill
-                  sizes="(max-width: 1024px) 100vw, 50vw"
-                  priority
-                  className="object-cover"
+          {/* PAN / VAT */}
+          <div className="p-4 rounded-xl bg-gray-50 border border-gray-100">
+            <div className="flex flex-col sm:flex-row sm:items-end gap-3">
+              <div className="flex-1 space-y-1.5">
+                <Label className="text-xs font-semibold text-gray-600">PAN / VAT Number</Label>
+                <Input
+                  type="text"
+                  value={panVatNumber}
+                  onChange={(e) => setPanVatNumber(e.target.value)}
+                  placeholder="e.g. 123456789"
+                  className="h-10 sm:h-11 text-sm rounded-xl border-gray-200 focus:border-[#513012] focus:ring-[#513012]/20 bg-white"
+                  maxLength={50}
                 />
-                <button
-                  onClick={() => handleDeletePhoto(coverPhoto.id)}
-                  disabled={isDeletingPhoto === coverPhoto.id}
-                  className="absolute top-2 right-2 bg-red-500 hover:bg-red-600 text-white rounded-full w-7 h-7 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity shadow-sm disabled:opacity-50"
-                >
-                  {isDeletingPhoto === coverPhoto.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <Trash2 className="w-3 h-3" />}
-                </button>
+                <p className="text-[11px] text-gray-400">
+                  Required on printed bills per Nepali tax law. Displayed on invoices and public page.
+                </p>
               </div>
-            ) : (
-              <div className="flex flex-col items-center justify-center border-2 border-dashed border-gray-200 rounded-xl p-4 sm:p-6 md:p-8 text-center bg-gray-50/50 min-h-[100px] sm:min-h-[120px] md:min-h-[140px]">
-                <Upload className="w-6 h-6 sm:w-8 sm:h-8 text-gray-400 mb-1 sm:mb-2" />
-                <p className="text-gray-400 text-xs sm:text-sm font-medium">No cover photo uploaded yet</p>
+              <Button
+                onClick={handleSavePanVat}
+                disabled={isSavingPanVat}
+                className="bg-[#513012] hover:bg-[#3f250e] text-white text-sm font-semibold h-10 sm:h-11 px-5 rounded-xl transition-colors shrink-0"
+              >
+                {isSavingPanVat ? (
+                  <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving...</>
+                ) : (
+                  <><Save className="mr-2 h-4 w-4" /> Save PAN/VAT</>
+                )}
+              </Button>
+            </div>
+            {panVatSuccess && (
+              <div className="mt-3">
+                <Alert type="success" msg={panVatSuccess} />
               </div>
             )}
-            <div className="flex justify-center">
-              <label htmlFor="cover-photo-upload" className={`inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-1.5 sm:py-2 rounded-lg border border-[#513012] text-[#513012] text-xs sm:text-sm font-medium cursor-pointer hover:bg-[#513012]/5 transition-colors ${isUploadingCover ? 'opacity-50 pointer-events-none' : ''}`}>
-                {isUploadingCover ? <><Loader2 className="h-3.5 w-3.5 sm:h-4 sm:w-4 animate-spin" /> Uploading...</> : <><Upload className="h-3.5 w-3.5 sm:h-4 sm:w-4" /> {coverPhoto ? 'Change Cover' : 'Upload Cover'}</>}
-              </label>
-              <input id="cover-photo-upload" type="file" accept="image/*" className="hidden" onChange={handleCoverUpload} disabled={isUploadingCover} />
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+          </div>
+        </div>
+      </SettingsSection>
 
-      {/* Location Settings */}
-      <Card className="shadow-sm hover:shadow-md transition-shadow overflow-hidden">
-        <CardHeader className="px-4 sm:px-6 pt-4 sm:pt-6 pb-2 sm:pb-3 bg-gray-50/50 border-b border-gray-100">
-          <CardTitle className="flex items-center gap-2 text-sm sm:text-base text-[#513012]">
-            <MapPin className="w-4 h-4 sm:w-5 sm:h-5" /> Restaurant Location
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="p-0">
-          <LocationSettings
-            restaurantId={Number(restaurantId) || 0}
-            initialLatitude={restaurant?.latitude ? String(restaurant.latitude) : null}
-            initialLongitude={restaurant?.longitude ? String(restaurant.longitude) : null}
-            initialAddress={restaurant?.address}
-            restaurantName={restaurant?.name}
-            onUpdate={handleLocationUpdate}
-          />
-        </CardContent>
-      </Card>
+      {/* ═══════════ SECTION 4: Online Ordering ═══════════ */}
+      <OnlineOrderingToggle restaurantId={restaurantId} />
+
+      {/* ═══════════ SECTION 5: Location ═══════════ */}
+      <SettingsSection
+        icon={<MapPin size={18} />}
+        title="Location"
+        description="Pin your restaurant on the map for customer discovery"
+      >
+        <LocationSettings
+          restaurantId={Number(restaurantId) || 0}
+          initialLatitude={restaurant?.latitude ? String(restaurant.latitude) : null}
+          initialLongitude={restaurant?.longitude ? String(restaurant.longitude) : null}
+          initialAddress={restaurant?.address}
+          restaurantName={restaurant?.name}
+          onUpdate={handleLocationUpdate}
+        />
+      </SettingsSection>
     </div>
   );
 }

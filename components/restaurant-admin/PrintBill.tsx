@@ -7,10 +7,14 @@ import { apiFetch } from '@/lib/api';
 interface BillData {
   restaurant_name: string;
   restaurant_address: string;
+  pan_vat_number: string;
+  bill_number: string;
   order_id: number;
   table_number: string | null;
   room_number: string | null;
   customer_name: string;
+  customer_phone: string;
+  customer_email: string;
   items: { name: string; quantity: number; unit_price: string; subtotal: string; notes: string }[];
   subtotal: string;
   vat_rate: string;
@@ -31,124 +35,281 @@ interface PrintBillProps {
 function generateReceiptHTML(bill: BillData): string {
   const is58mm = bill.printer_width === '58mm';
   const width = is58mm ? '58mm' : '80mm';
-  const fontSize = is58mm ? '10px' : '12px';
-  const smallFont = is58mm ? '8px' : '10px';
+
+  // Adaptive font sizes for thermal printers
+  const namePx = is58mm ? 14 : 18;
+  const addrPx = is58mm ? 8 : 10;
+  const labelPx = is58mm ? 7 : 9;
+  const bodyPx = is58mm ? 9 : 11;
+  const totalPx = is58mm ? 13 : 16;
+  const thanksPx = is58mm ? 10 : 12;
+  const pad = is58mm ? '3mm' : '5mm';
+
+  const total = parseFloat(bill.total).toFixed(2);
+  const subtotal = parseFloat(bill.subtotal).toFixed(2);
+  const vatAmt = parseFloat(bill.vat_amount).toFixed(2);
+
+  // Build item rows
+  const itemRows = bill.items.map(item => {
+    const notesHtml = item.notes ? `<span class="item-note">${item.notes}</span>` : '';
+    return `
+  <div class="item-row">
+    <span class="item-name">${item.name}${notesHtml}</span>
+    <span class="item-qty">${item.quantity}</span>
+    <span class="item-rate">${parseFloat(item.unit_price).toFixed(2)}</span>
+    <span class="item-amt">${parseFloat(item.subtotal).toFixed(2)}</span>
+  </div>`;
+  }).join('');
+
+  // Build customer section
+  let customerHtml = '';
+  if (bill.customer_name || bill.customer_phone || bill.customer_email) {
+    const rows: string[] = [];
+    if (bill.customer_name) rows.push(`<div class="cust-row"><span class="clbl">Name</span> <span class="cval">${bill.customer_name}</span></div>`);
+    if (bill.customer_phone) rows.push(`<div class="cust-row"><span class="clbl">Phone</span> <span class="cval">${bill.customer_phone}</span></div>`);
+    if (bill.customer_email) rows.push(`<div class="cust-row"><span class="clbl">Email</span> <span class="cval">${bill.customer_email}</span></div>`);
+    customerHtml = `
+  <div class="cust">
+    <div class="sec-lbl">Customer</div>
+    ${rows.join('\n    ')}
+  </div>
+  <hr class="divider-thin"/>`;
+  }
+
+  // PAN/VAT in header
+  const panVatHtml = bill.pan_vat_number
+    ? `<div class="tax-row"><span class="tax-lbl">PAN / VAT Registration</span><br/><span class="tax-val">${bill.pan_vat_number}</span></div>`
+    : '';
+
+  // PAN/VAT in footer
+  const panVatFooter = bill.pan_vat_number
+    ? `<div class="sub" style="margin-top:1mm;">PAN/VAT: ${bill.pan_vat_number}</div>`
+    : '';
+
+  // Table / Room in meta
+  const tableMeta = bill.table_number
+    ? `<span class="lbl">Table</span><span class="val">${bill.table_number}</span>`
+    : '';
+  const roomMeta = bill.room_number
+    ? `<span class="lbl">Room</span><span class="val">${bill.room_number}</span>`
+    : '';
 
   return `
 <!DOCTYPE html>
 <html>
 <head>
-  <title>Bill #${bill.order_id}</title>
+  <title>Tax Invoice ${bill.bill_number}</title>
   <style>
     @media print {
       @page { size: ${width} auto; margin: 2mm; }
       body { margin: 0; padding: 0; }
       .no-print { display: none !important; }
+      .item-row, .total-grand, .footer-group { page-break-inside: avoid; }
     }
     * { margin: 0; padding: 0; box-sizing: border-box; }
     body {
-      font-family: 'Courier New', Courier, monospace;
-      font-size: ${fontSize};
+      font-family: -apple-system, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+      font-size: ${bodyPx}px;
       width: ${width};
-      padding: 4mm;
-      color: #000;
+      padding: ${pad};
+      color: #1a1a1a;
       background: #fff;
-      line-height: 1.4;
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
     }
-    .center { text-align: center; }
-    .bold { font-weight: bold; }
-    .large { font-size: ${is58mm ? '12px' : '14px'}; }
-    .small { font-size: ${smallFont}; }
-    .divider {
-      border: none;
-      border-top: 1px dashed #000;
-      margin: 3mm 0;
+
+    /* ── Header ── */
+    .hdr { text-align: center; padding-bottom: 3mm; margin-bottom: 2mm; }
+    .hdr h1 {
+      font-size: ${namePx}px; font-weight: 800;
+      letter-spacing: 1px; text-transform: uppercase;
+      margin-bottom: 1mm; color: #000;
+      word-break: break-word;
     }
-    .divider-thick {
-      border: none;
-      border-top: 2px solid #000;
-      margin: 2mm 0;
+    .hdr .addr {
+      font-size: ${addrPx}px; color: #666;
+      margin-bottom: 1.5mm; line-height: 1.4;
+      word-break: break-word;
     }
-    .row {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
+    .hdr .tax-row { line-height: 1.5; }
+    .hdr .tax-lbl {
+      font-size: ${labelPx}px; color: #999;
+      text-transform: uppercase; letter-spacing: 0.8px;
     }
+    .hdr .tax-val {
+      font-size: ${bodyPx}px; font-weight: 700; color: #1a1a1a;
+    }
+
+    /* ── Dividers ── */
+    .divider-thin { border: none; border-top: 1px solid #e5e5e5; margin: 0; }
+    .divider-med  { border: none; border-top: 1.5px solid #ccc; margin: 0; }
+    .divider-bold { border: none; border-top: 2.5px solid #1a1a1a; margin: 0; }
+
+    /* ── Meta ── */
+    .meta {
+      display: flex; justify-content: space-between;
+      padding: 2mm 0; font-size: ${bodyPx}px;
+    }
+    .meta-left, .meta-right { flex: 1; }
+    .meta-right { text-align: right; }
+    .meta .lbl {
+      display: block; font-size: ${labelPx}px; color: #999;
+      text-transform: uppercase; letter-spacing: 0.5px;
+      margin-bottom: 0.3mm;
+    }
+    .meta .val {
+      display: block; font-weight: 600; color: #1a1a1a;
+      margin-bottom: 1.5mm;
+      word-break: break-all;
+    }
+
+    /* ── Customer ── */
+    .cust { padding: 2mm 0; }
+    .cust .sec-lbl {
+      font-size: ${labelPx}px; color: #999;
+      text-transform: uppercase; letter-spacing: 0.8px;
+      margin-bottom: 1mm;
+    }
+    .cust-row { line-height: 1.7; font-size: ${bodyPx}px; }
+    .cust-row .clbl {
+      display: inline-block; min-width: ${is58mm ? '12mm' : '16mm'};
+      color: #999; font-size: ${labelPx}px;
+      text-transform: uppercase; letter-spacing: 0.3px;
+    }
+    .cust-row .cval { color: #1a1a1a; font-weight: 500; word-break: break-all; }
+
+    /* ── Items ── */
+    .items-hdr {
+      display: flex; font-size: ${labelPx}px; font-weight: 700;
+      text-transform: uppercase; letter-spacing: 0.5px; color: #888;
+      padding: 1.5mm 0 1mm 0;
+    }
+    .items-hdr .ic { flex: 1; }
+    .items-hdr .iq { width: 16%; text-align: center; }
+    .items-hdr .ir { width: 20%; text-align: right; }
+    .items-hdr .ia { width: 24%; text-align: right; }
+
     .item-row {
-      display: flex;
-      justify-content: space-between;
-      padding: 1mm 0;
+      display: flex; font-size: ${bodyPx}px;
+      padding: 1.2mm 0; line-height: 1.5;
     }
+    .item-row + .item-row { border-top: 1px dashed #f0f0f0; }
     .item-name {
-      flex: 1;
-      overflow: hidden;
-      text-overflow: ellipsis;
+      flex: 1; overflow: hidden; text-overflow: ellipsis;
+      word-break: break-word;
     }
-    .item-qty {
-      width: 20%;
-      text-align: center;
+    .item-note {
+      font-size: ${labelPx}px; color: #999; font-style: italic;
+      display: block; margin-top: 0.3mm;
     }
-    .item-price {
-      width: 25%;
-      text-align: right;
+    .item-qty { width: 16%; text-align: center; }
+    .item-rate { width: 20%; text-align: right; color: #555; }
+    .item-amt { width: 24%; text-align: right; font-weight: 600; }
+
+    /* ── Totals ── */
+    .totals { margin-top: 2mm; }
+    .trow {
+      display: flex; justify-content: space-between;
+      font-size: ${bodyPx}px; padding: 0.8mm 0; color: #555;
     }
-    .total-row {
-      display: flex;
-      justify-content: space-between;
-      font-weight: bold;
-      font-size: ${is58mm ? '11px' : '13px'};
-      padding: 1mm 0;
+    .trow .tlbl {
+      text-transform: uppercase; letter-spacing: 0.3px;
+      font-size: ${labelPx + 1}px;
     }
-    .footer { margin-top: 4mm; text-align: center; }
+
+    .total-grand {
+      display: flex; justify-content: space-between;
+      font-size: ${totalPx}px; font-weight: 800; color: #000;
+      padding: 2mm 0 1.5mm 0; letter-spacing: 0.3px;
+    }
+    .total-grand .tlbl { text-transform: uppercase; }
+
+    /* ── Footer ── */
+    .footer-group {
+      text-align: center; padding-top: 2.5mm; margin-top: 1mm;
+    }
+    .footer-group .thanks {
+      font-size: ${thanksPx}px; font-weight: 700;
+      color: #1a1a1a; text-transform: uppercase;
+      letter-spacing: 0.5px; margin-bottom: 0.8mm;
+    }
+    .footer-group .sub {
+      font-size: ${labelPx}px; color: #999; line-height: 1.7;
+    }
+    .footer-group .brand {
+      font-size: ${labelPx}px; color: #bbb;
+      margin-top: 1.5mm; letter-spacing: 0.3px;
+    }
   </style>
 </head>
 <body>
-  <div class="center bold large">${bill.restaurant_name}</div>
-  <div class="center small">${bill.restaurant_address}</div>
-  <div class="center small" style="margin-top: 2mm;">Order #${bill.order_id}${bill.table_number ? ` | Table: ${bill.table_number}` : ''}${bill.room_number ? ` | Room: ${bill.room_number}` : ''}</div>
-  ${bill.customer_name ? `<div class="center small">Customer: ${bill.customer_name}</div>` : ''}
-  <div class="center small">${bill.created_on}</div>
 
-  <hr class="divider-thick">
+  <!-- ═══════ HEADER ═══════ -->
+  <div class="hdr">
+    <h1>${bill.restaurant_name}</h1>
+    <div class="addr">${bill.restaurant_address}</div>
+    ${panVatHtml}
+  </div>
+  <hr class="divider-bold" style="margin-bottom: 1mm;"/>
 
-  <div class="item-row bold small" style="border-bottom: 1px dashed #000; padding-bottom: 1mm; margin-bottom: 1mm;">
-    <span class="item-name">Item</span>
-    <span class="item-qty">Qty</span>
-    <span class="item-price">Amount</span>
+  <!-- ═══════ INVOICE META ═══════ -->
+  <div class="meta">
+    <div class="meta-left">
+      <span class="lbl">Invoice No.</span>
+      <span class="val">${bill.bill_number}</span>
+      <span class="lbl">Date &amp; Time</span>
+      <span class="val">${bill.created_on}</span>
+    </div>
+    <div class="meta-right">
+      <span class="lbl">Order</span>
+      <span class="val">#${bill.order_id}</span>
+      ${tableMeta}
+      ${roomMeta}
+    </div>
+  </div>
+  <hr class="divider-thin"/>
+
+  <!-- ═══════ CUSTOMER ═══════ -->
+  ${customerHtml}
+
+  <!-- ═══════ ITEMS ═══════ -->
+  <div class="items-hdr">
+    <span class="ic">Item</span>
+    <span class="iq">Qty</span>
+    <span class="ir">Rate</span>
+    <span class="ia">Amount</span>
   </div>
 
-  ${bill.items.map(item => `
-  <div class="item-row">
-    <span class="item-name">${item.name}${item.notes ? `\n  (${item.notes})` : ''}</span>
-    <span class="item-qty">${item.quantity}</span>
-    <span class="item-price">Rs. ${parseFloat(item.subtotal).toFixed(0)}</span>
+  ${itemRows}
+
+  <hr class="divider-thin" style="margin-top: 1.5mm;"/>
+
+  <!-- ═══════ TOTALS ═══════ -->
+  <div class="totals">
+    <div class="trow">
+      <span class="tlbl">Subtotal</span>
+      <span>Rs. ${subtotal}</span>
+    </div>
+    <div class="trow">
+      <span class="tlbl">VAT (${bill.vat_rate})</span>
+      <span>Rs. ${vatAmt}</span>
+    </div>
   </div>
-  `).join('\n')}
-
-  <hr class="divider">
-
-  <div class="row">
-    <span>Subtotal:</span>
-    <span>Rs. ${parseFloat(bill.subtotal).toFixed(0)}</span>
-  </div>
-  <div class="row small">
-    <span>VAT (${bill.vat_rate}):</span>
-    <span>Rs. ${parseFloat(bill.vat_amount).toFixed(0)}</span>
-  </div>
-
-  <hr class="divider-thick">
-
-  <div class="total-row">
-    <span>TOTAL:</span>
-    <span>Rs. ${parseFloat(bill.total).toFixed(0)}</span>
+  <hr class="divider-bold"/>
+  <div class="total-grand footer-group">
+    <span class="tlbl">Total Due</span>
+    <span>Rs. ${total}</span>
   </div>
 
-  <hr class="divider-thick">
-
-  <div class="footer small">
-    <div>Thank you for dining with us!</div>
-    <div style="margin-top: 2mm;">Generated by YummyNepal POS</div>
+  <!-- ═══════ FOOTER ═══════ -->
+  <hr class="divider-med"/>
+  <div class="footer-group" style="padding-top: 2.5mm;">
+    <div class="thanks">Thank You</div>
+    <div class="sub">We appreciate your business</div>
+    ${panVatFooter}
+    <div class="brand">Powered by YummyNepal POS</div>
   </div>
+
 </body>
 </html>`;
 }

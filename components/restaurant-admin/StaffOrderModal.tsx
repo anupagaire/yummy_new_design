@@ -34,6 +34,7 @@ export default function StaffOrderModal({ isOpen, onClose, onOrderCreated }: Sta
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
   const [customerEmail, setCustomerEmail] = useState('');
+  const [billNumber, setBillNumber] = useState('');
   const [notes, setNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
@@ -50,6 +51,7 @@ export default function StaffOrderModal({ isOpen, onClose, onOrderCreated }: Sta
       setCustomerName('');
       setCustomerPhone('');
       setCustomerEmail('');
+      setBillNumber('');
       setNotes('');
       setError('');
       setSearchQuery('');
@@ -152,6 +154,7 @@ export default function StaffOrderModal({ isOpen, onClose, onOrderCreated }: Sta
         customer_name: customerName,
         customer_email: customerEmail || undefined,
         customer_phone: customerPhone || undefined,
+        bill_number: billNumber || undefined,
         notes: notes || undefined,
         items: validItems.map(item => {
           if (item.menu_id) {
@@ -221,7 +224,7 @@ export default function StaffOrderModal({ isOpen, onClose, onOrderCreated }: Sta
         <div className="flex-1 overflow-y-auto px-6 py-5 space-y-5">
 
           {/* Row 1: Table + Customer */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <Field label="Table / Room" icon={<MapPin size={13} />}>
               <input
                 type="text" value={tableName} onChange={e => setTableName(e.target.value)}
@@ -247,6 +250,13 @@ export default function StaffOrderModal({ isOpen, onClose, onOrderCreated }: Sta
               <input
                 type="email" value={customerEmail} onChange={e => setCustomerEmail(e.target.value)}
                 placeholder="customer@email.com"
+                className="field-input"
+              />
+            </Field>
+            <Field label="Invoice No (optional)">
+              <input
+                type="text" value={billNumber} onChange={e => setBillNumber(e.target.value)}
+                placeholder="Auto-generated if empty"
                 className="field-input"
               />
             </Field>

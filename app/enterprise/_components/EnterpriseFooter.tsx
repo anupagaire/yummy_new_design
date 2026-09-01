@@ -17,6 +17,7 @@ interface Restaurant {
   room_count?: number
   menus?: { id: number; name: string; status: boolean }[]
   photos?: { id: number; photo_url: string; purpose: string }[]
+  pan_vat_number?: string
 }
 
 export default function EnterpriseFooter({ restaurant }: { restaurant: Restaurant }) {
@@ -154,6 +155,11 @@ export default function EnterpriseFooter({ restaurant }: { restaurant: Restauran
           <p className="text-xs text-white/50">
             © {year} {restaurant.name}. All rights reserved.
           </p>
+          {restaurant.pan_vat_number && (
+            <p className="text-xs text-white/50">
+              PAN/VAT: {restaurant.pan_vat_number}
+            </p>
+          )}
           <p className="text-xs text-white/50">
             Powered by{' '}
             <a href="https://yummynepal.com" className="text-accent-400 hover:underline">
