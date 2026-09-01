@@ -211,7 +211,7 @@ export default function AdminSidebar({ isOpen, onClose, collapsed = false, onTog
       const headers = { Authorization: `Bearer ${token}` };
 
       const [ordersRes, subRes] = await Promise.all([
-        fetch(`${base}/api/v1/restaurant/orders/?status=pending&page_size=1`, { headers }),
+        fetch(`${base}/api/v1/admin/orders/?status=pending&page_size=1`, { headers }),
         fetch(`${base}/api/v1/subscription/payments/status/`, { headers }),
       ]);
 

@@ -51,6 +51,7 @@ interface Plan {
   price: string;
   duration_days: number;
   features: Record<string, any> | string;
+  limits: Record<string, any> | string;
   is_trial: boolean;
   is_active: boolean;
   ordering: number;
@@ -115,35 +116,57 @@ function fmtDate(d: string | null) {
  * - None/unlimited → "Label: Unlimited"
  * - falsy values → skipped
  */
+function parseKeyValuePairs(val: any): { key: string; value: string }[] {
+  if (!val) return [];
+  if (typeof val === 'string') {
+    try {
+      const parsed = JSON.parse(val);
+      if (typeof parsed === 'object' && parsed !== null) {
+        return Object.entries(parsed).map(([k, v]) => ({ key: k, value: String(v) }));
+      }
+    } catch {}
+    return val.split('\n')
+      .filter(line => line.trim())
+      .map(line => {
+        const sep = line.includes(':') ? ':' : '=';
+        const parts = line.split(sep);
+        return { key: parts[0].trim(), value: parts.slice(1).join(sep).trim() || '-' };
+      });
+  }
+  if (typeof val === 'object' && val !== null) {
+    return Object.entries(val).map(([k, v]) => ({ key: k, value: String(v) }));
+  }
+  return [];
+}
+
 function planHighlights(plan: { features: Record<string, any> | string | null; limits: Record<string, any> | string | null }): string[] {
   const result: string[] = [];
 
-  function parse(obj: Record<string, any> | string | null) {
-    if (!obj) return;
-    if (typeof obj === 'string') {
-      obj.split('\n').filter(Boolean).forEach(line => result.push(line));
-      return;
+  const features = parseKeyValuePairs(plan.features);
+  const limits = parseKeyValuePairs(plan.limits);
+  const all = [
+    ...features.map(f => ({ ...f, type: 'feature' as const })),
+    ...limits.map(l => ({ ...l, type: 'limit' as const })),
+  ];
+
+  for (const item of all) {
+    const label = item.key.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+    const val = item.value;
+
+    // null / None / 'null' → Unlimited
+    if (val === 'null' || val === 'None' || val === 'null' || val === '') {
+      result.push(`${label}: Unlimited`);
+      continue;
     }
-    Object.entries(obj).forEach(([k, v]) => {
-      const label = k.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
-      // null = Unlimited (must check BEFORE the falsy filter)
-      if (v === null || v === 'None' || v === 'null') {
-        result.push(`${label}: Unlimited`);
-        return;
-      }
-      // Skip false/0/empty values
-      if (v === false || v === undefined || v === 0 || v === '' || v === 'false') return;
-      // Boolean true = feature flag
-      if (v === true || v === 'true') {
-        result.push(label);
-      } else {
-        result.push(`${label}: ${v}`);
-      }
-    });
+    // Boolean true
+    if (val === 'true' || val === 'True') {
+      result.push(label);
+      continue;
+    }
+    // Everything else → "Label: value"
+    result.push(`${label}: ${val}`);
   }
 
-  parse(typeof plan.features === 'string' ? plan.features : plan.features);
-  parse(typeof plan.limits === 'string' ? plan.limits : plan.limits);
   return result;
 }
 
@@ -264,16 +287,45 @@ function ResubmitModal({ paymentId, planName, onClose, onSuccess }: {
   );
 }
 
-function PaymentStatusBanner({ statuses, onRefresh, onResubmit }: {
+function PaymentStatusBanner({ statuses, currentSub, onRefresh, onResubmit }: {
   statuses: PaymentStatus[];
+  currentSub: CurrentSub | null;
   onRefresh: () => void;
   onResubmit: (payment: PaymentStatus) => void;
 }) {
   if (!statuses.length) return null;
 
   const latest = statuses[0];
+  const currentPlanName = currentSub?.current_subscription?.plan?.name;
+  const paidPlanName = latest.plan_detail?.name;
+  // Approved payment but current plan doesn't match → the paid plan expired
+  // and the system fell back to a free plan
+  const paidPlanExpired = currentPlanName && paidPlanName && currentPlanName !== paidPlanName;
 
   if (latest.status === 'approved') {
+    if (paidPlanExpired) {
+      return (
+        <div className="rounded-2xl p-5 mb-6"
+          style={{ background: '#fef3e2', border: '2px solid rgba(180,83,9,0.25)' }}>
+          <div className="flex items-start gap-3">
+            <AlertCircle size={20} style={{ color: '#b45309', flexShrink: 0, marginTop: 2 }} />
+            <div className="flex-1">
+              <p className="font-bold text-base" style={{ color: '#92400e' }}>⚠️ Subscription Expired</p>
+              <p className="text-sm mt-1" style={{ color: '#92400e' }}>
+                Your payment for <strong>{paidPlanName}</strong> was approved, but your subscription has expired.
+              </p>
+              <p className="text-xs mt-2" style={{ color: '#b45309' }}>
+                Please renew your plan to regain full access to all features.
+              </p>
+              {latest.verified_at && (
+                <p className="text-xs mt-1" style={{ color: '#b45309' }}>Originally verified on {fmtDate(latest.verified_at)}</p>
+              )}
+            </div>
+          </div>
+        </div>
+      );
+    }
+
     return (
       <div className="rounded-2xl p-5 mb-6"
         style={{ background: '#f0faf4', border: '2px solid rgba(22,163,74,0.3)' }}>
@@ -282,8 +334,10 @@ function PaymentStatusBanner({ statuses, onRefresh, onResubmit }: {
           <div className="flex-1">
             <p className="font-bold text-base" style={{ color: '#166534' }}>✅ Payment Approved!</p>
             <p className="text-sm text-green-700 mt-1">
-              Your payment for <strong>{latest.plan_detail?.name ?? 'your plan'}</strong> has been verified.
-              Your subscription is now active.
+              Your payment for <strong>{paidPlanName ?? 'your plan'}</strong> has been verified.
+              {currentPlanName && (
+                <> Your current plan is <strong>{currentPlanName}</strong>.</>
+              )}
             </p>
             {latest.admin_notes && (
               <div className="mt-2 text-xs p-2 rounded-lg" style={{ background: 'rgba(22,163,74,0.1)', color: '#166534' }}>
@@ -879,7 +933,7 @@ export default function SubscriptionPage() {
         <>
           {/* Payment status banner — shows pending/approved/rejected with message */}
           {latestPayment && (
-            <PaymentStatusBanner statuses={paymentStatus} onRefresh={loadData} onResubmit={setResubmitPayment} />
+            <PaymentStatusBanner statuses={paymentStatus} currentSub={currentSub} onRefresh={loadData} onResubmit={setResubmitPayment} />
           )}
           
           {currentSub && <CurrentSubCard data={currentSub} onRefresh={loadData} />}
