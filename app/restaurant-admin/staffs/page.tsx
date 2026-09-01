@@ -306,82 +306,96 @@ export default function StaffsPage() {
     }
   };
 
-  const handleSubmitStaff = async (formData: any) => {
-    setSubmitting(true);
-    try {
-      const restaurantId = profile?.restaurant;
+ const handleSubmitStaff = async (formData: any) => {
+  setSubmitting(true);
+  try {
+    const restaurantId = profile?.restaurant;
 
-      if (editingStaff) {
-        const payload: any = {
-          first_name: formData.first_name,
-          last_name:  formData.last_name || '',
-        };
-        if (formData.contact_no) payload.contact_no = formData.contact_no;
-        if (formData.password1)  payload.password1  = formData.password1;
+    if (editingStaff) {
+      const payload: any = {
+        first_name: formData.first_name,
+        last_name:  formData.last_name || '',
+      };
+      if (formData.contact_no) payload.contact_no = formData.contact_no;
+      if (formData.password1)  payload.password1  = formData.password1;
 
-        const res  = await apiFetch(`/api/v1/user/${editingStaff.id}/`, {
-          method: 'PATCH',
-          body:   JSON.stringify(payload),
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(JSON.stringify(data.errors ?? data));
+      const res  = await apiFetch(`/api/v1/user/${editingStaff.id}/`, {
+        method: 'PATCH',
+        body:   JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(JSON.stringify(data.errors ?? data));
 
-        if (formData.role_id) {
-          const currentRoles = editingStaff.roles ?? [];
-          for (const r of currentRoles) {
-            await apiFetch(`/api/v1/user/${editingStaff.id}/remove-role/`, {
-              method: 'POST',
-              body:   JSON.stringify({ role_id: r.id }),
-            }).catch(() => {});
-          }
-          await apiFetch(`/api/v1/user/${editingStaff.id}/assign-role/`, {
+      if (formData.role_id) {
+        const currentRoles = editingStaff.roles ?? [];
+        for (const r of currentRoles) {
+          await apiFetch(`/api/v1/user/${editingStaff.id}/remove-role/`, {
             method: 'POST',
-            body:   JSON.stringify({ role_id: formData.role_id }),
-          });
-        }
-
-      } else {
-        const res  = await apiFetch('/api/v1/user/', {
-          method: 'POST',
-          body:   JSON.stringify({
-            email:      formData.email,
-            password1:  formData.password1,
-            first_name: formData.first_name,
-            last_name:  formData.last_name || '',
-            ...(formData.contact_no && { contact_no: formData.contact_no }),
-            restaurant: formData.branch_id || restaurantId,
-          }),
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(JSON.stringify(data.errors ?? data));
-
-        const newUserId = data.data?.id ?? data.id;
-
-        if (customerRoleId && newUserId) {
-          await apiFetch(`/api/v1/user/${newUserId}/remove-role/`, {
-            method: 'POST',
-            body:   JSON.stringify({ role_id: customerRoleId }),
+            body:   JSON.stringify({ role_id: r.id }),
           }).catch(() => {});
         }
 
-        if (formData.role_id && newUserId) {
-          await apiFetch(`/api/v1/user/${newUserId}/assign-role/`, {
-            method: 'POST',
-            body:   JSON.stringify({ role_id: formData.role_id }),
-          });
+        const roleRes = await apiFetch(`/api/v1/user/${editingStaff.id}/assign-role/`, {
+          method: 'POST',
+          body:   JSON.stringify({ role_id: formData.role_id }),
+        });
+
+        if (!roleRes.ok) {
+          const roleData = await roleRes.json().catch(() => ({}));
+          throw new Error(
+            `Details saved but role assignment failed: ${roleData.detail || roleData.message || JSON.stringify(roleData) || 'permission denied or invalid role'}`
+          );
         }
       }
 
-      await fetchStaff();
-      setIsModalOpen(false);
-      setEditingStaff(null);
-    } catch (err: any) {
-      alert(`Failed: ${err.message}`);
-    } finally {
-      setSubmitting(false);
-    }
-  };
+    } else {
+      const res  = await apiFetch('/api/v1/user/', {
+        method: 'POST',
+        body:   JSON.stringify({
+          email:      formData.email,
+          password1:  formData.password1,
+          first_name: formData.first_name,
+          last_name:  formData.last_name || '',
+          ...(formData.contact_no && { contact_no: formData.contact_no }),
+          restaurant: formData.branch_id || restaurantId,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(JSON.stringify(data.errors ?? data));
 
+      const newUserId = data.data?.id ?? data.id;
+
+      if (customerRoleId && newUserId) {
+        await apiFetch(`/api/v1/user/${newUserId}/remove-role/`, {
+          method: 'POST',
+          body:   JSON.stringify({ role_id: customerRoleId }),
+        }).catch(() => {});
+      }
+
+      if (formData.role_id && newUserId) {
+        const roleRes = await apiFetch(`/api/v1/user/${newUserId}/assign-role/`, {
+          method: 'POST',
+          body:   JSON.stringify({ role_id: formData.role_id }),
+        });
+
+        if (!roleRes.ok) {
+          const roleData = await roleRes.json().catch(() => ({}));
+          throw new Error(
+            `User created but role assignment failed: ${roleData.detail || roleData.message || JSON.stringify(roleData) || 'permission denied or invalid role'}`
+          );
+        }
+      }
+    }
+
+    await fetchStaff();
+    setIsModalOpen(false);
+    setEditingStaff(null);
+  } catch (err: any) {
+    alert(`Failed: ${err.message}`);
+  } finally {
+    setSubmitting(false);
+  }
+};
   return (
     <div className="px-3 sm:px-4 md:px-6 lg:px-8 py-4 sm:py-6 space-y-4 sm:space-y-6 max-w-7xl mx-auto">
       {/* Header */}
