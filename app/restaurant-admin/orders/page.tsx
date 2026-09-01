@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { useRealtimeStream } from "@/components/restaurant-admin/RealtimeProvider";
+import { useMarkNotificationsRead } from '@/hooks/useMarkNotificationsRead';
 import { useRequirePermission } from "@/hooks/usePermission";
 import { useAuth } from '@/context/AuthContext';
 import SubscriptionGuard from '@/components/restaurant-admin/SubscriptionGuard';
@@ -777,6 +778,9 @@ function OrdersPageContent() {
   
   // Review modal state
   const [reviewModalOpen, setReviewModalOpen] = useState(false);
+
+  // Mark order-related notifications as read when visiting this page
+  useMarkNotificationsRead(['new_order', 'order_status_changed']);
   const [reviewOrder, setReviewOrder] = useState<Order | null>(null);
 
   // Staff order, add item, print bill modals

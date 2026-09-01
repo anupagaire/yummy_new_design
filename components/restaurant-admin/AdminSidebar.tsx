@@ -208,11 +208,13 @@ export default function AdminSidebar({ isOpen, onClose, collapsed = false, onTog
     try {
       const token = typeof window !== 'undefined' ? localStorage.getItem('access_token') ?? '' : '';
       const base = process.env.NEXT_PUBLIC_API_URL ?? '';
+      const branchId = typeof window !== 'undefined' ? localStorage.getItem('branch_id') ?? '' : '';
+      const branchSuffix = branchId && branchId !== 'null' ? `&branch=${branchId}` : '';
       const headers = { Authorization: `Bearer ${token}` };
 
       const [ordersRes, subRes] = await Promise.all([
-        fetch(`${base}/api/v1/admin/orders/?status=pending&page_size=1`, { headers }),
-        fetch(`${base}/api/v1/subscription/payments/status/`, { headers }),
+        fetch(`${base}/api/v1/admin/orders/?status=pending&page_size=1${branchSuffix}`, { headers }),
+        fetch(`${base}/api/v1/subscription/payments/status/?1=1${branchSuffix}`, { headers }),
       ]);
 
       const ordersData = ordersRes.ok ? await ordersRes.json() : { count: 0 };
@@ -226,8 +228,16 @@ export default function AdminSidebar({ isOpen, onClose, collapsed = false, onTog
     } catch { /* ignore */ }
   }, []);
 
-  // Fetch on mount and re-fetch on navigation
+  // Fetch on mount, re-fetch on navigation
   useEffect(() => { fetchBadges(); }, [fetchBadges, pathname]);
+
+  // Re-fetch badges when the window regains focus (e.g. user returns from
+  // subscription page after cancelling a payment)
+  useEffect(() => {
+    const onFocus = () => fetchBadges();
+    window.addEventListener('focus', onFocus);
+    return () => window.removeEventListener('focus', onFocus);
+  }, [fetchBadges]);
 
   const visibleMenuItems = isLoading ? [] : menuItems.filter((item) => {
     // brandOnly items are hidden from branch managers and staff.

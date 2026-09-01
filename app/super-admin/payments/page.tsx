@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import Image from "next/image";
 import { apiFetch } from '@/lib/api';
+import { useMarkNotificationsRead } from '@/hooks/useMarkNotificationsRead';
 import { Skeleton } from '@/components/ui/skeleton';
 import { fmtDate, fmtMoney, getPageNumbers } from '@/lib/utils';
 
@@ -614,6 +615,9 @@ export default function SuperAdminPaymentsPage() {
   const [statusCounts, setStatusCounts] = useState({ pending: 0, approved: 0, rejected: 0, expired: 0, cancelled: 0 });
   const [countsLoading, setCountsLoading] = useState(true);
   const PAGE_SIZE = 20;
+
+  // Mark payment request notifications as read when visiting this page
+  useMarkNotificationsRead(['payment_request_created']);
 
   const [verifyTarget, setVerifyTarget] = useState<{ payment: PaymentRequest; action: 'approve' | 'reject' } | null>(null);
   const [showManual,   setShowManual]   = useState(false);

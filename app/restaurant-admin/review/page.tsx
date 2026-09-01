@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Star, Eye, Loader2, ChevronLeft, ChevronRight, User, Calendar, Image as ImageIcon, X, UtensilsCrossed, MessageSquare } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
+import { useMarkNotificationsRead } from '@/hooks/useMarkNotificationsRead';
 import Image from "next/image";
 import { Skeleton } from '@/components/ui/skeleton';
 
@@ -50,6 +51,9 @@ function RestaurantReviewsContent() {
   const [menuLoading, setMenuLoading] = useState(false);
   const [menuTotalPages, setMenuTotalPages] = useState(1);
   const [selectedMenuReview, setSelectedMenuReview] = useState<MenuReview | null>(null);
+
+  // Mark review notifications as read when visiting this page
+  useMarkNotificationsRead(['new_review']);
 
   // Pagination
   const [currentPage, setCurrentPage] = useState(1);

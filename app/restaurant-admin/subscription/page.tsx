@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import Image from "next/image";
 import { apiFetch } from '@/lib/api';
+import { useMarkNotificationsRead } from '@/hooks/useMarkNotificationsRead';
 
 async function get<T>(path: string): Promise<T> {
   const res = await apiFetch(path);
@@ -1041,6 +1042,13 @@ export default function SubscriptionPage() {
   const canChoosePlan = !hasPendingPayment;
 
   const isRenewal = !!(currentSub?.current_subscription || currentSub?.latest_subscription);
+
+  // Mark subscription-related notifications as read when visiting this page
+  useMarkNotificationsRead([
+    'payment_approved', 'payment_rejected',
+    'subscription_activated', 'subscription_expired',
+    'grace_period_ending', 'subscription_restricted', 'staff_grace_ended',
+  ]);
 
   if (showSuccess && successPlan) {
     const isFree = parseFloat(successPlan.price) === 0 || successPlan.is_trial;

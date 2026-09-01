@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { apiFetch } from "@/lib/api";
+import { useMarkNotificationsRead } from '@/hooks/useMarkNotificationsRead';
 import { Skeleton } from '@/components/ui/skeleton'
 
 type Status = "pending" | "approved" | "rejected";
@@ -238,6 +239,12 @@ const DetailModal = ({
 };
 
 const RestaurantApplications = () => {
+  // Mark registration/application notifications as read when visiting this page
+  useMarkNotificationsRead([
+    'new_registration', 'registration_approved', 'registration_rejected',
+    'restaurant_created', 'enterprise_inquiry',
+  ]);
+
   const [applications, setApplications] = useState<Application[]>([]);
   const [count, setCount] = useState(0);
   const [page, setPage] = useState(1);
