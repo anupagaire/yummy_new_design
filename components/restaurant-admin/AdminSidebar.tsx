@@ -444,6 +444,7 @@ export default function AdminSidebar({ isOpen, onClose, collapsed = false, onTog
                   alt="YN"
                   width={567}
                   height={208}
+                  loading="eager"
                   className="w-full h-full object-contain"
                 />
               </div>
@@ -454,6 +455,7 @@ export default function AdminSidebar({ isOpen, onClose, collapsed = false, onTog
                   alt="Yummy Nepal"
                   width={567}
                   height={208}
+                  loading="eager"
                   className="w-full h-full object-contain"
                 />
               </div>

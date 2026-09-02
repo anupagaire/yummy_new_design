@@ -136,6 +136,7 @@ export default function GlobalSettingsPage() {
 
   const [error, setError] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
+  const [deleteConfirmId, setDeleteConfirmId] = useState<number | null>(null);
   const coverPhoto = restaurant?.photos?.find((p) => p.purpose === 'cover');
   const logoPhoto = restaurant?.photos?.find((p) => p.purpose === 'logo');
 
@@ -350,7 +351,7 @@ export default function GlobalSettingsPage() {
   };
 
   const handleDeletePhoto = async (photoId: number) => {
-    if (!confirm('Delete this photo?')) return;
+    setDeleteConfirmId(null);
     setIsDeletingPhoto(photoId);
     try {
       const res = await apiFetch(`/api/v1/photo/${photoId}/`, { method: 'DELETE' });
@@ -577,7 +578,7 @@ export default function GlobalSettingsPage() {
                   {/* Delete button - stays on top of everything */}
                   <button
                     type="button"
-                    onClick={(e) => { e.preventDefault(); e.stopPropagation(); handleDeletePhoto(logoPhoto.id); }}
+                    onClick={(e) => { e.preventDefault(); e.stopPropagation(); setDeleteConfirmId(logoPhoto.id); }}
                     disabled={isDeletingPhoto === logoPhoto.id}
                     className="absolute top-2 right-2 bg-red-500 hover:bg-red-600 text-white rounded-full w-7 h-7 flex items-center justify-center shadow-lg z-10"
                   >
@@ -631,7 +632,7 @@ export default function GlobalSettingsPage() {
                   </div>
                   <button
                     type="button"
-                    onClick={(e) => { e.preventDefault(); e.stopPropagation(); handleDeletePhoto(coverPhoto.id); }}
+                    onClick={(e) => { e.preventDefault(); e.stopPropagation(); setDeleteConfirmId(coverPhoto.id); }}
                     disabled={isDeletingPhoto === coverPhoto.id}
                     className="absolute top-2 right-2 bg-red-500 hover:bg-red-600 text-white rounded-full w-7 h-7 flex items-center justify-center shadow-lg z-10"
                   >
@@ -759,6 +760,66 @@ export default function GlobalSettingsPage() {
           onUpdate={handleLocationUpdate}
         />
       </SettingsSection>
+
+      {/* ─── Delete Photo Confirmation Dialog ─── */}
+      {deleteConfirmId && (
+        <>
+          <div
+            className="fixed inset-0 z-50"
+            style={{ background: 'rgba(30,15,2,0.6)', backdropFilter: 'blur(3px)' }}
+            onClick={() => setDeleteConfirmId(null)}
+          />
+          <div
+            className="fixed z-50 rounded-2xl shadow-2xl p-6 w-full max-w-sm"
+            style={{
+              background: '#fffdf8',
+              border: '1px solid rgba(184,147,106,0.3)',
+              top: '50%',
+              left: '50%',
+              transform: 'translate(-50%, -50%)',
+            }}
+          >
+            <div className="flex justify-center mb-4">
+              <div className="w-14 h-14 rounded-full flex items-center justify-center" style={{ background: '#fdf0f0' }}>
+                <Trash2 size={28} style={{ color: '#dc2626' }} />
+              </div>
+            </div>
+            <h2
+              className="text-center font-bold text-xl mb-2"
+              style={{ color: '#513012', fontFamily: 'Georgia, serif' }}
+            >
+              Delete Photo?
+            </h2>
+            <div className="flex items-center gap-2 my-3">
+              <div className="h-px flex-1" style={{ background: 'rgba(184,147,106,0.3)' }} />
+              <span style={{ color: '#b8936a', fontSize: 12 }}>⚠️</span>
+              <div className="h-px flex-1" style={{ background: 'rgba(184,147,106,0.3)' }} />
+            </div>
+            <div
+              className="rounded-xl p-4 mb-5 text-sm text-center"
+              style={{ background: '#fdf0f0', border: '1px solid #dc262630', color: '#922b21' }}
+            >
+              <p>This photo will be permanently removed. You can upload a new one anytime.</p>
+            </div>
+            <div className="flex gap-3">
+              <button
+                onClick={() => setDeleteConfirmId(null)}
+                className="flex-1 py-3 rounded-xl font-semibold text-sm"
+                style={{ background: 'transparent', border: '1.5px solid rgba(184,147,106,0.5)', color: '#9a7458', cursor: 'pointer' }}
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => handleDeletePhoto(deleteConfirmId)}
+                className="flex-1 py-3 rounded-xl font-bold text-sm"
+                style={{ background: '#dc2626', color: '#fff', border: 'none', cursor: 'pointer' }}
+              >
+                Delete
+              </button>
+            </div>
+          </div>
+        </>
+      )}
     </div>
   );
 }
