@@ -324,6 +324,7 @@ function OrderDrawer({
       const doSubmit = (capToken: string) =>
         fetch(`${API}/api/v1/orders/?token=${encodeURIComponent(token)}`, {
           method: 'POST',
+          credentials: 'include',
           headers: {
             'Content-Type': 'application/json',
             Accept: 'application/json',

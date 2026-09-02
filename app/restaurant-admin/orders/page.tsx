@@ -27,11 +27,30 @@ interface OrderItem {
   notes?: string;
   display_name?: string;
   custom_name?: string;
+  batch_id?: number;
+  batch_status?: string;
+  batch_status_display?: string;
   // Fallbacks in case the API sends the name under a different field
   name?: string;
   menu?: number | { name?: string; photos?: { photo_url?: string; alt?: string | null }[] };
   menu_photo?: string | null;
   photo_url?: string | null;
+}
+
+interface BatchItem {
+  id: number;
+  menu_name: string;
+  quantity: number;
+  price_at_order: string;
+  subtotal: string;
+}
+
+interface OrderBatch {
+  batch_id: number;
+  batch_status: string;
+  batch_status_display: string;
+  items: BatchItem[];
+  subtotal: string;
 }
 
 interface Order {
@@ -42,6 +61,7 @@ interface Order {
   status_display: string;
   total_price: string;
   items: OrderItem[];
+  batches?: OrderBatch[];
   table_number: string | number | null;
   room_number: string | null;
   venue_type?: 'restaurant' | 'hotel';
@@ -155,39 +175,37 @@ function StatusBadge({ status }: { status: string }) {
   );
 }
 
-function StatusChanger({
+function BatchStatusChanger({
   order,
-  onStatusChanged,
+  batch,
+  onOrderUpdated,
 }: {
   order: Order;
-  onStatusChanged: (orderId: number, newStatus: string) => void;
+  batch: OrderBatch;
+  onOrderUpdated: (updatedOrder: Order) => void;
 }) {
   const [updating, setUpdating] = useState(false);
   const [error, setError] = useState("");
-  const nextStatuses = STATUS_FLOW[order.status] ?? [];
+  const nextStatuses = STATUS_FLOW[batch.batch_status] ?? [];
 
-  if (nextStatuses.length === 0) {
-    return (
-      <div className="mt-3 flex items-center gap-2">
-        <StatusBadge status={order.status} />
-        <span className="text-xs text-secondary italic">No further actions</span>
-      </div>
-    );
-  }
-
-  const handleStatusChange = async (newStatus: string) => {
+  const handleBatchStatusChange = async (newStatus: string) => {
     setUpdating(true);
     setError("");
     try {
       const res = await apiFetch(`/api/v1/admin/orders/${order.id}/`, {
         method: "PATCH",
-        body: JSON.stringify({ status: newStatus }),
+        body: JSON.stringify({ batch_id: batch.batch_id, status: newStatus }),
       });
       if (!res.ok) {
         const errData = await res.json().catch(() => ({}));
         throw new Error(errData.detail || errData.error || `Failed (${res.status})`);
       }
-      onStatusChanged(order.id, newStatus);
+      // Re-fetch the full order to get updated batch statuses
+      const orderRes = await apiFetch(`/api/v1/admin/orders/${order.id}/`);
+      if (orderRes.ok) {
+        const updated: Order = await orderRes.json();
+        onOrderUpdated(updated);
+      }
     } catch (e: any) {
       setError(e.message || "Update failed");
     } finally {
@@ -195,13 +213,19 @@ function StatusChanger({
     }
   };
 
+  if (nextStatuses.length === 0) {
+    return (
+      <div className="flex items-center gap-2">
+        <StatusBadge status={batch.batch_status} />
+        <span className="text-xs text-secondary italic">No further actions</span>
+      </div>
+    );
+  }
+
   return (
-    <div className="mt-3">
-      <p className="text-xs font-bold uppercase tracking-widest mb-2" style={{ color: "#b8936a" }}>
-        Update Status
-      </p>
+    <div>
       <div className="flex items-center gap-2 flex-wrap">
-        <StatusBadge status={order.status} />
+        <StatusBadge status={batch.batch_status} />
         <span className="text-gray-300 text-sm">→</span>
         {nextStatuses.map((s) => {
           const cfg = STATUS_CONFIG[s] ?? { label: s, bg: "#513012", color: "#fff", border: "transparent" };
@@ -210,7 +234,7 @@ function StatusChanger({
             <button
               key={s}
               disabled={updating}
-              onClick={(e) => { e.stopPropagation(); handleStatusChange(s); }}
+              onClick={(e) => { e.stopPropagation(); handleBatchStatusChange(s); }}
               className="px-3 py-1.5 rounded-xl text-xs font-bold transition-all"
               style={{
                 background: isDanger ? "#fee2e2" : cfg.bg,
@@ -224,6 +248,124 @@ function StatusChanger({
             </button>
           );
         })}
+      </div>
+      {error && <p className="text-xs text-red-500 mt-1">{error}</p>}
+    </div>
+  );
+}
+
+function StatusChanger({
+  order,
+  onOrderUpdated,
+}: {
+  order: Order;
+  onOrderUpdated: (updatedOrder: Order) => void;
+}) {
+  const [updating, setUpdating] = useState(false);
+  const [error, setError] = useState("");
+  const batches = order.batches ?? [];
+  const hasMultipleBatches = batches.length > 1;
+  const nextStatuses = STATUS_FLOW[order.status] ?? [];
+
+  // If no batches or single batch: show order-level status changer (backward compat)
+  if (!hasMultipleBatches) {
+    if (nextStatuses.length === 0) {
+      return (
+        <div className="mt-3 flex items-center gap-2">
+          <StatusBadge status={order.status} />
+          <span className="text-xs text-secondary italic">No further actions</span>
+        </div>
+      );
+    }
+
+    const handleStatusChange = async (newStatus: string) => {
+      setUpdating(true);
+      setError("");
+      try {
+        const res = await apiFetch(`/api/v1/admin/orders/${order.id}/`, {
+          method: "PATCH",
+          body: JSON.stringify({ status: newStatus }),
+        });
+        if (!res.ok) {
+          const errData = await res.json().catch(() => ({}));
+          throw new Error(errData.detail || errData.error || `Failed (${res.status})`);
+        }
+        // Re-fetch full order to get updated batches from backend
+        const orderRes = await apiFetch(`/api/v1/admin/orders/${order.id}/`);
+        if (orderRes.ok) {
+          const updated: Order = await orderRes.json();
+          onOrderUpdated(updated);
+        }
+      } catch (e: any) {
+        setError(e.message || "Update failed");
+      } finally {
+        setUpdating(false);
+      }
+    };
+
+    return (
+      <div className="mt-3">
+        <p className="text-xs font-bold uppercase tracking-widest mb-2" style={{ color: "#b8936a" }}>
+          Update Status
+        </p>
+        <div className="flex items-center gap-2 flex-wrap">
+          <StatusBadge status={order.status} />
+          <span className="text-gray-300 text-sm">→</span>
+          {nextStatuses.map((s) => {
+            const cfg = STATUS_CONFIG[s] ?? { label: s, bg: "#513012", color: "#fff", border: "transparent" };
+            const isDanger = s === "cancelled";
+            return (
+              <button
+                key={s}
+                disabled={updating}
+                onClick={(e) => { e.stopPropagation(); handleStatusChange(s); }}
+                className="px-3 py-1.5 rounded-xl text-xs font-bold transition-all"
+                style={{
+                  background: isDanger ? "#fee2e2" : cfg.bg,
+                  color: isDanger ? "#991b1b" : cfg.color,
+                  border: `1.5px solid ${isDanger ? "rgba(153,27,27,0.4)" : cfg.border}`,
+                  opacity: updating ? 0.6 : 1,
+                  cursor: updating ? "not-allowed" : "pointer",
+                }}
+              >
+                {updating ? "..." : `→ ${cfg.label}`}
+              </button>
+            );
+          })}
+        </div>
+        {error && <p className="text-xs text-red-500 mt-1">{error}</p>}
+      </div>
+    );
+  }
+
+  // Multiple batches: show batch-level status changers
+  return (
+    <div className="mt-3">
+      <p className="text-xs font-bold uppercase tracking-widest mb-2" style={{ color: "#b8936a" }}>
+        Batch Status ({batches.length} batches)
+      </p>
+      <div className="space-y-2">
+        {batches.map((batch) => (
+          <div
+            key={batch.batch_id}
+            className="p-2.5 rounded-xl border"
+            style={{ background: "#faf8f5", borderColor: "rgba(184,147,106,0.2)" }}
+          >
+            <div className="flex items-center justify-between mb-1.5">
+              <span className="text-xs font-bold" style={{ color: "#513012" }}>
+                Batch {batch.batch_id}
+              </span>
+              <span className="text-xs text-secondary">
+                {batch.items.length} item(s) · Rs. {parseFloat(batch.subtotal).toFixed(0)}
+              </span>
+            </div>
+            <BatchStatusChanger
+              order={order}
+              batch={batch}
+              onOrderUpdated={onOrderUpdated}
+            />
+          </div>
+        ))}
       </div>
       {error && <p className="text-xs text-red-500 mt-1">{error}</p>}
     </div>
@@ -283,7 +425,7 @@ function OrderRow({
   expanded,
   highlighted,
   onToggle,
-  onStatusChanged,
+  onOrderUpdated,
   onReviewClick,
   onAddItem,
   onPrintBill,
@@ -293,7 +435,7 @@ function OrderRow({
   expanded: boolean;
   highlighted: boolean;
   onToggle: (orderId: number) => void;
-  onStatusChanged: (orderId: number, newStatus: string) => void;
+  onOrderUpdated: (updatedOrder: Order) => void;
   onReviewClick?: (order: Order) => void;
   onAddItem?: (orderId: number) => void;
   onPrintBill?: (orderId: number) => void;
@@ -430,7 +572,7 @@ function OrderRow({
               online={online}
               deliveryAddress={deliveryAddress}
               otherNotes={otherNotes}
-              onStatusChanged={onStatusChanged}
+              onOrderUpdated={onOrderUpdated}
               onReviewClick={onReviewClick}
               onAddItem={onAddItem}
               onPrintBill={onPrintBill}
@@ -450,7 +592,7 @@ function OrderDetails({
   online,
   deliveryAddress,
   otherNotes,
-  onStatusChanged,
+  onOrderUpdated,
   onReviewClick,
   onAddItem,
   onPrintBill,
@@ -460,7 +602,7 @@ function OrderDetails({
   online: boolean;
   deliveryAddress: string | undefined;
   otherNotes: string;
-  onStatusChanged: (orderId: number, newStatus: string) => void;
+  onOrderUpdated: (updatedOrder: Order) => void;
   onReviewClick?: (order: Order) => void;
   onAddItem?: (orderId: number) => void;
   onPrintBill?: (orderId: number) => void;
@@ -519,7 +661,7 @@ function OrderDetails({
           </span>
         </div>
 
-        <StatusChanger order={order} onStatusChanged={onStatusChanged} />
+        <StatusChanger order={order} onOrderUpdated={onOrderUpdated} />
 
         {/* Add Item & Print Bill Buttons */}
         <div className="flex gap-2 mt-3">
@@ -648,7 +790,7 @@ function MobileOrderCard({
   expanded,
   highlighted,
   onToggle,
-  onStatusChanged,
+  onOrderUpdated,
   onReviewClick,
   onAddItem,
   onPrintBill,
@@ -658,7 +800,7 @@ function MobileOrderCard({
   expanded: boolean;
   highlighted: boolean;
   onToggle: (orderId: number) => void;
-  onStatusChanged: (orderId: number, newStatus: string) => void;
+  onOrderUpdated: (updatedOrder: Order) => void;
   onReviewClick?: (order: Order) => void;
   onAddItem?: (orderId: number) => void;
   onPrintBill?: (orderId: number) => void;
@@ -736,7 +878,7 @@ function MobileOrderCard({
             online={online}
             deliveryAddress={deliveryAddress}
             otherNotes={otherNotes}
-            onStatusChanged={onStatusChanged}
+            onOrderUpdated={onOrderUpdated}
             onReviewClick={onReviewClick}
             onAddItem={onAddItem}
             onPrintBill={onPrintBill}
@@ -819,12 +961,10 @@ function OrdersPageContent() {
 
   const monthlyRevenue = monthlyOrders.reduce((s, o) => s + parseFloat(o.total_price || '0'), 0);
 
-  const handleStatusChanged = useCallback((orderId: number, newStatus: string) => {
+  const handleOrderUpdated = useCallback((updatedOrder: Order) => {
     setOrders(prev =>
       prev.map(o =>
-        o.id === orderId
-          ? { ...o, status: newStatus, status_display: STATUS_CONFIG[newStatus]?.label ?? newStatus }
-          : o
+        o.id === updatedOrder.id ? updatedOrder : o
       )
     );
   }, []);
@@ -958,9 +1098,23 @@ function OrdersPageContent() {
       });
     });
     const unUpdated = realtime.subscribe('order_updated', (updated: Order) => {
+      // SSE payload is lightweight — re-fetch the full order to get
+      // complete admin serializer data (menu details, batches, etc.)
       setOrders(prev =>
-        prev.map(o => (o.id === updated.id ? { ...o, ...updated } : o))
+        prev.map(o => {
+          if (o.id !== updated.id) return o;
+          // Optimistically update status immediately for instant UI feedback
+          return { ...o, ...updated };
+        })
       );
+      // Then re-fetch full order data in background for complete accuracy
+      apiFetch(`/api/v1/admin/orders/${updated.id}/`).then(res => {
+        if (res.ok) {
+          res.json().then((full: Order) => {
+            setOrders(prev => prev.map(o => o.id === full.id ? full : o));
+          });
+        }
+      }).catch(() => {});
     });
     return () => {
       unCreated();
@@ -1273,7 +1427,7 @@ if (loading) return (
                           expanded={expandedIds.has(order.id)}
                           highlighted={highlightId === String(order.id)}
                           onToggle={toggleExpanded}
-                          onStatusChanged={handleStatusChanged}
+                          onOrderUpdated={handleOrderUpdated}
                           onReviewClick={handleReviewClick}
                           onAddItem={setAddItemOrderId}
                           onPrintBill={setPrintBillOrderId}
@@ -1293,7 +1447,7 @@ if (loading) return (
                       expanded={expandedIds.has(order.id)}
                       highlighted={highlightId === String(order.id)}
                       onToggle={toggleExpanded}
-                      onStatusChanged={handleStatusChanged}
+                      onOrderUpdated={handleOrderUpdated}
                       onReviewClick={handleReviewClick}
                       onAddItem={setAddItemOrderId}
                       onPrintBill={setPrintBillOrderId}

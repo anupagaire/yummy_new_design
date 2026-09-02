@@ -16,6 +16,15 @@ interface TrackOrderItem {
   name?: string;
   quantity: number;
   subtotal: string;
+  batch_id?: number;
+  batch_status?: string;
+}
+
+interface TrackBatch {
+  batch_id: number;
+  batch_status: string;
+  batch_status_display?: string;
+  items: { id: number; name: string; quantity: number; subtotal: string }[];
 }
 
 interface TrackOrder {
@@ -24,6 +33,7 @@ interface TrackOrder {
   status_display?: string;
   total_price?: string;
   items?: TrackOrderItem[];
+  batches?: TrackBatch[];
   table_number?: string | number | null;
   room_number?: string | null;
   venue_type?: string;
@@ -162,13 +172,10 @@ export default function TrackOrderPage() {
         }
       };
 
-      source.addEventListener('order_updated', (e: MessageEvent) => {
-        try {
-          const payload = JSON.parse(e.data);
-          setOrder((prev) => (prev ? { ...prev, ...payload } : prev));
-        } catch {
-          // ignore
-        }
+      source.addEventListener('order_updated', () => {
+        // Re-fetch full order data to get complete batches from the serializer.
+        // The SSE payload may not include all fields the UI needs.
+        if (!disposed) fetchStatus(trackingToken);
       });
 
       // NOTE: EventSource auto-reconnects on its own. We only intercept
@@ -328,7 +335,7 @@ export default function TrackOrderPage() {
               >
                 <div className="flex items-center justify-between mb-4 sm:mb-5">
                   <p className="text-[10px] sm:text-xs font-bold uppercase tracking-widest" style={{ color: '#b8936a' }}>
-                    Status
+                    {order.batches && order.batches.length > 1 ? 'Order Batches' : 'Status'}
                   </p>
                   <span
                     className="text-[10px] sm:text-xs font-bold px-2.5 sm:px-3 py-1 rounded-full"
@@ -345,7 +352,58 @@ export default function TrackOrderPage() {
                   <p className="text-xs sm:text-sm" style={{ color: '#991b1b' }}>
                     This order was cancelled.
                   </p>
+                ) : order.batches && order.batches.length > 1 ? (
+                  /* ── Per-batch status display ── */
+                  <div className="space-y-4">
+                    {order.batches.map((batch) => {
+                      const batchStepIdx = STATUS_STEPS.findIndex((s) => s.key === batch.batch_status);
+                      return (
+                        <div key={batch.batch_id} className="rounded-xl p-3 sm:p-4" style={{ background: '#f9f5ef', border: '1px solid rgba(184,147,106,0.2)' }}>
+                          <div className="flex items-center justify-between mb-2 sm:mb-3">
+                            <p className="text-[10px] sm:text-xs font-bold" style={{ color: '#513012' }}>
+                              Batch {batch.batch_id} — {batch.items.length} item{batch.items.length !== 1 ? 's' : ''}
+                            </p>
+                            <span
+                              className="text-[9px] sm:text-[10px] font-bold px-2 py-0.5 rounded-full"
+                              style={{
+                                background: batch.batch_status === 'delivered' ? '#d1fae5' : batch.batch_status === 'cancelled' ? '#fee2e2' : '#fef3c7',
+                                color: batch.batch_status === 'delivered' ? '#065f46' : batch.batch_status === 'cancelled' ? '#991b1b' : '#92400e',
+                              }}
+                            >
+                              {STATUS_LABEL[batch.batch_status] ?? batch.batch_status}
+                            </span>
+                          </div>
+                          <div className="flex gap-1.5 sm:gap-2 mb-2">
+                            {batch.items.map((bi) => (
+                              <span key={bi.id} className="text-[9px] sm:text-[10px] px-1.5 py-0.5 rounded-md" style={{ background: '#e8d5be', color: '#513012' }}>
+                                {bi.name} ×{bi.quantity}
+                              </span>
+                            ))}
+                          </div>
+                          <div className="flex items-center gap-1">
+                            {STATUS_STEPS.map((step, i) => {
+                              const reached = batchStepIdx >= i;
+                              return (
+                                <div key={step.key} className="flex items-center gap-0.5">
+                                  <div
+                                    className="w-4 h-4 sm:w-5 sm:h-5 rounded-full flex items-center justify-center text-[8px] sm:text-[10px]"
+                                    style={{ background: reached ? '#513012' : '#e8d5be', color: reached ? '#fdf6ec' : '#b8a082' }}
+                                  >
+                                    {step.emoji}
+                                  </div>
+                                  {i < STATUS_STEPS.length - 1 && (
+                                    <div className="w-3 sm:w-4 h-0.5" style={{ background: batchStepIdx > i ? '#513012' : '#e8d5be' }} />
+                                  )}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
                 ) : (
+                  /* ── Single status stepper (original) ── */
                   <div className="space-y-0">
                     {STATUS_STEPS.map((step, i) => {
                       const reached = currentStepIndex >= i;
