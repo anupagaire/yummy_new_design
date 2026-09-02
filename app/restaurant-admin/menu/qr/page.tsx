@@ -335,6 +335,7 @@ const [activeTab, setActiveTab] = useState<TabKey>('restaurant');
   const [tableNumberInput, setTableNumberInput] = useState(''); // single add input (label text)
   const [bulkInput, setBulkInput] = useState(''); // comma/newline separated bulk labels
   const [showTableConfirm, setShowTableConfirm] = useState(false);
+  const [bulkAddForRestaurant, setBulkAddForRestaurant] = useState(false);
   const [generatingTable, setGeneratingTable] = useState(false);
   const [dineLocations, setDineLocations] = useState<DineLocation[]>([]);
   const [locationsLoading, setLocationsLoading] = useState(false);
@@ -808,7 +809,69 @@ const executeToggleLocationActive = async (location: DineLocation) => {
   } finally {
     setTogglingLocationId(null);
   }
-};// in the alt text with the table number for identification. ──
+};
+
+// ── Add tables WITHOUT generating per-table QRs (for restaurant-wide QR mode) ──
+const handleAddSingleLocationOnly = async () => {
+  if (!restaurantId || !tableNumberInput.trim()) return;
+  setAddingLocation(true);
+  setLocationError('');
+  try {
+    const res = await apiFetch('/api/v1/dine-locations/', {
+      method: 'POST',
+      body: JSON.stringify({ label: tableNumberInput.trim(), is_active: true }),
+    });
+    const body = await res.text();
+    if (!res.ok) {
+      throw new Error(extractErrorFromBody(body, `Failed to add ${locationLabel}.`));
+    }
+    await fetchDineLocations();
+    await fetchUsage();
+    setTableNumberInput('');
+  } catch (err) {
+    setLocationError(err instanceof Error ? err.message : `Failed to add ${locationLabel}.`);
+  } finally {
+    setAddingLocation(false);
+  }
+};
+
+const handleBulkAddLocationsOnly = async () => {
+  setShowTableConfirm(false);
+  if (!restaurantId || !bulkInput.trim()) return;
+  const labels = bulkInput.split(/[\n,]/).map(s => s.trim()).filter(Boolean);
+  if (labels.length === 0) return;
+  setGeneratingTable(true);
+  setLocationError('');
+  try {
+    const res = await apiFetch('/api/v1/dine-locations/bulk-create/', {
+      method: 'POST',
+      body: JSON.stringify({ labels }),
+    });
+    const body = await res.text();
+    let data: Record<string, unknown> = {};
+    try { data = JSON.parse(body) as Record<string, unknown>; } catch { /* non-JSON */ }
+    if (!res.ok) {
+      throw new Error(extractErrorFromBody(body, `Failed to add ${locationLabelPlural}.`));
+    }
+    await fetchDineLocations();
+    await fetchUsage();
+    setBulkInput('');
+    setTableNumberInput('');
+    if (Array.isArray(data.errors) && data.errors.length > 0) {
+      const parts = (data.errors as unknown[]).map((e) => {
+        if (e && typeof e === 'object') return Object.entries(e as Record<string, unknown>).map(([k, v]) => `${k}: ${v}`).join(', ');
+        return String(e);
+      });
+      setLocationError(`Some labels were skipped: ${parts.join('; ')}`);
+    }
+  } catch (err) {
+    setLocationError(err instanceof Error ? err.message : `Failed to add ${locationLabelPlural}. Please try again.`);
+  } finally {
+    setGeneratingTable(false);
+  }
+};
+
+// in the alt text with the table number for identification. ──
 // ── Print-poster QR drawing (shared by the saved photo & the live download fallback) ──
 const logoCacheRef = useRef<Map<string, Promise<HTMLImageElement | null>>>(new Map());
 const loadLogoImage = (): Promise<HTMLImageElement | null> => {
@@ -1668,8 +1731,8 @@ const renderTableQRCard = (location: DineLocation) => {
    <GenerateConfirmDialog
     tokenCount={dineLocations.length}
     tableLabel={`${locationLabelCap}s: ${bulkInput.split(/[\n,]/).map(s => s.trim()).filter(Boolean).join(', ')}`}
-    onConfirm={handleBulkAddLocations}
-    onCancel={() => setShowTableConfirm(false)}
+    onConfirm={() => { setShowTableConfirm(false); if (bulkAddForRestaurant) { handleBulkAddLocationsOnly(); } else { handleBulkAddLocations(); } }}
+    onCancel={() => { setShowTableConfirm(false); setBulkAddForRestaurant(false); }}
   />
       )}
       {confirmDialog && (
@@ -1744,6 +1807,110 @@ const renderTableQRCard = (location: DineLocation) => {
                     </Button>
                   </CardContent>
                 </Card>
+
+                {/* ── Table/Room management for restaurant-wide QR mode ── */}
+                {!isHotel && (
+                  <>
+                    {dineLocations.length === 0 ? (
+                      <Card style={{ border: '1.5px solid #f59e0b', background: '#fffbeb' }}>
+                        <CardContent className="flex flex-col sm:flex-row items-start gap-4 py-4">
+                          <div className="w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0" style={{ background: '#fef3c7' }}>
+                            <span className="text-xl">⚠️</span>
+                          </div>
+                          <div className="flex-1">
+                            <p className="font-semibold text-sm" style={{ color: '#92400e' }}>
+                              No {locationLabelPlural} configured yet
+                            </p>
+                            <p className="text-xs mt-1" style={{ color: '#a16207' }}>
+                              Customers scanning this QR will need to select their {locationLabel} before ordering.
+                              Add your {locationLabelPlural} below so the selection grid works correctly.
+                            </p>
+                          </div>
+                        </CardContent>
+                      </Card>
+                    ) : (
+                      <Card style={{ border: '1px solid rgba(184,147,106,0.3)', background: '#f0faf4' }}>
+                        <CardContent className="py-3">
+                          <p className="text-xs font-medium" style={{ color: '#166534' }}>
+                            ✅ {dineLocations.length} {locationLabelPlural} configured — customers will see these when ordering
+                          </p>
+                        </CardContent>
+                      </Card>
+                    )}
+
+                    <Card>
+                      <CardHeader>
+                        <CardTitle className="text-base" style={{ color: '#513012' }}>Manage {locationLabelCap}s</CardTitle>
+                        {usage && (
+                          <p className="text-xs text-gray-500 mt-1">
+                            {usage.used}{usage.limit != null ? `/${usage.limit}` : ''} {locationLabelPlural} used
+                            {usage.remaining != null && ` · ${usage.remaining} remaining`}
+                          </p>
+                        )}
+                      </CardHeader>
+                      <CardContent className="space-y-4">
+                        {/* Single add */}
+                        <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3">
+                          <div className="flex-1 w-full">
+                            <label className="text-sm text-gray-600 mb-1 block">
+                              Add one {locationLabel} at a time
+                            </label>
+                            <input
+                              type="text"
+                              maxLength={30}
+                              value={tableNumberInput}
+                              onChange={(e) => setTableNumberInput(e.target.value)}
+                              placeholder="e.g. 1, 5, VIP, T99"
+                              className="mt-1 w-full sm:w-48 rounded-lg px-3 py-2 text-sm"
+                              style={{ border: '1px solid rgba(184,147,106,0.4)', color: '#513012' }}
+                            />
+                          </div>
+                          <Button
+                            onClick={() => {
+                              if (!tableNumberInput.trim()) { setQrError(`Please enter a ${locationLabel} label.`); return; }
+                              handleAddSingleLocationOnly();
+                            }}
+                            disabled={addingLocation || !restaurantId}
+                            size="lg"
+                            className="whitespace-nowrap"
+                            style={{ background: '#513012', color: 'white' }}
+                          >
+                            {addingLocation ? (<><RefreshCw className="mr-2 h-4 w-4 animate-spin" /> Adding…</>) : (<><Table2 className="mr-2 h-5 w-5" /> Add {locationLabelCap}</>)}
+                          </Button>
+                        </div>
+
+                        {/* Bulk add */}
+                        <div className="pt-3 border-t border-gray-100">
+                          <label className="text-sm text-gray-600 mb-1 block">
+                            Or add multiple at once (comma or newline separated)
+                          </label>
+                          <textarea
+                            value={bulkInput}
+                            onChange={(e) => setBulkInput(e.target.value)}
+                            placeholder="1, 2, 3, 5, VIP, T99"
+                            rows={2}
+                            className="mt-1 w-full rounded-lg px-3 py-2 text-sm"
+                            style={{ border: '1px solid rgba(184,147,106,0.4)', color: '#513012' }}
+                          />
+                          <Button
+                            onClick={() => { setBulkAddForRestaurant(true); setShowTableConfirm(true); }}
+                            disabled={generatingTable || !restaurantId || !bulkInput.trim()}
+                            size="sm"
+                            variant="outline"
+                            className="mt-2"
+                            style={{ borderColor: '#513012', color: '#513012' }}
+                          >
+                            {generatingTable ? (<><RefreshCw className="mr-2 h-4 w-4 animate-spin" /> Adding…</>) : `Bulk Add ${locationLabelCap}s`}
+                          </Button>
+                        </div>
+
+                        {locationError && (
+                          <p className="text-sm text-red-600 bg-red-50 border border-red-200 rounded p-2">{locationError}</p>
+                        )}
+                      </CardContent>
+                    </Card>
+                  </>
+                )}
 
                 <Card>
                   <CardHeader>

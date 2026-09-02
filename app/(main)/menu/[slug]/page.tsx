@@ -180,31 +180,30 @@ function CartBar({ cart, onOpen }: { cart: CartItem[]; onOpen: () => void }) {
   );
 }
 
-function LocationPicker({ count, selected, onSelect }: {
-  count: number;
-  selected: number | null;
-  onSelect: (n: number) => void;
+function LocationPicker({ labels, selected, onSelect }: {
+  labels: string[];
+  selected: string | null;
+  onSelect: (label: string) => void;
 }) {
-  const items = Array.from({ length: count }, (_, i) => i + 1);
   return (
     <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(48px, 1fr))' }}>
-      {items.map((n) => (
+      {labels.map((label) => (
         <button
-          key={n}
-          onClick={() => onSelect(n)}
+          key={label}
+          onClick={() => onSelect(label)}
           style={{
             padding: '8px 0',
             borderRadius: 12,
             fontWeight: 700,
             fontSize: 13,
-            border: selected === n ? '2px solid #513012' : '1.5px solid rgba(184,147,106,0.4)',
-            background: selected === n ? '#513012' : '#fdf6ec',
-            color: selected === n ? '#fdf6ec' : '#513012',
+            border: selected === label ? '2px solid #513012' : '1.5px solid rgba(184,147,106,0.4)',
+            background: selected === label ? '#513012' : '#fdf6ec',
+            color: selected === label ? '#fdf6ec' : '#513012',
             cursor: 'pointer',
             transition: 'all 0.15s',
           }}
         >
-          {n}
+          {label}
         </button>
       ))}
     </div>
@@ -228,9 +227,9 @@ function OrderDrawer({
   presetTableNumber?: string | number | null;
   isHotel: boolean;
 }) {
-  const [tableNumber, setTableNumber] = useState<string | number | null>(presetTableNumber ?? null);
+  const [tableNumber, setTableNumber] = useState<string | null>((presetTableNumber != null ? String(presetTableNumber) : null));
   const locationLabel = isHotel ? 'Room' : 'Table';
-  const locationCount = isHotel ? (restaurant.room_count ?? 0) : (restaurant.table_count ?? 0);
+  const dineLocations: string[] = isHotel ? [] : (restaurant as any).dine_locations ?? [];
   const [name, setName] = useState(() => getCustomerDetails().name);
   const savedPhone = getCustomerDetails().phone;
   // Parse saved phone into country code + number
@@ -606,10 +605,10 @@ function OrderDrawer({
                     style={inputStyle}
                   />
                 </div>
-              ) : locationCount > 0 ? (
+              ) : dineLocations.length > 0 ? (
                 <LocationPicker
-                  count={locationCount}
-                  selected={typeof tableNumber === 'number' ? tableNumber : null}
+                  labels={dineLocations}
+                  selected={tableNumber}
                   onSelect={setTableNumber}
                 />
               ) : (
@@ -1006,6 +1005,9 @@ function PublicMenuPageContent() {
         const data = await res.json();
 
         const restaurantData: Restaurant = data.restaurant ?? data;
+        // Attach dine_locations from the top-level response so the order
+        // drawer can render the correct table/room selection grid.
+        (restaurantData as any).dine_locations = data.dine_locations ?? [];
         setRestaurant(restaurantData);
         const firstActive = restaurantData.categories?.find((c) => c.status !== false);
         if (firstActive) setActiveCategory(firstActive.name);
