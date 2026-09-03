@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useContext, useState, useCallback, useEffect, ReactNode } from 'react';
+import { createContext, useContext, useState, useCallback, useEffect, useRef, ReactNode } from 'react';
 import { apiFetch } from '@/lib/api';
 import { useRealtimeStream } from '@/components/restaurant-admin/RealtimeProvider';
 
@@ -26,6 +26,8 @@ interface NotificationContextValue {
   fetchNotifications: () => Promise<void>;
   markAsRead: (id: number) => Promise<void>;
   markAllAsRead: () => Promise<void>;
+  /** Mark all unread notifications of the given types as read (bulk endpoint). */
+  markReadByType: (types: string[]) => Promise<void>;
   dismissToast: (toastId: string) => void;
 }
 
@@ -51,19 +53,42 @@ export function useNotifications() {
   return ctx;
 }
 
+// Keep the badge authoritative: it must come from the server unread_count
+// endpoint / SSE heartbeats, never re-derived from a (possibly partial) list.
+const NOTIFICATION_LIST_PAGE_SIZE = 50;
+// How often to re-pull the authoritative unread count. SSE heartbeats keep the
+// badge in sync when the Go gateway is healthy; this timer is the safety net
+// for the Django fallback stream and for Redis TTL expirations.
+const UNREAD_RESYNC_MS = 60_000;
+const TOAST_LIFETIME_MS = 6_000;
+
 export function NotificationProvider({ children }: { children: ReactNode }) {
   const [unreadCount, setUnreadCount] = useState(0);
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [loading, setLoading] = useState(false);
+  // Ids already counted by this client (from the REST list or a prior SSE
+  // delivery). Guards against double-incrementing the badge when an SSE event
+  // races with the initial list fetch or a reconnect replays an event.
+  const seenNotifIdsRef = useRef<Set<number>>(new Set());
+
+  const markSeen = useCallback((list: Notification[]) => {
+    for (const n of list) {
+      if (Number.isFinite(n.id)) seenNotifIdsRef.current.add(n.id);
+    }
+  }, []);
+
+  useEffect(() => {
+    markSeen(notifications);
+  }, [notifications, markSeen]);
 
   // Shared SSE connection owned by RealtimeProvider (root layout).
   // This context never opens its own EventSource — it only subscribes.
   const realtime = useRealtimeStream();
 
   const fetchUnreadCount = useCallback(async () => {
-     const token = localStorage.getItem('access_token');
-  if (!token) return; 
+    const token = localStorage.getItem('access_token');
+    if (!token) return;
     try {
       const res = await apiFetch('/api/v1/notifications/notifications/unread_count/');
       if (res.ok) {
@@ -78,14 +103,12 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
     if (!token) return;
     try {
       setLoading(true);
-      const res = await apiFetch('/api/v1/notifications/notifications/?page_size=20');
+      const res = await apiFetch(`/api/v1/notifications/notifications/?page_size=${NOTIFICATION_LIST_PAGE_SIZE}`);
       if (res.ok) {
         const data = await res.json();
         const results = (data.results || []).map(normalizeNotification);
+        markSeen(results);
         setNotifications(results);
-        // Sync unread count from the authoritative server list
-        const unreadFromServer = results.filter((n: Notification) => !n.is_read).length;
-        setUnreadCount(unreadFromServer);
       }
     } finally {
       setLoading(false);
@@ -108,25 +131,74 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
     } catch {}
   };
 
-  const dismissToast = (toastId: string) => {
+  const dismissToast = useCallback((toastId: string) => {
     setToasts(prev => prev.filter(t => t.toastId !== toastId));
-  };
+  }, []);
 
- const pushToast = (n: Notification) => {
-  // Deduplicate: if a toast for this notification id already exists, skip it.
-  setToasts(prev => {
-    if (prev.some(t => t.id === n.id)) return prev;
-    const toastId = `${n.id}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-    setTimeout(() => dismissToast(toastId), 6000);
-    return [...prev, { ...n, toastId }];
-  });
-};
+  const markReadByType = useCallback(async (types: string[]) => {
+    const token = localStorage.getItem('access_token');
+    if (!token || types.length === 0) return;
+    try {
+      const res = await apiFetch('/api/v1/notifications/notifications/mark_read_by_type/', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ types }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        const marked = Number(data.marked_read ?? 0);
+        if (marked > 0) {
+          // Decrement by the server-reported count, not by re-deriving the
+          // badge from a (possibly partial) list page.
+          setUnreadCount(prev => Math.max(0, prev - marked));
+          setNotifications(prev =>
+            prev.map(n => (types.includes(n.notification_type) ? { ...n, is_read: true } : n)),
+          );
+        }
+      }
+    } catch {}
+  }, []);
+
+  const pushToast = useCallback(
+    (n: Notification) => {
+      // Deduplicate: if a toast for this notification id already exists, skip it.
+      const toastId = `${n.id}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+      setToasts(prev => {
+        if (prev.some(t => t.id === n.id)) return prev;
+        window.setTimeout(() => dismissToast(toastId), TOAST_LIFETIME_MS);
+        return [...prev, { ...n, toastId }];
+      });
+    },
+    [dismissToast],
+  );
 
   // Initial load — fetch both the unread count and the notifications list
   useEffect(() => {
     fetchUnreadCount();
     fetchNotifications();
   }, [fetchUnreadCount, fetchNotifications]);
+
+  // Periodic authoritative unread-count resync + resync when the tab becomes
+  // visible again or the auth tokens change (login/logout/refresh).
+  useEffect(() => {
+    const resync = () => {
+      if (typeof localStorage === 'undefined') return;
+      if (localStorage.getItem('access_token')) fetchUnreadCount();
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') resync();
+    };
+    const onAuthChange = () => resync();
+
+    const id = window.setInterval(resync, UNREAD_RESYNC_MS);
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('auth-tokens-changed', onAuthChange);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('auth-tokens-changed', onAuthChange);
+    };
+  }, [fetchUnreadCount]);
 
   // Subscribe to the shared RealtimeProvider stream instead of opening a
   // second EventSource. If this context is mounted somewhere RealtimeProvider
@@ -136,29 +208,47 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!realtime) return;
 
-const unNotif = realtime.subscribe<any>('notification', (notif) => {
-  const normalized = normalizeNotification(notif);
-  setNotifications(prev => {
-    if (prev.some(n => n.id === normalized.id)) return prev;
-    return [normalized, ...prev];
-  });
-  setUnreadCount(prev => prev + 1);
-  pushToast(normalized);
-});
+    const unNotif = realtime.subscribe<any>('notification', (notif) => {
+      const normalized = normalizeNotification(notif);
+      // Already delivered/fetched by this client — ignore replays/races so the
+      // badge is not double-incremented.
+      if (Number.isFinite(normalized.id) && seenNotifIdsRef.current.has(normalized.id)) {
+        return;
+      }
+      if (Number.isFinite(normalized.id)) {
+        seenNotifIdsRef.current.add(normalized.id);
+      }
+      setNotifications(prev => {
+        if (prev.some(n => n.id === normalized.id)) return prev;
+        return [normalized, ...prev];
+      });
+      setUnreadCount(prev => prev + 1);
+      pushToast(normalized);
+    });
 
-   const unHeart = realtime.subscribe<{ unread_count?: number }>('heartbeat', (ev) => {
-  if (typeof ev?.unread_count === 'number') setUnreadCount(ev.unread_count);
-});
+    const unHeart = realtime.subscribe<{ unread_count?: number }>('heartbeat', (ev) => {
+      if (typeof ev?.unread_count === 'number') setUnreadCount(ev.unread_count);
+    });
 
     return () => {
       unNotif();
       unHeart();
     };
-  }, [realtime]);
+  }, [realtime, pushToast]);
 
   return (
     <NotificationContext.Provider
-      value={{ unreadCount, notifications, toasts, loading, fetchNotifications, markAsRead, markAllAsRead, dismissToast }}
+      value={{
+        unreadCount,
+        notifications,
+        toasts,
+        loading,
+        fetchNotifications,
+        markAsRead,
+        markAllAsRead,
+        markReadByType,
+        dismissToast,
+      }}
     >
       {children}
     </NotificationContext.Provider>

@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useState, ReactNode, useEffect } from 'react';
 import { initPushNotifications, unsubscribePush } from '@/lib/pushNotifications';
+import { dispatchAuthTokensChanged } from '@/lib/authEvents';
 
 const devLog = (...args: unknown[]) => {
   if (process.env.NODE_ENV === 'development') console.log(...args);
@@ -208,6 +209,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (refreshPayload.refresh) {
         localStorage.setItem('refresh_token', refreshPayload.refresh);
       }
+      dispatchAuthTokensChanged();
 
       // ✅ Retry /me/ with new token
       res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1/user/me/`, {
@@ -275,6 +277,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     localStorage.removeItem('refresh_token');
     localStorage.removeItem('restaurant_id');
     localStorage.removeItem('branch_id');
+    // Same-tab consumers (SSE stream, notification resync) must close/re-sync
+    // immediately instead of waiting for a reload.
+    dispatchAuthTokensChanged();
   };
 
  useEffect(() => {
@@ -340,6 +345,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (payload.refresh) {
           localStorage.setItem('refresh_token', payload.refresh);
         }
+        dispatchAuthTokensChanged();
         devLog('✅ Token proactively refreshed!');
       }
     } catch (e) {

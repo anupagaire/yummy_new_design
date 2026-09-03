@@ -4,9 +4,6 @@ import { usePathname } from 'next/navigation';
 import { UserProvider } from '@/context/UserContext';
 import CustomerSidebar from '@/components/customer/CustomerSidebar';
 import CustomerHeader from '@/components/customer/CustomerHeader';
-import { RealtimeProvider } from '@/components/restaurant-admin/RealtimeProvider';
-import { NotificationProvider } from '@/context/NotificationContext';
-import NotificationToastContainer from '@/components/restaurant-admin/NotificationToastContainer';
 
 const PAGE_TITLES: { href: string; title: string }[] = [
   { href: '/customer/orders',      title: 'My Orders' },
@@ -23,14 +20,12 @@ function getPageTitle(pathname: string): string {
 }
 
 export default function CustomerLayout({ children }: { children: React.ReactNode }) {
+  // Realtime/notification providers are mounted once at the root (ClientLayout).
+  // Mounting them again here opened a second EventSource + second
+  // NotificationProvider, producing duplicate toasts and duplicated API calls.
   return (
     <UserProvider>
-      <RealtimeProvider>
-        <NotificationProvider>
-          <LayoutInner>{children}</LayoutInner>
-          <NotificationToastContainer />
-        </NotificationProvider>
-      </RealtimeProvider>
+      <LayoutInner>{children}</LayoutInner>
     </UserProvider>
   );
 }

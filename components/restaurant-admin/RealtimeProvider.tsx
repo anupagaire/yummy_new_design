@@ -27,19 +27,33 @@ interface RealtimeContextValue {
 
 const RealtimeContext = createContext<RealtimeContextValue | null>(null);
 
+// SSE events that indicate backend state changed and the lightweight REST GET
+// cache should be invalidated. Heartbeats (and comments) must NOT bust the
+// cache — on the Django fallback stream a heartbeat arrives every ~2s and
+// would otherwise wipe the 5s GET cache constantly, causing a request storm.
+const CACHE_BUSTING_EVENTS = new Set(['notification', 'order_created', 'order_updated']);
+
 /**
- * One shared Server-Sent Events connection for the whole admin panel.
+ * One shared Server-Sent Events connection for the whole app.
  *
  * Previously every component (notification bell, orders page) opened its own
  * EventSource, so a single admin tab held 2+ open streams. Each stream keeps
  * a server connection alive for the whole session, and with sync gunicorn
  * workers that starved the API (every other request queued for seconds).
  * A single stream per browser tab, shared via context, fixes that.
+ *
+ * The stream is bound to the ACCESS TOKEN IDENTITY, not just "a token exists":
+ * if the user logs out or another account logs in on the same tab, the old
+ * EventSource is closed and re-opened with the current token. Otherwise a
+ * stream started for user A would keep delivering user A's orders after user B
+ * logs in on the same browser.
  */
 export function RealtimeProvider({ children }: { children: ReactNode }) {
   const esRef = useRef<EventSource | null>(null);
   const boundEventsRef = useRef<Set<string>>(new Set());
   const handlersRef = useRef<Map<string, Set<EventHandler>>>(new Map());
+  // The token the currently-open EventSource was opened with ('' = none).
+  const esTokenRef = useRef<string | null>(null);
   const [connected, setConnected] = useState(false);
 
   const dispatch = useCallback((event: string, raw: string) => {
@@ -60,7 +74,9 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
     });
     // Invalidate the lightweight GET cache so the next REST fetch
     // returns fresh data instead of a potentially stale cached response.
-    clearApiCache();
+    if (CACHE_BUSTING_EVENTS.has(event)) {
+      clearApiCache();
+    }
   }, []);
 
   const ensureBound = useCallback(
@@ -97,15 +113,12 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     // Skip SSE connection entirely for unauthenticated users (public pages).
     // The track-order page has its own EventSource and doesn't use this provider.
-    const token = localStorage.getItem('access_token');
-    if (!token) return;
-
     let disposed = false;
     let retryTimer: ReturnType<typeof setTimeout> | null = null;
     let reconnectDelay = 3000;
-    // Monotonic attempt counter: if two connect() calls overlap (visibility
-    // event + error retry), only the newest one is allowed to create the
-    // EventSource — otherwise a stale connect leaks a second open stream.
+    // Monotonic attempt counter: if two connect() calls overlap (auth event +
+    // error retry), only the newest one is allowed to create the EventSource —
+    // otherwise a stale connect leaks a second open stream.
     let attempt = 0;
     // After an error we force a token refresh before reconnecting; otherwise an
     // expired-but-present access token 401s forever in a 3s reconnect loop.
@@ -141,6 +154,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
         esRef.current.close();
         esRef.current = null;
       }
+      setConnected(false);
     };
 
     const connect = async () => {
@@ -152,7 +166,14 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
 
       let token = localStorage.getItem('access_token');
       if (forceRefresh || !token) token = (await refreshAccessToken()) ?? token;
-      if (!token || disposed) return;
+      if (disposed) return;
+
+      // No token at all (logged out) — nothing to stream; remember the identity
+      // change so a later login triggers a reconnect.
+      if (!token) {
+        esTokenRef.current = null;
+        return;
+      }
       // A newer connect() started while we were refreshing the token — abandon
       // so only one EventSource is ever created.
       if (myAttempt !== attempt) return;
@@ -168,6 +189,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
       const createEventSource = (url: string) => {
         const es = new EventSource(url);
         esRef.current = es;
+        esTokenRef.current = token;
 
         es.onopen = () => {
           if (!disposed) {
@@ -207,11 +229,32 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
       createEventSource(goSSEUrl);
     };
 
+    // Reconnect whenever the token identity changes (login, logout, another
+    // account, token refresh in another tab). Same-tab changes are announced
+    // via the 'auth-tokens-changed' custom event; cross-tab via 'storage'.
+    const maybeReconnect = () => {
+      if (disposed) return;
+      const token = localStorage.getItem('access_token');
+      if (token === esTokenRef.current) return; // same identity — keep stream
+      connect();
+    };
+
     connect();
+
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === 'access_token' || e.key === 'refresh_token' || e.key === null) {
+        maybeReconnect();
+      }
+    };
+    const onAuthChange = () => maybeReconnect();
+    window.addEventListener('storage', onStorage);
+    window.addEventListener('auth-tokens-changed', onAuthChange);
 
     return () => {
       disposed = true;
       if (retryTimer) clearTimeout(retryTimer);
+      window.removeEventListener('storage', onStorage);
+      window.removeEventListener('auth-tokens-changed', onAuthChange);
       closeEs();
     };
   }, [ensureBound]);
