@@ -12,6 +12,7 @@ import {
   MapPin, UtensilsCrossed,
 } from 'lucide-react';
 import Image from "next/image";
+
 interface ReviewUser   { id: number; email: string; first_name: string; last_name: string; }
 interface ReviewPhoto  { id: number; object_id: number; photo_url: string | null; }
 interface MenuReview   {
@@ -24,11 +25,11 @@ interface MenuReview   {
 
 function Alert({ type, msg }: { type: 'success' | 'error'; msg: string }) {
   return (
-    <div className={`flex items-center gap-3 p-4 rounded-xl text-sm border ${
+    <div className={`flex items-center gap-3 p-3 rounded-xl text-sm border ${
       type === 'success' ? 'bg-green-50 border-green-200 text-green-700' : 'bg-red-50 border-red-200 text-red-700'
     }`}>
-      {type === 'success' ? <CheckCircle2 className="w-5 h-5 shrink-0" /> : <AlertCircle className="w-5 h-5 shrink-0" />}
-      {msg}
+      {type === 'success' ? <CheckCircle2 className="w-4 h-4 shrink-0" /> : <AlertCircle className="w-4 h-4 shrink-0" />}
+      <span className="text-black">{msg}</span>
     </div>
   );
 }
@@ -43,7 +44,7 @@ function StarRating({ value, onChange, readonly = false }: { value: number; onCh
           onMouseEnter={() => !readonly && setHovered(n)}
           onMouseLeave={() => !readonly && setHovered(0)}
           className={readonly ? 'cursor-default' : 'cursor-pointer'}>
-          <Star className={`w-4 h-4 transition-colors ${n <= (hovered || value) ? 'fill-accent text-accent' : 'fill-gray-200 text-gray-200'}`} />
+          <Star className={`w-4 h-4 transition-colors ${n <= (hovered || value) ? 'fill-amber-400 text-amber-400' : 'fill-gray-200 text-gray-200'}`} />
         </button>
       ))}
     </div>
@@ -74,25 +75,25 @@ function EditReviewModal({ review, onClose, onSaved }: { review: MenuReview; onC
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-secondary/50 px-4" onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 px-4" onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="bg-white rounded-2xl shadow-xl w-full max-w-md p-6 space-y-4">
         <div className="flex items-center justify-between">
-          <h2 className="text-lg font-semibold text-secondary">Edit Review</h2>
-          <button onClick={onClose} className="text-secondary hover:text-gray-600"><X className="w-5 h-5" /></button>
+          <h2 className="text-lg font-semibold text-black">Edit Review</h2>
+          <button onClick={onClose} className="text-black/50 hover:text-black"><X className="w-5 h-5" /></button>
         </div>
         {error && <Alert type="error" msg={error} />}
         <form onSubmit={handleSave} className="space-y-4">
           <div className="space-y-1">
-            <Label>Rating <span className="text-red-500">*</span></Label>
+            <Label className="text-black">Rating <span className="text-red-500">*</span></Label>
             <StarRating value={rating} onChange={setRating} />
           </div>
           <div className="space-y-1">
-            <Label htmlFor="review-text">Review</Label>
-            <Textarea id="review-text" name="review" rows={4} value={text} onChange={e => setText(e.target.value)} placeholder="Share your experience…" className="resize-none" />
+            <Label htmlFor="review-text" className="text-black">Review</Label>
+            <Textarea id="review-text" name="review" rows={4} value={text} onChange={e => setText(e.target.value)} placeholder="Share your experience…" className="resize-none border-black/20 focus:border-black" />
           </div>
           <div className="flex gap-3">
-            <Button type="button" variant="outline" className="flex-1" onClick={onClose} disabled={saving}>Cancel</Button>
-            <Button type="submit" disabled={saving} className="flex-1 bg-secondary hover:bg-secondary">
+            <Button type="button" variant="outline" className="flex-1 border-black/20 text-black hover:bg-black/5" onClick={onClose} disabled={saving}>Cancel</Button>
+            <Button type="submit" disabled={saving} className="flex-1 bg-black hover:bg-black/80 text-white">
               {saving ? <><Loader2 className="mr-2 w-4 h-4 animate-spin" /> Saving…</> : 'Save Changes'}
             </Button>
           </div>
@@ -117,13 +118,13 @@ function DeleteConfirmModal({ reviewId, onClose, onDeleted }: { reviewId: number
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-secondary/50 px-4" onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 px-4" onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="bg-white rounded-2xl shadow-xl w-full max-w-sm p-6 space-y-4">
-        <h2 className="text-lg font-semibold text-secondary">Delete Review?</h2>
-        <p className="text-sm text-secondary">This action cannot be undone.</p>
+        <h2 className="text-lg font-semibold text-black">Delete Review?</h2>
+        <p className="text-sm text-black/60">This action cannot be undone.</p>
         {error && <Alert type="error" msg={error} />}
         <div className="flex gap-3">
-          <Button variant="outline" className="flex-1" onClick={onClose} disabled={deleting}>Cancel</Button>
+          <Button variant="outline" className="flex-1 border-black/20 text-black hover:bg-black/5" onClick={onClose} disabled={deleting}>Cancel</Button>
           <Button className="flex-1 bg-red-600 hover:bg-red-700 text-white" onClick={handleDelete} disabled={deleting}>
             {deleting ? <><Loader2 className="mr-2 w-4 h-4 animate-spin" /> Deleting…</> : 'Delete'}
           </Button>
@@ -143,79 +144,126 @@ function ReviewCard({
   const menuPhoto = review.menu_photo_url ?? null;
 
   return (
-    <div className="border border-gray-100 rounded-xl overflow-hidden hover:shadow-md transition-shadow bg-white">
-      <div className="flex gap-0">
-        <div className="w-24 h-24 sm:w-28 sm:h-28 shrink-0 bg-gray-100 relative overflow-hidden">
+    <div className="bg-white rounded-xl border border-gray-100 overflow-hidden hover:shadow-md transition-shadow">
+      {/* Top Section - Image + Info */}
+      <div className="flex gap-3 p-3">
+        <div className="w-20 h-20 shrink-0 bg-gray-100 rounded-lg overflow-hidden relative">
           {menuPhoto ? (
             <Image 
-            src={menuPhoto} alt={review.menu_name ?? 'Menu item'}
-             width={200}
-            height={200}
-             className="w-full h-full object-cover" />
+              src={menuPhoto} 
+              alt={review.menu_name ?? 'Menu item'}
+              width={80}
+              height={80}
+              className="w-full h-full object-cover"
+            />
           ) : (
-            <div className="w-full h-full flex items-center justify-center bg-accent">
-              <UtensilsCrossed className="w-8 h-8 text-accent" />
+            <div className="w-full h-full flex items-center justify-center bg-gray-50">
+              <UtensilsCrossed className="w-6 h-6 text-black/30" />
             </div>
           )}
         </div>
-        <div className="flex-1 p-3 space-y-1 min-w-0">
+        
+        <div className="flex-1 min-w-0">
           <div className="flex items-start justify-between gap-2">
-            <h3 className="font-semibold text-gray-900 text-sm leading-tight truncate">
+            <h3 className="font-semibold text-sm text-black truncate">
               {review.menu_name ?? `Menu #${review.menu}`}
             </h3>
             {review.menu_price && (
-              <span className="text-xs font-medium text-secondary shrink-0 bg-accent px-1.5 py-0.5 rounded">
-                Rs. {parseFloat(review.menu_price).toLocaleString()}
+              <span className="text-xs font-medium text-black/60 shrink-0 bg-black/5 px-2 py-0.5 rounded">
+                Rs.{parseFloat(review.menu_price).toFixed(0)}
               </span>
             )}
           </div>
+          
           {review.restaurant_name && (
-            <div className="flex items-center gap-1 text-xs text-secondary">
+            <div className="flex items-center gap-1 text-xs text-black/50 mt-0.5">
               <MapPin className="w-3 h-3 shrink-0" />
-              <span className="truncate">{review.restaurant_name}{review.restaurant_city ? ` • ${review.restaurant_city}` : ''}</span>
+              <span className="truncate">{review.restaurant_name}</span>
             </div>
           )}
-          <div className="flex items-center gap-2 pt-0.5">
+          
+          <div className="flex items-center gap-2 mt-1">
             <StarRating value={review.rating} readonly />
-            <span className="text-xs text-secondary">{formatDate(review.created_on)}</span>
+            <span className="text-[10px] text-black/40">{formatDate(review.created_on)}</span>
           </div>
         </div>
-        <div className="flex flex-col gap-1 p-2 shrink-0">
-          <button onClick={() => onEdit(review)} className="p-1.5 rounded-lg text-secondary hover:text-secondary hover:bg-accent transition-colors"><Pencil className="w-4 h-4" /></button>
-          <button onClick={() => onDelete(review.id)} className="p-1.5 rounded-lg text-secondary hover:text-red-500 hover:bg-red-50 transition-colors"><Trash2 className="w-4 h-4" /></button>
+        
+        <div className="flex flex-col gap-1 shrink-0">
+          <button 
+            onClick={() => onEdit(review)} 
+            className="p-1.5 rounded-lg text-black/40 hover:text-black hover:bg-black/5 transition-colors"
+          >
+            <Pencil className="w-3.5 h-3.5" />
+          </button>
+          <button 
+            onClick={() => onDelete(review.id)} 
+            className="p-1.5 rounded-lg text-black/40 hover:text-red-500 hover:bg-red-50 transition-colors"
+          >
+            <Trash2 className="w-3.5 h-3.5" />
+          </button>
         </div>
       </div>
 
+      {/* Review Text */}
       {review.review ? (
-        <div className="px-4 pb-3 pt-0"><p className="text-sm text-gray-700 leading-relaxed">{review.review}</p></div>
+        <div className="px-3 pb-2">
+          <p className="text-sm text-black/70 leading-relaxed line-clamp-2">{review.review}</p>
+        </div>
       ) : (
-        <div className="px-4 pb-3 pt-0"><p className="text-xs text-secondary italic">No written review.</p></div>
-      )}
-
-      {review.photos?.filter(p => p.photo_url).length > 0 && (
-        <div className="px-4 pb-3 flex gap-2 flex-wrap">
-          {review.photos.filter(p => p.photo_url).map(p => (
-            <Image key={p.id} src={p.photo_url!} alt="Review photo" className="w-14 h-14 rounded-lg object-cover border border-gray-100" />
-          ))}
+        <div className="px-3 pb-2">
+          <p className="text-xs text-black/30 italic">No written review.</p>
         </div>
       )}
 
-      <div className="px-4 pb-3 flex flex-wrap items-center gap-2 border-t border-gray-50 pt-2">
-        {!review.is_published && <span className="inline-flex items-center gap-1 text-xs bg-accent text-accent px-2 py-0.5 rounded-full">Pending approval</span>}
-        {review.is_published  && <span className="inline-flex items-center gap-1 text-xs bg-green-100 text-green-600 px-2 py-0.5 rounded-full">Published</span>}
-        <a href="/restaurants" target="_blank" rel="noopener noreferrer" className="ml-auto inline-flex items-center gap-1 text-xs text-secondary hover:underline font-medium">
-          <ExternalLink className="w-3 h-3" /> View Restaurant
+      {/* Photos */}
+      {review.photos?.filter(p => p.photo_url).length > 0 && (
+        <div className="px-3 pb-2 flex gap-1.5 flex-wrap">
+          {review.photos.filter(p => p.photo_url).slice(0, 3).map(p => (
+            <Image 
+              key={p.id} 
+              src={p.photo_url!} 
+              alt="Review photo" 
+              width={40}
+              height={40}
+              className="w-10 h-10 rounded-lg object-cover border border-gray-100"
+            />
+          ))}
+          {review.photos.filter(p => p.photo_url).length > 3 && (
+            <div className="w-10 h-10 rounded-lg bg-black/5 flex items-center justify-center text-[10px] font-medium text-black/40">
+              +{review.photos.filter(p => p.photo_url).length - 3}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Footer */}
+      <div className="px-3 py-2 border-t border-gray-50 flex items-center gap-2">
+        {!review.is_published && (
+          <span className="text-[10px] font-medium text-amber-600 bg-amber-50 px-2 py-0.5 rounded-full">
+            Pending
+          </span>
+        )}
+        {review.is_published && (
+          <span className="text-[10px] font-medium text-green-600 bg-green-50 px-2 py-0.5 rounded-full">
+            Published
+          </span>
+        )}
+        <a 
+          href="/restaurants" 
+          target="_blank" 
+          rel="noopener noreferrer" 
+          className="ml-auto text-[10px] text-black/40 hover:text-black flex items-center gap-1"
+        >
+          View <ExternalLink className="w-3 h-3" />
         </a>
       </div>
     </div>
   );
 }
+
 export default function CustomerReviewsPage() {
   const [loading,       setLoading]       = useState(true);
   const [reviews,       setReviews]       = useState<MenuReview[]>([]);
-
-  // ← Enriched maps — built once from batch fetch, passed to cards
-
   const [count,         setCount]         = useState(0);
   const [page,          setPage]          = useState(1);
   const [pageError,     setPageError]     = useState('');
@@ -272,41 +320,46 @@ export default function CustomerReviewsPage() {
 
   return (
     <>
-      {editTarget    && <EditReviewModal review={editTarget} onClose={() => setEditTarget(null)} onSaved={handleSaved} />}
+      {editTarget && <EditReviewModal review={editTarget} onClose={() => setEditTarget(null)} onSaved={handleSaved} />}
       {deleteTarget !== null && <DeleteConfirmModal reviewId={deleteTarget} onClose={() => setDeleteTarget(null)} onDeleted={handleDeleted} />}
 
-      <div className="max-w-2xl mx-auto py-6 space-y-6">
+      <div className="max-w-full px-4 sm:px-6 py-4 space-y-4">
+        {/* Header */}
         <div>
-          <h1 className="text-2xl sm:text-3xl font-bold text-secondary">My Reviews</h1>
-          <p className="text-secondary mt-1 text-sm">
+          <h1 className="text-2xl font-bold text-black">My Reviews</h1>
+          <p className="text-sm text-black/50 mt-0.5">
             {count > 0 ? `${count} review${count !== 1 ? 's' : ''} posted` : 'Manage your menu reviews'}
           </p>
         </div>
 
         {globalSuccess && <Alert type="success" msg={globalSuccess} />}
 
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-secondary text-lg">
-              <MessageSquare className="w-5 h-5" /> Posted Reviews
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            {loading && <div className="flex justify-center items-center py-16"><Loader2 className="w-8 h-8 animate-spin text-secondary" /></div>}
-            {!loading && pageError && <Alert type="error" msg={pageError} />}
-            {!loading && !pageError && reviews.length === 0 && (
-              <div className="flex flex-col items-center justify-center py-16 text-center space-y-3">
-                <Star className="w-12 h-12 text-gray-200" />
-                <p className="text-secondary font-medium">No reviews yet</p>
-                <p className="text-secondary text-sm">Your menu reviews will appear here once you post them.</p>
-                <a href="/restaurants" target="_blank" rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 text-sm text-secondary hover:underline font-medium mt-1">
-                  <ExternalLink className="w-4 h-4" /> Browse Restaurants
-                </a>
-              </div>
-            )}
-            {!loading && !pageError && paged.length > 0 && (
-              <div className="space-y-3">
+        {/* Content */}
+        <div>
+          {loading && (
+            <div className="flex justify-center items-center py-16">
+              <Loader2 className="w-8 h-8 animate-spin text-black/30" />
+            </div>
+          )}
+          
+          {!loading && pageError && <Alert type="error" msg={pageError} />}
+          
+          {!loading && !pageError && reviews.length === 0 && (
+            <div className="flex flex-col items-center justify-center py-16 text-center space-y-3">
+              <Star className="w-12 h-12 text-black/10" />
+              <p className="text-black font-medium">No reviews yet</p>
+              <p className="text-sm text-black/50">Your menu reviews will appear here once you post them.</p>
+              <a href="/restaurants" target="_blank" rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 text-sm text-black/60 hover:text-black font-medium mt-1">
+                <ExternalLink className="w-4 h-4" /> Browse Restaurants
+              </a>
+            </div>
+          )}
+          
+          {!loading && !pageError && paged.length > 0 && (
+            <>
+              {/* 2-Column Grid */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 {paged.map(r => (
                   <ReviewCard
                     key={r.id}
@@ -316,20 +369,34 @@ export default function CustomerReviewsPage() {
                   />
                 ))}
               </div>
-            )}
-            {!loading && totalPages > 1 && (
-              <div className="flex items-center justify-between pt-6 border-t mt-4">
-                <Button variant="outline" size="sm" disabled={page === 1} onClick={() => setPage(p => p - 1)} className="flex items-center gap-1">
-                  <ChevronLeft className="w-4 h-4" /> Previous
-                </Button>
-                <span className="text-sm text-secondary">Page {page} of {totalPages}</span>
-                <Button variant="outline" size="sm" disabled={page === totalPages} onClick={() => setPage(p => p + 1)} className="flex items-center gap-1">
-                  Next <ChevronRight className="w-4 h-4" />
-                </Button>
-              </div>
-            )}
-          </CardContent>
-        </Card>
+              
+              {/* Pagination */}
+              {totalPages > 1 && (
+                <div className="flex items-center justify-between pt-4 border-t border-black/5 mt-4">
+                  <Button 
+                    variant="outline" 
+                    size="sm" 
+                    disabled={page === 1} 
+                    onClick={() => setPage(p => p - 1)} 
+                    className="border-black/20 text-black hover:bg-black/5"
+                  >
+                    <ChevronLeft className="w-4 h-4" /> Previous
+                  </Button>
+                  <span className="text-sm text-black/50">Page {page} of {totalPages}</span>
+                  <Button 
+                    variant="outline" 
+                    size="sm" 
+                    disabled={page === totalPages} 
+                    onClick={() => setPage(p => p + 1)} 
+                    className="border-black/20 text-black hover:bg-black/5"
+                  >
+                    Next <ChevronRight className="w-4 h-4" />
+                  </Button>
+                </div>
+              )}
+            </>
+          )}
+        </div>
       </div>
     </>
   );

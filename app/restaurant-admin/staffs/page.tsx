@@ -323,8 +323,12 @@ function isLimitError(data: any): boolean {
 }
 
 function showUpgradePrompt(message: string) {
+   if (Swal.isVisible()) {
+    Swal.close();
+  }
+  
   Swal.fire({
-    title: 'Staff Limit Reached',
+    title: 'Staff Limit Reached(Your current plan does not allow adding more staff members)',
     text: message || 'Your current plan does not allow adding more staff members.',
     icon: 'warning',
     showCancelButton: true,

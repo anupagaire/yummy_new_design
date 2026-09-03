@@ -3,14 +3,14 @@
 import { useState, useMemo, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  ShoppingCart, X, Plus, Minus,
+  ShoppingCart, X, Plus, Minus,User,
   Truck, CheckCircle2, UtensilsCrossed
 } from 'lucide-react';
 import Image from 'next/image';
 import OrderDrawer from '@/components/menu/OrderDrawer';
 import MenuReviewSection from './MenuReviewSection';
 import CategorySlider from '@/components/home/CategorySlider';
-
+import { useRouter } from 'next/navigation';
 export interface MenuItem {
   id: string | number;
   name: string;
@@ -106,14 +106,86 @@ function CartBar({ cart, onOpen }: { cart: CartItem[]; onOpen: () => void }) {
   );
 }
 
-function OrderSuccess({ onBack }: { onBack: () => void }) {
+function OrderSuccess({ onBack,  restaurantSlug }: { 
+  onBack: () => void; 
+  orderId?: number; 
+  restaurantSlug?: string;
+}) {
+  const router = useRouter();
+
+  const handleTrackOrder = () => {
+    // Go to customer orders page
+    router.push('/customer/orders');
+  };
+
+  const handleBackToMenu = () => {
+    if (restaurantSlug) {
+      router.push(`/restaurants/${restaurantSlug}`);
+    } else {
+      onBack();
+    }
+  };
+
+  const handleGoToLogin = () => {
+    router.push('/login?redirect=/customer/orders');
+  };
+
   return (
-    <div className="fixed inset-0 z-50 flex flex-col items-center justify-center text-center px-8 bg-white">
-      <div className="text-6xl mb-4">🎉</div>
-      <h2 className="font-bold text-2xl text-gray-900 mb-1">Order Placed!</h2>
-      <p className="text-sm text-green-600 font-semibold flex items-center gap-1 mb-4"><Truck size={14} /> On its way to you</p>
-      <p className="text-sm text-gray-500 mb-8 max-w-xs">Your order has been received. We&apos;ll contact you shortly to confirm delivery.</p>
-      <button onClick={onBack} className="px-8 py-3 rounded-2xl font-bold bg-secondary text-white">Back to Menu</button>
+    <div className="fixed inset-0 z-50 flex flex-col items-center justify-center text-center px-8 bg-white/95 backdrop-blur-sm">
+      <div className="max-w-sm w-full bg-white rounded-3xl p-8 shadow-2xl border border-black/5">
+        {/* Success Icon */}
+        <div className="text-6xl mb-4">🎉</div>
+        
+        <h2 className="font-bold text-2xl text-black mb-1">Order Placed!</h2>
+        
+        <p className="text-sm text-green-600 font-semibold flex items-center justify-center gap-1 mb-4">
+          <Truck size={14} /> On its way to you
+        </p>
+        
+        <p className="text-sm text-black/50 mb-6 max-w-xs mx-auto">
+          Your order has been received. We&apos;ll contact you shortly to confirm delivery.
+        </p>
+
+      
+        <div className="space-y-2.5">
+          {/* Track Order Button */}
+          <button
+            onClick={handleTrackOrder}
+            className="w-full flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl font-bold bg-black text-white hover:bg-black/80 transition-all"
+          >
+            <Truck size={18} />
+            Track Order
+          </button>
+
+          {/* Back to Menu Button */}
+          <button
+            onClick={handleBackToMenu}
+            className="w-full flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl font-bold border-2 border-black/10 text-black hover:bg-black/5 transition-all"
+          >
+            <UtensilsCrossed size={18} />
+            Back to Menu
+          </button>
+
+          {/* Divider */}
+          <div className="relative my-2">
+            <div className="absolute inset-0 flex items-center">
+              <div className="w-full border-t border-black/5"></div>
+            </div>
+            <div className="relative flex justify-center text-xs">
+              <span className="px-3 bg-white text-black/30">or</span>
+            </div>
+          </div>
+
+          {/* Login Portal Link */}
+          <button
+            onClick={handleGoToLogin}
+            className="w-full flex items-center justify-center gap-2 px-6 py-3 rounded-2xl text-sm font-medium text-black/40 hover:text-black hover:bg-black/5 transition-all"
+          >
+            <User size={16} />
+            Go to Login Portal
+          </button>
+        </div>
+      </div>
     </div>
   );
 }
