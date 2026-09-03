@@ -441,6 +441,7 @@ function OrderRow({
   onAddItem,
   onPrintBill,
   onSendBill,
+  billAlreadySent,
 }: {
   order: Order;
   expanded: boolean;
@@ -451,6 +452,7 @@ function OrderRow({
   onAddItem?: (orderId: number) => void;
   onPrintBill?: (orderId: number) => void;
   onSendBill?: (orderId: number) => void;
+  billAlreadySent?: boolean;
 }) {
   const online = isOnlineOrder(order);
   const firstItem = order.items[0];
@@ -588,6 +590,7 @@ function OrderRow({
               onAddItem={onAddItem}
               onPrintBill={onPrintBill}
               onSendBill={onSendBill}
+              billAlreadySent={billAlreadySent}
             />
           </td>
         </tr>
@@ -608,6 +611,7 @@ function OrderDetails({
   onAddItem,
   onPrintBill,
   onSendBill,
+  billAlreadySent,
 }: {
   order: Order;
   online: boolean;
@@ -618,6 +622,7 @@ function OrderDetails({
   onAddItem?: (orderId: number) => void;
   onPrintBill?: (orderId: number) => void;
   onSendBill?: (orderId: number) => void;
+  billAlreadySent?: boolean;
 }) {
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
@@ -706,10 +711,17 @@ function OrderDetails({
                 e.stopPropagation();
                 onSendBill(order.id);
               }}
+              disabled={billAlreadySent}
               className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition-all"
-              style={{ background: '#eff6ff', color: '#1d4ed8', border: '1.5px solid rgba(29,78,216,0.2)' }}
+              style={{
+                background: billAlreadySent ? '#f0faf4' : '#eff6ff',
+                color: billAlreadySent ? '#065f46' : '#1d4ed8',
+                border: `1.5px solid ${billAlreadySent ? 'rgba(34,197,94,0.3)' : 'rgba(29,78,216,0.2)'}`,
+                opacity: billAlreadySent ? 0.7 : 1,
+                cursor: billAlreadySent ? 'not-allowed' : 'pointer',
+              }}
             >
-              📧 Send Bill
+              {billAlreadySent ? '✅ Sent' : '📧 Send Bill'}
             </button>
           )}
         </div>
@@ -806,6 +818,7 @@ function MobileOrderCard({
   onAddItem,
   onPrintBill,
   onSendBill,
+  billAlreadySent,
 }: {
   order: Order;
   expanded: boolean;
@@ -816,6 +829,7 @@ function MobileOrderCard({
   onAddItem?: (orderId: number) => void;
   onPrintBill?: (orderId: number) => void;
   onSendBill?: (orderId: number) => void;
+  billAlreadySent?: boolean;
 }) {
   const online = isOnlineOrder(order);
   const firstImg = order.items.length > 0 ? getItemImage(order.items[0]) : null;
@@ -894,6 +908,7 @@ function MobileOrderCard({
             onAddItem={onAddItem}
             onPrintBill={onPrintBill}
             onSendBill={onSendBill}
+            billAlreadySent={billAlreadySent}
           />
         </div>
       )}
@@ -941,6 +956,7 @@ function OrdersPageContent() {
   const [addItemOrderId, setAddItemOrderId] = useState<number | null>(null);
   const [printBillOrderId, setPrintBillOrderId] = useState<number | null>(null);
   const [sendingBillId, setSendingBillId] = useState<number | null>(null);
+  const [sentBillIds, setSentBillIds] = useState<Set<number>>(new Set());
 
   const handleSendBill = async (orderId: number) => {
     setSendingBillId(orderId);
@@ -953,6 +969,7 @@ function OrdersPageContent() {
         alert(errData.error || errData.detail || 'Failed to send bill email');
         return;
       }
+      setSentBillIds((prev) => new Set(prev).add(orderId));
       alert('📧 Bill email sent to customer!');
     } catch {
       alert('Failed to send bill email');
@@ -1443,6 +1460,7 @@ if (loading) return (
                           onAddItem={setAddItemOrderId}
                           onPrintBill={setPrintBillOrderId}
                           onSendBill={handleSendBill}
+                          billAlreadySent={sentBillIds.has(order.id)}
                         />
                       ))}
                     </tbody>
@@ -1463,6 +1481,7 @@ if (loading) return (
                       onAddItem={setAddItemOrderId}
                       onPrintBill={setPrintBillOrderId}
                       onSendBill={handleSendBill}
+                      billAlreadySent={sentBillIds.has(order.id)}
                     />
                   ))}
                 </div>

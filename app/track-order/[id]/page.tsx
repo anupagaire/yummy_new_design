@@ -83,6 +83,10 @@ export default function TrackOrderPage() {
   const [submittingReview, setSubmittingReview] = useState(false);
   const [reviewSubmitted, setReviewSubmitted] = useState(false);
   const [menuUrl, setMenuUrl] = useState('');
+  const [elapsed, setElapsed] = useState('');
+  const [pulseBatch, setPulseBatch] = useState<number | null>(null);
+  const [pulseMain, setPulseMain] = useState(false);
+  const prevStatusRef = useRef<string>('');
 
   const esRef = useRef<EventSource | null>(null);
 
@@ -166,7 +170,24 @@ export default function TrackOrderPage() {
       source.onmessage = (e) => {
         try {
           const payload = JSON.parse(e.data);
-          setOrder((prev) => (prev ? { ...prev, ...payload } : prev));
+          setOrder((prev) => {
+            if (!prev) return prev;
+            // Detect status change for pulse animation
+            if (payload.status && payload.status !== prev.status) {
+              setPulseMain(true);
+              setTimeout(() => setPulseMain(false), 1500);
+            }
+            if (payload.batches) {
+              const prevMap = new Map((prev.batches ?? []).map(b => [b.batch_id, b.batch_status]));
+              for (const b of payload.batches) {
+                if (prevMap.get(b.batch_id) && prevMap.get(b.batch_id) !== b.batch_status) {
+                  setPulseBatch(b.batch_id);
+                  setTimeout(() => setPulseBatch(null), 1500);
+                }
+              }
+            }
+            return { ...prev, ...payload };
+          });
         } catch {
           // ignore malformed data
         }
@@ -229,6 +250,26 @@ export default function TrackOrderPage() {
   const status = order?.status ?? '';
   const currentStepIndex = STATUS_STEPS.findIndex((s) => s.key === status);
   const isCancelled = status === 'cancelled';
+
+  // Elapsed time counter
+  useEffect(() => {
+    const createdAt = order?.created_on;
+    if (!createdAt) return;
+    const update = () => {
+      const diff = Date.now() - new Date(createdAt).getTime();
+      const mins = Math.floor(diff / 60000);
+      if (mins < 1) setElapsed('just now');
+      else if (mins < 60) setElapsed(`${mins} min ago`);
+      else {
+        const hrs = Math.floor(mins / 60);
+        const rem = mins % 60;
+        setElapsed(`${hrs}h ${rem}m ago`);
+      }
+    };
+    update();
+    const id = setInterval(update, 30000);
+    return () => clearInterval(id);
+  }, [order?.created_on]);
   const restaurantId =
     typeof order?.restaurant === 'number'
       ? order.restaurant
@@ -281,6 +322,18 @@ export default function TrackOrderPage() {
   };
 
   return (
+    <>
+    <style>{`
+      @keyframes statusPulse {
+        0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(81,48,18,0.4); }
+        50% { transform: scale(1.05); box-shadow: 0 0 0 8px rgba(81,48,18,0); }
+        100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(81,48,18,0); }
+      }
+      .pulse-badge { animation: statusPulse 0.6s ease-in-out 2; }
+      .batch-active-glow { box-shadow: 0 0 0 2px rgba(81,48,18,0.25), 0 2px 12px rgba(81,48,18,0.10); }
+      .batch-chip-scroll { scrollbar-width: none; -ms-overflow-style: none; }
+      .batch-chip-scroll::-webkit-scrollbar { display: none; }
+    `}</style>
     <div
       className="min-h-screen flex flex-col items-center px-3 sm:px-4 py-16 sm:py-18 md:py-20"
       style={{ background: '#fdf6ec', fontFamily: 'Lato, sans-serif' }}
@@ -304,6 +357,7 @@ export default function TrackOrderPage() {
           <p className="text-xs sm:text-sm mb-4 sm:mb-6" style={{ color: '#9a7458' }}>
             Order #{order.id}
             {order.restaurant_name ? ` · ${order.restaurant_name}` : ''}
+            {elapsed && <span className="ml-2 opacity-70">· Placed {elapsed}</span>}
           </p>
         )}
 
@@ -338,7 +392,7 @@ export default function TrackOrderPage() {
                     {order.batches && order.batches.length > 1 ? 'Order Batches' : 'Status'}
                   </p>
                   <span
-                    className="text-[10px] sm:text-xs font-bold px-2.5 sm:px-3 py-1 rounded-full"
+                    className={`text-[10px] sm:text-xs font-bold px-2.5 sm:px-3 py-1 rounded-full ${pulseMain ? 'pulse-badge' : ''}`}
                     style={{
                       background: isCancelled ? '#fee2e2' : '#d1fae5',
                       color: isCancelled ? '#991b1b' : '#065f46',
@@ -354,54 +408,120 @@ export default function TrackOrderPage() {
                   </p>
                 ) : order.batches && order.batches.length > 1 ? (
                   /* ── Per-batch status display ── */
-                  <div className="space-y-4">
-                    {order.batches.map((batch) => {
-                      const batchStepIdx = STATUS_STEPS.findIndex((s) => s.key === batch.batch_status);
-                      return (
-                        <div key={batch.batch_id} className="rounded-xl p-3 sm:p-4" style={{ background: '#f9f5ef', border: '1px solid rgba(184,147,106,0.2)' }}>
-                          <div className="flex items-center justify-between mb-2 sm:mb-3">
-                            <p className="text-[10px] sm:text-xs font-bold" style={{ color: '#513012' }}>
-                              Batch {batch.batch_id} — {batch.items.length} item{batch.items.length !== 1 ? 's' : ''}
-                            </p>
-                            <span
-                              className="text-[9px] sm:text-[10px] font-bold px-2 py-0.5 rounded-full"
-                              style={{
-                                background: batch.batch_status === 'delivered' ? '#d1fae5' : batch.batch_status === 'cancelled' ? '#fee2e2' : '#fef3c7',
-                                color: batch.batch_status === 'delivered' ? '#065f46' : batch.batch_status === 'cancelled' ? '#991b1b' : '#92400e',
-                              }}
+                  <>
+                    {/* Mobile: compact horizontal batch chips */}
+                    <div className="sm:hidden">
+                      <div className="flex gap-2 overflow-x-auto batch-chip-scroll pb-2">
+                        {order.batches.map((batch) => {
+                          const isActive = batch.batch_status !== 'delivered' && batch.batch_status !== 'cancelled';
+                          return (
+                            <button
+                              key={batch.batch_id}
+                              className={`shrink-0 flex items-center gap-1.5 px-3 py-2 rounded-xl text-left ${isActive ? 'batch-active-glow' : ''} ${pulseBatch === batch.batch_id ? 'pulse-badge' : ''}`}
+                              style={{ background: isActive ? '#f0e6d3' : '#f9f5ef', border: `1.5px solid ${isActive ? '#b8936a' : 'rgba(184,147,106,0.2)'}` }}
                             >
-                              {STATUS_LABEL[batch.batch_status] ?? batch.batch_status}
-                            </span>
-                          </div>
-                          <div className="flex gap-1.5 sm:gap-2 mb-2">
-                            {batch.items.map((bi) => (
-                              <span key={bi.id} className="text-[9px] sm:text-[10px] px-1.5 py-0.5 rounded-md" style={{ background: '#e8d5be', color: '#513012' }}>
-                                {bi.name} ×{bi.quantity}
+                              <span className="text-[10px] font-bold" style={{ color: '#513012' }}>
+                                B{batch.batch_id}
                               </span>
-                            ))}
-                          </div>
-                          <div className="flex items-center gap-1">
-                            {STATUS_STEPS.map((step, i) => {
-                              const reached = batchStepIdx >= i;
-                              return (
-                                <div key={step.key} className="flex items-center gap-0.5">
-                                  <div
-                                    className="w-4 h-4 sm:w-5 sm:h-5 rounded-full flex items-center justify-center text-[8px] sm:text-[10px]"
-                                    style={{ background: reached ? '#513012' : '#e8d5be', color: reached ? '#fdf6ec' : '#b8a082' }}
-                                  >
-                                    {step.emoji}
+                              <span className="text-[9px] px-1.5 py-0.5 rounded-full font-bold"
+                                style={{
+                                  background: batch.batch_status === 'delivered' ? '#d1fae5' : batch.batch_status === 'cancelled' ? '#fee2e2' : '#fef3c7',
+                                  color: batch.batch_status === 'delivered' ? '#065f46' : batch.batch_status === 'cancelled' ? '#991b1b' : '#92400e',
+                                }}
+                              >
+                                {STATUS_LABEL[batch.batch_status] ?? batch.batch_status}
+                              </span>
+                              <span className="text-[9px]" style={{ color: '#9a7458' }}>
+                                {batch.items.length} item{batch.items.length !== 1 ? 's' : ''}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                      {/* Expanded details for the active batch */}
+                      {order.batches.map((batch) => {
+                        const isActive = batch.batch_status !== 'delivered' && batch.batch_status !== 'cancelled';
+                        if (!isActive) return null;
+                        const batchStepIdx = STATUS_STEPS.findIndex((s) => s.key === batch.batch_status);
+                        return (
+                          <div key={`detail-${batch.batch_id}`} className="mt-2 rounded-xl p-3" style={{ background: '#f9f5ef', border: '1px solid rgba(184,147,106,0.2)' }}>
+                            <div className="flex gap-1.5 mb-2 flex-wrap">
+                              {batch.items.map((bi) => (
+                                <span key={bi.id} className="text-[9px] px-1.5 py-0.5 rounded-md" style={{ background: '#e8d5be', color: '#513012' }}>
+                                  {bi.name} ×{bi.quantity}
+                                </span>
+                              ))}
+                            </div>
+                            <div className="flex items-center gap-1">
+                              {STATUS_STEPS.map((step, i) => {
+                                const reached = batchStepIdx >= i;
+                                return (
+                                  <div key={step.key} className="flex items-center gap-0.5">
+                                    <div className="w-4 h-4 rounded-full flex items-center justify-center text-[8px]" style={{ background: reached ? '#513012' : '#e8d5be', color: reached ? '#fdf6ec' : '#b8a082' }}>
+                                      {step.emoji}
+                                    </div>
+                                    {i < STATUS_STEPS.length - 1 && (
+                                      <div className="w-3 h-0.5" style={{ background: batchStepIdx > i ? '#513012' : '#e8d5be' }} />
+                                    )}
                                   </div>
-                                  {i < STATUS_STEPS.length - 1 && (
-                                    <div className="w-3 sm:w-4 h-0.5" style={{ background: batchStepIdx > i ? '#513012' : '#e8d5be' }} />
-                                  )}
-                                </div>
-                              );
-                            })}
+                                );
+                              })}
+                            </div>
                           </div>
-                        </div>
-                      );
-                    })}
-                  </div>
+                        );
+                      })}
+                    </div>
+
+                    {/* Desktop: full batch cards */}
+                    <div className="hidden sm:block space-y-4">
+                      {order.batches.map((batch) => {
+                        const batchStepIdx = STATUS_STEPS.findIndex((s) => s.key === batch.batch_status);
+                        return (
+                          <div key={batch.batch_id} className={`rounded-xl p-3 sm:p-4 ${batch.batch_status !== 'delivered' && batch.batch_status !== 'cancelled' ? 'batch-active-glow' : ''} ${pulseBatch === batch.batch_id ? 'pulse-badge' : ''}`} style={{ background: '#f9f5ef', border: '1px solid rgba(184,147,106,0.2)' }}>
+                            <div className="flex items-center justify-between mb-2 sm:mb-3">
+                              <p className="text-[10px] sm:text-xs font-bold" style={{ color: '#513012' }}>
+                                Batch {batch.batch_id} — {batch.items.length} item{batch.items.length !== 1 ? 's' : ''}
+                              </p>
+                              <span
+                                className="text-[9px] sm:text-[10px] font-bold px-2 py-0.5 rounded-full"
+                                style={{
+                                  background: batch.batch_status === 'delivered' ? '#d1fae5' : batch.batch_status === 'cancelled' ? '#fee2e2' : '#fef3c7',
+                                  color: batch.batch_status === 'delivered' ? '#065f46' : batch.batch_status === 'cancelled' ? '#991b1b' : '#92400e',
+                                }}
+                              >
+                                {STATUS_LABEL[batch.batch_status] ?? batch.batch_status}
+                              </span>
+                            </div>
+                            <div className="flex gap-1.5 sm:gap-2 mb-2">
+                              {batch.items.map((bi) => (
+                                <span key={bi.id} className="text-[9px] sm:text-[10px] px-1.5 py-0.5 rounded-md" style={{ background: '#e8d5be', color: '#513012' }}>
+                                  {bi.name} ×{bi.quantity}
+                                </span>
+                              ))}
+                            </div>
+                            <div className="flex items-center gap-1">
+                              {STATUS_STEPS.map((step, i) => {
+                                const reached = batchStepIdx >= i;
+                                return (
+                                  <div key={step.key} className="flex items-center gap-0.5">
+                                    <div
+                                      className="w-4 h-4 sm:w-5 sm:h-5 rounded-full flex items-center justify-center text-[8px] sm:text-[10px]"
+                                      style={{ background: reached ? '#513012' : '#e8d5be', color: reached ? '#fdf6ec' : '#b8a082' }}
+                                    >
+                                      {step.emoji}
+                                    </div>
+                                    {i < STATUS_STEPS.length - 1 && (
+                                      <div className="w-3 sm:w-4 h-0.5" style={{ background: batchStepIdx > i ? '#513012' : '#e8d5be' }} />
+                                    )}
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </>
                 ) : (
                   /* ── Single status stepper (original) ── */
                   <div className="space-y-0">
@@ -436,11 +556,17 @@ export default function TrackOrderPage() {
                             </p>
                             {currentStepIndex === i && (
                               <p className="text-[10px] sm:text-xs mt-0.5" style={{ color: '#b8936a' }}>
-                                {status === 'ready'
-                                  ? 'Your order is ready — enjoy! 🎉'
-                                  : status === 'delivered'
-                                    ? 'Order delivered. Thank you!'
-                                    : 'Current status'}
+                                {status === 'pending'
+                                  ? 'Order received — waiting for confirmation'
+                                  : status === 'confirmed'
+                                    ? 'Kitchen is on it! Usually ready in ~10 min 👨\u200d🍳'
+                                    : status === 'preparing'
+                                      ? 'Hang tight, your food is being prepared! 🍳'
+                                      : status === 'ready'
+                                        ? 'Your order is ready — enjoy! 🎉'
+                                        : status === 'delivered'
+                                          ? 'Order delivered. Thank you!'
+                                          : 'Current status'}
                               </p>
                             )}
                           </div>
@@ -627,6 +753,7 @@ export default function TrackOrderPage() {
         )}
       </div>
     </div>
+    </>
   );
 }
 

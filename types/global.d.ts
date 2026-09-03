@@ -11,7 +11,8 @@ declare global {
           sitekey: string;
           callback(token: string): void;
         }
-      ): void;
+      ): string;
+      remove(widgetId: string): void;
     };
   }
 }
