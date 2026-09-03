@@ -12,11 +12,17 @@ export function getNotificationPath(n: Notification): string | null {
   switch (n.notification_type) {
     // ── Restaurant admin ──────────────────────────
     case 'new_order':
-    case 'order_status_changed':
       return `/restaurant-admin/orders?highlight=${d.order_id}`;
 
     case 'new_review':
       return `/restaurant-admin/review?highlight=${d.review_id}`;
+
+    // ── Customer ──────────────────────────────────
+    // `order_status_changed` is only ever sent to the order's own customer
+    // (restaurant staff get `new_order`), so it must deep-link to the
+    // customer account — /restaurant-admin is not accessible to customers.
+    case 'order_status_changed':
+      return `/customer/orders`;
 
     // ── Subscription / billing ────────────────────
     case 'subscription_activated':
