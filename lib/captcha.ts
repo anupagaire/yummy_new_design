@@ -57,12 +57,24 @@ function loadRecaptchaScript(siteKey: string): Promise<void> {
   });
 }
 
+let turnstileScriptLoading = false;
+
 function loadTurnstileScript(): Promise<void> {
   return new Promise((resolve) => {
     if (typeof window.turnstile !== 'undefined') {
       resolve();
       return;
     }
+    // Prevent loading the script multiple times
+    if (turnstileScriptLoading) {
+      const check = () => {
+        if (typeof window.turnstile !== 'undefined') resolve();
+        else setTimeout(check, 50);
+      };
+      check();
+      return;
+    }
+    turnstileScriptLoading = true;
     const script = document.createElement('script');
     script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js';
     script.async = true;
@@ -99,20 +111,24 @@ export async function getCaptchaToken(action: string = 'submit'): Promise<string
       document.body.appendChild(container);
       // Timeout after 15 seconds — Turnstile can be slow on mobile/slow connections
       const timeoutId = setTimeout(() => {
+        try { window.turnstile?.remove(widgetId); } catch {}
         try { document.body.removeChild(container); } catch {}
         reject(new Error('Captcha timed out. Please try again.'));
       }, 15000);
+      let widgetId = '';
       try {
-        window.turnstile!.render(container, {
+        widgetId = window.turnstile!.render(container, {
           sitekey: providers.turnstile_site_key!,
           callback: (token: string) => {
             clearTimeout(timeoutId);
+            try { window.turnstile?.remove(widgetId); } catch {}
             try { document.body.removeChild(container); } catch {}
             resolve(token);
           },
         });
       } catch (err) {
         clearTimeout(timeoutId);
+        try { window.turnstile?.remove(widgetId); } catch {}
         try { document.body.removeChild(container); } catch {}
         reject(err);
       }

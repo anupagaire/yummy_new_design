@@ -586,7 +586,7 @@ export default function TrackOrderPage() {
             )}
 
             {/* Order More + Back */}
-            {order.restaurant_name && !['delivered', 'cancelled'].includes(order.status) && (
+            {order.restaurant_name && order.status !== 'cancelled' && (
               <div className="flex gap-2">
                 {menuUrl ? (
                   <a
@@ -614,7 +614,7 @@ export default function TrackOrderPage() {
                 </Link>
               </div>
             )}
-            {order.restaurant_name && ['delivered', 'cancelled'].includes(order.status) && (
+            {order.restaurant_name && order.status === 'cancelled' && (
               <Link
                 href="/"
                 className="block text-center py-2.5 sm:py-3 rounded-xl text-xs sm:text-sm font-bold hover:opacity-80 transition"

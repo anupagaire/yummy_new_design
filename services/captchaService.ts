@@ -51,12 +51,24 @@ function loadRecaptchaScript(siteKey: string): Promise<void> {
   });
 }
 
+let turnstileScriptLoading = false;
+
 function loadTurnstileScript(): Promise<void> {
   return new Promise((resolve) => {
     if (typeof window.turnstile !== 'undefined') {
       resolve();
       return;
     }
+    // Prevent loading the script multiple times
+    if (turnstileScriptLoading) {
+      const check = () => {
+        if (typeof window.turnstile !== 'undefined') resolve();
+        else setTimeout(check, 50);
+      };
+      check();
+      return;
+    }
+    turnstileScriptLoading = true;
     const script = document.createElement('script');
     script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js';
     script.async = true;
@@ -87,11 +99,32 @@ export async function getCaptchaToken(): Promise<string> {
   // Prefer Turnstile if available (unlimited quota), fall back to reCAPTCHA
   if (providers.turnstile_site_key) {
     await loadTurnstileScript();
-    providerToken = await new Promise<string>((resolve) => {
-      window.turnstile!.render(document.createElement('div'), {
-        sitekey: providers.turnstile_site_key!,
-        callback: (token: string) => resolve(token),
-      });
+    providerToken = await new Promise<string>((resolve, reject) => {
+      const container = document.createElement('div');
+      container.style.cssText = 'position:fixed;left:-9999px;width:1px;height:1px;opacity:0;pointer-events:none;';
+      document.body.appendChild(container);
+      const timeoutId = setTimeout(() => {
+        try { window.turnstile?.remove(widgetId); } catch {}
+        try { document.body.removeChild(container); } catch {}
+        reject(new Error('Captcha timed out. Please try again.'));
+      }, 15000);
+      let widgetId = '';
+      try {
+        widgetId = window.turnstile!.render(container, {
+          sitekey: providers.turnstile_site_key!,
+          callback: (token: string) => {
+            clearTimeout(timeoutId);
+            try { window.turnstile?.remove(widgetId); } catch {}
+            try { document.body.removeChild(container); } catch {}
+            resolve(token);
+          },
+        });
+      } catch (err) {
+        clearTimeout(timeoutId);
+        try { window.turnstile?.remove(widgetId); } catch {}
+        try { document.body.removeChild(container); } catch {}
+        reject(err);
+      }
     });
   } else if (providers.recaptcha_site_key) {
     await loadRecaptchaScript(providers.recaptcha_site_key);

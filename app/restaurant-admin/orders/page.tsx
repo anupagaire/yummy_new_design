@@ -359,6 +359,17 @@ function StatusChanger({
                 {batch.items.length} item(s) · Rs. {parseFloat(batch.subtotal).toFixed(0)}
               </span>
             </div>
+            <div className="flex flex-wrap gap-1 mb-2">
+              {batch.items.map((bi) => (
+                <span
+                  key={bi.id}
+                  className="text-[10px] px-1.5 py-0.5 rounded-md"
+                  style={{ background: '#e8d5be', color: '#513012' }}
+                >
+                  {bi.menu_name} ×{bi.quantity}
+                </span>
+              ))}
+            </div>
             <BatchStatusChanger
               order={order}
               batch={batch}

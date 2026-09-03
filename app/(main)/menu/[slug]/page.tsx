@@ -1231,7 +1231,7 @@ function PublicMenuPageContent() {
         <div className="relative">
           {coverPhoto && (
             <div className="relative w-full overflow-hidden" style={{ height: 120 }}>
-              <Image src={coverPhoto} alt={restaurant.name} fill priority sizes="120vw" className="object-cover" />
+              <Image src={coverPhoto} alt={restaurant.name} fill loading="eager" sizes="120vw" className="object-cover" />
               <div className="absolute inset-0" style={{ background: 'linear-gradient(to bottom, rgba(0,0,0,0.25), rgba(0,0,0,0.05) 50%, #fdf6ec 100%)' }} />
             </div>
           )}
