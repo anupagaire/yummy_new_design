@@ -5,7 +5,7 @@ import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Plus, QrCode, Settings, Menu,CreditCard, Eye, Building2, TrendingUp, UtensilsCrossed, Tag, DollarSign, Calendar, Clock, CheckCircle2 } from 'lucide-react';
+import { Plus, QrCode,X, Settings, Menu,CreditCard, Eye, Building2, TrendingUp, UtensilsCrossed, Tag, DollarSign, Calendar, Clock, CheckCircle2 } from 'lucide-react';
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from '@/components/ui/table';
@@ -55,6 +55,8 @@ export default function RestaurantAdminDashboard() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [pendingRequests, setPendingRequests] = useState<any[]>([]);
+
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<MenuItem | null>(null);
@@ -68,7 +70,22 @@ export default function RestaurantAdminDashboard() {
       fetchDashboardData(profile.restaurant);
     }
   }, [profile, locationUpdated]);
-
+useEffect(() => {
+  const fetchPending = async () => {
+    try {
+      const res = await apiFetch('/api/v1/subscription/payments/status/');
+      if (res.ok) {
+        const data = await res.json();
+        const list = Array.isArray(data) ? data : data.results || [];
+        const pending = list.filter((p: any) => p.status === 'pending');
+        setPendingRequests(pending);
+      }
+    } catch (e) {
+      console.error('Failed to fetch pending:', e);
+    }
+  };
+  fetchPending();
+}, []);
   const currentMonth = new Date().getMonth();
   const currentYear = new Date().getFullYear();
   const monthlyOrders = orders.filter(o => {
@@ -269,6 +286,45 @@ export default function RestaurantAdminDashboard() {
 
       {error && <p className="text-red-500 mb-4 sm:mb-6 text-sm">{error}</p>}
       <SubscriptionBanner />
+
+      {pendingRequests.length > 0 && (
+  <div className="rounded-2xl p-4 mb-6 flex items-start gap-3"
+    style={{ background: '#fef3e2', border: '2px solid rgba(180,83,9,0.25)' }}>
+    <Clock size={18} style={{ color: '#b45309', flexShrink: 0, marginTop: 1 }} />
+    <div className="flex-1">
+      <div className="flex items-center justify-between">
+        <p className="font-bold text-sm" style={{ color: '#92400e' }}>
+          ⏳ {pendingRequests.length} Pending Request{pendingRequests.length > 1 ? 's' : ''}
+        </p>
+        <button 
+          onClick={() => setPendingRequests([])} 
+          className="p-1 rounded hover:bg-accent-100"
+        >
+          <X size={14} style={{ color: '#b45309' }} />
+        </button>
+      </div>
+      <p className="text-xs mt-0.5" style={{ color: '#b45309' }}>
+        {pendingRequests.length > 1 
+          ? `You have ${pendingRequests.length} pending requests waiting for admin approval.`
+          : `Your request for ${pendingRequests[0]?.plan_detail?.name ?? 'a plan'} is pending admin approval.`}
+      </p>
+      <div className="mt-2 space-y-1.5">
+        {pendingRequests.map((req) => (
+          <div key={req.id} className="text-xs flex items-center gap-2" style={{ color: '#b45309' }}>
+            <span className="w-1.5 h-1.5 rounded-full" style={{ background: '#b45309' }}></span>
+            <span>#{req.id} — {req.plan_detail?.name || 'Plan Request'}</span>
+            <span className="opacity-60">({new Date(req.created_on).toLocaleDateString()})</span>
+          </div>
+        ))}
+      </div>
+      <Link href="/restaurant-admin/subscription"
+        className="inline-flex items-center gap-1 mt-2 text-xs font-bold underline"
+        style={{ color: '#b45309' }}>
+        View All Requests →
+      </Link>
+    </div>
+  </div>
+)}
 
       {/* Stats Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4 md:gap-6 mb-6 sm:mb-8">

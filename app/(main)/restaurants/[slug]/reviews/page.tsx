@@ -157,7 +157,7 @@ export default async function ReviewPage({
       </div>
 
       {/* Reviews Content */}
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8 md:py-12">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 md:py-12">
         {/* Restaurant Reviews Section */}
         <div className="mb-12">
           <div className="flex items-center gap-3 mb-6">

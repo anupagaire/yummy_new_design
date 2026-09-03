@@ -185,7 +185,7 @@ function ReviewCard({ review }: { review: MenuReview }) {
         <div className="flex-1 min-w-0">
           <p className="text-sm font-medium text-gray-800 truncate">{review.menu_name}</p>
           {review.menu_price && (
-            <p className="text-xs text-gray-500">${review.menu_price}</p>
+            <p className="text-xs text-gray-500">Rs.{review.menu_price}</p>
           )}
         </div>
       </div>
@@ -276,7 +276,7 @@ export default function MenuReviewSection({ restaurantId }: Props) {
       </div>
 
       {/* Reviews Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         {visible.map(review => (
           <ReviewCard key={review.id} review={review} />
         ))}

@@ -7,7 +7,7 @@ import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
-import { Plus, Pencil, Trash2, Users, Mail, Phone, User, RefreshCw, Building2 } from 'lucide-react';
+import { Plus, Pencil, Trash2, Users, Mail, Phone, User, RefreshCw} from 'lucide-react';
 import { apiFetch } from '@/lib/api';
 import { useRequirePermission } from '@/hooks/usePermission';
 import StaffModal from '@/components/restaurant-admin/StaffModal';
@@ -16,7 +16,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { fetchBranches, planSupportsBranches, type Branch } from '@/lib/branches';
 import Swal from 'sweetalert2';
 import ReassignModal from '@/components/restaurant-admin/ReassignModal';
-
+import toast from 'react-hot-toast';
 interface Role {
   id: number;
   name: string;
@@ -170,36 +170,39 @@ export default function StaffsPage() {
 
   useRequirePermission('manageStaff');
 
-  const fetchStaff = useCallback(async () => {
-    setLoading(true);
-    try {
-      const res  = await apiFetch('/api/v1/user/restaurant_users/');
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.message ?? 'Failed to fetch staff');
-
-      const list: Staff[] = data.data ?? data.results ?? [];
-
-      const staffOnly = list.filter(u =>
-        u.roles?.some(r => {
-          const n = r.name.toLowerCase();
-          return n.includes('staff') || n.includes('manager') || n.includes('branch');
-        }) &&
-        !u.roles?.some(r =>
-          r.name.toLowerCase().includes('admin') ||
-          r.name.toLowerCase().includes('customer') ||
-          r.name.toLowerCase().includes('super')
-        )
-      );
-
-      setStaffList(staffOnly);
-      setError('');
-    } catch (err: any) {
-      setError(err.message || 'Failed to load staff.');
-    } finally {
-      setLoading(false);
+ const fetchStaff = useCallback(async () => {
+  setLoading(true);
+  try {
+    const res = await apiFetch('/api/v1/user/restaurant_users/');
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      throw new Error(data.message ?? 'Failed to fetch staff');
     }
-  }, []);
+    const data = await res.json();
+    const list: Staff[] = data.data ?? data.results ?? [];
 
+    const staffOnly = list.filter(u =>
+      u.roles?.some(r => {
+        const n = r.name.toLowerCase();
+        return n.includes('staff') || n.includes('manager') || n.includes('branch');
+      }) &&
+      !u.roles?.some(r =>
+        r.name.toLowerCase().includes('admin') ||
+        r.name.toLowerCase().includes('customer') ||
+        r.name.toLowerCase().includes('super')
+      )
+    );
+
+    setStaffList(staffOnly);
+    setError('');
+  } catch (err: any) {
+    const message = err.message || 'Failed to load staff.';
+    setError(message);
+    toast.error(message);
+  } finally {
+    setLoading(false);
+  }
+}, []);
   const branchMap = Object.fromEntries(branches.map(b => [b.id, b.name]));
 
   const fetchRoles = useCallback(async () => {
@@ -247,67 +250,98 @@ export default function StaffsPage() {
     );
   }, [allRoles, branches, branchesEnabled]);
 
-  const handleDelete = async (id: number) => {
-    const result = await Swal.fire({
-      title: 'Are you sure?',
-      text: 'You want to delete this staff member?',
-      icon: 'warning',
-      showCancelButton: true,
-      confirmButtonText: 'Yes, delete it',
-      cancelButtonText: 'Cancel',
-    });
+ const handleDelete = async (id: number) => {
+  const result = await Swal.fire({
+    title: 'Are you sure?',
+    text: 'You want to delete this staff member?',
+    icon: 'warning',
+    showCancelButton: true,
+    confirmButtonText: 'Yes, delete it',
+    cancelButtonText: 'Cancel',
+  });
 
-    if (!result.isConfirmed) return;
-    try {
-      const res = await apiFetch(`/api/v1/user/${id}/`, { method: 'DELETE' });
-      if (res.status === 204 || res.ok) {
-        setStaffList(prev => prev.filter(s => s.id !== id));
-      } else {
-        alert('Failed to delete staff member.');
-      }
-    } catch {
-      alert('Network error while deleting.');
+  if (!result.isConfirmed) return;
+  try {
+    const res = await apiFetch(`/api/v1/user/${id}/`, { method: 'DELETE' });
+    if (res.status === 204 || res.ok) {
+      setStaffList(prev => prev.filter(s => s.id !== id));
+      toast.success('Staff member deleted successfully!');
+    } else {
+      const data = await res.json().catch(() => ({}));
+      toast.error(data.detail || data.message || 'Failed to delete staff member.');
     }
-  };
-
-  const handleReassignSubmit = async (userId: number, branchId: number) => {
+  } catch {
+    toast.error('Network error while deleting.');
+  }
+};
+ const handleReassignSubmit = async (userId: number, branchId: number) => {
+  try {
     const res = await apiFetch(`/api/v1/user/${userId}/reassign/`, {
       method: 'PATCH',
       body: JSON.stringify({ restaurant: branchId }),
     });
     if (res.ok) {
       await fetchStaff();
+      toast.success('Staff reassigned successfully!');
     } else {
       const data = await res.json();
-      throw new Error(data.detail || 'Failed to reassign user.');
+      toast.error(data.detail || 'Failed to reassign user.');
     }
-  };
+  } catch (error: any) {
+    toast.error(error.message || 'Failed to reassign user.');
+  }
+};
 
-  const handleDeleteUnassigned = async (userId: number) => {
-    const result = await Swal.fire({
-      title: 'Delete Unassigned User?',
-      text: 'This user has no branch. They will be permanently deleted and can re-register with the same email.',
-      icon: 'warning',
-      showCancelButton: true,
-      confirmButtonText: 'Yes, delete',
-      cancelButtonText: 'Cancel',
-    });
-    if (!result.isConfirmed) return;
-    try {
-      const res = await apiFetch(`/api/v1/user/${userId}/delete-unassigned/`, { method: 'DELETE' });
-      if (res.status === 204 || res.ok) {
-        setStaffList(prev => prev.filter(s => s.id !== userId));
-        Swal.fire('Deleted!', 'User has been removed.', 'success');
-      } else {
-        Swal.fire('Error', 'Failed to delete user.', 'error');
-      }
-    } catch {
-      Swal.fire('Error', 'Network error.', 'error');
+ const handleDeleteUnassigned = async (userId: number) => {
+  const result = await Swal.fire({
+    title: 'Delete Unassigned User?',
+    text: 'This user has no branch. They will be permanently deleted and can re-register with the same email.',
+    icon: 'warning',
+    showCancelButton: true,
+    confirmButtonText: 'Yes, delete',
+    cancelButtonText: 'Cancel',
+  });
+  if (!result.isConfirmed) return;
+  try {
+    const res = await apiFetch(`/api/v1/user/${userId}/delete-unassigned/`, { method: 'DELETE' });
+    if (res.status === 204 || res.ok) {
+      setStaffList(prev => prev.filter(s => s.id !== userId));
+      toast.success('User has been removed successfully!');
+    } else {
+      const data = await res.json().catch(() => ({}));
+      toast.error(data.detail || data.message || 'Failed to delete user.');
     }
-  };
+  } catch {
+    toast.error('Network error while deleting.');
+  }
+};
 
- const handleSubmitStaff = async (formData: any) => {
+ // Helper: detect if a failure is due to plan/subscription limits
+function isLimitError(data: any): boolean {
+  const text = JSON.stringify(data ?? {}).toLowerCase();
+  return /limit|subscription|upgrade|plan/.test(text);
+}
+
+function showUpgradePrompt(message: string) {
+  Swal.fire({
+    title: 'Staff Limit Reached',
+    text: message || 'Your current plan does not allow adding more staff members.',
+    icon: 'warning',
+    showCancelButton: true,
+    confirmButtonText: 'Upgrade Plan',
+    cancelButtonText: 'Cancel',
+    confirmButtonColor: '#513012',
+  }).then((result) => {
+    if (result.isConfirmed) {
+      window.location.href = '/restaurant-admin/subscription';
+    }
+  });
+}
+
+const handleSubmitStaff = async (formData: any) => {
   setSubmitting(true);
+  let createdUserId: number | null = null;
+
   try {
     const restaurantId = profile?.restaurant;
 
@@ -324,7 +358,13 @@ export default function StaffsPage() {
         body:   JSON.stringify(payload),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(JSON.stringify(data.errors ?? data));
+      if (!res.ok) {
+        if (isLimitError(data)) {
+          showUpgradePrompt(data.detail || data.message);
+          return;
+        }
+        throw new Error(JSON.stringify(data.errors ?? data));
+      }
 
       if (formData.role_id) {
         const currentRoles = editingStaff.roles ?? [];
@@ -342,8 +382,12 @@ export default function StaffsPage() {
 
         if (!roleRes.ok) {
           const roleData = await roleRes.json().catch(() => ({}));
+          if (isLimitError(roleData)) {
+            showUpgradePrompt(roleData.detail || roleData.message);
+            return;
+          }
           throw new Error(
-            `Details saved but role assignment failed: ${roleData.detail || roleData.message || JSON.stringify(roleData) || 'permission denied or invalid role'}`
+            `Details saved but role assignment failed: ${roleData.detail || roleData.message || JSON.stringify(roleData)}`
           );
         }
       }
@@ -361,9 +405,17 @@ export default function StaffsPage() {
         }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(JSON.stringify(data.errors ?? data));
+
+      if (!res.ok) {
+        if (isLimitError(data)) {
+          showUpgradePrompt(data.detail || data.message);
+          return; // nothing was created, nothing to roll back
+        }
+        throw new Error(JSON.stringify(data.errors ?? data));
+      }
 
       const newUserId = data.data?.id ?? data.id;
+      createdUserId = newUserId; // track in case we need to roll back
 
       if (customerRoleId && newUserId) {
         await apiFetch(`/api/v1/user/${newUserId}/remove-role/`, {
@@ -380,8 +432,17 @@ export default function StaffsPage() {
 
         if (!roleRes.ok) {
           const roleData = await roleRes.json().catch(() => ({}));
+
+          await apiFetch(`/api/v1/user/${newUserId}/delete-unassigned/`, {
+            method: 'DELETE',
+          }).catch(() => {});
+
+          if (isLimitError(roleData)) {
+            showUpgradePrompt(roleData.detail || roleData.message);
+            return;
+          }
           throw new Error(
-            `User created but role assignment failed: ${roleData.detail || roleData.message || JSON.stringify(roleData) || 'permission denied or invalid role'}`
+            `Could not complete staff creation: ${roleData.detail || roleData.message || JSON.stringify(roleData)}`
           );
         }
       }
@@ -414,12 +475,14 @@ export default function StaffsPage() {
         </Button>
       </div>
 
-      {error && (
-        <div className="p-3 sm:p-4 bg-red-50 border border-red-200 rounded-xl text-red-700 text-xs sm:text-sm flex items-center justify-between">
-          <span>{error}</span>
-          <button onClick={fetchStaff} className="text-red-600 underline font-medium hover:text-red-800">Retry</button>
-        </div>
-      )}
+     {error && (
+  <div className="p-3 sm:p-4 bg-red-50 border border-red-200 rounded-xl text-red-700 text-xs sm:text-sm flex items-center justify-between">
+    <span>{error}</span>
+    <button onClick={() => { setError(''); fetchStaff(); }} className="text-red-600 underline font-medium hover:text-red-800">
+      Retry
+    </button>
+  </div>
+)}
 
       {/* Table / Cards */}
       <Card className="shadow-sm hover:shadow-md transition-shadow">
@@ -609,7 +672,9 @@ export default function StaffsPage() {
 
       <StaffModal
         isOpen={isModalOpen}
-        onClose={() => { setIsModalOpen(false); setEditingStaff(null); }}
+        onClose={() => { setIsModalOpen(false); setEditingStaff(null); 
+            setError(''); 
+        }}
         editingStaff={editingStaff}
         onSubmit={handleSubmitStaff}
         submitting={submitting}

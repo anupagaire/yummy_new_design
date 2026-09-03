@@ -157,7 +157,11 @@ export default function RestaurantAbout({ restaurant, addToCart, getQty, updateQ
   const slug = toSlug(restaurant.name)
   const [isLoading, setIsLoading] = useState(true)
 
-  const galleryPhotos = restaurant.photos?.filter((p) => p.purpose === 'gallery') ?? []
+  // const galleryPhotos = restaurant.photos?.filter((p) => p.purpose === 'gallery') ?? []
+
+const galleryPhotos = restaurant.photos?.filter((p) => p.purpose === 'gallery') ?? []
+const homeGalleryPhotos = galleryPhotos.slice(0, 6)   // ← home page ma yeti matra
+
   const imageUrl = resolvePhoto(galleryPhotos[0]?.photo_url)
 
   useEffect(() => {
@@ -522,20 +526,46 @@ export default function RestaurantAbout({ restaurant, addToCart, getQty, updateQ
               </Link>
             </motion.div>
 
-            {isLoading ? (
-              <SkeletonGallery />
-            ) : (
-              <motion.div
-                variants={fadeUp}
-                initial="hidden"
-                whileInView="show"
-                viewport={{ once: true }}
-                custom={1}
-                className="rounded-3xl overflow-hidden border-4 border-white shadow-xl shadow-primary/10"
-              >
-                <RestaurantPhotoSlider photos={galleryPhotos} restaurantName={restaurant.name} />
-              </motion.div>
-            )}
+          {isLoading ? (
+  <SkeletonGallery />
+) : (
+  <motion.div
+    variants={fadeUp}
+    initial="hidden"
+    whileInView="show"
+    viewport={{ once: true }}
+    custom={1}
+    className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4"
+  >
+    {homeGalleryPhotos.map((photo, i) => {
+      const isLastVisible = i === 5 && galleryPhotos.length > 6
+      const photoSrc = resolvePhoto(photo.photo_url)
+      return (
+        <Link
+          key={photo.id}
+          href={`/restaurants/${slug}/gallery`}
+          className="relative aspect-square rounded-2xl overflow-hidden border-4 border-white shadow-lg shadow-primary/10 block group"
+        >
+          {photoSrc && (
+            <Image
+              src={photoSrc}
+              alt={`${restaurant.name} photo ${i + 1}`}
+              fill
+              className="object-cover transition-transform duration-500 group-hover:scale-105"
+            />
+          )}
+          {isLastVisible && (
+            <div className="absolute inset-0 bg-black/60 flex items-center justify-center">
+              <span className="text-white font-bold text-lg sm:text-2xl">
+                +{galleryPhotos.length - 6} More
+              </span>
+            </div>
+          )}
+        </Link>
+      )
+    })}
+  </motion.div>
+)}
 
             <Link
               href={`/restaurants/${slug}/gallery`}

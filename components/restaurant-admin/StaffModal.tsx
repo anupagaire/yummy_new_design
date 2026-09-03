@@ -114,27 +114,31 @@ export default function StaffModal({
               ? 'Update staff details and role.'
               : 'Create a new staff account and assign a role.'}
           </DialogDescription>
-         {(error || externalError) && (
+      {(error || externalError) && (
   <div className="animate-in slide-in-from-top-2 duration-300">
-    <div className="relative px-4 py-3 rounded-xl border-2 border-red-500/50 bg-red-50 shadow-lg shadow-red-500/10">
-      <div className="flex items-center gap-3">
-        <div className="flex-shrink-0">
-          <div className="w-6 h-6 rounded-full bg-red-500 flex items-center justify-center">
+    <div className="relative px-4 py-3 rounded-xl border-2 border-red-500/70 bg-red-50 shadow-xl shadow-red-500/20">
+      <div className="flex items-start gap-3">
+        <div className="flex-shrink-0 mt-0.5">
+          <div className="w-6 h-6 rounded-full bg-red-500 flex items-center justify-center shadow-sm shadow-red-500/30">
             <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
             </svg>
           </div>
         </div>
-        <p className="flex-1 text-sm font-medium text-red-800">{error || externalError}</p>
+        <div className="flex-1">
+          <p className="font-semibold text-sm text-red-800">Error</p>
+          <p className="text-sm text-red-700 mt-0.5">{error || externalError}</p>
+        </div>
         <button 
           onClick={() => {
             setError('');
             if (onClearError) onClearError();
           }}
-          className="flex-shrink-0 p-1 rounded-lg hover:bg-red-100 transition-colors"
+          className="flex-shrink-0 p-1.5 rounded-lg hover:bg-red-100 transition-colors"
+          aria-label="Close error"
         >
           <svg className="w-4 h-4 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M6 18L18 6M6 6l12 12" />
           </svg>
         </button>
       </div>

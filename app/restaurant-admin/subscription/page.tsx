@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
+
 import {
   CheckCircle2, Clock, XCircle, Crown, Zap, Gift,
   Tag, ArrowRight, Upload, Loader2, X, Check, RefreshCw, AlertCircle, Trash2,
@@ -537,7 +538,81 @@ function PaymentStatusBanner({ statuses, currentSub, onRefresh, onResubmit, onCa
 
   return null;
 }
+function PendingRequestsCard({ paymentStatus, onRefresh }: { 
+  paymentStatus: PaymentStatus[]; 
+  onRefresh: () => void;
+}) {
+  const pendingRequests = paymentStatus.filter(p => p.status === 'pending');
+  
+  // If no pending requests, show a message instead of nothing
+  if (pendingRequests.length === 0) {
+    return (
+      <div className="rounded-2xl p-5 mb-6 bg-white" 
+        style={{ border: '1px solid rgba(184,147,106,0.2)', boxShadow: '0 2px 12px rgba(0,0,0,0.05)' }}>
+        <div className="flex items-center justify-between mb-4">
+          <h2 className="font-bold text-lg text-secondary">
+            ⏳ Pending Requests
+          </h2>
+          <button onClick={onRefresh} className="p-1.5 rounded-lg hover:bg-gray-100">
+            <RefreshCw size={14} className="text-secondary" />
+          </button>
+        </div>
+        <div className="text-center py-8">
+          <p className="text-secondary text-sm">No pending requests</p>
+          <p className="text-xs text-secondary/60 mt-1">All your requests have been processed</p>
+        </div>
+      </div>
+    );
+  }
 
+  return (
+    <div className="rounded-2xl p-5 mb-6 bg-white" 
+      style={{ border: '2px solid rgba(180,83,9,0.25)', boxShadow: '0 2px 12px rgba(0,0,0,0.05)' }}>
+      <div className="flex items-center justify-between mb-4">
+        <h2 className="font-bold text-lg" style={{ color: '#b45309' }}>
+          ⏳ Pending Requests ({pendingRequests.length})
+        </h2>
+        <button onClick={onRefresh} className="p-1.5 rounded-lg hover:bg-gray-100">
+          <RefreshCw size={14} className="text-secondary" />
+        </button>
+      </div>
+      <div className="space-y-3">
+        {pendingRequests.map((req) => (
+          <div key={req.id} className="rounded-xl p-4" 
+            style={{ background: '#fef3e2', border: '1px solid rgba(180,83,9,0.15)' }}>
+            <div className="flex items-start justify-between">
+              <div className="flex-1">
+                <div className="flex items-center gap-2">
+                  <Clock size={14} style={{ color: '#b45309' }} />
+                  <p className="font-semibold text-sm" style={{ color: '#92400e' }}>
+                    {req.plan_detail?.name || 'Plan Request'}
+                  </p>
+                </div>
+                <p className="text-xs mt-1" style={{ color: '#92400e' }}>
+                  Request ID: #{req.id} · Submitted: {fmtDate(req.created_on)}
+                </p>
+                {req.admin_notes && (
+                  <p className="text-xs mt-1 px-2 py-1 rounded" 
+                    style={{ background: 'rgba(180,83,9,0.1)', color: '#78350f' }}>
+                    Note: {req.admin_notes}
+                  </p>
+                )}
+              </div>
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold"
+                style={{ background: '#fef3e2', color: '#b45309', border: '1px solid rgba(180,83,9,0.2)' }}>
+                <Clock size={10} /> Pending
+              </span>
+            </div>
+          </div>
+        ))}
+        <div className="rounded-xl p-3 text-xs" 
+          style={{ background: '#fef3e2', color: '#92400e', border: '1px solid rgba(180,83,9,0.1)' }}>
+          <p>⏳ These requests are waiting for admin approval. You'll receive a notification once approved.</p>
+        </div>
+      </div>
+    </div>
+  );
+}
 function CurrentSubCard({ data, onRefresh }: { data: CurrentSub; onRefresh: () => void }) {
   const sub = data.current_subscription;
   const latest = data.latest_subscription;
@@ -814,7 +889,6 @@ function PaymentModal({ plan, onClose, onSuccess }: {
                 </>
               )}
               <PromoInput planId={plan.id} onApply={setPromo} onClear={() => setPromo(null)} />
-
 {!isFree && (
   <div className="mb-4">
     <label className="text-xs font-semibold mb-1 block" style={{ color: '#9a7458' }}>
@@ -964,8 +1038,14 @@ export default function SubscriptionPage() {
   const [paymentStatus, setPaymentStatus] = useState<PaymentStatus[]>([]);
   const [loading,       setLoading]       = useState(true);
   const [selectedPlan,  setSelectedPlan]  = useState<Plan | null>(null);
-  const [showSuccess,   setShowSuccess]   = useState(false);
-  const [successPlan,   setSuccessPlan]   = useState<Plan | null>(null);
+ 
+
+const [showSuccess, setShowSuccess] = useState(false);
+const [successPlan, setSuccessPlan] = useState<Plan | null>(null);
+const [showPendingApproval, setShowPendingApproval] = useState(false);
+const [pendingPlan, setPendingPlan] = useState<Plan | null>(null);
+
+
   const [expandedPlans, setExpandedPlans] = useState<Set<number>>(new Set());
   const [resubmitPayment, setResubmitPayment] = useState<PaymentStatus | null>(null);
   const [enterpriseInquiry, setEnterpriseInquiry] = useState<Plan | null>(null);
@@ -1019,11 +1099,15 @@ export default function SubscriptionPage() {
 
       try {
         const statusData = await get<{ results: PaymentStatus[] } | PaymentStatus[]>(
-          '/api/v1/subscription/payments/status/',
+          '/api/v1/subscription/payments/',
         );
         const list = Array.isArray(statusData) ? statusData : (statusData as any).results ?? [];
-        // Filter out cancelled payments — they should not block plan selection or show banners
-        setPaymentStatus(list.filter((p: PaymentStatus) => p.status !== 'cancelled'));
+
+      console.log('Payment Status Data:', list);
+console.log('Pending Count:', list.filter((p: PaymentStatus) => p.status === 'pending').length);
+
+      
+        setPaymentStatus(list);
       } catch {}
     } catch (e) {
       console.error('Failed to load subscription data:', e);
@@ -1043,56 +1127,63 @@ export default function SubscriptionPage() {
 
   const isRenewal = !!(currentSub?.current_subscription || currentSub?.latest_subscription);
 
-  // Mark subscription-related notifications as read when visiting this page
-  useMarkNotificationsRead([
-    'payment_approved', 'payment_rejected',
-    'subscription_activated', 'subscription_expired',
-    'grace_period_ending', 'subscription_restricted', 'staff_grace_ended',
-  ]);
-
-  if (showSuccess && successPlan) {
-    const isFree = parseFloat(successPlan.price) === 0 || successPlan.is_trial;
-    const isEnterpriseInquiry = successPlan.code === 'premium' && !successPlan.is_trial;
-    return (
-      <div className="flex flex-col items-center justify-center text-center py-16 px-6 max-w-lg mx-auto">
-        <div className="text-6xl mb-5">{isEnterpriseInquiry ? '💜' : '🎉'}</div>
-        <h2 className="text-2xl font-bold mb-2 text-primary">
-          {isEnterpriseInquiry ? 'Inquiry Submitted!' : isFree ? 'Trial Activated!' : 'Payment Submitted!'}
-        </h2>
-        <p className="text-secondary text-sm mb-6 max-w-sm">
-          {isEnterpriseInquiry
-            ? 'Our team has received your Enterprise plan inquiry and will contact you within 24 hours.'
-            : isFree
-              ? 'Your free trial is now active. Enjoy full access!'
-              : 'Our team will verify your payment screenshot and activate your plan shortly. You will see the status update here.'}
-        </p>
-        {isEnterpriseInquiry && (
-          <div className="rounded-xl p-4 mb-6 text-sm text-left w-full"
-            style={{ background: '#f3e8ff', border: '1px solid rgba(124,34,246,0.2)', color: '#6b21a8' }}>
-            <p className="font-bold mb-1">What happens next?</p>
-            <p>1. Our team reviews your inquiry</p>
-            <p>2. We&apos;ll contact you to discuss your needs</p>
-            <p>3. We&apos;ll create a custom plan tailored to your restaurant</p>
-          </div>
-        )}
-        {!isFree && !isEnterpriseInquiry && (
-          <div className="rounded-xl p-4 mb-6 text-sm text-left w-full"
-            style={{ background: '#fef3e2', border: '1px solid rgba(180,83,9,0.2)', color: '#92400e' }}>
-            <p className="font-bold mb-1">What happens next?</p>
-            <p>1. Our team reviews your payment screenshot</p>
-            <p>2. If valid, your plan activates within a few hours</p>
-            <p>3. If rejected, you&apos;ll see the reason here and can resubmit</p>
-          </div>
-        )}
-        <button onClick={() => { setShowSuccess(false); setSuccessPlan(null); loadData(); }}
-          className="px-8 py-3 rounded-2xl font-bold text-sm"
-          style={{ background: '#513012', color: '#fff' }}>
-          View Subscription Status
-        </button>
+ if (showPendingApproval && pendingPlan) {
+  return (
+    <div className="flex flex-col items-center justify-center text-center py-16 px-6 max-w-lg mx-auto">
+      <div className="text-6xl mb-5">⏳</div>
+      <h2 className="text-2xl font-bold mb-2" style={{ color: '#b45309' }}>
+        Awaiting Admin Approval
+      </h2>
+      <p className="text-secondary text-sm mb-6 max-w-sm">
+        Your {pendingPlan.name} request has been submitted successfully.
+        Our team will review and activate your plan shortly.
+      </p>
+      <div className="rounded-xl p-4 mb-6 text-sm text-left w-full"
+        style={{ background: '#fef3e2', border: '1px solid rgba(180,83,9,0.2)', color: '#92400e' }}>
+        <p className="font-bold mb-1">📋 What happens next?</p>
+        <p>1. Our team reviews your request</p>
+        <p>2. If valid, your plan activates within a few hours</p>
+        <p>3. You'll see the status update here</p>
       </div>
-    );
-  }
+      <button onClick={() => { 
+        setShowPendingApproval(false); 
+        setPendingPlan(null); 
+        loadData(); 
+      }}
+        className="px-8 py-3 rounded-2xl font-bold text-sm"
+        style={{ background: '#513012', color: '#fff' }}>
+        View Subscription Status
+      </button>
+    </div>
+  );
+}
 
+if (showSuccess && successPlan) {
+  const isFree = parseFloat(successPlan.price) === 0 || successPlan.is_trial;
+  return (
+    <div className="flex flex-col items-center justify-center text-center py-16 px-6 max-w-lg mx-auto">
+      <div className="text-6xl mb-5">🎉</div>
+      <h2 className="text-2xl font-bold mb-2 text-primary">
+        Payment Submitted!
+      </h2>
+      <p className="text-secondary text-sm mb-6 max-w-sm">
+        Our team will verify your payment screenshot and activate your plan shortly. You will see the status update here.
+      </p>
+      <div className="rounded-xl p-4 mb-6 text-sm text-left w-full"
+        style={{ background: '#fef3e2', border: '1px solid rgba(180,83,9,0.2)', color: '#92400e' }}>
+        <p className="font-bold mb-1">What happens next?</p>
+        <p>1. Our team reviews your payment screenshot</p>
+        <p>2. If valid, your plan activates within a few hours</p>
+        <p>3. If rejected, you&apos;ll see the reason here and can resubmit</p>
+      </div>
+      <button onClick={() => { setShowSuccess(false); setSuccessPlan(null); loadData(); }}
+        className="px-8 py-3 rounded-2xl font-bold text-sm"
+        style={{ background: '#513012', color: '#fff' }}>
+        View Subscription Status
+      </button>
+    </div>
+  );
+}
   return (
     <div className="px-2 sm:px-6 lg:px-8 py-6 sm:py-8 max-w-6xl mx-auto">
       <div className="mb-8">
@@ -1141,8 +1232,11 @@ export default function SubscriptionPage() {
             <PaymentStatusBanner statuses={paymentStatus} currentSub={currentSub} onRefresh={loadData} onResubmit={setResubmitPayment} onCancel={handleCancelPayment} />
           )}
           
-          {currentSub && <CurrentSubCard data={currentSub} onRefresh={loadData} />}
+          {/* {currentSub && <CurrentSubCard data={currentSub} onRefresh={loadData} />} */}
+{currentSub && <CurrentSubCard data={currentSub} onRefresh={loadData} />}
 
+{/* Show pending requests */}
+<PendingRequestsCard paymentStatus={paymentStatus} onRefresh={loadData} />
           {!currentSub?.current_subscription && !hasPendingPayment && (
             <div className="rounded-xl p-4 mb-6 text-sm flex items-start gap-3"
               style={{ background: '#fef2f2', border: '1px solid rgba(220,38,38,0.2)', color: '#dc2626' }}>
@@ -1318,48 +1412,47 @@ export default function SubscriptionPage() {
             </div>
           )}
 
-          {selectedPlan && (
-            <PaymentModal
-              plan={selectedPlan}
-              onClose={() => setSelectedPlan(null)}
-              onSuccess={() => {
-                setSuccessPlan(selectedPlan);
-                setSelectedPlan(null);
-                setShowSuccess(true);
-              }}
-            />
-          )}
-          {resubmitPayment && (
-            <ResubmitModal
-              paymentId={resubmitPayment.id}
-              planName={resubmitPayment.plan_detail?.name ?? 'your plan'}
-              onClose={() => setResubmitPayment(null)}
-              onSuccess={() => {
-                setResubmitPayment(null);
-                loadData();
-                setShowSuccess(true);
-                setSuccessPlan(null);
-              }}
-            />
-          )}
-          {enterpriseInquiry && (
-            <EnterpriseInquiryModal
-              plan={enterpriseInquiry}
-              onClose={() => setEnterpriseInquiry(null)}
-              onSuccess={() => {
-                setEnterpriseInquiry(null);
-                setShowSuccess(true);
-                setSuccessPlan(enterpriseInquiry);
-              }}
-            />
-          )}
-          {cancelConfirmId !== null && (
-            <ConfirmCancelModal
-              onClose={() => setCancelConfirmId(null)}
-              onConfirm={confirmCancelPayment}
-              cancelling={cancelling}
-            />
-          )}
+         {selectedPlan && (
+  <PaymentModal
+    plan={selectedPlan}
+    onClose={() => setSelectedPlan(null)}
+    onSuccess={() => {
+      const isFree = parseFloat(selectedPlan.price) === 0 || selectedPlan.is_trial;
+      
+      if (isFree) {
+        // Free plans: Show pending approval screen
+        setPendingPlan(selectedPlan);
+        setShowPendingApproval(true);
+      } else {
+        // Paid plans: Show success screen
+        setSuccessPlan(selectedPlan);
+        setShowSuccess(true);
+      }
+      setSelectedPlan(null);
+    }}
+  />
+)}
+         {resubmitPayment && (
+  <ResubmitModal
+    paymentId={resubmitPayment.id}
+    planName={resubmitPayment.plan_detail?.name ?? 'your plan'}
+    onClose={() => setResubmitPayment(null)}
+    onSuccess={() => {
+      setResubmitPayment(null);
+      loadData();
+      // Show pending approval for resubmitted free plans too
+      const isFree = parseFloat(resubmitPayment.final_amount) === 0 || 
+                     resubmitPayment.plan_detail?.name?.toLowerCase().includes('free');
+      if (isFree) {
+        setShowPendingApproval(true);
+        setPendingPlan(null); // We don't have plan object, but show generic message
+      } else {
+        setShowSuccess(true);
+        setSuccessPlan(null);
+      }
+    }}
+  />
+)}
         </>
       )}
     </div>
