@@ -7,7 +7,7 @@ import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
-import { Plus, Pencil, Trash2, Users, Mail, Phone, User, RefreshCw, Building2 } from 'lucide-react';
+import { Plus, Pencil, Trash2, Users, Mail, Phone, User, RefreshCw} from 'lucide-react';
 import { apiFetch } from '@/lib/api';
 import { useRequirePermission } from '@/hooks/usePermission';
 import StaffModal from '@/components/restaurant-admin/StaffModal';

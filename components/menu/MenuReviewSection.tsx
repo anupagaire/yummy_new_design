@@ -15,7 +15,7 @@ import Image from "next/image"
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL || '';
 const MAX_DEPTH = 3;
 import { getCaptchaToken, clearCaptchaSession } from '@/lib/captcha';
-
+import { getErrorMessage } from '@/lib/errors';
 interface ReviewUser {
   id: number;
   email: string;
@@ -49,7 +49,6 @@ export interface MenuReviewSectionProps {
   restaurantId: number;
   onClose?: () => void;
 }
-
 async function apiRegister(params: {
   email: string; password: string; name: string;
   phone: string | null; restaurantId: number;
@@ -74,45 +73,45 @@ async function apiRegister(params: {
       body,
     });
 
-const captchaToken = await getCaptchaToken('register');
-let res = await doRequest(captchaToken);
+  const captchaToken = await getCaptchaToken('register');
+  let res = await doRequest(captchaToken);
 
-if (res.status === 403) {
-  clearCaptchaSession();
-  const freshToken = await getCaptchaToken('register');
-  res = await doRequest(freshToken);
-}
+  if (res.status === 403) {
+    clearCaptchaSession();
+    const freshToken = await getCaptchaToken('register');
+    res = await doRequest(freshToken);
+  }
 
-  const text = await res.text();
   if (!res.ok) {
-    let msg = `Registration failed (${res.status})`;
+    let err;
     try {
-      const err = JSON.parse(text);
-      if (err.email) msg = Array.isArray(err.email) ? err.email[0] : err.email;
-      else if (err.password1) msg = Array.isArray(err.password1) ? err.password1[0] : err.password1;
-      else if (err.detail) msg = err.detail;
-      else msg = JSON.stringify(err).slice(0, 200);
-    } catch { /* keep default */ }
-    throw new Error(msg);
+      err = await res.json();
+    } catch {
+      throw new Error(`Registration failed (${res.status})`);
+    }
+    // Use getErrorMessage to extract plain text
+    throw new Error(getErrorMessage(err) || `Registration failed (${res.status})`);
   }
 }
-
 async function apiLogin(email: string, password: string): Promise<AuthData> {
   const res = await fetch(`${BASE_URL}/api/v1/login/`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ email: email.trim(), password }),
   });
-  const text = await res.text();
+
   if (!res.ok) {
-    let msg = `Login failed (${res.status})`;
+    let err;
     try {
-      const err = JSON.parse(text);
-      msg = err.detail || err.non_field_errors?.[0] || msg;
-    } catch { /* keep default */ }
-    throw new Error(msg);
+      err = await res.json();
+    } catch {
+      throw new Error(`Login failed (${res.status})`);
+    }
+    // Use getErrorMessage to extract plain text
+    throw new Error(getErrorMessage(err) || `Login failed (${res.status})`);
   }
-  const data = JSON.parse(text);
+
+  const data = await res.json();
   if (!data.access) throw new Error('Login response did not contain an access token.');
   return { access: data.access, refresh: data.refresh, email };
 }
@@ -129,9 +128,6 @@ async function apiFetchMenuReviews(menuId: number): Promise<MenuReview[]> {
   } catch { return []; }
 }
 
-// Posting a review always happens with a JWT (the UI gates this behind
-// AuthGate), so per CAPTCHA_INTEGRATION.md's "Authenticated Users" section
-// the backend skips captcha here — no X-Captcha-Token needed.
 async function apiPostMenuReview(
   payload: {
     menu: number;
@@ -151,17 +147,19 @@ async function apiPostMenuReview(
     },
     body: JSON.stringify(payload),
   });
-  const text = await res.text();
+
   if (!res.ok) {
-    let msg = `Failed to submit review (${res.status})`;
+    let err;
     try {
-      const err = JSON.parse(text);
-      const detail = err.detail || err.non_field_errors?.[0];
-      if (detail) msg = `${detail} (${res.status})`;
-    } catch { /* keep default */ }
-    throw new Error(msg);
+      err = await res.json();
+    } catch {
+      throw new Error(`Failed to submit review (${res.status})`);
+    }
+    // Use getErrorMessage to extract plain text
+    throw new Error(getErrorMessage(err) || `Failed to submit review (${res.status})`);
   }
-  return JSON.parse(text) as MenuReview;
+
+  return await res.json();
 }
 
 
@@ -320,9 +318,11 @@ function AuthGate({ restaurantId, onAuthenticated }: AuthGateProps) {
       const auth = await apiLogin(email, password);
       saveAuth(auth);
       onAuthenticated(auth);
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Registration failed.');
-    } finally { setLoading(false); setStep('idle'); }
+    } 
+   catch (err: unknown) {
+  setError(getErrorMessage(err) || 'Registration failed.');
+}
+    finally { setLoading(false); setStep('idle'); }
   };
 
   const handleLogin = async () => {
@@ -334,8 +334,8 @@ function AuthGate({ restaurantId, onAuthenticated }: AuthGateProps) {
       saveAuth(auth);
       onAuthenticated(auth);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Login failed.');
-    } finally { setLoading(false); setStep('idle'); }
+  setError(getErrorMessage(err) || 'Login failed.');
+} finally { setLoading(false); setStep('idle'); }
   };
 
   const inputBase: React.CSSProperties = {
@@ -480,9 +480,9 @@ function MenuReviewCard({
       setReplyText(''); setReplyPhotos([]); setReplyPreviews([]); setReplyOpen(false);
       onReplyPosted();
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Something went wrong.';
-      setError(msg.includes('401') ? 'Session expired — please refresh the page.' : msg);
-    } finally { setSubmitting(false); }
+  const msg = getErrorMessage(err) || 'Something went wrong.';
+  setError(msg.includes('401') ? 'Session expired — please refresh the page.' : msg);
+}finally { setSubmitting(false); }
   };
 
   const handlePhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -708,17 +708,17 @@ export default function MenuReviewSection({
       setPhotoPreviews([]);
       await fetchReviews();
 
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Something went wrong. Please try again.';
-      if (msg.includes('401')) {
-        // Token expired — clear auth so user can log in again
-        clearAuth();
-        setAuth(null);
-        setError('Session expired. Please log in again.');
-      } else {
-        setError(msg);
-      }
-    } finally {
+    }
+    catch (err: unknown) {
+  const msg = getErrorMessage(err) || 'Something went wrong. Please try again.';
+  if (msg.includes('401')) {
+    clearAuth();
+    setAuth(null);
+    setError('Session expired. Please log in again.');
+  } else {
+    setError(msg);
+  }
+} finally {
       setSubmitting(false);
     }
   };

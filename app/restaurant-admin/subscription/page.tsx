@@ -1103,8 +1103,8 @@ const [pendingPlan, setPendingPlan] = useState<Plan | null>(null);
         );
         const list = Array.isArray(statusData) ? statusData : (statusData as any).results ?? [];
 
-             console.log('Payment Status Data:', list);
-      console.log('Pending Count:', list.filter(p => p.status === 'pending').length);
+      console.log('Payment Status Data:', list);
+console.log('Pending Count:', list.filter((p: PaymentStatus) => p.status === 'pending').length);
 
       
         setPaymentStatus(list);
@@ -1127,7 +1127,6 @@ const [pendingPlan, setPendingPlan] = useState<Plan | null>(null);
 
   const isRenewal = !!(currentSub?.current_subscription || currentSub?.latest_subscription);
 
-<<<<<<< HEAD
  if (showPendingApproval && pendingPlan) {
   return (
     <div className="flex flex-col items-center justify-center text-center py-16 px-6 max-w-lg mx-auto">
@@ -1145,54 +1144,6 @@ const [pendingPlan, setPendingPlan] = useState<Plan | null>(null);
         <p>1. Our team reviews your request</p>
         <p>2. If valid, your plan activates within a few hours</p>
         <p>3. You'll see the status update here</p>
-=======
-  // Mark subscription-related notifications as read when visiting this page
-  useMarkNotificationsRead([
-    'payment_approved', 'payment_rejected',
-    'subscription_activated', 'subscription_expired',
-    'grace_period_ending', 'subscription_restricted', 'staff_grace_ended',
-  ]);
-
-  if (showSuccess && successPlan) {
-    const isFree = parseFloat(successPlan.price) === 0 || successPlan.is_trial;
-    const isEnterpriseInquiry = successPlan.code === 'premium' && !successPlan.is_trial;
-    return (
-      <div className="flex flex-col items-center justify-center text-center py-16 px-6 max-w-lg mx-auto">
-        <div className="text-6xl mb-5">{isEnterpriseInquiry ? '💜' : '🎉'}</div>
-        <h2 className="text-2xl font-bold mb-2 text-primary">
-          {isEnterpriseInquiry ? 'Inquiry Submitted!' : isFree ? 'Trial Activated!' : 'Payment Submitted!'}
-        </h2>
-        <p className="text-secondary text-sm mb-6 max-w-sm">
-          {isEnterpriseInquiry
-            ? 'Our team has received your Enterprise plan inquiry and will contact you within 24 hours.'
-            : isFree
-              ? 'Your free trial is now active. Enjoy full access!'
-              : 'Our team will verify your payment screenshot and activate your plan shortly. You will see the status update here.'}
-        </p>
-        {isEnterpriseInquiry && (
-          <div className="rounded-xl p-4 mb-6 text-sm text-left w-full"
-            style={{ background: '#f3e8ff', border: '1px solid rgba(124,34,246,0.2)', color: '#6b21a8' }}>
-            <p className="font-bold mb-1">What happens next?</p>
-            <p>1. Our team reviews your inquiry</p>
-            <p>2. We&apos;ll contact you to discuss your needs</p>
-            <p>3. We&apos;ll create a custom plan tailored to your restaurant</p>
-          </div>
-        )}
-        {!isFree && !isEnterpriseInquiry && (
-          <div className="rounded-xl p-4 mb-6 text-sm text-left w-full"
-            style={{ background: '#fef3e2', border: '1px solid rgba(180,83,9,0.2)', color: '#92400e' }}>
-            <p className="font-bold mb-1">What happens next?</p>
-            <p>1. Our team reviews your payment screenshot</p>
-            <p>2. If valid, your plan activates within a few hours</p>
-            <p>3. If rejected, you&apos;ll see the reason here and can resubmit</p>
-          </div>
-        )}
-        <button onClick={() => { setShowSuccess(false); setSuccessPlan(null); loadData(); }}
-          className="px-8 py-3 rounded-2xl font-bold text-sm"
-          style={{ background: '#513012', color: '#fff' }}>
-          View Subscription Status
-        </button>
->>>>>>> 1554d44b6db0bc21b1deef69c3426932d686e2b2
       </div>
       <button onClick={() => { 
         setShowPendingApproval(false); 
@@ -1461,7 +1412,6 @@ if (showSuccess && successPlan) {
             </div>
           )}
 
-<<<<<<< HEAD
          {selectedPlan && (
   <PaymentModal
     plan={selectedPlan}
@@ -1503,50 +1453,6 @@ if (showSuccess && successPlan) {
     }}
   />
 )}
-=======
-          {selectedPlan && (
-            <PaymentModal
-              plan={selectedPlan}
-              onClose={() => setSelectedPlan(null)}
-              onSuccess={() => {
-                setSuccessPlan(selectedPlan);
-                setSelectedPlan(null);
-                setShowSuccess(true);
-              }}
-            />
-          )}
-          {resubmitPayment && (
-            <ResubmitModal
-              paymentId={resubmitPayment.id}
-              planName={resubmitPayment.plan_detail?.name ?? 'your plan'}
-              onClose={() => setResubmitPayment(null)}
-              onSuccess={() => {
-                setResubmitPayment(null);
-                loadData();
-                setShowSuccess(true);
-                setSuccessPlan(null);
-              }}
-            />
-          )}
-          {enterpriseInquiry && (
-            <EnterpriseInquiryModal
-              plan={enterpriseInquiry}
-              onClose={() => setEnterpriseInquiry(null)}
-              onSuccess={() => {
-                setEnterpriseInquiry(null);
-                setShowSuccess(true);
-                setSuccessPlan(enterpriseInquiry);
-              }}
-            />
-          )}
-          {cancelConfirmId !== null && (
-            <ConfirmCancelModal
-              onClose={() => setCancelConfirmId(null)}
-              onConfirm={confirmCancelPayment}
-              cancelling={cancelling}
-            />
-          )}
->>>>>>> 1554d44b6db0bc21b1deef69c3426932d686e2b2
         </>
       )}
     </div>
