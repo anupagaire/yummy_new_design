@@ -38,6 +38,7 @@ interface RestaurantSubscriptionDetail {
   current_subscription: SubscriptionInfo | string | null;
   latest_subscription: SubscriptionInfo | string | null;
   subscription_state: string | { is_active?: boolean; message?: string | null } | null;
+  order_limit_reached?: boolean;
 }
 
 function isSubInfo(v: SubscriptionInfo | string | null): v is SubscriptionInfo {
@@ -139,6 +140,7 @@ export default function SuperAdminDashboard() {
   const totalRestaurants = restaurants.length;
 
   const WINDOW_DAYS = 7;
+  const limitReachedCount = subscriptions.filter(d => d.order_limit_reached === true).length;
   const activeCount = subscriptions.filter(d => getIsActive(d)).length;
   const expiringCount = subscriptions.filter(d => {
     const days = daysLeft(getEndDate(d));
@@ -204,7 +206,7 @@ export default function SuperAdminDashboard() {
       </div>
 
       {/* Stats Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 md:gap-6">
+      <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4 md:gap-6">
         <Card className="shadow-sm hover:shadow-md transition-shadow">
           <CardHeader className="flex flex-row items-center justify-between pb-2 px-4 pt-4">
             <CardTitle className="text-xs sm:text-sm font-medium text-gray-600">Total Restaurants</CardTitle>
@@ -242,6 +244,16 @@ export default function SuperAdminDashboard() {
           </CardHeader>
           <CardContent className="px-4 pb-4">
             <p className="text-xl sm:text-2xl md:text-4xl font-bold text-red-600">{expiredCount}</p>
+          </CardContent>
+        </Card>
+
+        <Card className="shadow-sm hover:shadow-md transition-shadow">
+          <CardHeader className="flex flex-row items-center justify-between pb-2 px-4 pt-4">
+            <CardTitle className="text-xs sm:text-sm font-medium text-gray-600">Order Limit Reached</CardTitle>
+            <AlertTriangle className="h-4 w-4 sm:h-5 sm:w-5 text-red-600 flex-shrink-0" />
+          </CardHeader>
+          <CardContent className="px-4 pb-4">
+            <p className="text-xl sm:text-2xl md:text-4xl font-bold text-red-600">{limitReachedCount}</p>
           </CardContent>
         </Card>
       </div>
@@ -368,7 +380,15 @@ export default function SuperAdminDashboard() {
                         return (
                           <TableRow key={sub.id} className="hover:bg-orange-50">
                             <TableCell className="font-medium text-xs sm:text-sm py-2 sm:py-3">
-                              {sub.name}
+                              <span className="flex items-center gap-2 flex-wrap">
+                                {sub.name}
+                                {sub.order_limit_reached === true && (
+                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold"
+                                    style={{ background: '#fef2f2', color: '#dc2626', border: '1px solid rgba(220,38,38,0.25)' }}>
+                                    <AlertTriangle size={10} /> Limit reached
+                                  </span>
+                                )}
+                              </span>
                             </TableCell>
                             <TableCell className="text-xs sm:text-sm hidden md:table-cell">
                               {getPlanName(sub.current_subscription)}

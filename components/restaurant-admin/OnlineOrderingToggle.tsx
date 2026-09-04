@@ -23,21 +23,27 @@ export default function OnlineOrderingToggle({ restaurantId }: Props) {
   const [saving, setSaving] = useState(false);
   const [success, setSuccess] = useState('');
   const [error, setError] = useState('');
+  const [orderLimitReached, setOrderLimitReached] = useState(false);
 
   useEffect(() => {
     if (!restaurantId) { setLoading(false); return; }
     const fetchSetting = async () => {
       try {
-        const res = await fetch(`${BASE_URL}/api/v1/restaurant/${restaurantId}/`, {
-          headers: authHeaders(),
-        });
-        if (!res.ok) {
-          setError(`Could not load settings (server ${res.status}). Make sure the database migration has been run.`);
+        const [restRes, subRes] = await Promise.all([
+          fetch(`${BASE_URL}/api/v1/restaurant/${restaurantId}/`, { headers: authHeaders() }),
+          fetch(`${BASE_URL}/api/v1/subscription/subscriptions/current/`, { headers: authHeaders() }),
+        ]);
+        if (!restRes.ok) {
+          setError(`Could not load settings (server ${restRes.status}). Make sure the database migration has been run.`);
           return;
         }
-        const data = await res.json();
+        const data = await restRes.json();
         if (data.accepts_online_orders !== undefined) {
           setEnabled(data.accepts_online_orders);
+        }
+        if (subRes.ok) {
+          const subData = await subRes.json();
+          setOrderLimitReached(!!subData.order_limit_reached);
         }
       } catch {
         setError('Could not load online delivery settings.');
@@ -100,8 +106,9 @@ export default function OnlineOrderingToggle({ restaurantId }: Props) {
 
           <button
             onClick={handleToggle}
-            disabled={saving}
-            className="relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-secondary focus:ring-offset-2 disabled:opacity-50"
+            disabled={saving || orderLimitReached}
+            title={orderLimitReached ? 'Locked until the monthly order limit resets or you upgrade' : ''}
+            className="relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-secondary focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed"
             style={{ background: enabled ? '#22c55e' : '#d1d5db' }}
           >
             <span
@@ -121,6 +128,12 @@ export default function OnlineOrderingToggle({ restaurantId }: Props) {
           <div className="flex items-center gap-2 mt-3 text-sm text-green-600">
             <CheckCircle2 size={14} />
             {success}
+          </div>
+        )}
+        {orderLimitReached && (
+          <div className="flex items-center gap-2 mt-3 text-sm text-amber-700 bg-amber-50 p-2 rounded-lg">
+            <span className="font-semibold">Monthly order limit reached —</span>
+            <span>online delivery is locked until the limit resets next month or you upgrade your plan.</span>
           </div>
         )}
       </CardContent>

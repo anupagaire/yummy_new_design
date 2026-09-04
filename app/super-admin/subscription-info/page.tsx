@@ -40,6 +40,7 @@ interface RestaurantSubscriptionDetail {
   current_subscription: SubscriptionInfo | string | null;
   latest_subscription: SubscriptionInfo | string | null;
   subscription_state: string | { is_active?: boolean; message?: string | null } | null;
+  order_limit_reached?: boolean;
 }
 
 function isSubInfo(v: SubscriptionInfo | string | null): v is SubscriptionInfo {
@@ -152,13 +153,22 @@ function SubscriptionRow({ detail }: { detail: RestaurantSubscriptionDetail }) {
   const urgency = urgencyStyle(days);
   const active = getIsActive(detail);
   const cur = isSubInfo(detail.current_subscription) ? detail.current_subscription : null;
+  const limitHit = detail.order_limit_reached === true;
 
   return (
     <>
       <tr className="hover:bg-gray-50 cursor-pointer transition-colors border-b border-gray-100"
         onClick={() => setExpanded(p => !p)}>
         <td className="py-4 px-4">
-          <p className="font-semibold text-sm text-gray-800">{detail.name}</p>
+          <p className="font-semibold text-sm text-gray-800 flex items-center gap-2 flex-wrap">
+            {detail.name}
+            {limitHit && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold"
+                style={{ background: '#fef2f2', color: '#dc2626', border: '1px solid rgba(220,38,38,0.25)' }}>
+                <AlertTriangle size={10} /> Limit reached
+              </span>
+            )}
+          </p>
           <p className="text-xs text-gray-500">{detail.city || '—'} · ID #{detail.id}</p>
         </td>
         <td className="py-4 px-4">
@@ -296,12 +306,13 @@ export default function SuperAdminSubscriptionsPage() {
 
       {/* Stats */}
       {loading ? <SkeletonStats /> : (
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-4">
           {[
             { label: 'On this page', value: details.length, color: '#513012' },
             { label: 'Active',       value: activeCount,    color: '#16a34a' },
             { label: 'Expiring soon', value: expiringCount, color: '#b45309' },
             { label: 'Expired',      value: expiredCount,   color: '#dc2626' },
+            { label: 'Limit reached', value: details.filter(d => d.order_limit_reached === true).length, color: '#dc2626' },
           ].map(({ label, value, color }) => (
             <div key={label} className="bg-white rounded-2xl p-5 border border-gray-100 shadow-sm">
               <p className="text-xs font-bold uppercase tracking-widest text-gray-500 mb-1">{label}</p>
