@@ -1,20 +1,25 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useNotifications } from '@/context/NotificationContext';
+import { useRealtimeStream } from '@/components/restaurant-admin/RealtimeProvider';
 import { apiFetch } from '@/lib/api';
+import { useSearchParams } from 'next/navigation';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { Card, CardContent } from '@/components/ui/card';
-import { Textarea } from '@/components/ui/textarea';
-import {
-  Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
-} from '@/components/ui/dialog';
+import { Card } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
-  LifeBuoy, RefreshCw, Send, Paperclip, Clock, Loader2, X, ChevronLeft, ChevronRight, AlertTriangle, CheckCircle2, ExternalLink,
+  ADMIN_SUPPORT_TYPES, Avatar, PriorityBadge, SlaChip, StatusBadge,
+  StatCard, isSupportNotification, relTime,
+} from '@/components/support/support-ui';
+import TicketThreadDialog from '@/components/support/ticket-thread';
+import {
+  LifeBuoy, RefreshCw, ChevronLeft, ChevronRight,
+  Search, MessagesSquare, AlertTriangle, BellRing, Inbox, CheckCircle2, Hourglass, CircleDashed,
 } from 'lucide-react';
 
 const PAGE_SIZE = 25;
@@ -35,35 +40,47 @@ interface TicketDto {
   created_on: string; updated_on: string; replies?: ReplyDto[];
 }
 
-const STATUS_STYLES: Record<string, string> = {
-  open: 'bg-blue-50 text-blue-700 border-blue-200',
-  in_progress: 'bg-amber-50 text-amber-700 border-amber-200',
-  resolved: 'bg-green-50 text-green-700 border-green-200',
-  closed: 'bg-gray-100 text-gray-600 border-gray-200',
-};
-const STATUS_ORDER = ['all', 'open', 'in_progress', 'resolved', 'closed'];
+const TABS = [
+  { key: 'open', label: 'Open', icon: CircleDashed },
+  { key: 'in_progress', label: 'In progress', icon: Hourglass },
+  { key: 'resolved', label: 'Resolved', icon: CheckCircle2 },
+  { key: 'closed', label: 'Closed', icon: Inbox },
+];
 
-function fmtDate(value: string) {
-  try { return new Date(value).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); }
-  catch { return value; }
-}
+function QueueInner() {
+  const searchParams = useSearchParams();
+  const focusId = searchParams.get('focus');
+  const { notifications, markReadByType } = useNotifications();
+  const realtime = useRealtimeStream();
+  const sseConnected = realtime?.connected === true;
 
-export default function SuperAdminSupportPage() {
   const [tickets, setTickets] = useState<TicketDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [statusFilter, setStatusFilter] = useState('open');
+  const [tab, setTab] = useState('open');
+  const [categoryFilter, setCategoryFilter] = useState('all');
+  const [search, setSearch] = useState('');
+  const [counts, setCounts] = useState<Record<string, number>>({});
+  const [livePing, setLivePing] = useState(false);
+  const [justArrived, setJustArrived] = useState<number | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
   const [selected, setSelected] = useState<TicketDto | null>(null);
+  const openedFocusRef = useRef(false);
 
-  const loadTickets = useCallback(async (page = 1, status = statusFilter) => {
-    setLoading(true);
+  const buildQuery = useCallback((status: string, cat: string, page: number) => {
+    const q = new URLSearchParams({ page: String(page), page_size: String(PAGE_SIZE) });
+    if (status !== 'all' && status !== 'overdue') q.set('status', status);
+    if (status === 'overdue') q.set('overdue', '1');
+    if (cat !== 'all') q.set('category', cat);
+    return `/api/v1/support/tickets/?${q.toString()}`;
+  }, []);
+
+  const loadTickets = useCallback(async (page = 1, status = tab, cat = categoryFilter, silent = false) => {
+    if (!silent) setLoading(true);
     setError(null);
     try {
-      const query = new URLSearchParams({ page: String(page), page_size: String(PAGE_SIZE) });
-      if (status !== 'all') query.set('status', status);
-      const res = await apiFetch(`/api/v1/support/tickets/?${query.toString()}`);
+      const res = await apiFetch(buildQuery(status, cat, page));
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
         throw new Error(err?.message || 'Failed to load tickets');
@@ -73,13 +90,81 @@ export default function SuperAdminSupportPage() {
       setTotalCount(data.count ?? 0);
       setCurrentPage(page);
     } catch (err: any) {
-      setError(err?.message || 'Something went wrong.');
+      if (!silent) setError(err?.message || 'Something went wrong.');
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
-  }, [statusFilter]);
+  }, [buildQuery, tab, categoryFilter]);
+
+  // Queue stats: status counts + SLA breaches + escalations.
+  const loadCounts = useCallback(async () => {
+    const next: Record<string, number> = {};
+    try {
+      const entries = await Promise.all([
+        ...TABS.map(async (t) => {
+          const res = await apiFetch(buildQuery(t.key, 'all', 1));
+          return { key: t.key, count: res.ok ? (await res.json()).count ?? 0 : 0 };
+        }),
+        (async () => {
+          const res = await apiFetch(buildQuery('overdue', 'all', 1));
+          return { key: 'overdue', count: res.ok ? (await res.json()).count ?? 0 : 0 };
+        })(),
+        (async () => {
+          const q = new URLSearchParams({ page: '1', page_size: '1', escalated: '1' });
+          const res = await apiFetch(`/api/v1/support/tickets/?${q.toString()}`);
+          return { key: 'escalated', count: res.ok ? (await res.json()).count ?? 0 : 0 };
+        })(),
+      ]);
+      for (const e of entries) next[e.key] = e.count;
+    } catch { /* stats decorative */ }
+    setCounts(next);
+  }, [buildQuery]);
 
   useEffect(() => { loadTickets(1); }, [loadTickets]);
+  useEffect(() => { loadCounts(); }, [loadCounts]);
+
+  const refreshAll = useCallback((silent = true) => {
+    loadCounts();
+    loadTickets(currentPage, tab, categoryFilter, silent);
+  }, [loadTickets, loadCounts, currentPage, tab, categoryFilter]);
+
+  // Live SSE refresh (bell + toast handled by NotificationProvider).
+  useEffect(() => {
+    if (!realtime) return;
+    return realtime.subscribe<any>('notification', (ev) => {
+      const type = ev?.notification_type || ev?.type || '';
+      if (isSupportNotification(type)) {
+        setLivePing(true);
+        refreshAll(true);
+        const ticketId = Number(ev?.data?.ticket_id);
+        if (Number.isFinite(ticketId) && type !== 'support_ticket_activity') {
+          setJustArrived(ticketId);
+          window.setTimeout(() => setJustArrived(null), 5000);
+        }
+        window.setTimeout(() => setLivePing(false), 3000);
+      }
+    });
+  }, [realtime, refreshAll]);
+
+  // Fallback poll: faster when SSE is down.
+  useEffect(() => {
+    const intervalMs = sseConnected ? 30_000 : 10_000;
+    const id = window.setInterval(() => {
+      if (document.visibilityState === 'visible') refreshAll(true);
+    }, intervalMs);
+    return () => window.clearInterval(id);
+  }, [sseConnected, refreshAll]);
+
+  const unreadByTicket = useMemo(() => {
+    const map = new Map<number, number>();
+    for (const n of notifications) {
+      if (!n.is_read && ADMIN_SUPPORT_TYPES.includes(n.notification_type)) {
+        const ticketId = Number(n.data?.ticket_id);
+        if (Number.isFinite(ticketId)) map.set(ticketId, (map.get(ticketId) || 0) + 1);
+      }
+    }
+    return map;
+  }, [notifications]);
 
   const openDetail = async (ticket: TicketDto) => {
     setSelected(ticket);
@@ -87,263 +172,232 @@ export default function SuperAdminSupportPage() {
       const res = await apiFetch(`/api/v1/support/tickets/${ticket.id}/`);
       if (res.ok) setSelected(await res.json());
     } catch { /* keep row data */ }
+    markReadByType(ADMIN_SUPPORT_TYPES);
+    refreshAll(true);
   };
 
-  const refreshSelected = async () => {
+  const refreshDetail = async () => {
     if (!selected) return;
     const res = await apiFetch(`/api/v1/support/tickets/${selected.id}/`);
     if (res.ok) setSelected(await res.json());
-    loadTickets(currentPage);
+    refreshAll(true);
   };
 
+  useEffect(() => {
+    if (focusId && !openedFocusRef.current && !loading && tickets.length) {
+      const match = tickets.find((t) => String(t.id) === String(focusId));
+      if (match) { openDetail(match); openedFocusRef.current = true; }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusId, tickets, loading]);
+
   const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
+  const overdueTotal = counts.overdue ?? 0;
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return tickets;
+    return tickets.filter((t) =>
+      t.subject.toLowerCase().includes(q) ||
+      t.description.toLowerCase().includes(q) ||
+      t.restaurant_name.toLowerCase().includes(q) ||
+      t.number.includes(q),
+    );
+  }, [tickets, search]);
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      {/* Header */}
+      <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold flex items-center gap-2">
-            <LifeBuoy className="w-6 h-6 text-primary" /> Support Queue
+            <span className="w-10 h-10 rounded-2xl bg-gradient-to-br from-violet-500 to-indigo-600 text-white flex items-center justify-center shadow-md shadow-violet-500/20">
+              <LifeBuoy className="w-5 h-5" />
+            </span>
+            Support Queue
           </h1>
-          <p className="text-sm text-gray-500 mt-1">
-            Priority tickets first · replies &amp; status changes email the restaurant automatically.
+          <p className="text-sm text-gray-500 mt-1.5">
+            Priority tickets first · live updates · replies &amp; status changes email the restaurant.
           </p>
         </div>
-        <Button variant="outline" size="sm" onClick={() => loadTickets(currentPage)}>
-          <RefreshCw className="w-4 h-4 mr-1" /> Refresh
-        </Button>
+        <div className="flex items-center gap-2">
+          <ConnectionDot connected={sseConnected} ping={livePing} />
+          <Button variant="outline" size="sm" onClick={() => refreshAll(false)}>
+            <RefreshCw className="w-4 h-4 mr-1" /> Refresh
+          </Button>
+        </div>
       </div>
 
-      {/* Status filter chips */}
-      <div className="flex flex-wrap gap-2">
-        {STATUS_ORDER.map((s) => (
-          <button key={s} type="button"
-            onClick={() => { setStatusFilter(s); loadTickets(1, s); }}
-            className={`px-3 py-1.5 rounded-full text-sm font-medium border transition-colors ${
-              statusFilter === s ? 'bg-primary text-white border-primary' : 'bg-white text-gray-600 border-gray-200 hover:border-primary/40'
-            }`}>
-            {s === 'all' ? 'All' : s.replace('_', ' ')}
-            {s === 'open' && <span className="ml-1 opacity-70">({tickets.filter(t => t.status === 'open').length})</span>}
-          </button>
-        ))}
+      {/* Stats */}
+      <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+        <StatCard icon={<Inbox className="w-5 h-5" />} label="Open" value={counts.open ?? '–'} onClick={() => setTab('open')} />
+        <StatCard icon={<Hourglass className="w-5 h-5" />} label="In progress" value={counts.in_progress ?? '–'} onClick={() => setTab('in_progress')} />
+        <StatCard icon={<CheckCircle2 className="w-5 h-5" />} label="Resolved" value={counts.resolved ?? '–'} tone="bg-emerald-50/60 border-emerald-100 text-emerald-700" onClick={() => setTab('resolved')} />
+        <StatCard icon={<AlertTriangle className="w-5 h-5" />} label="SLA breached" value={overdueTotal} tone={overdueTotal > 0 ? 'bg-red-50 border-red-200 text-red-700' : 'bg-white border-gray-200 text-gray-500'} onClick={() => setTab('overdue')} />
+        <StatCard icon={<BellRing className="w-5 h-5" />} label="Escalated" value={counts.escalated ?? '–'} />
       </div>
 
-      {error && <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
-
-      {loading ? (
-        <div className="space-y-3">{Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-20 w-full rounded-xl" />)}</div>
-      ) : tickets.length === 0 ? (
-        <Card><CardContent className="py-14 text-center text-gray-500 text-sm">
-          <LifeBuoy className="w-10 h-10 text-gray-300 mx-auto mb-3" />
-          No {statusFilter !== 'all' ? statusFilter.replace('_', ' ') : ''} tickets. All clear 🎉
-        </CardContent></Card>
-      ) : (
-        <div className="space-y-2">
-          {tickets.map((t) => (
-            <button key={t.id} type="button" onClick={() => openDetail(t)} className="w-full text-left">
-              <Card className={`hover:border-primary/40 transition-colors cursor-pointer ${t.priority === 'high' ? 'border-amber-200 bg-amber-50/30' : ''}`}>
-                <CardContent className="p-4">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-mono text-xs text-gray-400">{t.number}</span>
-                    {t.priority === 'high' && <Badge className="bg-amber-100 text-amber-800 border-amber-200">⭐ Priority</Badge>}
-                    <Badge variant="outline" className={STATUS_STYLES[t.status] || ''}>{t.status_label}</Badge>
-                    {t.is_sla_overdue && (
-                      <Badge className="bg-red-100 text-red-700 border-red-200">
-                        <AlertTriangle className="w-3 h-3 mr-1" /> SLA overdue
-                      </Badge>
-                    )}
-                    <span className="text-xs text-gray-400">{t.category_label}</span>
-                    <span className="ml-auto text-xs text-gray-400">{fmtDate(t.created_on)}</span>
-                  </div>
-                  <p className="font-semibold text-gray-800 mt-2">{t.subject}</p>
-                  <div className="flex items-center gap-3 mt-1 text-xs text-gray-500">
-                    <span className="font-medium text-gray-600">{t.restaurant_name}</span>
-                    <span>by {t.raised_by?.name || t.raised_by?.email || '—'}</span>
-                    {t.reply_count > 0 && <span className="flex items-center gap-1"><CheckCircle2 className="w-3.5 h-3.5 text-green-500" /> {t.reply_count}</span>}
-                    {t.sla_escalated && <span className="text-red-500 font-medium">Escalated</span>}
-                  </div>
-                </CardContent>
-              </Card>
-            </button>
-          ))}
+      {/* SLA banner */}
+      {overdueTotal > 0 && (
+        <div className="rounded-2xl border border-red-200 bg-gradient-to-r from-red-50 to-orange-50 px-4 py-3 flex items-center gap-3 text-sm text-red-700">
+          <AlertTriangle className="w-5 h-5 shrink-0" />
+          <span>
+            <strong>{overdueTotal} priority ticket{overdueTotal > 1 ? 's' : ''} past the 4h response SLA.</strong>{' '}
+            <button type="button" className="underline font-semibold hover:text-red-800" onClick={() => setTab('overdue')}>Review now →</button>
+          </span>
         </div>
       )}
 
-      {totalPages > 1 && (
-        <div className="flex items-center justify-center gap-2 pt-2">
-          <Button variant="outline" size="sm" disabled={currentPage <= 1} onClick={() => loadTickets(currentPage - 1)}>
-            <ChevronLeft className="w-4 h-4" />
-          </Button>
-          <span className="text-sm text-gray-500">Page {currentPage} of {totalPages}</span>
-          <Button variant="outline" size="sm" disabled={currentPage >= totalPages} onClick={() => loadTickets(currentPage + 1)}>
-            <ChevronRight className="w-4 h-4" />
-          </Button>
+      {/* Tabs + filters */}
+      <div className="flex flex-wrap items-center gap-2">
+        {TABS.map((t) => {
+          const Icon = t.icon;
+          return (
+            <button key={t.key} type="button"
+              onClick={() => { setTab(t.key); setCurrentPage(1); }}
+              className={`px-3.5 py-2 rounded-xl text-sm font-medium border transition-colors inline-flex items-center gap-1.5 ${
+                tab === t.key ? 'bg-[#1A0D06] text-white border-[#1A0D06] shadow-sm' : 'bg-white text-gray-600 border-gray-200 hover:border-gray-400'
+              }`}>
+              <Icon className="w-3.5 h-3.5" /> {t.label}
+              <span className={`ml-0.5 ${tab === t.key ? 'text-white/70' : 'text-gray-400'}`}>{counts[t.key] ?? '–'}</span>
+            </button>
+          );
+        })}
+        {overdueTotal > 0 && (
+          <button type="button" onClick={() => { setTab('overdue'); setCurrentPage(1); }}
+            className={`px-3.5 py-2 rounded-xl text-sm font-medium border transition-colors inline-flex items-center gap-1.5 ${
+              tab === 'overdue' ? 'bg-red-600 text-white border-red-600 shadow-sm' : 'bg-red-50 text-red-700 border-red-200 hover:bg-red-100'
+            }`}>
+            <AlertTriangle className="w-3.5 h-3.5" /> SLA overdue
+            <span className="opacity-75">{overdueTotal}</span>
+          </button>
+        )}
+
+        <div className="flex items-center gap-2 ml-auto">
+          <div className="relative">
+            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+            <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search restaurant, subject…" className="pl-9 h-9 w-52 md:w-64" />
+          </div>
+          <Select value={categoryFilter} onValueChange={(v) => { setCategoryFilter(v); setCurrentPage(1); }}>
+            <SelectTrigger className="h-9 w-44"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All topics</SelectItem>
+              <SelectItem value="billing">Billing / Payment</SelectItem>
+              <SelectItem value="account">Account & Access</SelectItem>
+              <SelectItem value="feature">Feature Request</SelectItem>
+              <SelectItem value="bug">Bug</SelectItem>
+              <SelectItem value="qr_menu">QR Menu / Website</SelectItem>
+              <SelectItem value="other">Other</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+
+      {error && <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
+
+      {loading && tickets.length === 0 ? (
+        <div className="space-y-3">{[0, 1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-24 w-full rounded-2xl" />)}</div>
+      ) : filtered.length === 0 ? (
+        <Card>
+          <div className="flex flex-col items-center justify-center py-16 text-center px-6">
+            <div className="w-16 h-16 rounded-3xl bg-gradient-to-br from-violet-100 to-indigo-100 flex items-center justify-center mb-4">
+              <Inbox className="w-8 h-8 text-violet-600" />
+            </div>
+            <p className="font-semibold text-gray-700">Queue is clear 🎉</p>
+            <p className="text-sm text-gray-500 mt-1 max-w-sm">
+              {tab === 'overdue' ? 'No SLA breaches right now — great job.' : 'No tickets in this view. New tickets from restaurants appear here live.'}
+            </p>
+          </div>
+        </Card>
+      ) : (
+        <div className="space-y-2.5">
+          {filtered.map((t) => {
+            const unread = unreadByTicket.get(t.id) || 0;
+            const isNew = justArrived === t.id;
+            return (
+              <button key={t.id} type="button" onClick={() => openDetail(t)} className="w-full text-left group">
+                <Card className={`rounded-2xl transition-all hover:shadow-md ${t.priority === 'high' ? 'border-amber-200' : 'hover:border-violet-400/50'}
+                  ${unread ? 'border-violet-300 ring-1 ring-violet-200/70 bg-violet-50/30' : ''}
+                  ${isNew ? 'ring-2 ring-cyan-400 bg-cyan-50/60 animate-[pulse_1.5s_ease-in-out_2]' : ''}`}>
+                  <div className="p-4">
+                    <div className="flex items-center gap-2.5">
+                      <Avatar name={t.restaurant_name} className="h-8 w-8 text-[10px] rounded-lg" />
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold text-gray-800 leading-tight truncate">{t.restaurant_name}</p>
+                        <p className="text-[10px] text-gray-400 font-mono">{t.number} · {t.category_label}</p>
+                      </div>
+                      <span className="flex items-center gap-1.5 ml-auto flex-wrap justify-end">
+                        <PriorityBadge priority={t.priority} small />
+                        <SlaChip dueAt={t.sla_due_at} overdue={t.is_sla_overdue} />
+                        <StatusBadge status={t.status} label={t.status_label} />
+                        {unread > 0 && <span className="h-2 w-2 rounded-full bg-violet-500 animate-pulse" title={`${unread} new update(s)`} />}
+                      </span>
+                    </div>
+
+                    <p className="font-semibold text-gray-800 mt-2.5 group-hover:text-violet-700 transition-colors">{t.subject}</p>
+                    <p className="text-sm text-gray-500 mt-0.5 line-clamp-1">{t.description}</p>
+
+                    <div className="flex items-center gap-3 mt-2.5 text-[11px] text-gray-400">
+                      <span className="inline-flex items-center gap-1">
+                        <MessagesSquare className="w-3 h-3 text-violet-400" /> {t.reply_count} message{t.reply_count !== 1 ? 's' : ''}
+                      </span>
+                      <span>by {t.raised_by?.name || t.raised_by?.email || '—'}</span>
+                      <span>{relTime(t.updated_on || t.created_on)}</span>
+                      {t.sla_escalated && <span className="text-red-500 font-semibold">Escalated</span>}
+                    </div>
+                  </div>
+                </Card>
+              </button>
+            );
+          })}
+
+          {totalPages > 1 && (
+            <div className="flex items-center justify-center gap-2 pt-2">
+              <Button variant="outline" size="sm" disabled={currentPage <= 1} onClick={() => loadTickets(currentPage - 1)}>
+                <ChevronLeft className="w-4 h-4" />
+              </Button>
+              <span className="text-sm text-gray-500">Page {currentPage} of {totalPages}</span>
+              <Button variant="outline" size="sm" disabled={currentPage >= totalPages} onClick={() => loadTickets(currentPage + 1)}>
+                <ChevronRight className="w-4 h-4" />
+              </Button>
+            </div>
+          )}
         </div>
       )}
 
       {selected && (
-        <TicketDetailDialog
+        <TicketThreadDialog
           ticket={selected}
+          admin
           onClose={() => setSelected(null)}
-          onUpdated={() => refreshSelected()}
+          onUpdated={refreshDetail}
         />
       )}
     </div>
   );
 }
 
-function TicketDetailDialog({ ticket, onClose, onUpdated }: {
-  ticket: TicketDto;
-  onClose: () => void;
-  onUpdated: () => void;
-}) {
-  const [replyBody, setReplyBody] = useState('');
-  const [file, setFile] = useState<File | null>(null);
-  const [sending, setSending] = useState(false);
-  const [busyStatus, setBusyStatus] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const fileRef = useRef<HTMLInputElement>(null);
-  const replies = ticket.replies ?? [];
-
-  const changeStatus = async (next: string) => {
-    if (next === ticket.status) return;
-    setBusyStatus(next);
-    setError(null);
-    try {
-      const res = await apiFetch(`/api/v1/support/tickets/${ticket.id}/`, {
-        method: 'PATCH',
-        body: JSON.stringify({ status: next }),
-      });
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        throw new Error(err?.message || 'Failed to update status');
-      }
-      onUpdated();
-    } catch (err: any) {
-      setError(err?.message || 'Failed to update status');
-    } finally {
-      setBusyStatus(null);
-    }
-  };
-
-  const sendReply = async () => {
-    if (!replyBody.trim() && !file) return;
-    setSending(true);
-    setError(null);
-    try {
-      const body = new FormData();
-      body.append('body', replyBody.trim());
-      if (file) body.append('file', file);
-      const res = await apiFetch(`/api/v1/support/tickets/${ticket.id}/reply/`, { method: 'POST', body });
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        throw new Error(err?.message || 'Failed to send reply');
-      }
-      setReplyBody('');
-      setFile(null);
-      onUpdated();
-    } catch (err: any) {
-      setError(err?.message || 'Failed to send reply');
-    } finally {
-      setSending(false);
-    }
-  };
-
+export default function SuperAdminSupportPage() {
   return (
-    <Dialog open onOpenChange={(open) => { if (!open && !sending && !busyStatus) onClose(); }}>
-      <DialogContent className="sm:max-w-2xl max-h-[90vh] flex flex-col overflow-hidden">
-        <DialogHeader>
-          <div className="flex flex-wrap items-center gap-2 pr-8">
-            <DialogTitle className="text-base">{ticket.subject}</DialogTitle>
-            {ticket.priority === 'high' && <Badge className="bg-amber-100 text-amber-800 border-amber-200">⭐ Priority</Badge>}
-            <Badge variant="outline" className={STATUS_STYLES[ticket.status] || ''}>{ticket.status_label}</Badge>
-            {ticket.is_sla_overdue && <Badge className="bg-red-100 text-red-700 border-red-200">SLA overdue</Badge>}
-          </div>
-          <DialogDescription>
-            {ticket.number} · {ticket.restaurant_name} · {ticket.category_label} · opened {fmtDate(ticket.created_on)}
-            {ticket.sla_due_at && <> · SLA due {fmtDate(ticket.sla_due_at)}</>}
-          </DialogDescription>
-        </DialogHeader>
+    <Suspense fallback={<div className="p-6 space-y-4"><Skeleton className="h-10 w-64" /><Skeleton className="h-28 w-full rounded-2xl" /><Skeleton className="h-28 w-full rounded-2xl" /></div>}>
+      <QueueInner />
+    </Suspense>
+  );
+}
 
-        {/* Status quick actions */}
-        <div className="flex flex-wrap items-center gap-2 border-b pb-3">
-          <span className="text-xs font-medium text-gray-500 mr-1">Status:</span>
-          {['open', 'in_progress', 'resolved', 'closed'].map((s) => (
-            <Button key={s} size="sm" variant={ticket.status === s ? 'default' : 'outline'}
-              disabled={busyStatus !== null}
-              onClick={() => changeStatus(s)}>
-              {busyStatus === s ? <Loader2 className="w-3.5 h-3.5 animate-spin mr-1" /> : null}
-              {s.replace('_', ' ')}
-            </Button>
-          ))}
-          <span className="text-xs text-gray-400 ml-auto">Restaurant is emailed on status change</span>
-        </div>
-
-        {error && <p className="text-sm text-red-600">{error}</p>}
-
-        <div className="flex-1 overflow-y-auto space-y-4 pr-1">
-          <div className="rounded-xl border border-gray-200 p-4">
-            <div className="flex items-center justify-between text-xs text-gray-400 mb-2">
-              <span className="font-semibold text-gray-600">
-                {ticket.raised_by?.name || ticket.raised_by?.email || 'Restaurant user'}
-                <span className="text-gray-400 font-normal"> · {ticket.restaurant_name}</span>
-              </span>
-              <span>{fmtDate(ticket.created_on)}</span>
-            </div>
-            <p className="text-sm text-gray-700 whitespace-pre-line">{ticket.description}</p>
-            {ticket.attachments.length > 0 && (
-              <div className="flex gap-2 mt-3 flex-wrap">
-                {ticket.attachments.map((a) => a.url && (
-                  <a key={a.id} href={a.url} target="_blank" rel="noreferrer">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={a.url} alt="attachment" className="h-24 w-24 object-cover rounded-lg border" />
-                  </a>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {replies.map((r) => (
-            <div key={r.id} className={`rounded-xl border p-4 ${r.is_staff_reply ? 'border-primary/20 bg-primary/[0.03]' : 'border-gray-200 bg-gray-50/50'}`}>
-              <div className="flex items-center justify-between text-xs mb-2">
-                <span className="font-semibold text-gray-600">
-                  {r.is_staff_reply ? '🛟 Support Team' : (r.author?.name || r.author?.email || 'Restaurant')}
-                </span>
-                <span className="text-gray-400">{fmtDate(r.created_on)}</span>
-              </div>
-              {r.body && <p className="text-sm text-gray-700 whitespace-pre-line">{r.body}</p>}
-              {r.attachments.length > 0 && (
-                <div className="flex gap-2 mt-3 flex-wrap">
-                  {r.attachments.map((a) => a.url && (
-                    <a key={a.id} href={a.url} target="_blank" rel="noreferrer">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={a.url} alt="reply attachment" className="h-20 w-20 object-cover rounded-lg border" />
-                    </a>
-                  ))}
-                </div>
-              )}
-            </div>
-          ))}
-        </div>
-
-        <div className="border-t pt-3 mt-3">
-          <Textarea value={replyBody} onChange={(e) => setReplyBody(e.target.value)} rows={2}
-            placeholder="Reply to the restaurant… (they'll get an email)" />
-          <div className="flex items-center justify-between mt-2">
-            <div className="flex items-center gap-2">
-              <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
-              <Button type="button" variant="ghost" size="sm" onClick={() => fileRef.current?.click()}>
-                <Paperclip className="w-4 h-4 mr-1" /> {file ? file.name : 'Attach'}
-                {file && <X className="w-3.5 h-3.5 ml-1" onClick={(e) => { e.stopPropagation(); setFile(null); }} />}
-              </Button>
-              {file && <ExternalLink className="hidden" />}
-            </div>
-            <Button size="sm" onClick={sendReply} disabled={sending || (!replyBody.trim() && !file)}>
-              {sending ? <Loader2 className="w-4 h-4 animate-spin mr-1" /> : <Send className="w-4 h-4 mr-1" />} Send reply
-            </Button>
-          </div>
-        </div>
-      </DialogContent>
-    </Dialog>
+function ConnectionDot({ connected, ping }: { connected: boolean; ping: boolean }) {
+  return (
+    <span
+      title={connected ? 'Connected — live updates via SSE' : 'Realtime disconnected — fallback polling active'}
+      className={`inline-flex items-center gap-1.5 text-[11px] font-medium px-2 py-1 rounded-full border ${
+        connected ? 'text-emerald-600 border-emerald-200 bg-emerald-50' : 'text-amber-600 border-amber-200 bg-amber-50'
+      }`}
+    >
+      <span className="relative flex h-2 w-2">
+        {(connected || ping) && <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60" />}
+        <span className={`relative inline-flex h-2 w-2 rounded-full ${ping ? 'bg-emerald-500' : connected ? 'bg-emerald-500' : 'bg-amber-500'}`} />
+      </span>
+      {ping ? 'Updated' : connected ? 'Live' : 'Reconnecting…'}
+    </span>
   );
 }

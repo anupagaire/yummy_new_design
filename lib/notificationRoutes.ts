@@ -34,6 +34,17 @@ export function getNotificationPath(n: Notification): string | null {
     case 'payment_rejected':
       return `/restaurant-admin/subscription`;
 
+    // ── Support (restaurant + super admin) ────────
+    // Restaurant team receives support_ticket_reply / support_ticket_status;
+    // super admins receive support_ticket_new / support_ticket_activity.
+    case 'support_ticket_reply':
+    case 'support_ticket_status':
+      return `/restaurant-admin/support?focus=${d.ticket_id}`;
+
+    case 'support_ticket_new':
+    case 'support_ticket_activity':
+      return `/super-admin/support?focus=${d.ticket_id}`;
+
     // ── Super admin ───────────────────────────────
     case 'new_registration':
     case 'registration_approved':

@@ -1,11 +1,13 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '@/context/AuthContext';
+import { useNotifications } from '@/context/NotificationContext';
+import { useRealtimeStream } from '@/components/restaurant-admin/RealtimeProvider';
 import { apiFetch } from '@/lib/api';
+import { useSearchParams } from 'next/navigation';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { Card, CardContent } from '@/components/ui/card';
+import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
@@ -17,7 +19,12 @@ import {
 } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
-  LifeBuoy, Plus, RefreshCw, Send, Paperclip, Clock, CheckCircle2, Loader2, X, ChevronLeft, ChevronRight,
+  PriorityBadge, RESTAURANT_SUPPORT_TYPES, StatusBadge, StatCard, isSupportNotification, relTime,
+} from '@/components/support/support-ui';
+import TicketThreadDialog from '@/components/support/ticket-thread';
+import {
+  LifeBuoy, Plus, RefreshCw, Send, Paperclip, Loader2, X, ChevronLeft, ChevronRight,
+  Search, MessagesSquare, CheckCircle2, Hourglass, CircleDashed, ImageIcon,
 } from 'lucide-react';
 
 const PAGE_SIZE = 20;
@@ -39,41 +46,50 @@ interface TicketDto {
 }
 interface MetaDto {
   categories: { value: string; label: string }[];
-  statuses: { value: string; label: string }[];
   priority_support_entitled: boolean;
   sla_hours: number;
 }
 
-function fmtDate(value: string) {
-  try { return new Date(value).toLocaleString(undefined, { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }); }
-  catch { return value; }
-}
+const STATUS_FILTERS = [
+  { value: 'all', label: 'All' },
+  { value: 'open', label: 'Open' },
+  { value: 'in_progress', label: 'In progress' },
+  { value: 'resolved', label: 'Resolved' },
+  { value: 'closed', label: 'Closed' },
+];
 
-const STATUS_STYLES: Record<string, string> = {
-  open: 'bg-blue-50 text-blue-700 border-blue-200',
-  in_progress: 'bg-amber-50 text-amber-700 border-amber-200',
-  resolved: 'bg-green-50 text-green-700 border-green-200',
-  closed: 'bg-gray-100 text-gray-600 border-gray-200',
-};
-
-export default function RestaurantSupportPage() {
+function TicketListInner() {
   const { profile } = useAuth();
+  const searchParams = useSearchParams();
+  const focusId = searchParams.get('focus');
+  const { notifications, markReadByType } = useNotifications();
+  const realtime = useRealtimeStream();
+  const sseConnected = realtime?.connected === true;
+
   const [tickets, setTickets] = useState<TicketDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [meta, setMeta] = useState<MetaDto | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [categoryFilter, setCategoryFilter] = useState('all');
+  const [search, setSearch] = useState('');
+  const [statusCounts, setStatusCounts] = useState<Record<string, number>>({});
+  const [livePing, setLivePing] = useState(false);
 
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [detail, setDetail] = useState<TicketDto | null>(null);
-  const [detailLoading, setDetailLoading] = useState(false);
+  const openedFocusRef = useRef(false);
 
-  const loadTickets = useCallback(async (page = 1) => {
-    setLoading(true);
+  const loadTickets = useCallback(async (page = 1, status = statusFilter, cat = categoryFilter, silent = false) => {
+    if (!silent) setLoading(true);
     setError(null);
     try {
-      const res = await apiFetch(`/api/v1/support/tickets/?page=${page}&page_size=${PAGE_SIZE}`);
+      const query = new URLSearchParams({ page: String(page), page_size: String(PAGE_SIZE) });
+      if (status !== 'all') query.set('status', status);
+      if (cat !== 'all') query.set('category', cat);
+      const res = await apiFetch(`/api/v1/support/tickets/?${query.toString()}`);
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
         throw new Error(err?.message || 'Failed to load support tickets');
@@ -83,103 +99,247 @@ export default function RestaurantSupportPage() {
       setTotalCount(data.count ?? 0);
       setCurrentPage(page);
     } catch (err: any) {
-      setError(err?.message || 'Something went wrong loading tickets.');
+      if (!silent) setError(err?.message || 'Something went wrong loading tickets.');
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
+  }, [statusFilter, categoryFilter]);
+
+  const loadCounts = useCallback(async () => {
+    const counts: Record<string, number> = { all: 0 };
+    try {
+      const entries = await Promise.all(
+        STATUS_FILTERS.filter((s) => s.value !== 'all').map(async (s) => {
+          const res = await apiFetch(`/api/v1/support/tickets/?status=${s.value}&page_size=1`);
+          if (!res.ok) return { value: s.value, count: 0 };
+          const data = await res.json();
+          return { value: s.value, count: data.count ?? 0 };
+        }),
+      );
+      for (const e of entries) counts[e.value] = e.count;
+      counts.all = Object.values(counts).reduce((a, b) => a + b, 0);
+    } catch { /* stats are decorative */ }
+    setStatusCounts(counts);
   }, []);
 
   const loadMeta = useCallback(async () => {
     try {
       const res = await apiFetch('/api/v1/support/tickets/meta/');
       if (res.ok) setMeta(await res.json());
-    } catch { /* meta is non-critical */ }
+    } catch { /* non-critical */ }
   }, []);
 
-  useEffect(() => { loadTickets(1); loadMeta(); }, [loadTickets, loadMeta]);
+  useEffect(() => { loadTickets(1, statusFilter, categoryFilter); }, [statusFilter, categoryFilter, loadTickets]);
+  useEffect(() => { loadCounts(); loadMeta(); }, [loadCounts, loadMeta]);
+
+  // Live SSE: any support notification means something changed — reload silently.
+  const refreshAll = useCallback((silent = true) => {
+    loadCounts();
+    loadTickets(currentPage, statusFilter, categoryFilter, silent);
+  }, [loadTickets, loadCounts, currentPage, statusFilter, categoryFilter]);
+
+  useEffect(() => {
+    if (!realtime) return;
+    return realtime.subscribe<any>('notification', (ev) => {
+      if (isSupportNotification(ev?.notification_type || ev?.type || '')) {
+        setLivePing(true);
+        refreshAll(true);
+        window.setTimeout(() => setLivePing(false), 3000);
+      }
+    });
+  }, [realtime, refreshAll]);
+
+  // Fallback polling: fast when SSE is down, slower heartbeat when it's live.
+  useEffect(() => {
+    const intervalMs = sseConnected ? 45_000 : 12_000;
+    const id = window.setInterval(() => {
+      if (document.visibilityState === 'visible') refreshAll(true);
+    }, intervalMs);
+    return () => window.clearInterval(id);
+  }, [sseConnected, refreshAll]);
+
+  // Unread support notifications per ticket (for the dot indicator).
+  const unreadByTicket = useMemo(() => {
+    const map = new Map<number, number>();
+    for (const n of notifications) {
+      if (!n.is_read && RESTAURANT_SUPPORT_TYPES.includes(n.notification_type)) {
+        const ticketId = Number(n.data?.ticket_id);
+        if (Number.isFinite(ticketId)) map.set(ticketId, (map.get(ticketId) || 0) + 1);
+      }
+    }
+    return map;
+  }, [notifications]);
 
   const openDetail = async (ticket: TicketDto) => {
-    setDetailLoading(true);
     setDetail(ticket);
     try {
       const res = await apiFetch(`/api/v1/support/tickets/${ticket.id}/`);
       if (res.ok) setDetail(await res.json());
-    } catch { /* keep the list row data */ }
-    finally { setDetailLoading(false); }
+    } catch { /* keep row data */ }
+    // Mark this ticket's support notifications as read (bell + dot).
+    markReadByType(RESTAURANT_SUPPORT_TYPES);
+    refreshAll(true);
   };
+
+  const refreshDetail = async () => {
+    if (!detail) return;
+    const res = await apiFetch(`/api/v1/support/tickets/${detail.id}/`);
+    if (res.ok) setDetail(await res.json());
+    refreshAll(true);
+  };
+
+  // Bell deep-link (?focus=): open that ticket once the list is loaded.
+  useEffect(() => {
+    if (focusId && !openedFocusRef.current && !loading && tickets.length) {
+      const match = tickets.find((t) => String(t.id) === String(focusId));
+      if (match) { openDetail(match); openedFocusRef.current = true; }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusId, tickets, loading]);
 
   const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
 
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return tickets;
+    return tickets.filter((t) =>
+      t.subject.toLowerCase().includes(q) ||
+      t.description.toLowerCase().includes(q) ||
+      t.number.includes(q) ||
+      t.restaurant_name.toLowerCase().includes(q),
+    );
+  }, [tickets, search]);
+
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      {/* Header */}
+      <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-[#1A0D06] flex items-center gap-2">
-            <LifeBuoy className="w-6 h-6 text-primary" /> Support
+            <span className="w-10 h-10 rounded-2xl bg-gradient-to-br from-cyan-500 to-blue-600 text-white flex items-center justify-center shadow-md shadow-cyan-500/20">
+              <LifeBuoy className="w-5 h-5" />
+            </span>
+            Support Center
           </h1>
-          <p className="text-sm text-gray-500 mt-1">
-            Get help from our team — replies land in your email and here.
+          <p className="text-sm text-gray-500 mt-1.5">
+            Questions, bugs &amp; requests — replies land here, in the bell and your email.
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" onClick={() => loadTickets(currentPage)}>
+          <ConnectionDot connected={sseConnected} ping={livePing} />
+          <Button variant="outline" size="sm" onClick={() => refreshAll(false)}>
             <RefreshCw className="w-4 h-4 mr-1" /> Refresh
           </Button>
-          <Button size="sm" onClick={() => setIsCreateOpen(true)}>
+          <Button size="sm" className="shadow-sm" onClick={() => setIsCreateOpen(true)}>
             <Plus className="w-4 h-4 mr-1" /> New Ticket
           </Button>
         </div>
       </div>
 
+      {/* Stats */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+        <StatCard icon={<CircleDashed className="w-5 h-5" />} label="Open" value={statusCounts.open ?? '–'} onClick={() => setStatusFilter('open')} />
+        <StatCard icon={<Hourglass className="w-5 h-5" />} label="In progress" value={statusCounts.in_progress ?? '–'} onClick={() => setStatusFilter('in_progress')} />
+        <StatCard icon={<CheckCircle2 className="w-5 h-5" />} label="Resolved" value={statusCounts.resolved ?? '–'} tone="bg-emerald-50/60 border-emerald-100 text-emerald-700" onClick={() => setStatusFilter('resolved')} />
+        <StatCard icon={<MessagesSquare className="w-5 h-5" />} label="Total" value={statusCounts.all ?? '–'} onClick={() => setStatusFilter('all')} />
+      </div>
+
+      {/* Filters */}
+      <div className="flex flex-wrap items-center gap-2">
+        {STATUS_FILTERS.map((s) => (
+          <button key={s.value} type="button"
+            onClick={() => { setStatusFilter(s.value); setCurrentPage(1); }}
+            className={`px-3.5 py-1.5 rounded-full text-sm font-medium border transition-colors ${
+              statusFilter === s.value
+                ? 'bg-[#1A0D06] text-white border-[#1A0D06] shadow-sm'
+                : 'bg-white text-gray-600 border-gray-200 hover:border-gray-400'
+            }`}>
+            {s.label}
+            {s.value !== 'all' && statusCounts[s.value] !== undefined && (
+              <span className={`ml-1.5 ${statusFilter === s.value ? 'text-white/70' : 'text-gray-400'}`}>{statusCounts[s.value]}</span>
+            )}
+          </button>
+        ))}
+
+        <div className="flex items-center gap-2 ml-auto flex-wrap">
+          <div className="relative">
+            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+            <Input value={search} onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search tickets…" className="pl-9 h-9 w-48 md:w-60" />
+          </div>
+          <Select value={categoryFilter} onValueChange={(v) => { setCategoryFilter(v); setCurrentPage(1); }}>
+            <SelectTrigger className="h-9 w-40"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All topics</SelectItem>
+              {(meta?.categories ?? []).map((c) => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+
       {error && (
-        <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>
+        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>
       )}
 
+      {/* List */}
       {loading && tickets.length === 0 ? (
-        <div className="space-y-3">
-          {[0, 1, 2].map((i) => <Skeleton key={i} className="h-20 w-full rounded-xl" />)}
-        </div>
-      ) : tickets.length === 0 ? (
+        <div className="space-y-3">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-24 w-full rounded-2xl" />)}</div>
+      ) : filtered.length === 0 ? (
         <Card>
-          <CardContent className="flex flex-col items-center justify-center py-14 text-center">
-            <LifeBuoy className="w-10 h-10 text-gray-300 mb-3" />
-            <p className="font-semibold text-gray-700">No support tickets yet</p>
-            <p className="text-sm text-gray-500 mt-1 mb-4">Need help with billing, a bug, or a feature? Open a ticket.</p>
-            <Button onClick={() => setIsCreateOpen(true)}><Plus className="w-4 h-4 mr-1" /> Open a ticket</Button>
-          </CardContent>
+          <div className="flex flex-col items-center justify-center py-16 text-center px-6">
+            <div className="w-16 h-16 rounded-3xl bg-gradient-to-br from-cyan-100 to-blue-100 flex items-center justify-center mb-4">
+              <LifeBuoy className="w-8 h-8 text-cyan-600" />
+            </div>
+            <p className="font-semibold text-gray-700">No tickets {statusFilter !== 'all' ? `that are ${statusFilter.replace('_', ' ')}` : 'yet'}</p>
+            <p className="text-sm text-gray-500 mt-1 mb-5 max-w-sm">
+              {search ? 'Nothing matches your search — try a different term.' : 'Need a hand with billing, a bug or a feature? Our team is one click away.'}
+            </p>
+            {!search && <Button onClick={() => setIsCreateOpen(true)}><Plus className="w-4 h-4 mr-1" /> Open a ticket</Button>}
+          </div>
         </Card>
       ) : (
-        <div className="space-y-2">
-          {tickets.map((t) => (
-            <button key={t.id} type="button" onClick={() => openDetail(t)} className="w-full text-left">
-              <Card className="hover:border-primary/40 transition-colors cursor-pointer">
-                <CardContent className="p-4">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-mono text-xs text-gray-400">{t.number}</span>
-                    {t.priority === 'high' && (
-                      <Badge className="bg-amber-100 text-amber-800 border-amber-200">⭐ Priority</Badge>
-                    )}
-                    <Badge variant="outline" className={STATUS_STYLES[t.status] || ''}>{t.status_label}</Badge>
-                    {t.is_sla_overdue && (
-                      <Badge className="bg-red-100 text-red-700 border-red-200">
-                        <Clock className="w-3 h-3 mr-1" /> SLA overdue
-                      </Badge>
-                    )}
-                    <span className="ml-auto text-xs text-gray-400">{fmtDate(t.created_on)}</span>
+        <div className="space-y-2.5">
+          {filtered.map((t) => {
+            const unread = unreadByTicket.get(t.id) || 0;
+            return (
+              <button key={t.id} type="button" onClick={() => openDetail(t)} className="w-full text-left group">
+                <Card className={`hover:border-cyan-400/50 hover:shadow-md transition-all rounded-2xl ${unread ? 'border-cyan-300 ring-1 ring-cyan-200/70 bg-cyan-50/40' : ''}`}>
+                  <div className="p-4">
+                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                      <span className={`font-mono text-[11px] ${unread ? 'text-cyan-700 font-bold' : 'text-gray-400'}`}>{t.number}</span>
+                      <PriorityBadge priority={t.priority} small />
+                      <StatusBadge status={t.status} label={t.status_label} />
+                      {unread > 0 && (
+                        <span className="h-2 w-2 rounded-full bg-cyan-500 animate-pulse" title={`${unread} new update(s)`} />
+                      )}
+                      <span className="ml-auto flex items-center gap-2 text-[11px] text-gray-400 whitespace-nowrap">
+                        {t.attachments.length > 0 && <Paperclip className="w-3 h-3" />}
+                        <span>{relTime(t.updated_on || t.created_on)}</span>
+                      </span>
+                    </div>
+
+                    <p className="font-semibold text-gray-800 mt-2 group-hover:text-[#0e7490] transition-colors">
+                      {unread > 0 && <span className="text-cyan-600 mr-1">•</span>}
+                      {t.subject}
+                    </p>
+                    <p className="text-sm text-gray-500 mt-0.5 line-clamp-1">{t.description}</p>
+
+                    <div className="flex items-center gap-3 mt-2.5 text-[11px] text-gray-400">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-gray-100 px-2 py-0.5 font-medium text-gray-500">{t.category_label}</span>
+                      <span className="inline-flex items-center gap-1">
+                        {t.reply_count > 0 ? (
+                          <><MessagesSquare className="w-3 h-3 text-cyan-500" /> {t.reply_count} message{t.reply_count > 1 ? 's' : ''}</>
+                        ) : (
+                          <><Hourglass className="w-3 h-3" /> Awaiting first reply</>
+                        )}
+                      </span>
+                      {t.first_response_at && <span className="hidden sm:inline">First reply {relTime(t.first_response_at)}</span>}
+                    </div>
                   </div>
-                  <p className="font-semibold text-gray-800 mt-2">{t.subject}</p>
-                  <p className="text-sm text-gray-500 mt-0.5 line-clamp-1">{t.description}</p>
-                  <div className="flex items-center gap-3 mt-2 text-xs text-gray-400">
-                    <span>{t.category_label}</span>
-                    <span className="flex items-center gap-1">
-                      {t.reply_count > 0 ? <><CheckCircle2 className="w-3.5 h-3.5 text-green-500" /> {t.reply_count} reply{t.reply_count > 1 ? 's' : ''}</> : 'No replies yet'}
-                    </span>
-                    {t.attachments.length > 0 && <span className="flex items-center gap-1"><Paperclip className="w-3 h-3" /> {t.attachments.length}</span>}
-                  </div>
-                </CardContent>
-              </Card>
-            </button>
-          ))}
+                </Card>
+              </button>
+            );
+          })}
 
           {totalPages > 1 && (
             <div className="flex items-center justify-center gap-2 pt-2">
@@ -195,23 +355,48 @@ export default function RestaurantSupportPage() {
         </div>
       )}
 
-      {isCreateOpen && profile && (
+      {isCreateOpen && (
         <CreateTicketDialog
           meta={meta}
           onClose={() => setIsCreateOpen(false)}
-          onCreated={() => { setIsCreateOpen(false); loadTickets(1); }}
+          onCreated={() => { setIsCreateOpen(false); loadTickets(1, 'all', 'all'); loadCounts(); }}
         />
       )}
 
       {detail && (
-        <TicketDetailDialog
+        <TicketThreadDialog
           ticket={detail}
-          loading={detailLoading}
+          admin={false}
           onClose={() => setDetail(null)}
-          onUpdated={(updated) => { setDetail(updated); loadTickets(currentPage); }}
+          onUpdated={refreshDetail}
         />
       )}
     </div>
+  );
+}
+
+export default function RestaurantSupportPage() {
+  return (
+    <Suspense fallback={<div className="p-6 space-y-4"><Skeleton className="h-10 w-64" /><Skeleton className="h-28 w-full rounded-2xl" /><Skeleton className="h-28 w-full rounded-2xl" /></div>}>
+      <TicketListInner />
+    </Suspense>
+  );
+}
+
+function ConnectionDot({ connected, ping }: { connected: boolean; ping: boolean }) {
+  return (
+    <span
+      title={connected ? 'Connected — live updates via SSE' : 'Realtime disconnected — fallback polling active'}
+      className={`inline-flex items-center gap-1.5 text-[11px] font-medium px-2 py-1 rounded-full border ${
+        connected ? 'text-emerald-600 border-emerald-200 bg-emerald-50' : 'text-amber-600 border-amber-200 bg-amber-50'
+      }`}
+    >
+      <span className="relative flex h-2 w-2">
+        {(connected || ping) && <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60" />}
+        <span className={`relative inline-flex h-2 w-2 rounded-full ${ping ? 'bg-emerald-500' : connected ? 'bg-emerald-500' : 'bg-amber-500'}`} />
+      </span>
+      {ping ? 'Updated' : connected ? 'Live' : 'Reconnecting…'}
+    </span>
   );
 }
 
@@ -227,10 +412,20 @@ function CreateTicketDialog({ meta, onClose, onCreated }: {
   const [description, setDescription] = useState('');
   const [priority, setPriority] = useState('normal');
   const [file, setFile] = useState<File | null>(null);
+  const [preview, setPreview] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const entitled = !!meta?.priority_support_entitled;
+
+  const pickFile = (f: File | null) => {
+    setFile(f);
+    if (f) {
+      const reader = new FileReader();
+      reader.onload = (e) => setPreview(e.target?.result as string);
+      reader.readAsDataURL(f);
+    } else setPreview(null);
+  };
 
   const submit = async () => {
     if (!subject.trim() || !description.trim()) { setError('Please add a subject and description.'); return; }
@@ -259,16 +454,24 @@ function CreateTicketDialog({ meta, onClose, onCreated }: {
 
   return (
     <Dialog open onOpenChange={(open) => { if (!open && !submitting) onClose(); }}>
-      <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
+      <DialogContent className="sm:max-w-xl max-h-[92vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Open a Support Ticket</DialogTitle>
-          <DialogDescription>
-            Our team usually replies within 48 hours{entitled ? ' (4 hours for Priority Support)' : ''}.
-          </DialogDescription>
+          <div className="flex items-center gap-3">
+            <span className="w-10 h-10 rounded-2xl bg-gradient-to-br from-cyan-500 to-blue-600 text-white flex items-center justify-center">
+              <LifeBuoy className="w-5 h-5" />
+            </span>
+            <div>
+              <DialogTitle>Open a Support Ticket</DialogTitle>
+              <DialogDescription>
+                We reply within 48h{entitled ? ' — ⭐ Priority Support gets a 4h response' : ''}. New tickets notify our team instantly.
+              </DialogDescription>
+            </div>
+          </div>
         </DialogHeader>
-        <div className="space-y-4">
+
+        <div className="space-y-5">
           <div className="space-y-1.5">
-            <Label>Topic *</Label>
+            <Label className="text-sm font-semibold">What do you need help with? *</Label>
             <Select value={category} onValueChange={setCategory}>
               <SelectTrigger><SelectValue /></SelectTrigger>
               <SelectContent>
@@ -280,181 +483,67 @@ function CreateTicketDialog({ meta, onClose, onCreated }: {
           </div>
 
           <div className="space-y-1.5">
-            <Label>Subject *</Label>
-            <Input value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="Short summary of the issue" maxLength={200} />
+            <Label className="text-sm font-semibold">Subject *</Label>
+            <Input value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="Short summary, e.g. QR code not scanning" maxLength={200} />
           </div>
 
           <div className="space-y-1.5">
-            <Label>Describe the issue *</Label>
-            <Textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={4} placeholder="What happened? What did you expect?" />
+            <Label className="text-sm font-semibold">Describe the issue *</Label>
+            <Textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={4}
+              placeholder={'What happened?\nWhat did you expect to happen?\nAny steps we should try?'} />
+            <p className="text-right text-[11px] text-gray-400">{description.length}/2000</p>
           </div>
 
           {entitled && (
             <div className="space-y-1.5">
-              <Label>Priority</Label>
+              <Label className="text-sm font-semibold">Priority</Label>
               <Select value={priority} onValueChange={setPriority}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="normal">Normal</SelectItem>
+                  <SelectItem value="normal">Normal — reply within 48h</SelectItem>
                   <SelectItem value="high">⭐ High — Priority Support (4h SLA)</SelectItem>
                 </SelectContent>
               </Select>
-              <p className="text-xs text-gray-400">High priority is included with your Yearly (Priority Support) plan.</p>
             </div>
           )}
 
           <div className="space-y-1.5">
-            <Label>Screenshot (optional)</Label>
+            <Label className="text-sm font-semibold">Screenshot <span className="text-gray-400 font-normal">(optional)</span></Label>
             <input ref={fileRef} type="file" accept="image/*" className="hidden"
-              onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
-            <div className="flex items-center gap-2">
-              <Button type="button" variant="outline" size="sm" onClick={() => fileRef.current?.click()}>
-                <Paperclip className="w-4 h-4 mr-1" /> {file ? 'Change screenshot' : 'Attach screenshot'}
-              </Button>
-              {file && (
-                <>
-                  <span className="text-xs text-gray-500 truncate max-w-[200px]">{file.name}</span>
-                  <button type="button" onClick={() => setFile(null)} className="text-gray-400 hover:text-red-500">
-                    <X className="w-4 h-4" />
-                  </button>
-                </>
+              onChange={(e) => pickFile(e.target.files?.[0] ?? null)} />
+            <div className="flex items-center gap-3">
+              {preview ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={preview} alt="preview" className="h-16 w-16 object-cover rounded-lg border" />
+              ) : (
+                <span className="h-16 w-16 rounded-lg border-2 border-dashed border-gray-200 flex items-center justify-center text-gray-300">
+                  <ImageIcon className="w-6 h-6" />
+                </span>
               )}
+              <div>
+                <Button type="button" variant="outline" size="sm" onClick={() => fileRef.current?.click()}>
+                  <Paperclip className="w-4 h-4 mr-1" /> {file ? 'Change' : 'Attach'} screenshot
+                </Button>
+                {file && (
+                  <p className="text-[11px] text-gray-500 mt-1 flex items-center gap-1">
+                    {file.name}
+                    <button type="button" onClick={() => pickFile(null)} className="text-gray-400 hover:text-red-500"><X className="w-3.5 h-3.5" /></button>
+                  </p>
+                )}
+              </div>
             </div>
           </div>
 
           {error && <p className="text-sm text-red-600">{error}</p>}
         </div>
-        <DialogFooter>
+
+        <DialogFooter className="mt-2">
           <Button variant="outline" onClick={onClose} disabled={submitting}>Cancel</Button>
-          <Button onClick={submit} disabled={submitting}>
+          <Button onClick={submit} disabled={submitting || !subject.trim() || !description.trim()}>
             {submitting ? <Loader2 className="w-4 h-4 animate-spin mr-1" /> : <Send className="w-4 h-4 mr-1" />}
             Open Ticket
           </Button>
         </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-// ── Ticket detail (thread) dialog ────────────────────────────────────────────
-
-function TicketDetailDialog({ ticket, loading, onClose, onUpdated }: {
-  ticket: TicketDto;
-  loading: boolean;
-  onClose: () => void;
-  onUpdated: (t: TicketDto) => void;
-}) {
-  const [replyBody, setReplyBody] = useState('');
-  const [file, setFile] = useState<File | null>(null);
-  const [sending, setSending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const fileRef = useRef<HTMLInputElement>(null);
-
-  const sendReply = async () => {
-    if (!replyBody.trim() && !file) return;
-    setSending(true);
-    setError(null);
-    try {
-      const body = new FormData();
-      body.append('body', replyBody.trim());
-      if (file) body.append('file', file);
-      const res = await apiFetch(`/api/v1/support/tickets/${ticket.id}/reply/`, { method: 'POST', body });
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        throw new Error(err?.message || 'Failed to send reply');
-      }
-      setReplyBody('');
-      setFile(null);
-      const refreshed = await apiFetch(`/api/v1/support/tickets/${ticket.id}/`);
-      if (refreshed.ok) onUpdated(await refreshed.json());
-    } catch (err: any) {
-      setError(err?.message || 'Failed to send reply');
-    } finally {
-      setSending(false);
-    }
-  };
-
-  const replies = ticket.replies ?? [];
-  const open = ticket.status === 'open' || ticket.status === 'in_progress';
-
-  return (
-    <Dialog open onOpenChange={(open) => { if (!open && !sending) onClose(); }}>
-      <DialogContent className="sm:max-w-2xl max-h-[90vh] flex flex-col overflow-hidden">
-        <DialogHeader>
-          <div className="flex items-center gap-2 pr-8">
-            <DialogTitle className="text-base">{ticket.subject}</DialogTitle>
-            {ticket.priority === 'high' && <Badge className="bg-amber-100 text-amber-800 border-amber-200 shrink-0">⭐ Priority</Badge>}
-          </div>
-          <DialogDescription>
-            {ticket.number} · {ticket.restaurant_name} · opened {fmtDate(ticket.created_on)}
-          </DialogDescription>
-        </DialogHeader>
-
-        <div className="flex-1 overflow-y-auto space-y-4 pr-1">
-          {loading ? (
-            <div className="space-y-3"><Skeleton className="h-24 w-full" /><Skeleton className="h-24 w-full" /></div>
-          ) : (
-            <>
-              {/* Original request */}
-              <div className="rounded-xl border border-gray-200 p-4">
-                <div className="flex items-center justify-between text-xs text-gray-400 mb-2">
-                  <span className="font-semibold text-gray-600">{ticket.raised_by?.name || ticket.raised_by?.email || 'You'}</span>
-                  <span>{fmtDate(ticket.created_on)}</span>
-                </div>
-                <p className="text-sm text-gray-700 whitespace-pre-line">{ticket.description}</p>
-                {ticket.attachments.length > 0 && (
-                  <div className="flex gap-2 mt-3 flex-wrap">
-                    {ticket.attachments.map((a) => a.url && (
-                      <a key={a.id} href={a.url} target="_blank" rel="noreferrer">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src={a.url} alt="attachment" className="h-24 w-24 object-cover rounded-lg border" />
-                      </a>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              {/* Replies */}
-              {replies.map((r) => (
-                <div key={r.id} className={`rounded-xl border p-4 ${r.is_staff_reply ? 'border-primary/20 bg-primary/[0.03]' : 'border-gray-200 bg-gray-50/50'}`}>
-                  <div className="flex items-center justify-between text-xs mb-2">
-                    <span className="font-semibold text-gray-600">
-                      {r.is_staff_reply ? '🛟 Support Team' : (r.author?.name || r.author?.email || 'You')}
-                    </span>
-                    <span className="text-gray-400">{fmtDate(r.created_on)}</span>
-                  </div>
-                  {r.body && <p className="text-sm text-gray-700 whitespace-pre-line">{r.body}</p>}
-                  {r.attachments.length > 0 && (
-                    <div className="flex gap-2 mt-3 flex-wrap">
-                      {r.attachments.map((a) => a.url && (
-                        <a key={a.id} href={a.url} target="_blank" rel="noreferrer">
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img src={a.url} alt="reply attachment" className="h-20 w-20 object-cover rounded-lg border" />
-                        </a>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              ))}
-            </>
-          )}
-        </div>
-
-        {/* Reply box */}
-        <div className="border-t pt-3 mt-3">
-          {error && <p className="text-sm text-red-600 mb-2">{error}</p>}
-          <Textarea value={replyBody} onChange={(e) => setReplyBody(e.target.value)} rows={2} placeholder={open ? 'Write a reply…' : 'This ticket is closed — replying reopens it.'} />
-          <div className="flex items-center justify-between mt-2">
-            <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
-            <Button type="button" variant="ghost" size="sm" onClick={() => fileRef.current?.click()}>
-              <Paperclip className="w-4 h-4 mr-1" /> {file ? file.name : 'Attach'}
-              {file && <X className="w-3.5 h-3.5 ml-1" onClick={(e) => { e.stopPropagation(); setFile(null); }} />}
-            </Button>
-            <Button size="sm" onClick={sendReply} disabled={sending || (!replyBody.trim() && !file)}>
-              {sending ? <Loader2 className="w-4 h-4 animate-spin mr-1" /> : <Send className="w-4 h-4 mr-1" />} Send
-            </Button>
-          </div>
-        </div>
       </DialogContent>
     </Dialog>
   );
