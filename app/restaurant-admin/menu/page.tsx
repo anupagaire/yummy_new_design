@@ -593,9 +593,9 @@ const handleUpdateCategory = async () => {
 
     const menuData = await res.json();
     const menuId: number = isEditing ? editingItem!.id : menuData.id;
+    const existingPhoto = menuPhotos[menuId];
 
     if (selectedFile && menuId) {
-      const existingPhoto = menuPhotos[menuId];
       const formData = new FormData();
       formData.append('type', 'menu');
       formData.append('object_id', menuId.toString());
@@ -612,6 +612,21 @@ const handleUpdateCategory = async () => {
           body: formData,
         }).catch(console.error);
       }
+    }
+
+    // Web-picked image (from the image-search row): download it server-side
+    // and store as a real Photo, replacing the menu's existing photo if any.
+    const webImageUrl = payload.web_image_url as string | undefined;
+    if (webImageUrl && menuId) {
+      await apiFetch('/api/v1/photo/from-url/', {
+        method: 'POST',
+        body: JSON.stringify({
+          type: 'menu',
+          object_id: menuId,
+          url: webImageUrl,
+          ...(existingPhoto ? { photo_id: existingPhoto.id } : {}),
+        }),
+      }).catch(console.error);
     }
 
     await fetchAll();
