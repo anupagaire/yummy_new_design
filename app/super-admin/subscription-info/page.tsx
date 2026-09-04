@@ -29,6 +29,14 @@ interface SubscriptionInfo {
   is_currently_active?: boolean;
 }
 
+interface LimitHit {
+  limit_key: string;
+  label: string;
+  used: number;
+  limit: number;
+  period: string;
+}
+
 interface RestaurantSubscriptionDetail {
   id: number;
   name: string;
@@ -41,6 +49,7 @@ interface RestaurantSubscriptionDetail {
   latest_subscription: SubscriptionInfo | string | null;
   subscription_state: string | { is_active?: boolean; message?: string | null } | null;
   order_limit_reached?: boolean;
+  limit_hits?: LimitHit[];
 }
 
 function isSubInfo(v: SubscriptionInfo | string | null): v is SubscriptionInfo {
@@ -217,6 +226,21 @@ function SubscriptionRow({ detail }: { detail: RestaurantSubscriptionDetail }) {
                 <p className="text-gray-600 text-xs">{getPlanName(detail.latest_subscription)}</p>
               </div>
             </div>
+            {(detail.limit_hits ?? []).length > 0 && (
+              <div className="mt-4">
+                <p className="text-xs font-bold uppercase tracking-widest mb-2 text-gray-500">Limits hit</p>
+                <div className="flex flex-wrap gap-2">
+                  {(detail.limit_hits ?? []).map(hit => (
+                    <span key={`${hit.limit_key}-${hit.period}`}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold"
+                      style={{ background: '#fef2f2', color: '#b91c1c', border: '1px solid rgba(220,38,38,0.2)' }}>
+                      <AlertTriangle size={10} />
+                      {hit.label} {hit.used}/{hit.limit} · {hit.period}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
           </td>
         </tr>
       )}
