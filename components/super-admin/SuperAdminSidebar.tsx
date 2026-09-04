@@ -96,9 +96,9 @@ const [badges, setBadges] = useState<Record<string, number>>({});  useEffect(() 
     const fetchBadges = async () => {
       try {
         const [appsRes, paymentsRes, contactRes, domainsRes, supportRes] = await Promise.all([
-          apiFetch('/api/v1/restaurant/register-restaurant/?status=pending&page_size=1').then(r => r.ok ? r.json() : null),
+          apiFetch('/api/v1/admin/register-restaurant/?status=pending&page_size=1').then(r => r.ok ? r.json() : null),
           apiFetch('/api/v1/subscription/payments/?status=pending&page_size=1').then(r => r.ok ? r.json() : null),
-          apiFetch('/api/v1/restaurant/contact/?status=pending&page_size=1').then(r => r.ok ? r.json() : null),
+          apiFetch('/api/v1/admin/contact/?status=pending&page_size=1').then(r => r.ok ? r.json() : null),
           // NOTE: domains can't use page_size=1 — pending count requires client-side filtering
           apiFetch('/api/v1/admin/restaurant-domain/?page_size=50').then(r => r.ok ? r.json() : null),
           apiFetch('/api/v1/support/tickets/?status=open&page_size=1').then(r => r.ok ? r.json() : null),
