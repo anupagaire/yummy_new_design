@@ -20,6 +20,7 @@ ChevronDown,
 ChevronRight,
 Activity,
 Gauge,
+LifeBuoy,
 } from 'lucide-react';
 
 import { apiFetch } from '@/lib/api';
@@ -54,6 +55,12 @@ items: [
 ],
 },
 {
+title: 'Support',
+items: [
+{ title: 'Support Queue', href: '/super-admin/support', icon: LifeBuoy, badgeKey: 'supportOpen' },
+],
+},
+{
 title: 'System',
 items: [
   { title: 'Advertisement', href: '/super-admin/advertisements', icon: Settings },
@@ -80,6 +87,7 @@ const [openSections, setOpenSections] = useState({
 Main: true,
 Subscriptions: false,
 Website: false,
+Support: false,
 System: false,
 });
 
@@ -87,12 +95,13 @@ System: false,
 const [badges, setBadges] = useState<Record<string, number>>({});  useEffect(() => {
     const fetchBadges = async () => {
       try {
-        const [appsRes, paymentsRes, contactRes, domainsRes] = await Promise.all([
+        const [appsRes, paymentsRes, contactRes, domainsRes, supportRes] = await Promise.all([
           apiFetch('/api/v1/restaurant/register-restaurant/?status=pending&page_size=1').then(r => r.ok ? r.json() : null),
           apiFetch('/api/v1/subscription/payments/?status=pending&page_size=1').then(r => r.ok ? r.json() : null),
           apiFetch('/api/v1/restaurant/contact/?status=pending&page_size=1').then(r => r.ok ? r.json() : null),
           // NOTE: domains can't use page_size=1 — pending count requires client-side filtering
           apiFetch('/api/v1/admin/restaurant-domain/?page_size=50').then(r => r.ok ? r.json() : null),
+          apiFetch('/api/v1/support/tickets/?status=open&page_size=1').then(r => r.ok ? r.json() : null),
         ]);
 
         const newBadges: Record<string, number> = {};
@@ -100,6 +109,7 @@ const [badges, setBadges] = useState<Record<string, number>>({});  useEffect(() 
         if (appsRes?.count) newBadges.applications = appsRes.count;
         if (paymentsRes?.count) newBadges.payments = paymentsRes.count;
         if (contactRes?.count) newBadges.contact = contactRes.count;
+        if (supportRes?.count) newBadges.supportOpen = supportRes.count;
 
         if (domainsRes?.results) {
           const pendingDomains = domainsRes.results.filter(

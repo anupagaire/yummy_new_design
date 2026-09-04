@@ -23,6 +23,7 @@ import {
   Crown,
   Building2,
   Bell,
+  LifeBuoy,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useNotifications } from '@/context/NotificationContext';
@@ -154,6 +155,12 @@ const menuItems: MenuItem[] = [
     featureKey: 'custom_domain_enabled',
   },
   { 
+    title: 'Support', 
+    href: '/restaurant-admin/support', 
+    icon: LifeBuoy,
+    permissionKey: null,
+  },
+  { 
     title: 'Settings', 
     href: '/restaurant-admin/settings', 
     icon: Settings,
@@ -257,9 +264,10 @@ export default function AdminSidebar({ isOpen, onClose, collapsed = false, onTog
     // Only apply when planFeatures has been loaded (non-empty).
     if (item.featureKey && Object.keys(planFeatures).length > 0 && !planHasFeature(item.featureKey)) return false;
     
-    // Staff can ONLY see Orders and Notifications
+    // Staff can ONLY see Orders, Notifications, and Support (they can raise
+    // support tickets per product decision, but nothing else).
     if (currentUser?.role === 'staff') {
-      return ['/restaurant-admin/orders', '/restaurant-admin/notifications'].includes(item.href);
+      return ['/restaurant-admin/orders', '/restaurant-admin/notifications', '/restaurant-admin/support'].includes(item.href);
     }
     
     if (item.permissionKey === null) return true;
@@ -289,6 +297,9 @@ export default function AdminSidebar({ isOpen, onClose, collapsed = false, onTog
     ),
     website: visibleMenuItems.filter(item => 
       ['/restaurant-admin/about', '/restaurant-admin/services', '/restaurant-admin/custom-domain'].includes(item.href)
+    ),
+    support: visibleMenuItems.filter(item => 
+      ['/restaurant-admin/support'].includes(item.href)
     ),
     account: visibleMenuItems.filter(item => 
       [    '/restaurant-admin/subscription','/restaurant-admin/subscription/history', '/restaurant-admin/settings'].includes(item.href)
@@ -479,6 +490,7 @@ export default function AdminSidebar({ isOpen, onClose, collapsed = false, onTog
             {renderSection('Content', groupedItems.content, <Utensils className="w-3 h-3" />)}
             {renderSection('Locations', groupedItems.location, <Building2 className="w-3 h-3" />)}
             {renderSection('Website', groupedItems.website, <Globe className="w-3 h-3" />)}
+            {renderSection('Help & Support', groupedItems.support, <LifeBuoy className="w-3 h-3" />)}
             {renderSection('Account', groupedItems.account, <Settings className="w-3 h-3" />)}
           </div>
         </nav>

@@ -664,6 +664,9 @@ useEffect(() => {
                       onClick={() => {
                         setPreviewUrl('');
                         setSelectedFile(null);
+                        setSelectedWebUrl(null);
+                        setCopyPhotosFrom(null);
+                        setFormData((prev) => ({ ...prev, image: '' }));
                       }}
                       className="absolute top-2 right-2 bg-secondary text-white p-1.5 rounded-full hover:bg-[#c9303c] transition-colors shadow-lg"
                     >
@@ -677,8 +680,16 @@ useEffect(() => {
                 <Input
                   value={formData.image}
                   onChange={(e) => {
-                    setFormData({ ...formData, image: e.target.value });
+                    const value = e.target.value;
+                    setFormData({ ...formData, image: value });
+                    // Pasting overrides any other image choice.
                     setSelectedWebUrl(null);
+                    setCopyPhotosFrom(null);
+                    setSelectedFile(null);
+                    // Live preview for direct links, like web picks get.
+                    if (/^https?:\/\//i.test(value.trim())) {
+                      setPreviewUrl(value.trim());
+                    }
                   }}
                   placeholder="Paste direct image URL"
                   disabled={!!selectedFile || isCompressing}

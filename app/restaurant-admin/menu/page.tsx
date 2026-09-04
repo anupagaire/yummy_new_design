@@ -629,6 +629,31 @@ const handleUpdateCategory = async () => {
       }).catch(console.error);
     }
 
+    // Direct pasted image URL (the "Paste direct image URL" box). The backend
+    // Menu serializer has no `image` field, so the bare URL used to be silently
+    // dropped. Attach it exactly like a web-picked image: download server-side
+    // into a real Photo (replacing the menu's current photo when editing).
+    // Skipped when the URL is unchanged from the already-attached photo
+    // (the save-edit-without-touching-the-image case).
+    const directImageUrl = payload.image as string | undefined;
+    const attachedImageUrl = existingPhoto?.photo_url || (editingItem as any)?.image;
+    const isDirectUrl =
+      typeof directImageUrl === 'string' &&
+      /^https?:\/\//i.test(directImageUrl.trim()) &&
+      directImageUrl !== attachedImageUrl &&
+      !payload.copy_photos_from; // "similar photos" already copies via the backend
+    if (isDirectUrl && menuId) {
+      await apiFetch('/api/v1/photo/from-url/', {
+        method: 'POST',
+        body: JSON.stringify({
+          type: 'menu',
+          object_id: menuId,
+          url: directImageUrl,
+          ...(existingPhoto ? { photo_id: existingPhoto.id } : {}),
+        }),
+      }).catch(console.error);
+    }
+
     await fetchAll();
     setIsModalOpen(false);
     setEditingItem(null);
