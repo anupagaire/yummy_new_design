@@ -5,12 +5,20 @@ import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import {
-  Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
+  Table, TableBody, TableCell, TableHead, TableHeader, TableRow 
 } from '@/components/ui/table';
-import { Users, Building2, RefreshCw, AlertTriangle, Clock, ChevronRight } from 'lucide-react';
-import { apiFetch } from '@/lib/api';
+import { Users, Building2, RefreshCw, AlertTriangle, Clock, ChevronRight, CheckCircle2 } from 'lucide-react';import { apiFetch } from '@/lib/api';
 import { fmtDate as fmtDateShared } from '@/lib/utils';
-
+interface Application {
+  id: number;
+  created_on: string;
+  restaurant_name: string;
+  owner_name: string;
+  city: string;
+  area: string;
+  status: string;
+ 
+}
 interface Restaurant {
   id: number;
   name: string;
@@ -112,27 +120,44 @@ export default function SuperAdminDashboard() {
   const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
   const [subscriptions, setSubscriptions] = useState<RestaurantSubscriptionDetail[]>([]);
   const [loading, setLoading] = useState(true);
+const [pendingApplications, setPendingApplications] = useState<Application[]>([]);
+const [loadingPending, setLoadingPending] = useState(false);
 
-  const fetchDashboardData = async (bypassCache = false) => {
-    setLoading(true);
-    try {
-      const subs = await fetchAllRestaurantSubscriptions(20, bypassCache ? 'no-store' : 'default');
+const fetchPendingApplications = async () => {
+  setLoadingPending(true);
+  try {
+    const res = await apiFetch('/api/v1/admin/register-restaurant/?status=pending&page_size=5&ordering=-created_on');
+    if (!res.ok) throw new Error('Failed to fetch pending applications');
+    const data = await res.json();
+    setPendingApplications(data.results || []);
+  } catch (err) {
+    console.error('Failed to fetch pending applications:', err);
+  } finally {
+    setLoadingPending(false);
+  }
+};
+ const fetchDashboardData = async (bypassCache = false) => {
+  setLoading(true);
+  try {
+    const subs = await fetchAllRestaurantSubscriptions(20, bypassCache ? 'no-store' : 'default');
 
-      setRestaurants(
-        subs.map((s) => ({
-          id: s.id,
-          name: s.name,
-          city: s.city ?? '',
-        }))
-      );
-      setSubscriptions(subs);
-    } catch (err) {
-      console.error('Failed to fetch dashboard data:', err);
-    } finally {
-      setLoading(false);
-    }
-  };
-
+    setRestaurants(
+      subs.map((s) => ({
+        id: s.id,
+        name: s.name,
+        city: s.city ?? '',
+      }))
+    );
+    setSubscriptions(subs);
+    
+    // Also fetch pending applications
+    await fetchPendingApplications();
+  } catch (err) {
+    console.error('Failed to fetch dashboard data:', err);
+  } finally {
+    setLoading(false);
+  }
+};
   useEffect(() => {
     fetchDashboardData();
   }, []);
@@ -338,7 +363,118 @@ export default function SuperAdminDashboard() {
             )}
           </CardContent>
         </Card>
+{/* Pending Applications */}
+<Card className="border-amber-200 shadow-sm hover:shadow-md transition-shadow">
+  <CardHeader className="flex flex-row justify-between items-center px-4 sm:px-6 pt-4 sm:pt-6">
+    <div className="flex items-center gap-1.5 sm:gap-2">
+      <Users className="h-4 w-4 sm:h-5 sm:w-5 text-amber-600 flex-shrink-0" />
+      <CardTitle className="text-sm sm:text-base font-semibold text-amber-900">
+        Pending Applications
+      </CardTitle>
+    </div>
+    <Button variant="ghost" size="sm" asChild className="text-xs sm:text-sm">
+      <Link href="/super-admin/restaurant-applications" className="flex items-center gap-1">
+        View All <ChevronRight className="h-3 w-3 sm:h-4 sm:w-4" />
+      </Link>
+    </Button>
+  </CardHeader>
+  <CardContent className="px-3 sm:px-6 pb-4 sm:pb-6">
+    {loadingPending || loading ? (
+      <div className="text-center py-8">
+        <RefreshCw className="h-8 w-8 mx-auto text-gray-300 animate-spin" />
+        <p className="mt-2 text-gray-500 text-sm">Loading...</p>
+      </div>
+    ) : pendingApplications.length > 0 ? (
+      <>
+        {/* Desktop Table View */}
+        <div className="hidden sm:block overflow-x-auto">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead className="text-xs sm:text-sm">Restaurant</TableHead>
+                <TableHead className="text-xs sm:text-sm hidden md:table-cell">Owner</TableHead>
+                <TableHead className="text-xs sm:text-sm hidden lg:table-cell">Location</TableHead>
+                <TableHead className="text-xs sm:text-sm">Submitted</TableHead>
+                <TableHead className="text-xs sm:text-sm text-right">Action</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {pendingApplications.map((app) => (
+                <TableRow key={app.id} className="hover:bg-amber-50">
+                  <TableCell className="font-medium text-xs sm:text-sm py-2 sm:py-3">
+                    {app.restaurant_name}
+                    <span className="block sm:hidden text-xs text-gray-500 mt-0.5">
+                      {app.owner_name}
+                    </span>
+                  </TableCell>
+                  <TableCell className="text-xs sm:text-sm hidden md:table-cell">
+                    {app.owner_name}
+                  </TableCell>
+                  <TableCell className="text-xs sm:text-sm hidden lg:table-cell">
+                    {app.city}{app.area ? `, ${app.area}` : ''}
+                  </TableCell>
+                  <TableCell className="text-xs sm:text-sm">
+                    {new Date(app.created_on).toLocaleDateString()}
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <Button 
+                      asChild 
+                      variant="outline" 
+                      size="sm" 
+                      className="text-xs border-amber-300 text-amber-700 hover:bg-amber-50"
+                    >
+                      <Link href={`/super-admin/restaurant-applications`}>
+                        Review
+                      </Link>
+                    </Button>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
 
+        {/* Mobile Card View */}
+        <div className="sm:hidden space-y-3">
+          {pendingApplications.map((app) => (
+            <div key={app.id} className="bg-white border border-amber-100 rounded-xl p-4 shadow-sm">
+              <div className="flex justify-between items-start mb-2">
+                <div>
+                  <h4 className="font-semibold text-gray-900 text-sm">{app.restaurant_name}</h4>
+                  <p className="text-xs text-gray-500">{app.owner_name}</p>
+                </div>
+                <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-700">
+                  Pending
+                </span>
+              </div>
+              <div className="text-xs text-gray-600 mb-2">
+                <span>{app.city}{app.area ? `, ${app.area}` : ''}</span>
+                <span className="mx-2">•</span>
+                <span>{new Date(app.created_on).toLocaleDateString()}</span>
+              </div>
+              <Button 
+                asChild 
+                variant="outline" 
+                size="sm" 
+                className="w-full text-xs border-amber-300 text-amber-700 hover:bg-amber-50"
+              >
+                <Link href="/super-admin/restaurant-applications">
+                  Review Application
+                </Link>
+              </Button>
+            </div>
+          ))}
+        </div>
+      </>
+    ) : (
+      <div className="text-center py-8">
+        <CheckCircle2 className="h-10 w-10 sm:h-12 sm:w-12 mx-auto mb-2 text-green-500" />
+        <p className="text-gray-500 text-sm">No pending applications</p>
+        <p className="text-xs text-gray-400 mt-1">All applications have been reviewed</p>
+      </div>
+    )}
+  </CardContent>
+</Card>
         {/* Expiring Soon */}
         <Card className="border-orange-200 shadow-sm hover:shadow-md transition-shadow">
           <CardHeader className="flex flex-row justify-between items-center px-4 sm:px-6 pt-4 sm:pt-6">

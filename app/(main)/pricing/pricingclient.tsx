@@ -417,7 +417,7 @@ export default function PricingPage() {
           <div className="mt-8 sm:mt-12 text-center">
             <p className="text-xs sm:text-sm text-secondary">
               All plans include QR menu, online orders, and customer dashboard.{' '}
-              <a href="tel:+977-98XXXXXXXX" className="underline font-medium" style={{ color: '#513012' }}>
+              <a href="tel:+977-9747957999" className="underline font-medium" style={{ color: '#513012' }}>
                 Call us
               </a>{' '}
               with any questions.

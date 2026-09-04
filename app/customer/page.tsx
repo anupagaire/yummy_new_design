@@ -100,75 +100,77 @@ export default function CustomerDashboard() {
 
   if (loading) {
     return (
-      <div className="space-y-6 pb-8">
-        <Skeleton className="rounded-3xl h-32 w-full bg-gray-200" />
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-          {[...Array(3)].map((_, i) => <Skeleton key={i} className="h-24 bg-gray-200 rounded-2xl" />)}
+      <div className="space-y-4 pb-6">
+        <Skeleton className="rounded-2xl h-28 w-full bg-gray-200" />
+        <div className="grid grid-cols-3 gap-2">
+          {[...Array(3)].map((_, i) => <Skeleton key={i} className="h-20 bg-gray-200 rounded-xl" />)}
         </div>
-        <div className="grid grid-cols-3 gap-3">
-          {[...Array(3)].map((_, i) => <Skeleton key={i} className="h-28 bg-gray-200 rounded-2xl" />)}
+        <div className="grid grid-cols-3 gap-2">
+          {[...Array(3)].map((_, i) => <Skeleton key={i} className="h-20 bg-gray-200 rounded-xl" />)}
         </div>
-        <div className="space-y-3">
-          <Skeleton className="h-5 w-48 bg-gray-200" />
-          {[...Array(2)].map((_, i) => <Skeleton key={i} className="h-20 bg-gray-200 rounded-2xl" />)}
+        <div className="space-y-2">
+          <Skeleton className="h-5 w-40 bg-gray-200" />
+          {[...Array(2)].map((_, i) => <Skeleton key={i} className="h-16 bg-gray-200 rounded-xl" />)}
         </div>
-        <div className="space-y-3">
+        <div className="space-y-2">
           <Skeleton className="h-5 w-32 bg-gray-200" />
-          {[...Array(2)].map((_, i) => <Skeleton key={i} className="h-20 bg-gray-200 rounded-2xl" />)}
+          {[...Array(2)].map((_, i) => <Skeleton key={i} className="h-16 bg-gray-200 rounded-xl" />)}
         </div>
       </div>
     );
   }
 
   return (
-    <div className="space-y-6 pb-8">
+    <div className="space-y-4 pb-6">
+      {/* Hero Banner - Compact */}
       <div
-        className="rounded-3xl px-6 py-8 relative overflow-hidden"
+        className="rounded-2xl px-5 py-6 relative overflow-hidden"
         style={{ background: 'linear-gradient(135deg, #E63946 0%, #513012 60%, #7a4a20 100%)' }}
       >
-        <div className="absolute -top-8 -right-8 w-40 h-40 rounded-full opacity-10" style={{ background: '#0D1B2A' }} />
-        <div className="absolute -bottom-6 right-4 w-24 h-24 rounded-full opacity-10" style={{ background: '#E63946' }} />
-        <p className="text-sm font-medium mb-1" >{greeting()},</p>
-        <h1 className="text-2xl sm:text-3xl font-bold mb-1 capitalize" style={{ color: '#FFB703' }}>
+        <div className="absolute -top-8 -right-8 w-32 h-32 rounded-full opacity-10" style={{ background: '#0D1B2A' }} />
+        <div className="absolute -bottom-6 right-4 w-20 h-20 rounded-full opacity-10" style={{ background: '#E63946' }} />
+        <p className="text-xs font-medium mb-0.5 text-white/70">{greeting()},</p>
+        <h1 className="text-2xl font-bold mb-0.5 capitalize text-white">
           {firstName} 👋
         </h1>
-        <p className="text-sm" style={{ color: 'rgba(253,246,236,0.6)' }}>
+        <p className="text-xs text-white/60">
           {totalOrders > 0
             ? `You've placed ${totalOrders} order${totalOrders !== 1 ? 's' : ''} so far`
             : 'Welcome! Start exploring restaurants'}
         </p>
       </div>
 
-      {/* Stats */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+      {/* Stats - Compact */}
+      <div className="grid grid-cols-3 gap-2">
         {[
-          { label: 'Total Orders', value: totalOrders,                    sub: 'All time', color: '#513012' },
-          { label: 'Total Spent',  value: `Rs. ${totalSpent.toFixed(0)}`, sub: 'All time', color: '#16a34a' },
-          { label: 'Restaurants',  value: restaurants.length,             sub: 'Visited',  color: '#1d4ed8' },
+          { label: 'Orders', value: totalOrders, color: '#E63946' },
+          { label: 'Spent',  value: `Rs.${totalSpent.toFixed(0)}`, color: '#16a34a' },
+          { label: 'Places',  value: restaurants.length, color: '#1d4ed8' },
         ].map(stat => (
-          <div key={stat.label} className="bg-white rounded-2xl p-4 border border-gray-100 shadow-sm">
-            <p className="text-xs text-secondary font-medium uppercase tracking-wider">{stat.label}</p>
-            <p className="text-2xl font-bold mt-1" style={{ color: stat.color }}>{stat.value}</p>
-            <p className="text-xs text-secondary mt-0.5">{stat.sub}</p>
+          <div key={stat.label} className="bg-white rounded-xl p-3 border border-gray-100 shadow-sm">
+            <p className="text-[10px] text-black/40 font-medium uppercase tracking-wider">{stat.label}</p>
+            <p className="text-lg font-bold mt-0.5" style={{ color: stat.color }}>{stat.value}</p>
           </div>
         ))}
       </div>
 
-      {/* Quick links */}
-      <div className="grid grid-cols-3 gap-3">
+      {/* Quick links - Compact */}
+      <div className="grid grid-cols-3 gap-2">
         {[
-          { href: '/customer/explore',  icon: Compass, label: 'Explore',    sub: 'Find restaurants', bg: '#fef3e2', color: '#b45309' },
-          { href: '/customer/orders',   icon: ShoppingBag, label: 'My Orders',  sub: 'Order history',   bg: '#f0faf4', color: '#16a34a' },
-          { href: '/customer/profile',  icon: User,        label: 'Profile',     sub: 'Edit details',    bg: '#eff6ff', color: '#1d4ed8' },
-        ].map(({ href, icon: Icon, label, sub, bg, color }) => (
+          { href: '/customer/explore',  icon: Compass, label: 'Explore', bg: '#fef3e2', color: '#b45309' },
+          { href: '/customer/orders',   icon: ShoppingBag, label: 'Orders', bg: '#f0faf4', color: '#16a34a' },
+          { href: '/customer/profile',  icon: User, label: 'Profile', bg: '#eff6ff', color: '#1d4ed8' },
+        ].map(({ href, icon: Icon, label, bg, color }) => (
           <button key={href} onClick={() => router.push(href)}
-            className="flex flex-col items-start p-4 rounded-2xl bg-white border border-gray-100 hover:shadow-md transition-all text-left group">
-            <div className="w-9 h-9 rounded-xl flex items-center justify-center mb-2" style={{ background: bg }}>
-              <Icon size={16} color={color} />
+            className="flex items-center gap-3 p-3 rounded-xl bg-white border border-gray-100 hover:shadow-md transition-all group"
+          >
+            <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0" style={{ background: bg }}>
+              <Icon size={14} color={color} />
             </div>
-            <p className="font-bold text-xs" style={{ color: '#E63946' }}>{label}</p>
-            <p className="text-[10px] mt-0.5 text-secondary">{sub}</p>
-            <ChevronRight size={12} className="mt-1.5 transition-transform group-hover:translate-x-1" style={{ color: '#b8936a' }} />
+            <div className="flex-1 text-left">
+              <p className="font-bold text-xs text-black">{label}</p>
+            </div>
+            <ChevronRight size={12} className="transition-transform group-hover:translate-x-1 text-black/30" />
           </button>
         ))}
       </div>
@@ -176,25 +178,23 @@ export default function CustomerDashboard() {
       {/* Restaurants visited */}
       {restaurants.length > 0 && (
         <div>
-          <h2 className="font-bold text-base mb-3" style={{ color: '#E63946' }}>
-            Restaurants You&apos;ve Visited
-          </h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <h2 className="font-bold text-sm mb-2 text-black">Your Places</h2>
+          <div className="grid grid-cols-1 gap-2">
             {restaurants.map(r => (
               <div key={r.name}
                 onClick={() => router.push(`/restaurants/${r.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`)}
-                className="bg-white rounded-2xl px-4 py-4 border border-gray-100 flex items-center gap-4 cursor-pointer hover:shadow-md transition-all group">
-                <div className="w-11 h-11 rounded-xl flex items-center justify-center shrink-0" style={{ background: '#fdf6ec' }}>
-                  <UtensilsCrossed size={18} color="#b8936a" />
+                className="bg-white rounded-xl px-3 py-3 border border-gray-100 flex items-center gap-3 cursor-pointer hover:shadow-md transition-all group"
+              >
+                <div className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0" style={{ background: '#fdf6ec' }}>
+                  <UtensilsCrossed size={14} color="#b8936a" />
                 </div>
                 <div className="flex-1 min-w-0">
-                  <p className="font-semibold text-sm truncate" style={{ color: '#E63946' }}>{r.name}</p>
-                  <p className="text-xs text-secondary mt-0.5">
-                    {r.orderCount} order{r.orderCount !== 1 ? 's' : ''} · Rs. {r.totalSpent.toFixed(0)} total
+                  <p className="font-semibold text-sm truncate text-black">{r.name}</p>
+                  <p className="text-[10px] text-black/40">
+                    {r.orderCount} order{r.orderCount !== 1 ? 's' : ''} · Rs.{r.totalSpent.toFixed(0)}
                   </p>
                 </div>
-                <p className="text-xs text-secondary shrink-0">{formatTime(r.lastOrder)}</p>
-                <ChevronRight size={14} className="shrink-0 transition-transform group-hover:translate-x-1" style={{ color: '#b8936a' }} />
+                <ChevronRight size={14} className="shrink-0 transition-transform group-hover:translate-x-1 text-black/30" />
               </div>
             ))}
           </div>
@@ -203,61 +203,62 @@ export default function CustomerDashboard() {
 
       {/* Recent orders */}
       <div>
-        <div className="flex items-center justify-between mb-3">
-          <h2 className="font-bold text-base" style={{ color: '#E63946' }}>Recent Orders</h2>
+        <div className="flex items-center justify-between mb-2">
+          <h2 className="font-bold text-sm text-black">Recent Orders</h2>
           {allOrders.length > 4 && (
             <button onClick={() => router.push('/customer/orders')}
-              className="text-xs font-semibold flex items-center gap-1" style={{ color: '#513012' }}>
+              className="text-xs font-semibold flex items-center gap-1 text-black/60 hover:text-black">
               View all <ChevronRight size={12} />
             </button>
           )}
         </div>
         {recentOrders.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-12 rounded-2xl border border-dashed"
+          <div className="flex flex-col items-center justify-center py-12 rounded-xl border border-dashed"
             style={{ borderColor: 'rgba(184,147,106,0.3)', background: '#fffdf8' }}>
-            <ShoppingBag size={32} className="mb-3 opacity-30" style={{ color: '#513012' }} />
-            <p className="text-sm font-medium" style={{ color: '#9a7458' }}>No orders yet</p>
-            <p className="text-xs mt-1 text-secondary mb-3">Your orders will appear here</p>
+            <ShoppingBag size={28} className="mb-2 opacity-30 text-black" />
+            <p className="text-sm font-medium text-black">No orders yet</p>
+            <p className="text-xs mt-0.5 text-black/40 mb-3">Your orders will appear here</p>
             <button
               onClick={() => router.push('/customer/explore')}
               className="flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold text-white transition-all"
               style={{ background: 'linear-gradient(135deg, #f59e0b, #f97316)' }}
             >
               <Compass size={14} />
-              Explore Restaurants
+              Explore
             </button>
           </div>
         ) : (
-          <div className="space-y-3">
+          <div className="space-y-2">
             {recentOrders.map(order => {
               const s = STATUS_STYLES[order.status?.toLowerCase()] ?? { bg: '#f3f4f6', color: '#6b7280', label: order.status };
               return (
                 <div key={order.id}
                   onClick={() => router.push('/customer/orders')}
-                  className="flex items-center gap-3 bg-white rounded-2xl px-4 py-4 border border-gray-100 cursor-pointer hover:shadow-sm transition-all">
-                  <div className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0" style={{ background: '#fdf6ec' }}>
-                    <Truck size={16} color="#b8936a" />
+                  className="flex items-center gap-3 bg-white rounded-xl px-3 py-3 border border-gray-100 cursor-pointer hover:shadow-sm transition-all"
+                >
+                  <div className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0" style={{ background: '#fdf6ec' }}>
+                    <Truck size={14} color="#b8936a" />
                   </div>
                   <div className="flex-1 min-w-0">
-                    <p className="font-semibold text-sm truncate" style={{ color: '#E63946' }}>
+                    <p className="font-semibold text-sm truncate text-black">
                       {order.restaurant_name || `Order #${order.id}`}
                     </p>
-                   <div className="flex items-center gap-1 text-xs mt-0.5 text-secondary">
+                    <div className="flex items-center gap-1 text-[10px] mt-0.5 text-black/40">
                       <Clock size={10} />
                       {formatTime(order.created_on)}
                       {(order.table_number || order.room_number) && (
                         <span className="ml-1">
-                          · {order.room_number ? `Room ${order.room_number}` : `Table ${order.table_number}`}
+                          · {order.room_number ? `Rm ${order.room_number}` : `Tbl ${order.table_number}`}
                         </span>
                       )}
                     </div>
                   </div>
-                  <div className="flex flex-col items-end gap-1.5 shrink-0">
-                    <span className="text-xs font-semibold px-2.5 py-1 rounded-full" style={{ background: s.bg, color: s.color }}>
+                  <div className="flex flex-col items-end gap-1 shrink-0">
+                    <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full" style={{ background: s.bg, color: s.color }}>
                       {s.label}
                     </span>
-                    <span className="text-sm font-bold" style={{ color: '#513012' }}>
-                      Rs. {parseFloat(order.total_price || '0').toFixed(0)}
+                    <span className="text-sm font-bold text-black">
+                      Rs.{parseFloat(order.total_price || '0').toFixed(0)}
                     </span>
                   </div>
                 </div>

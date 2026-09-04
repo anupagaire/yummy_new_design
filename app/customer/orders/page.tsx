@@ -1,11 +1,12 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { apiFetch } from '@/lib/api';
 import { useRealtimeStream } from '@/components/restaurant-admin/RealtimeProvider';
 import {
   Clock, ChevronDown, ChevronUp,
-  Phone, Mail, FileText, User, RefreshCw,UtensilsCrossed, Truck, ShoppingBag, Star
+  Phone, Mail, FileText, User, RefreshCw, UtensilsCrossed, Truck, ShoppingBag, Star,
+  Search, Filter, ArrowUpDown
 } from 'lucide-react';
 import OrderReviewModal from '@/components/restaurant-admin/OrderReviewModal';
 import Image from 'next/image';
@@ -43,9 +44,9 @@ interface Order {
   restaurant?: number;
   restaurant_name?: string;
   table_number: string | number | null;
-  room_number: string | null;        // 🆕 ADD
-  venue_type: 'restaurant' | 'hotel'; // 🆕 ADD
-  location_type: 'table' | 'room';    // 🆕 ADD
+  room_number: string | null;
+  venue_type: 'restaurant' | 'hotel';
+  location_type: 'table' | 'room';
   status: string;
   status_display: string;
   total_price: string;
@@ -58,7 +59,6 @@ interface Order {
   updated_on: string;
 }
 
-
 const STATUS_CONFIG: Record<string, { bg: string; color: string; icon: string; label: string }> = {
   pending:   { bg: '#fef3e2', color: '#b45309', icon: '⏳', label: 'Pending' },
   confirmed: { bg: '#eff6ff', color: '#1d4ed8', icon: '✅', label: 'Confirmed' },
@@ -69,15 +69,14 @@ const STATUS_CONFIG: Record<string, { bg: string; color: string; icon: string; l
 };
 
 const STATUS_FILTERS = [
-  { value: '',          label: 'All Orders' },
-  { value: 'pending',   label: '⏳ Pending' },
-  { value: 'confirmed', label: '✅ Confirmed' },
-  { value: 'preparing', label: '👨‍🍳 Preparing' },
-  { value: 'ready',     label: '🎉 Ready' },
-  { value: 'delivered', label: '📦 Delivered' },
-  { value: 'cancelled', label: '❌ Cancelled' },
+  { value: '',          label: 'All Orders', count: null },
+  { value: 'pending',   label: 'Pending', count: null },
+  { value: 'confirmed', label: 'Confirmed', count: null },
+  { value: 'preparing', label: 'Preparing', count: null },
+  { value: 'ready',     label: 'Ready', count: null },
+  { value: 'delivered', label: 'Delivered', count: null },
+  { value: 'cancelled', label: 'Cancelled', count: null },
 ];
-
 
 function formatTime(dateStr: string) {
   return new Date(dateStr).toLocaleString('en-US', {
@@ -95,12 +94,24 @@ function getItemName(item: OrderItem): string {
   return `Item #${item.id}`;
 }
 
+// Helper: get status emoji
+function getStatusEmoji(status: string): string {
+  const s = status?.toLowerCase();
+  if (s === 'pending') return '⏳';
+  if (s === 'confirmed') return '✅';
+  if (s === 'preparing') return '👨‍🍳';
+  if (s === 'ready') return '🎉';
+  if (s === 'delivered') return '📦';
+  if (s === 'cancelled') return '❌';
+  return '📋';
+}
+
 function OrderCard({ order }: { order: Order }) {
   const [expanded, setExpanded] = useState(false);
   const [showReview, setShowReview] = useState(false);
   const [menuUrl, setMenuUrl] = useState('');
 
-  // Fetch active menu token for active orders so customer can order more
+  // Fetch active menu token for active orders
   useEffect(() => {
     if (!order.restaurant) return;
     const isActive = !['delivered', 'cancelled'].includes(order.status?.toLowerCase());
@@ -117,16 +128,17 @@ function OrderCard({ order }: { order: Order }) {
       })
       .catch(() => {});
   }, [order.restaurant, order.status]);
+
   const s = STATUS_CONFIG[order.status?.toLowerCase()] ?? { bg: '#f3f4f6', color: '#6b7280', icon: '📋', label: order.status };
   const isDelivered = order.status?.toLowerCase() === 'delivered';
+  const isTableOrder = !!order.table_number && order.venue_type !== 'hotel';
+  const isRoomOrder = order.venue_type === 'hotel' && !!order.room_number;
+  const isDelivery = !isTableOrder && !isRoomOrder;
 
-const isTableOrder = !!order.table_number && order.venue_type !== 'hotel';
-const isRoomOrder = order.venue_type === 'hotel' && !!order.room_number;
-const isDelivery = !isTableOrder && !isRoomOrder;
-  const lines           = (order.notes || '').split('\n');
-  const addressLine     = lines.find(l => l.toLowerCase().startsWith('delivery address:'));
+  const lines = (order.notes || '').split('\n');
+  const addressLine = lines.find(l => l.toLowerCase().startsWith('delivery address:'));
   const deliveryAddress = addressLine?.replace(/delivery address:\s*/i, '').trim();
-  const otherNotes      = lines.filter(l => l !== addressLine).join('\n').trim();
+  const otherNotes = lines.filter(l => l !== addressLine).join('\n').trim();
 
   return (
     <div className="bg-white rounded-2xl border border-gray-100 overflow-hidden shadow-sm hover:shadow-md transition-shadow">
@@ -145,35 +157,31 @@ const isDelivery = !isTableOrder && !isRoomOrder;
           </div>
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="font-bold text-sm text-gray-800 truncate">
+              <span className="font-bold text-sm text-black truncate">
                 {order.restaurant_name || `Order #${order.id}`}
               </span>
-              <span className="text-xs text-secondary font-mono shrink-0">#{order.id}</span>
+              <span className="text-xs text-black/40 font-mono shrink-0">#{order.id}</span>
             </div>
-            <div className="flex items-center gap-3 mt-0.5">
-              <div className="flex items-center gap-1 text-xs text-secondary">
+            <div className="flex items-center gap-3 mt-0.5 flex-wrap">
+              <div className="flex items-center gap-1 text-xs text-black/50">
                 <Clock size={10} />
                 {formatTime(order.created_on)}
               </div>
-             {isTableOrder && (
-  <span className="text-xs px-2 py-0.5 rounded-full font-medium"
-    style={{ background: '#fef3e2', color: '#b45309' }}>
-    🍽️ Table {order.table_number}
-  </span>
-)}
-{isRoomOrder && ( // 🆕 ADD this block
-  <span className="text-xs px-2 py-0.5 rounded-full font-medium"
-    style={{ background: '#ede9fe', color: '#7c3aed' }}>
-    🏨 Room {order.room_number}
-  </span>
-)}
-{isDelivery && ( // 🆕 Change condition
-  <span className="text-xs px-2 py-0.5 rounded-full font-medium"
-    style={{ background: '#f0faf4', color: '#16a34a' }}>
-    🚚 Delivery
-  </span>
-)}
-              
+              {isTableOrder && (
+                <span className="text-xs px-2 py-0.5 rounded-full font-medium bg-amber-50 text-amber-700">
+                  🍽️ Table {order.table_number}
+                </span>
+              )}
+              {isRoomOrder && (
+                <span className="text-xs px-2 py-0.5 rounded-full font-medium bg-purple-50 text-purple-700">
+                  🏨 Room {order.room_number}
+                </span>
+              )}
+              {isDelivery && (
+                <span className="text-xs px-2 py-0.5 rounded-full font-medium bg-green-50 text-green-700">
+                  🚚 Delivery
+                </span>
+              )}
             </div>
           </div>
         </div>
@@ -184,11 +192,11 @@ const isDelivery = !isTableOrder && !isRoomOrder;
               style={{ background: s.bg, color: s.color }}>
               {s.label}
             </span>
-            <p className="text-sm font-bold mt-1" style={{ color: '#513012' }}>
+            <p className="text-sm font-bold mt-1 text-black">
               Rs. {parseFloat(order.total_price || '0').toFixed(0)}
             </p>
           </div>
-          <span className="text-secondary ml-1">
+          <span className="text-black/30 ml-1">
             {expanded ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
           </span>
         </div>
@@ -196,60 +204,56 @@ const isDelivery = !isTableOrder && !isRoomOrder;
 
       {/* Expanded */}
       {expanded && (
-        <div className="border-t border-gray-100 px-4 py-5" style={{ background: '#fafafa' }}>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+        <div className="border-t border-gray-100 px-4 py-5 bg-gray-50/50">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
 
             {/* Items */}
             <div>
-              <p className="text-xs font-bold uppercase tracking-widest mb-3" style={{ color: '#b8936a' }}>
+              <p className="text-xs font-bold uppercase tracking-widest mb-3 text-black/40">
                 Order Items ({order.items.length})
               </p>
               <div className="space-y-2">
                 {order.items.map(item => (
                   <div key={item.id} className="flex items-center justify-between gap-3">
                     <div className="flex items-center gap-2 min-w-0">
-                      <span className="w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold shrink-0"
-                        style={{ background: '#513012', color: '#fff' }}>
+                      <span className="w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold shrink-0 bg-black text-white">
                         {item.quantity}x
                       </span>
                       <div className="min-w-0">
-                        <p className="text-sm text-gray-700 truncate">{getItemName(item)}</p>
+                        <p className="text-sm text-black truncate">{getItemName(item)}</p>
                         {item.notes && (
-                          <p className="text-xs text-secondary italic truncate">{item.notes}</p>
+                          <p className="text-xs text-black/40 italic truncate">{item.notes}</p>
                         )}
                       </div>
                     </div>
-                    <span className="text-sm font-semibold shrink-0" style={{ color: '#513012' }}>
+                    <span className="text-sm font-semibold shrink-0 text-black">
                       Rs. {parseFloat(item.subtotal || '0').toFixed(0)}
                     </span>
                   </div>
                 ))}
               </div>
-              <div className="flex justify-between items-center mt-4 pt-3"
-                style={{ borderTop: '1px dashed rgba(184,147,106,0.4)' }}>
-                <span className="text-sm font-bold text-gray-800">Total</span>
-                <span className="font-bold text-base" style={{ color: '#513012' }}>
+              <div className="flex justify-between items-center mt-4 pt-3 border-t border-dashed border-black/10">
+                <span className="text-sm font-bold text-black">Total</span>
+                <span className="font-bold text-base text-black">
                   Rs. {parseFloat(order.total_price || '0').toFixed(0)}
                 </span>
               </div>
 
-              {/* Order More button for active orders */}
+              {/* Order More button */}
               {!isDelivered && order.status?.toLowerCase() !== 'cancelled' && menuUrl && (
                 <a
                   href={menuUrl}
-                  className="mt-3 w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all"
-                  style={{ background: '#513012', color: '#fdf6ec', textDecoration: 'none' }}
+                  className="mt-3 w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all bg-black text-white hover:bg-black/80"
                 >
-                  🛒 Order More Items
+                  🛒 Order More
                 </a>
               )}
 
-              {/* Review button for delivered orders */}
+              {/* Review button */}
               {isDelivered && (
                 <button
                   onClick={() => setShowReview(true)}
-                  className="mt-3 w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all"
-                  style={{ background: 'linear-gradient(135deg, #f59e0b, #f97316)', color: '#fff' }}
+                  className="mt-3 w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all bg-gradient-to-r from-amber-500 to-orange-500 text-white hover:shadow-lg"
                 >
                   <Star size={16} className="fill-white" />
                   Rate This Order
@@ -259,67 +263,63 @@ const isDelivery = !isTableOrder && !isRoomOrder;
 
             {/* Info */}
             <div>
-             <p className="text-xs font-bold uppercase tracking-widest mb-3" style={{ color: '#b8936a' }}>
-  {isTableOrder ? 'Table Info' : isRoomOrder ? 'Room Info' : 'Delivery Info'}
-</p>
+              <p className="text-xs font-bold uppercase tracking-widest mb-3 text-black/40">
+                {isTableOrder ? 'Table Info' : isRoomOrder ? 'Room Info' : 'Delivery Info'}
+              </p>
               <div className="space-y-2.5">
                 {order.customer_name && (
-                  <div className="flex items-center gap-2 text-sm text-gray-600">
-                    <User size={13} className="text-secondary shrink-0" />
+                  <div className="flex items-center gap-2 text-sm text-black/70">
+                    <User size={13} className="text-black/40 shrink-0" />
                     {order.customer_name}
                   </div>
                 )}
                 {order.customer_phone && (
-                  <div className="flex items-center gap-2 text-sm text-gray-600">
-                    <Phone size={13} className="text-secondary shrink-0" />
+                  <div className="flex items-center gap-2 text-sm text-black/70">
+                    <Phone size={13} className="text-black/40 shrink-0" />
                     {order.customer_phone}
                   </div>
                 )}
                 {order.customer_email && (
-                  <div className="flex items-center gap-2 text-sm text-gray-600">
-                    <Mail size={13} className="text-secondary shrink-0" />
+                  <div className="flex items-center gap-2 text-sm text-black/70">
+                    <Mail size={13} className="text-black/40 shrink-0" />
                     {order.customer_email}
                   </div>
                 )}
                 {isTableOrder && (
-                  <div className="flex items-center gap-2 text-sm px-3 py-2 rounded-xl font-medium"
-                    style={{ background: '#fef3e2', color: '#b45309' }}>
+                  <div className="flex items-center gap-2 text-sm px-3 py-2 rounded-xl font-medium bg-amber-50 text-amber-700">
                     <UtensilsCrossed size={13} />
                     Dine-in · Table {order.table_number}
                   </div>
                 )}
-                {isRoomOrder && ( // 🆕 ADD this block
-  <div className="flex items-center gap-2 text-sm px-3 py-2 rounded-xl font-medium"
-    style={{ background: '#ede9fe', color: '#7c3aed' }}>
-    🏨 Room {order.room_number}
-  </div>
-)}
-{isDelivery && deliveryAddress && ( // 🆕 Change condition
-  <div className="flex items-start gap-2 text-sm px-3 py-2 rounded-xl"
-    style={{ background: '#f0faf4', color: '#16a34a' }}>
-    <Truck size={13} className="shrink-0 mt-0.5" />
-    {deliveryAddress}
-  </div>
-)}
+                {isRoomOrder && (
+                  <div className="flex items-center gap-2 text-sm px-3 py-2 rounded-xl font-medium bg-purple-50 text-purple-700">
+                    🏨 Room {order.room_number}
+                  </div>
+                )}
+                {isDelivery && deliveryAddress && (
+                  <div className="flex items-start gap-2 text-sm px-3 py-2 rounded-xl bg-green-50 text-green-700">
+                    <Truck size={13} className="shrink-0 mt-0.5" />
+                    {deliveryAddress}
+                  </div>
+                )}
                 {otherNotes && (
-                  <div className="flex items-start gap-2 text-sm text-secondary">
-                    <FileText size={13} className="text-secondary shrink-0 mt-0.5" />
+                  <div className="flex items-start gap-2 text-sm text-black/50">
+                    <FileText size={13} className="text-black/40 shrink-0 mt-0.5" />
                     <span className="italic">{otherNotes}</span>
                   </div>
                 )}
               </div>
 
               {/* Status timeline */}
-              <div className="mt-4 pt-3" style={{ borderTop: '1px solid #f0ebe5' }}>
-                <p className="text-xs font-bold uppercase tracking-widest mb-2" style={{ color: '#b8936a' }}>
+              <div className="mt-4 pt-3 border-t border-black/5">
+                <p className="text-xs font-bold uppercase tracking-widest mb-2 text-black/40">
                   Status
                 </p>
-                <div className="flex items-center gap-2 px-3 py-2 rounded-xl"
-                  style={{ background: s.bg }}>
+                <div className="flex items-center gap-2 px-3 py-2 rounded-xl" style={{ background: s.bg }}>
                   <span className="text-base">{s.icon}</span>
                   <span className="text-sm font-semibold" style={{ color: s.color }}>{s.label}</span>
                 </div>
-                <p className="text-xs text-secondary mt-1.5">
+                <p className="text-xs text-black/40 mt-1.5">
                   Last updated: {formatTime(order.updated_on)}
                 </p>
               </div>
@@ -328,7 +328,7 @@ const isDelivery = !isTableOrder && !isRoomOrder;
         </div>
       )}
 
-      {/* Review modal for delivered orders */}
+      {/* Review modal */}
       {showReview && (
         <OrderReviewModal
           isOpen={showReview}
@@ -348,13 +348,14 @@ const isDelivery = !isTableOrder && !isRoomOrder;
 }
 
 export default function CustomerOrdersPage() {
-  const [orders,        setOrders]        = useState<Order[]>([]);
-  const [loading,       setLoading]       = useState(true);
-  const [error,         setError]         = useState('');
-  const [refreshing,    setRefreshing]    = useState(false);
-  const [statusFilter,  setStatusFilter]  = useState('');
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [refreshing, setRefreshing] = useState(false);
+  const [statusFilter, setStatusFilter] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [sortBy, setSortBy] = useState<'latest' | 'oldest' | 'price_high' | 'price_low'>('latest');
 
-  // Update page title with SEO
   useEffect(() => {
     document.title = 'My Orders | Order History';
   }, []);
@@ -367,11 +368,14 @@ export default function CustomerOrdersPage() {
 
       const res = await apiFetch(`/api/v1/my-orders/?${params}`);
 
-      if (res.status === 401) { setError('Session expired. Please log in again.'); return; }
+      if (res.status === 401) {
+        setError('Session expired. Please log in again.');
+        return;
+      }
       if (!res.ok) throw new Error(`Failed to fetch orders (${res.status})`);
 
-      const data  = await res.json();
-      const raw   = data.data ?? data;
+      const data = await res.json();
+      const raw = data.data ?? data;
       const list: Order[] = Array.isArray(raw) ? raw : (raw.results ?? []);
 
       const sorted = [...list].sort(
@@ -389,13 +393,13 @@ export default function CustomerOrdersPage() {
 
   useEffect(() => { fetchMyOrders(); }, [fetchMyOrders]);
 
-  // Update page title based on active filter
+  // Update page title
   useEffect(() => {
     const filterLabel = STATUS_FILTERS.find(f => f.value === statusFilter)?.label || 'My Orders';
     document.title = statusFilter ? `${filterLabel} | Yummy Nepal` : 'My Orders | Yummy Nepal';
   }, [statusFilter]);
 
-  // Real-time order status updates via SSE
+  // Real-time updates
   const realtime = useRealtimeStream();
   useEffect(() => {
     if (!realtime) return;
@@ -405,11 +409,54 @@ export default function CustomerOrdersPage() {
     return () => { unUpdated(); };
   }, [realtime]);
 
-  const totalSpent   = orders.reduce((s, o) => s + parseFloat(o.total_price || '0'), 0);
+  // Filter and sort
+  const filteredOrders = useMemo(() => {
+    let list = [...orders];
+
+    // Search by restaurant name or order ID
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase();
+      list = list.filter(o =>
+        o.restaurant_name?.toLowerCase().includes(q) ||
+        o.id.toString().includes(q)
+      );
+    }
+
+    // Sort
+    switch (sortBy) {
+      case 'latest':
+        list.sort((a, b) => new Date(b.created_on).getTime() - new Date(a.created_on).getTime());
+        break;
+      case 'oldest':
+        list.sort((a, b) => new Date(a.created_on).getTime() - new Date(b.created_on).getTime());
+        break;
+      case 'price_high':
+        list.sort((a, b) => parseFloat(b.total_price) - parseFloat(a.total_price));
+        break;
+      case 'price_low':
+        list.sort((a, b) => parseFloat(a.total_price) - parseFloat(b.total_price));
+        break;
+    }
+
+    return list;
+  }, [orders, searchQuery, sortBy]);
+
+  const totalSpent = orders.reduce((s, o) => s + parseFloat(o.total_price || '0'), 0);
   const activeOrders = orders.filter(o =>
     !['delivered', 'cancelled'].includes(o.status.toLowerCase())
   ).length;
 
+  // Get counts per status
+  const statusCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    orders.forEach(o => {
+      const s = o.status?.toLowerCase() || '';
+      counts[s] = (counts[s] || 0) + 1;
+    });
+    return counts;
+  }, [orders]);
+
+  // --- Loading State ---
   if (loading) return (
     <div className="space-y-5">
       <div className="flex items-center justify-between">
@@ -435,17 +482,15 @@ export default function CustomerOrdersPage() {
     <div className="space-y-5">
 
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold" style={{ color: '#513012' }}>
-            My Orders
-          </h1>
-          <p className="text-sm text-secondary mt-0.5">Your complete order history</p>
+          <h1 className="text-2xl font-bold text-black">My Orders</h1>
+          <p className="text-sm text-black/50 mt-0.5">Your complete order history</p>
         </div>
         <button
           onClick={() => fetchMyOrders(true)}
           disabled={refreshing}
-          className="flex items-center gap-2 px-4 py-2 rounded-xl text-sm border border-gray-200 hover:bg-gray-50 transition-colors"
+          className="flex items-center gap-2 px-4 py-2 rounded-xl text-sm border border-black/10 text-black hover:bg-black/5 transition-colors"
         >
           <RefreshCw size={14} className={refreshing ? 'animate-spin' : ''} />
           Refresh
@@ -456,63 +501,102 @@ export default function CustomerOrdersPage() {
       {error && (
         <div className="flex items-center gap-3 p-4 bg-red-50 border border-red-200 rounded-xl text-red-700 text-sm">
           {error}
-          <button onClick={() => fetchMyOrders(true)} className="ml-auto underline">Retry</button>
+          <button onClick={() => fetchMyOrders(true)} className="ml-auto underline font-medium">Retry</button>
         </div>
       )}
 
       {/* Stats */}
       <div className="grid grid-cols-3 gap-3">
         {[
-          { label: 'Total',   value: orders.length,                    color: '#513012' },
-          { label: 'Active',  value: activeOrders,                     color: '#16a34a' },
-          { label: 'Spent',   value: `Rs. ${totalSpent.toFixed(0)}`,   color: '#7e22ce' },
+          { label: 'Total Orders', value: orders.length, color: 'black' },
+          { label: 'Active', value: activeOrders, color: '#16a34a' },
+          { label: 'Total Spent', value: `Rs. ${totalSpent.toFixed(0)}`, color: '#7e22ce' },
         ].map(({ label, value, color }) => (
-          <div key={label} className="bg-white rounded-2xl p-4 border border-gray-100 shadow-sm text-center">
-            <p className="text-xs text-secondary uppercase tracking-widest">{label}</p>
-            <p className="text-lg sm:text-xl font-bold mt-1 truncate" style={{ color }}>{value}</p>
+          <div key={label} className="bg-white rounded-2xl p-3 border border-gray-100 shadow-sm text-center">
+            <p className="text-[10px] text-black/40 uppercase tracking-widest">{label}</p>
+            <p className="text-lg font-bold mt-0.5" style={{ color }}>{value}</p>
           </div>
         ))}
       </div>
 
-      {/* Status filter tabs */}
-      <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-hide">
-        {STATUS_FILTERS.map(f => (
-          <button
-            key={f.value}
-            onClick={() => setStatusFilter(f.value)}
-            className="shrink-0 px-3 py-2 rounded-xl text-xs font-semibold transition-all"
-            style={
-              statusFilter === f.value
-                ? { background: '#513012', color: '#fff' }
-                : { background: '#f3f4f6', color: '#6b7280' }
-            }
-          >
-            {f.label}
-          </button>
-        ))}
+      {/* Search + Sort */}
+      <div className="flex flex-col sm:flex-row gap-2">
+        <div className="relative flex-1">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-black/30" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search by restaurant or order ID..."
+            className="w-full pl-9 pr-3 py-2 rounded-xl border border-black/10 text-sm text-black focus:outline-none focus:ring-2 focus:ring-black/20 bg-white"
+          />
+        </div>
+        <select
+          value={sortBy}
+          onChange={(e) => setSortBy(e.target.value as any)}
+          className="px-3 py-2 rounded-xl border border-black/10 text-sm text-black bg-white focus:outline-none focus:ring-2 focus:ring-black/20"
+        >
+          <option value="latest">Latest First</option>
+          <option value="oldest">Oldest First</option>
+          <option value="price_high">Price: High to Low</option>
+          <option value="price_low">Price: Low to High</option>
+        </select>
+      </div>
+
+      {/* Status filter tabs with counts */}
+      <div className="flex gap-1.5 overflow-x-auto pb-1 scrollbar-hide">
+        {STATUS_FILTERS.map(f => {
+          const count = statusCounts[f.value] || 0;
+          const isActive = statusFilter === f.value;
+          return (
+            <button
+              key={f.value}
+              onClick={() => setStatusFilter(f.value)}
+              className="shrink-0 flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all"
+              style={
+                isActive
+                  ? { background: 'black', color: 'white' }
+                  : { background: '#f3f4f6', color: '#6b7280' }
+              }
+            >
+              {f.value && getStatusEmoji(f.value)} {f.label}
+              {count > 0 && (
+                <span className={`text-[10px] px-1.5 py-0.5 rounded-full ${
+                  isActive ? 'bg-white/20 text-white' : 'bg-black/10 text-black/50'
+                }`}>
+                  {count}
+                </span>
+              )}
+            </button>
+          );
+        })}
       </div>
 
       {/* Orders list */}
-      {orders.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-16 rounded-2xl border border-dashed"
-          style={{ borderColor: 'rgba(184,147,106,0.3)', background: '#fffdf8' }}>
-          <ShoppingBag size={40} className="mb-3 opacity-30" style={{ color: '#513012' }} />
-          <p className="font-medium" style={{ color: '#9a7458' }}>
-            {statusFilter ? `No ${statusFilter} orders` : 'No orders yet'}
+      {filteredOrders.length === 0 ? (
+        <div className="flex flex-col items-center justify-center py-16 rounded-2xl border-2 border-dashed bg-white/50"
+          style={{ borderColor: 'rgba(0,0,0,0.08)' }}>
+          <ShoppingBag size={40} className="mb-3 opacity-30 text-black" />
+          <p className="font-medium text-black">
+            {searchQuery ? 'No orders match your search' :
+             statusFilter ? `No ${statusFilter} orders` : 'No orders yet'}
           </p>
-          <p className="text-sm mt-1 text-secondary">
-            {statusFilter ? 'Try a different filter' : 'Your orders will appear here'}
+          <p className="text-sm mt-1 text-black/50">
+            {searchQuery ? 'Try a different search term' :
+             statusFilter ? 'Try a different filter' : 'Your orders will appear here'}
           </p>
-          {statusFilter && (
-            <button onClick={() => setStatusFilter('')}
-              className="mt-3 text-xs underline" style={{ color: '#513012' }}>
-              Clear filter
+          {(statusFilter || searchQuery) && (
+            <button
+              onClick={() => { setStatusFilter(''); setSearchQuery(''); }}
+              className="mt-3 text-xs font-medium underline text-black/50 hover:text-black"
+            >
+              Clear all filters
             </button>
           )}
         </div>
       ) : (
         <div className="space-y-3">
-          {orders.map(order => (
+          {filteredOrders.map(order => (
             <OrderCard key={order.id} order={order} />
           ))}
         </div>

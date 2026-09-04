@@ -336,9 +336,7 @@ export default async function RestaurantAboutUsPage({ params }: PageProps) {
         <section className="pt-6 pb-2 md:pb-8">
           <div className="max-w-7xl mx-auto px-6 md:px-12">
             <div className="flex items-center gap-4 mb-1">
-              <div className="w-10 h-10 rounded-full bg-amber-50 border border-amber-100 flex items-center justify-center text-amber-600 text-xs font-bold">
-                Wh
-              </div>
+             
               <span className="text-[0.6rem] font-bold uppercase tracking-[0.3em] text-amber-600">What We Stand For</span>
               <div className="flex-1 h-px bg-gray-200" />
             </div>
@@ -371,12 +369,11 @@ export default async function RestaurantAboutUsPage({ params }: PageProps) {
         <section className="pb-2 md:pb-8">
           <div className="max-w-7xl mx-auto px-6 md:px-12">
             <div className="flex items-center gap-4 mb-12">
-              <div className="w-10 h-10 rounded-full bg-amber-50 border border-amber-100 flex items-center justify-center text-amber-600 text-xs font-bold">Aa</div>
               <span className="text-[0.6rem] font-bold uppercase tracking-[0.3em] text-amber-600">About Us</span>
               <div className="flex-1 h-px bg-gray-200" />
             </div>
 
-            <div className=" rounded-2xl sm:rounded-3xl border border-amber-100/70 shadow-sm p-6 sm:p-10 md:p-12 overflow-hidden">
+            <div className="  bg-white rounded-2xl sm:rounded-3xl border border-amber-100/70 shadow-sm p-6 sm:p-10 md:p-12 overflow-hidden">
               <div
                 className="prose prose-sm sm:prose-base md:prose-lg prose-neutral max-w-none break-words
                             prose-headings:font-bold prose-headings:text-primary prose-headings:tracking-tight
@@ -402,7 +399,6 @@ export default async function RestaurantAboutUsPage({ params }: PageProps) {
           </div>
         </section>
 
-        {/* WHY CHOOSE US — static, works for any restaurant / hotel / cafe */}
         <section className="py-2 md:py-8">
           <div className="max-w-7xl mx-auto px-6 md:px-12">
             <div className="text-center max-w-3xl mx-auto mb-16">
@@ -436,7 +432,6 @@ export default async function RestaurantAboutUsPage({ params }: PageProps) {
           </div>
         </section>
 
-        {/* GALLERY — dynamic */}
         {galleryPhotos.length > 0 && (
           <section className="py-20 md:py-28">
             <div className="max-w-7xl mx-auto px-6 md:px-12">

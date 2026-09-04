@@ -153,14 +153,14 @@ const SkeletonCTA = () => (
 
 // ── MAIN COMPONENT ──
 export default function RestaurantAbout({ restaurant, addToCart, getQty, updateQty }: RestaurantAboutProps) {
-  const locationParts = [restaurant.address, restaurant.city, restaurant.zip].filter(Boolean)
+  const locationParts = [restaurant.address, restaurant.zip].filter(Boolean)
   const slug = toSlug(restaurant.name)
   const [isLoading, setIsLoading] = useState(true)
 
   // const galleryPhotos = restaurant.photos?.filter((p) => p.purpose === 'gallery') ?? []
 
 const galleryPhotos = restaurant.photos?.filter((p) => p.purpose === 'gallery') ?? []
-const homeGalleryPhotos = galleryPhotos.slice(0, 6)   // ← home page ma yeti matra
+const homeGalleryPhotos = galleryPhotos.slice(0, 6)  
 
   const imageUrl = resolvePhoto(galleryPhotos[0]?.photo_url)
 

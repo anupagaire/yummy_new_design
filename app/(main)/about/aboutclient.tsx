@@ -725,7 +725,7 @@ export default function About({ promos, ads }: { promos: PromoData[]; ads: AdBan
   <motion.article
     key={index}
     variants={fadeUp}
-    className="group relative flex flex-col rounded-[1.5rem] sm:rounded-[1.75rem] bg-white border border-amber-100 hover:border-amber-300 p-5 sm:p-6 lg:p-8 transition-all duration-500 overflow-hidden"
+    className="group relative flex flex-col rounded-[1.5rem] sm:rounded-[1.75rem] bg-white border border-amber-100 hover:border-amber-300 p-5 sm:p-6 lg:p-8 transition-all duration-500 overflow-hidden min-w-0"
   >
     <div className="mb-3 sm:mb-4 w-12 h-12 sm:w-14 sm:h-14 lg:w-16 lg:h-16 rounded-2xl bg-amber-50 border border-amber-100 flex items-center justify-center overflow-hidden group-hover:bg-amber-100 transition-colors duration-400">
       {feature.image ? (
@@ -741,13 +741,13 @@ export default function About({ promos, ads }: { promos: PromoData[]; ads: AdBan
       )}
     </div>
 
-    <h3 className="text-base sm:text-lg lg:text-xl font-bold text-gray-900 mb-2 sm:mb-3 leading-snug">
+    <h3 className="text-base sm:text-lg lg:text-xl font-bold text-gray-900 mb-2 sm:mb-3 leading-snug break-words">
       {feature.title}
     </h3>
 
     {/* ✅ FIX: Render description as HTML */}
     <div 
-      className="text-sm sm:text-base text-gray-600 font-light leading-relaxed flex-1 prose prose-sm max-w-none"
+      className="text-sm sm:text-base text-gray-600 font-light leading-relaxed flex-1 prose prose-sm max-w-none break-words"
       dangerouslySetInnerHTML={{ __html: feature.description || '' }}
     />
 

@@ -281,9 +281,7 @@ export default async function RestaurantServicesPage({ params }: PageProps) {
         <section className="pt-6 pb-2 md:pb-8">
           <div className="max-w-7xl mx-auto px-6 md:px-12">
             <div className="flex items-center gap-4 mb-1">
-              <div className="w-10 h-10 rounded-full bg-amber-50 border border-amber-100 flex items-center justify-center text-amber-600 text-xs font-bold">
-                Sv
-              </div>
+              
               <span className="text-[0.6rem] font-bold uppercase tracking-[0.3em] text-amber-600">Our Services</span>
               <div className="flex-1 h-px bg-gray-200" />
             </div>
@@ -315,13 +313,9 @@ export default async function RestaurantServicesPage({ params }: PageProps) {
 
         {/* CONTENT SECTION */}
         {services.content && (
-          <section className="pb-20 md:pb-28">
-            <div className="max-w-4xl mx-auto px-6 md:px-12">
+          <section className="pb-20 md:pb-8">
+            <div className="max-w-7xl mx-auto px-6 md:px-12">
               <div className="flex items-center gap-4 mb-12">
-                <div className="w-10 h-10 rounded-full bg-amber-50 border border-amber-100 flex items-center justify-center text-amber-600 text-xs font-bold">
-                  Aa
-                </div>
-                <span className="text-[0.6rem] font-bold uppercase tracking-[0.3em] text-amber-600">Details</span>
                 <div className="flex-1 h-px bg-gray-200" />
               </div>
 
@@ -345,8 +339,8 @@ export default async function RestaurantServicesPage({ params }: PageProps) {
           </section>
         )}
 
-        {/* WHY CHOOSE US */}
-        <section className="bg-white py-20 md:py-28">
+     
+        <section className=" py-2 md:py-8">
           <div className="max-w-7xl mx-auto px-6 md:px-12">
             <div className="text-center max-w-3xl mx-auto mb-16">
               <div className="inline-flex items-center gap-2 bg-amber-50 px-4 py-2 rounded-full border border-amber-100 mb-4">
@@ -382,7 +376,6 @@ export default async function RestaurantServicesPage({ params }: PageProps) {
           </div>
         </section>
 
-        {/* GALLERY — featured + grid */}
         {galleryPhotos.length > 0 && (
           <section className="py-20 md:py-28">
             <div className="max-w-7xl mx-auto px-6 md:px-12">
@@ -466,28 +459,7 @@ export default async function RestaurantServicesPage({ params }: PageProps) {
         <RestaurantCTA slug={slug} />
       </main>
 
-      {/* FOOTER NAVIGATION */}
-      <div className="bg-primary/5 backdrop-blur-sm border-t border-primary/10">
-        <div className="max-w-7xl mx-auto px-6 md:px-12 py-6">
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
-            <Link
-              href={`/restaurants/${slug}`}
-              className="inline-flex items-center gap-3 text-primary/40 hover:text-primary text-sm transition-colors group"
-            >
-              <span className="w-8 h-8 rounded-full border border-primary/10 flex items-center justify-center group-hover:border-primary/30 transition-all group-hover:scale-110">
-                <ChevronRight className="w-4 h-4 rotate-180 group-hover:-translate-x-1 transition-transform" />
-              </span>
-              <span>Back to Restaurant</span>
-            </Link>
-
-            <div className="flex items-center gap-6 text-primary/20 text-xs uppercase tracking-widest font-light">
-              <span>{services.title}</span>
-              <span className="w-4 h-px bg-primary/20" />
-              <span>{new Date().getFullYear()}</span>
-            </div>
-          </div>
-        </div>
-      </div>
+     
     </div>
   );
 }

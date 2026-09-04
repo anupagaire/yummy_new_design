@@ -2,14 +2,18 @@
 
 import { useState, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
-import { Search, Star, MapPin, UtensilsCrossed, ArrowRight, Clock, TrendingUp, Filter, AlertCircle, RefreshCw } from 'lucide-react';
+import { Search, Star, MapPin, UtensilsCrossed, ArrowRight, Clock, TrendingUp, AlertCircle, ChevronLeft, ChevronRight } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Button } from '@/components/ui/button';
 
-/** Generate a URL-safe slug from restaurant name + id. */
-function restaurantSlug(r: { id: number; name: string }) {
-  const slug = r.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-  return `/restaurants/${r.id}-${slug}`;
+/** Generate URL-safe slug from restaurant name only */
+function restaurantSlug(r: { name: string }) {
+  const slug = r.name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+  return `/restaurants/${slug}`;
 }
 
 interface Restaurant {
@@ -34,10 +38,13 @@ interface Order {
 }
 
 const COLORS = {
-  primary:   '#513012',
+  primary: '#513012',
   secondary: '#f5ede4',
-  accent:    '#b8936a',
+  accent: '#b8936a',
+  lightBg: '#fdfaf7',
 };
+
+const PAGE_SIZE = 24;
 
 export default function ExplorePage() {
   const router = useRouter();
@@ -47,6 +54,7 @@ export default function ExplorePage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [activeFilter, setActiveFilter] = useState('all');
   const [visitedIds, setVisitedIds] = useState<Set<number>>(new Set());
+  const [currentPage, setCurrentPage] = useState(1);
 
   useEffect(() => {
     document.title = 'Explore Restaurants';
@@ -94,7 +102,6 @@ export default function ExplorePage() {
   const filtered = useMemo(() => {
     let list = restaurants;
 
-    // Search
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase();
       list = list.filter(r =>
@@ -104,7 +111,6 @@ export default function ExplorePage() {
       );
     }
 
-    // Filter
     if (activeFilter === 'visited') {
       list = list.filter(r => visitedIds.has(r.id));
     } else if (activeFilter === 'top_rated') {
@@ -116,33 +122,46 @@ export default function ExplorePage() {
     return list;
   }, [restaurants, searchQuery, activeFilter, visitedIds]);
 
+  // Pagination
+  const totalPages = Math.ceil(filtered.length / PAGE_SIZE);
+  const paginatedRestaurants = filtered.slice(
+    (currentPage - 1) * PAGE_SIZE,
+    currentPage * PAGE_SIZE
+  );
+
+  // Reset to page 1 when filter/search changes
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchQuery, activeFilter]);
+
   const visitedRestaurants = restaurants.filter(r => visitedIds.has(r.id));
 
   const FILTERS = [
-    { value: 'all',        label: 'All',           icon: UtensilsCrossed },
-    { value: 'visited',    label: 'Visited',        icon: Clock },
-    { value: 'top_rated',  label: 'Top Rated',      icon: Star },
-    { value: 'popular',    label: 'Popular',        icon: TrendingUp },
+    { value: 'all', label: 'All', icon: UtensilsCrossed },
+    { value: 'visited', label: 'Visited', icon: Clock },
+    { value: 'top_rated', label: 'Top Rated', icon: Star },
+    { value: 'popular', label: 'Popular', icon: TrendingUp },
   ];
 
   if (loading) {
     return (
-      <div className="space-y-6">
+      <div className="max-w-full mx-auto px-4 py-6 space-y-8">
         <div className="space-y-2">
-          <Skeleton className="h-8 w-64 bg-gray-200" />
-          <Skeleton className="h-4 w-48 bg-gray-200" />
+          <Skeleton className="h-10 w-64 bg-gray-200" />
+          <Skeleton className="h-5 w-48 bg-gray-200" />
         </div>
-        <Skeleton className="h-12 w-full bg-gray-200 rounded-2xl" />
-        <div className="flex gap-2">
-          {[...Array(4)].map((_, i) => <Skeleton key={i} className="h-10 w-24 bg-gray-200 rounded-xl" />)}
+        <Skeleton className="h-14 w-full bg-gray-200 rounded-2xl" />
+        <div className="flex gap-3">
+          {[...Array(4)].map((_, i) => <Skeleton key={i} className="h-11 w-28 bg-gray-200 rounded-xl" />)}
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          {[...Array(4)].map((_, i) => (
-            <div key={i} className="bg-white rounded-2xl border border-gray-100 overflow-hidden">
-              <Skeleton className="h-36 w-full bg-gray-200" />
-              <div className="p-4 space-y-2">
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-0">
+          {[...Array(8)].map((_, i) => (
+            <div key={i} className="bg-white border border-gray-100 overflow-hidden">
+              <Skeleton className="aspect-[4/3] w-full bg-gray-200" />
+              <div className="p-3 space-y-2">
                 <Skeleton className="h-5 w-3/4 bg-gray-200" />
                 <Skeleton className="h-3 w-1/2 bg-gray-200" />
+                <Skeleton className="h-3 w-1/3 bg-gray-200" />
               </div>
             </div>
           ))}
@@ -152,183 +171,296 @@ export default function ExplorePage() {
   }
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div>
-        <h1 className="text-2xl sm:text-3xl font-bold" style={{ color: COLORS.primary }}>
-          Explore Restaurants
-        </h1>
-        <p className="text-sm mt-1" style={{ color: COLORS.accent }}>
-          Discover great food around you
-        </p>
-      </div>
-
-      {/* Error */}
-      {error && (
-        <div className="flex items-center gap-3 p-4 bg-red-50 border border-red-200 rounded-xl text-red-700 text-sm">
-          <AlertCircle className="w-5 h-5 shrink-0" />
-          <span>{error}</span>
-          <button onClick={() => { setError(''); setLoading(true); window.location.reload(); }} className="ml-auto underline">Retry</button>
+    <div className="min-h-screen" style={{ background: COLORS.lightBg }}>
+      <div className="max-w-full mx-auto py-4 sm:py-6 space-y-6">
+        
+        {/* Header */}
+        <div className="px-4 sm:px-6 md:px-8">
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-black">
+            Explore Restaurants
+          </h1>
+          <p className="text-sm text-black/60">
+            Discover great food around you
+          </p>
         </div>
-      )}
 
-      {/* Search */}
-      <div className="relative">
-        <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4" style={{ color: COLORS.accent }} />
-        <input
-          type="text"
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          placeholder="Search restaurants, cities..."
-          className="w-full pl-10 pr-4 py-3 rounded-2xl border text-sm focus:outline-none focus:ring-2 transition-all bg-white"
-          style={{ borderColor: `${COLORS.accent}40` }}
-        />
-        {searchQuery && (
-          <button onClick={() => setSearchQuery('')} className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
-            ✕
-          </button>
-        )}
-      </div>
-
-      {/* Filters */}
-      <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-hide">
-        {FILTERS.map(({ value, label, icon: Icon }) => (
-          <button
-            key={value}
-            onClick={() => setActiveFilter(value)}
-            className="flex items-center gap-1.5 shrink-0 px-4 py-2 rounded-xl text-xs font-semibold transition-all"
-            style={{
-              background: activeFilter === value ? COLORS.primary : '#f3f4f6',
-              color: activeFilter === value ? '#fff' : '#6b7280',
-            }}
-          >
-            <Icon size={13} />
-            {label}
-          </button>
-        ))}
-      </div>
-
-      {/* Visited section */}
-      {activeFilter === 'all' && visitedRestaurants.length > 0 && (
-        <div>
-          <h2 className="font-bold text-base mb-3" style={{ color: COLORS.primary }}>
-            Your Favorites
-          </h2>
-          <div className="flex gap-3 overflow-x-auto pb-2 scrollbar-hide">
-            {visitedRestaurants.map(r => (
-              <div
-                key={r.id}
-                onClick={() => router.push(restaurantSlug(r))}
-                className="shrink-0 w-48 bg-white rounded-2xl border border-gray-100 overflow-hidden cursor-pointer hover:shadow-md transition-all group"
+        {/* Error */}
+        {error && (
+          <div className="px-4 sm:px-6 md:px-8">
+            <div className="flex items-center gap-3 p-3 bg-red-50 border border-red-200 rounded-xl text-red-700 text-sm">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{error}</span>
+              <button 
+                onClick={() => { setError(''); setLoading(true); window.location.reload(); }} 
+                className="ml-auto underline font-medium hover:text-red-900"
               >
-                <div className="h-24 relative overflow-hidden bg-gray-100">
-                  {r.cover_photo?.photo_url ? (
-                    <img src={r.cover_photo.photo_url} alt={r.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform" />
-                  ) : (
-                    <div className="w-full h-full flex items-center justify-center" style={{ background: '#fdf6ec' }}>
-                      <UtensilsCrossed size={24} style={{ color: COLORS.accent }} />
-                    </div>
-                  )}
-                  <div className="absolute top-2 right-2 px-2 py-0.5 rounded-full text-[10px] font-bold bg-white/90 backdrop-blur-sm"
-                    style={{ color: COLORS.primary }}>
-                    ✓ Visited
-                  </div>
-                </div>
-                <div className="p-3">
-                  <p className="font-semibold text-sm truncate" style={{ color: COLORS.primary }}>{r.name}</p>
-                  <p className="text-xs mt-0.5" style={{ color: COLORS.accent }}>{r.city}</p>
-                </div>
-              </div>
-            ))}
+                Retry
+              </button>
+            </div>
           </div>
-        </div>
-      )}
+        )}
 
-      {/* Restaurant grid */}
-      <div>
-        <div className="flex items-center justify-between mb-3">
-          <h2 className="font-bold text-base" style={{ color: COLORS.primary }}>
-            {activeFilter === 'all' ? 'All Restaurants' : FILTERS.find(f => f.value === activeFilter)?.label}
-          </h2>
-          <span className="text-xs" style={{ color: COLORS.accent }}>{filtered.length} found</span>
-        </div>
-
-        {filtered.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-16 rounded-2xl border border-dashed"
-            style={{ borderColor: `${COLORS.accent}30`, background: '#fffdf8' }}>
-            <UtensilsCrossed size={40} className="mb-3 opacity-30" style={{ color: COLORS.primary }} />
-            <p className="font-medium" style={{ color: '#9a7458' }}>
-              {searchQuery ? 'No restaurants match your search' : 'No restaurants found'}
-            </p>
+        {/* Search Bar */}
+        <div className="px-4 sm:px-6 md:px-8">
+          <div className="relative">
+            <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-black/40" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search restaurants, cities, or cuisines..."
+              className="w-full pl-10 pr-10 py-3 rounded-xl border text-sm text-black focus:outline-none focus:ring-2 transition-all bg-white"
+              style={{ 
+                borderColor: searchQuery ? '#000000' : 'rgba(0,0,0,0.1)',
+                boxShadow: searchQuery ? '0 0 0 3px rgba(0,0,0,0.05)' : 'none'
+              }}
+            />
             {searchQuery && (
-              <button onClick={() => setSearchQuery('')} className="mt-2 text-xs underline" style={{ color: COLORS.primary }}>
-                Clear search
+              <button 
+                onClick={() => setSearchQuery('')} 
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-black/30 hover:text-black/60 p-1"
+              >
+                ✕
               </button>
             )}
           </div>
-        ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {filtered.map(r => (
-              <div
-                key={r.id}
-                onClick={() => router.push(restaurantSlug(r))}
-                className="bg-white rounded-2xl border border-gray-100 overflow-hidden cursor-pointer hover:shadow-md transition-all group"
+        </div>
+
+        {/* Filters */}
+        <div className="px-4 sm:px-6 md:px-8">
+          <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-hide">
+            {FILTERS.map(({ value, label, icon: Icon }) => (
+              <button
+                key={value}
+                onClick={() => setActiveFilter(value)}
+                className="flex items-center gap-1.5 shrink-0 px-4 py-2 rounded-full text-xs font-semibold transition-all duration-200"
+                style={{
+                  background: activeFilter === value ? '#000000' : '#ffffff',
+                  color: activeFilter === value ? '#ffffff' : '#000000',
+                  boxShadow: activeFilter === value ? '0 2px 8px rgba(0,0,0,0.15)' : '0 1px 3px rgba(0,0,0,0.06)',
+                }}
               >
-                {/* Cover */}
-                <div className="h-36 relative overflow-hidden bg-gray-100">
-                  {r.cover_photo?.photo_url ? (
-                    <img src={r.cover_photo.photo_url} alt={r.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
-                  ) : (
-                    <div className="w-full h-full flex items-center justify-center" style={{ background: '#fdf6ec' }}>
-                      <UtensilsCrossed size={32} style={{ color: COLORS.accent }} />
-                    </div>
-                  )}
-                  {visitedIds.has(r.id) && (
-                    <div className="absolute top-3 left-3 px-2.5 py-1 rounded-full text-[10px] font-bold bg-white/90 backdrop-blur-sm"
-                      style={{ color: COLORS.primary }}>
-                      ✓ Visited
-                    </div>
-                  )}
-                </div>
-
-                {/* Info */}
-                <div className="p-4">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <h3 className="font-bold text-base truncate" style={{ color: COLORS.primary }}>{r.name}</h3>
-                      <div className="flex items-center gap-1.5 mt-1">
-                        <MapPin size={12} style={{ color: COLORS.accent }} />
-                        <span className="text-xs" style={{ color: COLORS.accent }}>{r.city}</span>
-                      </div>
-                    </div>
-                    {r.rating_average != null && r.rating_average > 0 && (
-                      <div className="flex items-center gap-1 shrink-0 px-2 py-1 rounded-lg" style={{ background: '#fef3e2' }}>
-                        <Star size={12} className="fill-amber-400 text-amber-400" />
-                        <span className="text-xs font-bold" style={{ color: '#b45309' }}>
-                          {r.rating_average.toFixed(1)}
-                        </span>
-                        {r.rating_count != null && (
-                          <span className="text-[10px]" style={{ color: '#b45309' }}>({r.rating_count})</span>
-                        )}
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="flex items-center gap-3 mt-3 pt-3 border-t border-gray-100">
-                    <span className="text-xs" style={{ color: COLORS.accent }}>
-                      {r.menus_count} items
-                    </span>
-                    <span className="w-1 h-1 rounded-full bg-gray-300" />
-                    <span className="text-xs capitalize" style={{ color: COLORS.accent }}>
-                      {r.venue_type}
-                    </span>
-                    <ArrowRight size={14} className="ml-auto transition-transform group-hover:translate-x-1" style={{ color: COLORS.accent }} />
-                  </div>
-                </div>
-              </div>
+                <Icon size={14} />
+                {label}
+              </button>
             ))}
           </div>
+        </div>
+
+        {/* Visited Section */}
+        {activeFilter === 'all' && visitedRestaurants.length > 0 && (
+          <div className="px-4 sm:px-6 md:px-8">
+            <div className="space-y-3">
+              <div className="flex items-center gap-2">
+                <h2 className="text-base font-bold text-black">Your Favorites</h2>
+                <span className="text-[10px] px-2 py-0.5 rounded-full bg-black/5 text-black/50">
+                  {visitedRestaurants.length}
+                </span>
+              </div>
+              <div className="flex gap-3 overflow-x-auto pb-2 scrollbar-hide">
+                {visitedRestaurants.map(r => (
+                  <div
+                    key={r.id}
+                    onClick={() => router.push(restaurantSlug(r))}
+                    className="shrink-0 w-48 bg-white rounded-xl border border-gray-100 overflow-hidden cursor-pointer hover:shadow-md transition-all duration-300 group"
+                  >
+                    <div className="h-28 relative overflow-hidden bg-gray-100">
+                      {r.cover_photo?.photo_url ? (
+                        <img 
+                          src={r.cover_photo.photo_url} 
+                          alt={r.name} 
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                        />
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center" style={{ background: COLORS.secondary }}>
+                          <UtensilsCrossed size={24} style={{ color: COLORS.accent }} />
+                        </div>
+                      )}
+                      <div className="absolute top-2 right-2 px-2 py-0.5 rounded-full text-[8px] font-bold bg-white/95 backdrop-blur-sm shadow-sm text-black">
+                        ✓ Visited
+                      </div>
+                    </div>
+                    <div className="p-3">
+                      <p className="font-bold text-xs truncate text-black">{r.name}</p>
+                      <p className="text-[10px] mt-0.5 text-black/50">{r.city}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
         )}
+
+        {/* Restaurant Grid - FULL WIDTH, NO GAP */}
+        <div className="space-y-3">
+          <div className="px-4 sm:px-6 md:px-8 flex items-center justify-between">
+            <h2 className="text-base font-bold text-black">
+              {activeFilter === 'all' ? 'All Restaurants' : FILTERS.find(f => f.value === activeFilter)?.label}
+            </h2>
+            <span className="text-xs px-2.5 py-0.5 rounded-full bg-white shadow-sm text-black/50">
+              {filtered.length}
+            </span>
+          </div>
+
+          {paginatedRestaurants.length === 0 ? (
+            <div className="px-4 sm:px-6 md:px-8">
+              <div className="flex flex-col items-center justify-center py-16 rounded-2xl border-2 border-dashed bg-white/50"
+                style={{ borderColor: 'rgba(0,0,0,0.08)' }}>
+                <UtensilsCrossed size={40} className="mb-3 opacity-30 text-black" />
+                <p className="text-base font-medium text-black">
+                  {searchQuery ? 'No restaurants match' : 'No restaurants found'}
+                </p>
+                {searchQuery && (
+                  <button onClick={() => setSearchQuery('')} className="mt-2 text-xs font-medium underline text-black/50">
+                    Clear search
+                  </button>
+                )}
+              </div>
+            </div>
+          ) : (
+            <>
+              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-0">
+                {paginatedRestaurants.map(r => (
+                  <div
+                    key={r.id}
+                    onClick={() => router.push(restaurantSlug(r))}
+                    className="group bg-white border border-gray-100 overflow-hidden cursor-pointer hover:shadow-lg transition-all duration-300 hover:z-10 hover:-translate-y-0.5"
+                  >
+                    {/* Cover Image */}
+                    <div className="relative aspect-[4/3] overflow-hidden bg-gray-100">
+                      {r.cover_photo?.photo_url ? (
+                        <img 
+                          src={r.cover_photo.photo_url} 
+                          alt={r.name} 
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                        />
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center" style={{ background: COLORS.secondary }}>
+                          <UtensilsCrossed size={28} style={{ color: COLORS.accent }} />
+                        </div>
+                      )}
+                      
+                      {/* Visited Badge */}
+                      {visitedIds.has(r.id) && (
+                        <div className="absolute top-2 left-2 px-2 py-0.5 rounded-full text-[8px] font-bold bg-white/95 backdrop-blur-sm shadow-sm text-black">
+                          ✓ Visited
+                        </div>
+                      )}
+
+                      {/* Rating Badge */}
+                      {r.rating_average != null && r.rating_average > 0 && (
+                        <div className="absolute top-2 right-2 flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-white/95 backdrop-blur-sm shadow-sm">
+                          <Star size={9} className="fill-amber-400 text-amber-400" />
+                          <span className="text-[9px] font-bold text-black">
+                            {r.rating_average.toFixed(1)}
+                          </span>
+                        </div>
+                      )}
+
+                      {/* Venue Type Badge */}
+                      <div className="absolute bottom-2 left-2 px-1.5 py-0.5 rounded-full text-[7px] font-medium uppercase tracking-wide bg-black/60 backdrop-blur-sm text-white">
+                        {r.venue_type === 'restaurant' ? '🍽️' : '🏨'}
+                      </div>
+                    </div>
+
+                    {/* Content */}
+                    <div className="p-2.5 space-y-1">
+                      <h3 className="font-bold text-xs line-clamp-1 text-black group-hover:text-[#6b3a1a] transition-colors">
+                        {r.name}
+                      </h3>
+                      
+                      <div className="flex items-center gap-1">
+                        <MapPin size={10} className="shrink-0 text-black/40" />
+                        <span className="text-[10px] line-clamp-1 text-black/50">
+                          {r.city}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center gap-1.5 pt-1 border-t border-gray-100">
+                        <span className="text-[9px] text-black/40">
+                          {r.menus_count} items
+                        </span>
+                        <span className="w-0.5 h-0.5 rounded-full bg-gray-300" />
+                        <span className="text-[9px] flex items-center gap-0.5 text-black/40">
+                          <TrendingUp size={8} />
+                          {r.view_count || 0}
+                        </span>
+                        <ArrowRight size={10} className="ml-auto transition-transform group-hover:translate-x-1 text-black/30" />
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Pagination */}
+              {totalPages > 1 && (
+                <div className="px-4 sm:px-6 md:px-8 pt-4 border-t border-black/5">
+                  <div className="flex items-center justify-between">
+                    <Button 
+                      variant="outline" 
+                      size="sm" 
+                      disabled={currentPage === 1} 
+                      onClick={() => setCurrentPage(p => p - 1)} 
+                      className="border-black/20 text-black hover:bg-black/5"
+                    >
+                      <ChevronLeft className="w-4 h-4" /> Previous
+                    </Button>
+                    
+                    <div className="flex items-center gap-1">
+                      {Array.from({ length: Math.min(totalPages, 5) }, (_, i) => {
+                        let pageNum;
+                        if (totalPages <= 5) {
+                          pageNum = i + 1;
+                        } else if (currentPage <= 3) {
+                          pageNum = i + 1;
+                        } else if (currentPage >= totalPages - 2) {
+                          pageNum = totalPages - 4 + i;
+                        } else {
+                          pageNum = currentPage - 2 + i;
+                        }
+                        
+                        return (
+                          <button
+                            key={pageNum}
+                            onClick={() => setCurrentPage(pageNum)}
+                            className={`w-8 h-8 rounded-lg text-sm font-medium transition-colors ${
+                              currentPage === pageNum 
+                                ? 'bg-black text-white' 
+                                : 'text-black/50 hover:bg-black/5'
+                            }`}
+                          >
+                            {pageNum}
+                          </button>
+                        );
+                      })}
+                      {totalPages > 5 && currentPage < totalPages - 2 && (
+                        <>
+                          <span className="text-black/30">…</span>
+                          <button
+                            onClick={() => setCurrentPage(totalPages)}
+                            className="w-8 h-8 rounded-lg text-sm font-medium text-black/50 hover:bg-black/5 transition-colors"
+                          >
+                            {totalPages}
+                          </button>
+                        </>
+                      )}
+                    </div>
+                    
+                    <Button 
+                      variant="outline" 
+                      size="sm" 
+                      disabled={currentPage === totalPages} 
+                      onClick={() => setCurrentPage(p => p + 1)} 
+                      className="border-black/20 text-black hover:bg-black/5"
+                    >
+                      Next <ChevronRight className="w-4 h-4" />
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </>
+          )}
+        </div>
       </div>
     </div>
   );

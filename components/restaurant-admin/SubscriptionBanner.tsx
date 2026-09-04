@@ -61,7 +61,11 @@ interface GracePeriodStatus {
   restriction_level?: 'none' | 'soft' | 'staff_locked' | string;
 }
 
-function daysLeft(end: string) {
+function daysLeft(end: string, planName?: string) {
+  // Free plan ko lagi expiry calculate nagara
+  if (planName?.toLowerCase().includes('free')) {
+    return Infinity;
+  }
   const diff = Math.ceil((new Date(end).getTime() - Date.now()) / (1000 * 60 * 60 * 24));
   return diff;
 }
@@ -406,8 +410,9 @@ if (hasPendingRequests && payments.length > 0) {
 }
 
 if (isActive && activeSub) {
-    const days = daysLeft(activeSub.end_date);
-    const expiringSoon = days <= EXPIRING_SOON_THRESHOLD_DAYS;
+    const isFreePlan = activeSub.plan.name?.toLowerCase().includes('free');
+    const days = daysLeft(activeSub.end_date, activeSub.plan.name);
+    const expiringSoon = !isFreePlan && days <= EXPIRING_SOON_THRESHOLD_DAYS;
 
     if (expiringSoon) {
       return (
@@ -451,15 +456,16 @@ if (isActive && activeSub) {
             </button>
           </div>
           <p className="text-xs mt-0.5" style={{ color: '#166534' }}>
-            <strong>{activeSub.plan.name}</strong> — active from{' '}
-            <strong>{fmtDateShared(activeSub.start_date)}</strong> to{' '}
-            <strong>{fmtDateShared(activeSub.end_date)}</strong>
+            <strong>{activeSub.plan.name}</strong>
+            {isFreePlan 
+              ? ' — Active' 
+              : ` — active from ${fmtDateShared(activeSub.start_date)} to ${fmtDateShared(activeSub.end_date)}`
+            }
           </p>
         </div>
       </div>
     );
   }
-
   // ── Fallback: expired with no grace-period data available ────────────────
   if (isExpired) {
     return (

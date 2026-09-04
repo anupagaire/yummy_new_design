@@ -103,7 +103,6 @@ export default async function ReviewPage({
           }} />
         </div>
 
-        {/* Gradient Orbs */}
         <div className="absolute top-0 left-1/4 w-96 h-96 bg-amber-500/20 rounded-full blur-3xl" />
         <div className="absolute bottom-0 right-1/4 w-96 h-96 bg-orange-500/10 rounded-full blur-3xl" />
 
@@ -152,11 +151,8 @@ export default async function ReviewPage({
           </div>
         </div>
 
-        {/* Bottom Gradient Fade */}
-        <div className="absolute bottom-0 left-0 right-0 h-24 bg-gradient-to-t from-[#fafafa] to-transparent" />
-      </div>
+          </div>
 
-      {/* Reviews Content */}
       <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 md:py-12">
         {/* Restaurant Reviews Section */}
         <div className="mb-12">

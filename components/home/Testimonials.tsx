@@ -58,7 +58,6 @@ const trustStats = [
 // ✅ Helper function that doesn't use document (safe for SSR)
 const stripHtml = (html: string) => {
   if (!html) return '';
-  // Simple regex-based stripping for SSR safety
   return html.replace(/<[^>]*>/g, '').trim();
 };
 
@@ -108,24 +107,24 @@ const Testimonials = ({ data }: Props) => {
   };
 
   return (
-    <section className="relative bg-[#FDF8F0] text-primary py-4 sm:py-6 md:py-2 overflow-hidden">
+    <section className="relative bg-[#FDF8F0] py-4 sm:py-6 md:py-2 overflow-hidden">
       {/* Giant ghost quote mark watermark */}
       <div
         aria-hidden="true"
         className="absolute -top-8 -left-4 text-[28vw] font-primary leading-none select-none pointer-events-none"
-        style={{ color: "rgba(212,183,143,0.06)", fontFamily: "Georgia, serif", lineHeight: 1 }}
+        style={{ color: "rgba(0,0,0,0.04)", fontFamily: "Georgia, serif", lineHeight: 1 }}
       >
         &quot;
       </div>
       <div
         aria-hidden="true"
         className="absolute -bottom-8 -right-4 text-[28vw] font-primary leading-none select-none pointer-events-none rotate-180"
-        style={{ color: "rgba(212,183,143,0.06)", fontFamily: "Georgia, serif", lineHeight: 1 }}
+        style={{ color: "rgba(0,0,0,0.04)", fontFamily: "Georgia, serif", lineHeight: 1 }}
       >
         &quot;
       </div>
 
-      <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 overflow-hidden">
         <div className="grid grid-cols-1 lg:grid-cols-[280px_1fr] xl:grid-cols-[340px_1fr] gap-6 sm:gap-8 lg:gap-12 xl:gap-16 items-start">
           <motion.div
             initial={{ opacity: 0, y: 30 }}
@@ -134,20 +133,19 @@ const Testimonials = ({ data }: Props) => {
             transition={{ duration: 0.8 }}
             className="relative lg:sticky lg:top-24"
           >
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-accent/15 text-accent text-[10px] sm:text-xs font-medium tracking-wide px-3 sm:px-4 py-1 sm:py-1.5 mb-4 sm:mb-6">
-              <Star size={10} className="sm:w-[12px] sm:h-[12px]" fill="currentColor" />
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-black/10 text-black text-[10px] sm:text-xs font-medium tracking-wide px-3 sm:px-4 py-1 sm:py-1.5 mb-4 sm:mb-6">
+              <Star size={10} className="sm:w-[12px] sm:h-[12px] fill-black" />
               {badge}
             </span>
 
-            <h2 className="font-primary text-2xl sm:text-4xl lg:text-5xl leading-[1.05] mb-3 sm:mb-4">
+            <h2 className="font-primary text-2xl sm:text-4xl lg:text-5xl leading-[1.05] mb-3 sm:mb-4 text-black break-words">
               {title}
             </h2>
 
-            <div className="w-10 sm:w-14 h-0.5 bg-accent mb-4 sm:mb-6" />
+            <div className="w-10 sm:w-14 h-0.5 bg-black/20 mb-4 sm:mb-6" />
 
-            {/* Description - render as HTML */}
             <div 
-              className="text-xs sm:text-sm lg:text-base font-light leading-relaxed text-primary/60 mb-6 sm:mb-8 max-w-sm prose prose-sm"
+              className="text-xs sm:text-sm lg:text-base font-light leading-relaxed text-black/60 mb-6 sm:mb-8 max-w-sm prose prose-sm break-words"
               dangerouslySetInnerHTML={{ __html: description }}
             />
 
@@ -157,7 +155,7 @@ const Testimonials = ({ data }: Props) => {
                 {avatarPreview.map((r, i) => (
                   <div
                     key={r.id ?? i}
-                    className="relative w-8 h-8 sm:w-10 sm:h-11 rounded-full ring-2 ring-[var(--surface,#faf7f0)] overflow-hidden"
+                    className="relative w-8 h-8 sm:w-10 sm:h-11 rounded-full ring-2 ring-white overflow-hidden"
                   >
                     <Image
                       src={r.image || "/placeholder.png"}
@@ -167,31 +165,31 @@ const Testimonials = ({ data }: Props) => {
                     />
                   </div>
                 ))}
-                <div className="w-8 h-8 sm:w-10 sm:h-11 rounded-full ring-2 ring-[var(--surface,#faf7f0)] bg-primary text-white flex items-center justify-center text-[8px] sm:text-xs font-medium">
+                <div className="w-8 h-8 sm:w-10 sm:h-11 rounded-full ring-2 ring-white bg-black text-white flex items-center justify-center text-[8px] sm:text-xs font-medium">
                   120+
                 </div>
               </div>
-              <span className="text-[10px] sm:text-sm font-light leading-tight text-primary/70">
+              <span className="text-[10px] sm:text-sm font-light leading-tight text-black/70 break-words">
                 Happy
                 <br />
                 Partners
               </span>
             </div>
 
-            {/* Decorative dot grid, desktop only */}
+            {/* Decorative dot grid */}
             <div
               aria-hidden="true"
               className="hidden lg:block absolute -bottom-16 -left-2 w-32 h-24 opacity-40"
               style={{
                 backgroundImage:
-                  "radial-gradient(circle, rgba(212,183,143,0.7) 1.5px, transparent 1.5px)",
+                  "radial-gradient(circle, rgba(0,0,0,0.15) 1.5px, transparent 1.5px)",
                 backgroundSize: "14px 14px",
               }}
             />
           </motion.div>
 
           {/* ── RIGHT: CARDS ── */}
-          <div>
+          <div className="min-w-0">
             {restaurants.length > 0 ? (
               <>
                 {/* Desktop / tablet grid */}
@@ -231,7 +229,7 @@ const Testimonials = ({ data }: Props) => {
                           aria-label={`Go to testimonial ${i + 1}`}
                           onClick={() => scrollToIndex(i)}
                           className={`h-1.5 rounded-full transition-all duration-300 ${
-                            i === activeIndex ? "w-5 sm:w-6 bg-accent" : "w-1.5 bg-primary/15"
+                            i === activeIndex ? "w-5 sm:w-6 bg-black" : "w-1.5 bg-black/15"
                           }`}
                         />
                       ))}
@@ -240,23 +238,25 @@ const Testimonials = ({ data }: Props) => {
                 </div>
               </>
             ) : (
-              <div className="text-center py-10 font-light">No testimonials available</div>
+              <div className="text-center py-10 font-light text-black/50">No testimonials available</div>
             )}
           </div>
         </div>
 
         {/* ── TRUST BAR ── */}
-        <div className="mt-8 sm:mt-14 md:mt-20 grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 md:gap-5 rounded-[1.5rem] border border-primary/8 bg-primary/[0.03] p-3 sm:p-5 md:p-6">
+        <div className="mt-8 sm:mt-14 md:mt-20 grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 md:gap-5 rounded-[1.5rem] border border-black/5 bg-black/[0.02] p-3 sm:p-5 md:p-6">
           {trustStats.map((stat, i) => {
             const Icon = stat.icon;
             return (
-              <div key={i} className="flex items-start gap-2 sm:gap-3">
-                <div className="shrink-0 w-7 h-7 sm:w-8 sm:h-9 rounded-full bg-accent/15 text-accent flex items-center justify-center">
+              <div key={i} className="flex items-start gap-2 sm:gap-3 min-w-0">
+                <div className="shrink-0 w-7 h-7 sm:w-8 sm:h-9 rounded-full bg-black/10 text-black flex items-center justify-center">
                   <Icon size={13} className="sm:w-[16px] sm:h-[16px]" />
                 </div>
-                <div>
-                  <p className="text-[11px] sm:text-sm font-medium leading-tight">{stat.title}</p>
-                  <p className="text-[9px] sm:text-xs font-light text-primary/50 mt-0.5 leading-snug">
+                <div className="min-w-0">
+                  <p className="text-[11px] sm:text-sm font-medium leading-tight text-black break-words">
+                    {stat.title}
+                  </p>
+                  <p className="text-[9px] sm:text-xs font-light text-black/50 mt-0.5 leading-snug break-words">
                     {stat.subtitle}
                   </p>
                 </div>
@@ -270,32 +270,31 @@ const Testimonials = ({ data }: Props) => {
 };
 
 function TestimonialCard({ item, index }: { item: Restaurant; index: number }) {
-  // ✅ Use a safe stripHtml function that doesn't use document
   const cleanDescription = stripHtml(item.description || '');
   
   return (
     <motion.div
       variants={cardVariants}
-      className="group relative flex flex-col h-full rounded-[1.5rem] sm:rounded-[1.75rem] border border-primary/8 bg-primary/[0.04] hover:bg-primary/[0.08] hover:border-accent/30 transition-all duration-500 overflow-hidden p-5 sm:p-8"
+      className="group relative flex flex-col h-full rounded-[1.5rem] sm:rounded-[1.75rem] border border-black/5 bg-black/[0.02] hover:bg-black/[0.05] hover:border-black/20 transition-all duration-500 overflow-hidden p-5 sm:p-8 min-w-0"
     >
       {/* Decorative index number */}
       <span
         aria-hidden="true"
-        className="absolute top-4 sm:top-6 right-5 sm:right-8 text-4xl sm:text-6xl font-primary leading-none text-primary/[0.04] group-hover:text-primary/10 transition-colors duration-500 select-none"
+        className="absolute top-4 sm:top-6 right-5 sm:right-8 text-4xl sm:text-6xl font-primary leading-none text-black/[0.04] group-hover:text-black/10 transition-colors duration-500 select-none"
       >
         {String(index + 1).padStart(2, "0")}
       </span>
 
       {/* Open quote */}
       <div className="mb-3 sm:mb-5">
-        <span className="text-3xl sm:text-5xl leading-none font-serif" aria-hidden="true">
+        <span className="text-3xl sm:text-5xl leading-none font-serif text-black/20" aria-hidden="true">
           &quot;
         </span>
       </div>
 
-      {/* ✅ FIXED: Render description as HTML */}
+      {/* Description - with break-words */}
       <div 
-        className="text-sm sm:text-base font-light leading-relaxed italic flex-1 mb-6 sm:mb-8 prose prose-sm max-w-none"
+        className="text-sm sm:text-base font-light leading-relaxed italic flex-1 mb-6 sm:mb-8 prose prose-sm max-w-none break-words"
         style={{ 
           display: '-webkit-box',
           WebkitLineClamp: 5,
@@ -305,50 +304,52 @@ function TestimonialCard({ item, index }: { item: Restaurant; index: number }) {
       >
         <div 
           dangerouslySetInnerHTML={{ __html: item.description || '' }}
-          className="[&>p]:mb-2 [&>p]:last:mb-0"
+          className="[&>p]:mb-2 [&>p]:last:mb-0 break-words"
         />
       </div>
 
       {/* Rating */}
-      <div className="flex items-center gap-0.5 sm:gap-1 mb-4 sm:mb-6">
+      <div className="flex items-center gap-0.5 sm:gap-1 mb-4 sm:mb-6 flex-wrap">
         {[...Array(5)].map((_, i) => (
           <Star
             key={i}
             size={11}
-            className={`sm:w-[13px] sm:h-[13px] ${i < Math.round(item.rating || 5) ? "text-primary" : "text-primary/15"}`}
+            className={`sm:w-[13px] sm:h-[13px] ${i < Math.round(item.rating || 5) ? "text-black" : "text-black/15"}`}
             fill={i < Math.round(item.rating || 5) ? "currentColor" : "none"}
           />
         ))}
-        <span className="text-[10px] sm:text-xs text-primary/30 ml-1.5 sm:ml-2 font-light">
+        <span className="text-[10px] sm:text-xs text-black/30 ml-1.5 sm:ml-2 font-light">
           {(item.rating || 5).toFixed(1)}
         </span>
       </div>
 
       {/* Thin separator */}
-      <div className="w-full h-px bg-primary/8 mb-4 sm:mb-6" />
+      <div className="w-full h-px bg-black/5 mb-4 sm:mb-6" />
 
       {/* Author row */}
-      <div className="flex items-center gap-3 sm:gap-4">
+      <div className="flex items-center gap-3 sm:gap-4 min-w-0">
         <div className="relative w-9 h-9 sm:w-11 sm:h-11 shrink-0">
           <Image
             src={item.image || "/placeholder.png"}
             alt={item.name || "Guest"}
             fill
-            className="rounded-full object-cover ring-1 ring-accent/30 group-hover:ring-accent/60 transition-all duration-500"
+            className="rounded-full object-cover ring-1 ring-black/10 group-hover:ring-black/30 transition-all duration-500"
           />
         </div>
-        <div>
-          <p className="font-medium text-sm sm:text-base leading-tight">{item.name || "Happy Guest"}</p>
+        <div className="min-w-0">
+          <p className="font-medium text-sm sm:text-base leading-tight text-black break-words">
+            {item.name || "Happy Guest"}
+          </p>
           {item.status && (
-            <p className="text-[8px] sm:text-[10px] uppercase tracking-[0.2em] sm:tracking-[0.25em] font-light mt-0.5">
+            <p className="text-[8px] sm:text-[10px] uppercase tracking-[0.2em] sm:tracking-[0.25em] font-light mt-0.5 text-black/50 break-words">
               {item.status}
             </p>
           )}
         </div>
       </div>
 
-      {/* Bottom animated gold line */}
-      <div className="absolute bottom-0 left-0 h-0.5 w-0 group-hover:w-full bg-accent/50 transition-all duration-500 ease-out rounded-b-[1.5rem] sm:rounded-b-[1.75rem]" />
+      {/* Bottom animated line */}
+      <div className="absolute bottom-0 left-0 h-0.5 w-0 group-hover:w-full bg-black/30 transition-all duration-500 ease-out rounded-b-[1.5rem] sm:rounded-b-[1.75rem]" />
     </motion.div>
   );
 }

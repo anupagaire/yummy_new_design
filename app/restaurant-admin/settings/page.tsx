@@ -473,7 +473,6 @@ export default function GlobalSettingsPage() {
       {successMsg && <Alert type="success" msg={successMsg} />}
       {infoSuccess && <Alert type="success" msg={infoSuccess} />}
 
-      {/* ═══════════ SECTION 1: Restaurant Information ═══════════ */}
       <SettingsSection
         icon={<Building2 size={18} />}
         title="Restaurant Information"
