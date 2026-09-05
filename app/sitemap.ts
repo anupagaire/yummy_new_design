@@ -12,15 +12,12 @@ const DEFAULT_LINKS = [
   { name: "Contact", url: "/contact" },
 ];
 
-// Exact match of toSlug() used in RestaurantsPage.tsx / [slug]/page.tsx / [slug]/layout.tsx / search/page.tsx
 function toSlug(name: string) {
   return name.toLowerCase().trim().replace(/\s+/g, "-").replace(/[^a-z0-9-]/g, "");
 }
 
-// Fetches every page from the paginated /api/v1/restaurant/ list
 async function getRestaurants() {
   const allResults: any[] = [];
-  // Multi-branch: only brands appear in the directory (parent__isnull=True)
   let url: string | null = `${API_URL}/api/v1/restaurant/?status=true&fields=id,name,updated_on&page_size=100`;
 
   try {
@@ -38,7 +35,6 @@ async function getRestaurants() {
   }
 }
 
-/** Fetch branches for a brand (used for sitemap branch pages). */
 async function getBranches(brandId: number): Promise<{ id: number; name: string }[]> {
   try {
     const res = await fetch(
@@ -63,7 +59,6 @@ async function getEnterpriseByDomain(host: string) {
 
     const data = await res.json();
 
-    // Only serve a sitemap for active + verified custom domains
     if (!data.status || !data.custom_domain_verified) return null;
 
     return data;
@@ -77,7 +72,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const headersList = await headers(); // Next.js 16: headers() is async
   const host = headersList.get("host") || "";
 
-  // --- Case 1: Custom domain (enterprise's own sitemap) ---
   if (host !== "yummynepal.com" && host !== "www.yummynepal.com") {
     const enterprise = await getEnterpriseByDomain(host);
     if (!enterprise) return [];
@@ -95,7 +89,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ];
   }
 
-  // --- Case 2: Main yummynepal.com sitemap ---
   const staticRoutes: MetadataRoute.Sitemap = DEFAULT_LINKS.map((link) => ({
     url: `${BASE_URL}${link.url}`,
     lastModified: new Date(),
