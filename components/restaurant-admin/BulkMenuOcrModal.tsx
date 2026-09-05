@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from '@/components/ui/dialog';
@@ -12,8 +12,14 @@ import {
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from '@/components/ui/table';
-import { Loader2, ScanLine, Trash2, Plus, ImageIcon, X } from 'lucide-react';
+import { Loader2, ScanLine, Trash2, Plus, ImageIcon, X, Clock, Check } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
+
+interface WebImage {
+  url: string;
+  thumbnail: string;
+  source_name: string;
+}
 
 interface Category {
   id: number;
@@ -27,6 +33,11 @@ interface ParsedRow {
   price: string;
   category: number;
   include: boolean;
+  // Auto image search results (Pixabay): undefined = not searched yet.
+  imageUrl?: string | null;
+  imageOptions?: WebImage[];
+  imageLoading?: boolean;
+  imageStatus?: 'ok' | 'paused' | 'error' | null;
 }
 
 interface BulkMenuOcrModalProps {
@@ -87,9 +98,136 @@ export default function BulkMenuOcrModal({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitProgress, setSubmitProgress] = useState<{ done: number; total: number } | null>(null);
   const [error, setError] = useState('');
+  // ── Auto image search state ────────────────────────────────────────────────
+  const [imagePaused, setImagePaused] = useState<{ retryAfter: number } | null>(null);
+  const [imageCountdown, setImageCountdown] = useState(0);
+  const [imagePickerRow, setImagePickerRow] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const defaultCategoryId = categories[0]?.id || 0;
+
+  // Search the web for the best-matching photo of each target row, batched
+  // into one request. Rate limits report "paused" (not errors) so the import
+  // always proceeds — items simply import without photos.
+  const searchImagesForRows = async (targets: { id: string; name: string }[]) => {
+    const names = targets.map((t) => t.name.trim()).filter(Boolean);
+    if (!names.length) return;
+
+    setRows((prev) =>
+      prev.map((r) => (targets.some((t) => t.id === r.id) ? { ...r, imageLoading: true } : r))
+    );
+
+    try {
+      const res = await apiFetch('/api/v1/menu/image-search/batch/', {
+        method: 'POST',
+        body: JSON.stringify({ queries: names }),
+      });
+      const data = await res.json();
+
+      if (data.status === 'unavailable') {
+        // Feature disabled entirely (kill-switch / no API key) -> no banner,
+        // rows just show the dashed "search" placeholder.
+        if (data.reason === 'provider_disabled') {
+          setRows((prev) =>
+            prev.map((r) =>
+              targets.some((t) => t.id === r.id)
+                ? { ...r, imageLoading: false, imageStatus: 'ok', imageUrl: null, imageOptions: [] }
+                : r
+            )
+          );
+          return;
+        }
+        const retryAfter = data.retry_after_seconds || 60;
+        setImagePaused({ retryAfter });
+        setImageCountdown(retryAfter);
+        setRows((prev) =>
+          prev.map((r) =>
+            targets.some((t) => t.id === r.id)
+              ? { ...r, imageLoading: false, imageStatus: 'paused', imageUrl: null, imageOptions: [] }
+              : r
+          )
+        );
+        return;
+      }
+
+      const results = data.results || {};
+      let sawRateLimit = false;
+      let maxRetry = 0;
+      for (const t of targets) {
+        const entry = results[t.name];
+        if (entry && entry.status !== 'ok' && entry.reason === 'rate_limit') {
+          sawRateLimit = true;
+          maxRetry = Math.max(maxRetry, entry.retry_after_seconds || 60);
+        }
+      }
+
+      setRows((prev) =>
+        prev.map((r) => {
+          const t = targets.find((x) => x.id === r.id);
+          if (!t) return r;
+          const entry = results[t.name];
+          if (!entry || entry.status !== 'ok') {
+            const reason = entry?.reason;
+            return {
+              ...r,
+              imageLoading: false,
+              imageStatus: reason === 'rate_limit' ? 'paused' : 'error',
+              imageUrl: null,
+              imageOptions: [],
+            };
+          }
+          const opts = entry.results || [];
+          return {
+            ...r,
+            imageLoading: false,
+            imageStatus: 'ok',
+            imageOptions: opts,
+            imageUrl: opts[0]?.url || null,
+          };
+        })
+      );
+
+      if (sawRateLimit) {
+        setImagePaused({ retryAfter: maxRetry });
+        setImageCountdown(maxRetry);
+      }
+    } catch {
+      setRows((prev) =>
+        prev.map((r) =>
+          targets.some((t) => t.id === r.id)
+            ? { ...r, imageLoading: false, imageStatus: 'error' }
+            : r
+        )
+      );
+    }
+  };
+
+  // Keep a fresh retry function (current rows) for the countdown + Retry button.
+  const retrySearchRef = useRef<() => void>(() => {});
+  retrySearchRef.current = () => {
+    const targets = rows
+      .filter((r) => r.imageStatus === 'paused' && r.name.trim() && r.include)
+      .map((r) => ({ id: r.id, name: r.name }));
+    setImagePaused(null);
+    setImageCountdown(0);
+    if (targets.length) searchImagesForRows(targets);
+  };
+
+  // Live countdown -> auto-resume the image search when the pause ends.
+  useEffect(() => {
+    if (!imagePaused) return;
+    const interval = setInterval(() => {
+      setImageCountdown((c) => {
+        if (c <= 1) {
+          clearInterval(interval);
+          retrySearchRef.current();
+          return 0;
+        }
+        return c - 1;
+      });
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [imagePaused]);
 
   const handleFilesSelected = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
@@ -152,6 +290,10 @@ export default function BulkMenuOcrModal({
       }
 
       setRows((prev) => [...prev, ...newRows]);
+      if (newRows.length) {
+        // Auto-fetch a best-match photo for each detected item.
+        searchImagesForRows(newRows.map((r) => ({ id: r.id, name: r.name })));
+      }
     } catch (err) {
       console.error('OCR failed', err);
       setError('Something went wrong while scanning. Please try again with a clearer photo.');
@@ -180,6 +322,9 @@ export default function BulkMenuOcrModal({
     setImages([]);
     setRows([]);
     setError('');
+    setImagePaused(null);
+    setImageCountdown(0);
+    setImagePickerRow(null);
   };
 
   const handleClose = () => {
@@ -214,7 +359,22 @@ export default function BulkMenuOcrModal({
             status: true,
           }),
         });
-        if (!res.ok) failCount += 1;
+        if (res.ok) {
+          // Attach the auto-selected web image, if any.
+          const menuData = await res.json().catch(() => null);
+          if (row.imageUrl && menuData?.id) {
+            await apiFetch('/api/v1/photo/from-url/', {
+              method: 'POST',
+              body: JSON.stringify({
+                type: 'menu',
+                object_id: menuData.id,
+                url: row.imageUrl,
+              }),
+            }).catch(() => {});
+          }
+        } else {
+          failCount += 1;
+        }
       } catch {
         failCount += 1;
       }
@@ -330,6 +490,26 @@ export default function BulkMenuOcrModal({
                 </Button>
               </div>
 
+              {imagePaused && (
+                <div className="flex items-center justify-between gap-2 bg-gray-50 border border-gray-200 rounded-lg px-3 py-2">
+                  <p className="text-xs text-gray-600 flex items-center gap-1">
+                    <Clock className="w-3.5 h-3.5 shrink-0" />
+                    Auto image search is paused (search limit reached). Items will import
+                    without photos — you can add them later. Resumes automatically in ~
+                    {Math.max(1, imageCountdown)}s.
+                  </p>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={retrySearchRef.current}
+                    className="shrink-0"
+                  >
+                    Retry now
+                  </Button>
+                </div>
+              )}
+
               <div className="border rounded-lg overflow-x-auto">
                 <Table>
                   <TableHeader>
@@ -338,6 +518,7 @@ export default function BulkMenuOcrModal({
                       <TableHead>Name</TableHead>
                       <TableHead className="w-28">Price</TableHead>
                       <TableHead className="w-40">Category</TableHead>
+                      <TableHead className="w-20">Photo</TableHead>
                       <TableHead className="w-10"></TableHead>
                     </TableRow>
                   </TableHeader>
@@ -384,6 +565,51 @@ export default function BulkMenuOcrModal({
                             </SelectContent>
                           </Select>
                         </TableCell>
+                        <TableCell align="center">
+                          {row.imageLoading ? (
+                            <div className="w-14 h-14 mx-auto border border-gray-200 rounded-lg flex items-center justify-center text-primary/40">
+                              <Loader2 className="w-4 h-4 animate-spin" />
+                            </div>
+                          ) : row.imageStatus === 'paused' ? (
+                            <div
+                              className="w-14 h-14 mx-auto border border-dashed border-gray-300 rounded-lg flex flex-col items-center justify-center text-primary/40"
+                              title="Image search paused — resumes automatically"
+                            >
+                              <Clock className="w-4 h-4" />
+                              <span className="text-[9px] leading-tight">paused</span>
+                            </div>
+                          ) : row.imageUrl ? (
+                            <button
+                              type="button"
+                              onClick={() => setImagePickerRow(row.id)}
+                              className="relative w-14 h-14 mx-auto rounded-lg overflow-hidden border border-gray-200 group"
+                              title="Change photo"
+                            >
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img
+                                src={
+                                  row.imageOptions?.find((o) => o.url === row.imageUrl)?.thumbnail ||
+                                  row.imageUrl
+                                }
+                                alt={row.name}
+                                className="w-full h-full object-cover"
+                              />
+                              <span className="absolute inset-0 bg-black/50 text-white text-[9px] flex items-center justify-center opacity-0 group-hover:opacity-100">
+                                change
+                              </span>
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => searchImagesForRows([{ id: row.id, name: row.name }])}
+                              className="w-14 h-14 mx-auto border border-dashed border-gray-300 rounded-lg flex flex-col items-center justify-center text-primary/40 hover:text-accent hover:border-accent"
+                              title="Auto-search a photo for this item"
+                            >
+                              <ImageIcon className="w-4 h-4" />
+                              <span className="text-[9px] leading-tight">search</span>
+                            </button>
+                          )}
+                        </TableCell>
                         <TableCell>
                           <button type="button" onClick={() => removeRow(row.id)}>
                             <Trash2 className="w-4 h-4 text-red-500" />
@@ -395,10 +621,66 @@ export default function BulkMenuOcrModal({
                 </Table>
               </div>
               <p className="text-xs text-primary/50 flex items-center gap-1">
-                <ImageIcon className="w-3 h-3" /> Photos aren&apos;t auto-attached to items — add individual dish photos later from the menu list if you want them.
+                <ImageIcon className="w-3 h-3" /> A best-match photo is auto-selected for each item when available — tap it to pick a different one.
               </p>
             </div>
           )}
+
+          {/* Image picker panel for the selected row */}
+          {imagePickerRow &&
+            (() => {
+              const row = rows.find((r) => r.id === imagePickerRow);
+              if (!row) return null;
+              const pickedThumb =
+                row.imageOptions?.find((o) => o.url === row.imageUrl)?.thumbnail || row.imageUrl;
+              return (
+                <div className="border rounded-lg p-3 bg-[#FAF9F6] space-y-2">
+                  <p className="text-xs font-medium text-primary">
+                    Choose a photo for &ldquo;{row.name}&rdquo;:
+                  </p>
+                  <div className="flex gap-2 flex-wrap items-center">
+                    {(row.imageOptions || []).map((opt, idx) => (
+                      <button
+                        key={idx}
+                        type="button"
+                        onClick={() => {
+                          updateRow(row.id, { imageUrl: opt.url });
+                          setImagePickerRow(null);
+                        }}
+                        className={`relative w-14 h-14 rounded-lg overflow-hidden border-2 ${
+                          row.imageUrl === opt.url ? 'border-accent' : 'border-gray-200'
+                        }`}
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={opt.thumbnail}
+                          alt={row.name}
+                          className="w-full h-full object-cover"
+                        />
+                        {row.imageUrl === opt.url && (
+                          <span className="absolute top-0.5 right-0.5 bg-accent text-white rounded-full p-0.5">
+                            <Check className="w-3 h-3" />
+                          </span>
+                        )}
+                      </button>
+                    ))}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        updateRow(row.id, { imageUrl: null, imageOptions: [] });
+                        setImagePickerRow(null);
+                      }}
+                      className="text-xs text-primary/50 underline hover:text-primary"
+                    >
+                      Remove photo
+                    </button>
+                  </div>
+                  <p className="text-[10px] text-primary/40">
+                    {pickedThumb ? 'Currently selected: the photo with the ✓ badge.' : 'No photo selected — this item will import without one.'}
+                  </p>
+                </div>
+              );
+            })()}
 
           {error && (
             <p className="text-sm text-red-600 bg-red-50 border border-red-200 rounded p-2">{error}</p>

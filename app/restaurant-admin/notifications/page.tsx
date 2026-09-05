@@ -4,13 +4,13 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Bell, Clock, CheckCircle, AlertCircle, RefreshCw, ChevronLeft, ChevronRight } from 'lucide-react';
-import { useAuth } from '@/context/AuthContext';
 import { useNotifications, Notification } from '@/context/NotificationContext';
 import { getNotificationPath } from '@/lib/notificationRoutes';
 import SubscriptionGuard from '@/components/restaurant-admin/SubscriptionGuard';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useRouter } from 'next/navigation';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
+import { apiFetch } from '@/lib/api';
 
 const PAGE_SIZE = 10;
 
@@ -117,37 +117,41 @@ function NotificationMobileCard({
 }
 
 export default function NotificationsPage() {
-  const { currentUser } = useAuth();
   const router = useRouter();
-  const {
-    notifications,
-    loading,
-    fetchNotifications,
-    markAsRead,
-    markAllAsRead,
-  } = useNotifications();
+  // Badge/unread header comes from the shared, authoritative context counter.
+  const { unreadCount, markAsRead, markAllAsRead } = useNotifications();
 
+  // Server-side pagination: the list API is now paginated, so the page cannot
+  // rely on the bell's (first-page) context list for its full history.
+  const [notifications, setNotifications] = useState<Notification[]>([]);
+  const [totalCount, setTotalCount] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
   const [page, setPage] = useState(1);
+  const [loading, setLoading] = useState(false);
 
-  // Fetch notifications on page mount if not already loaded
-  useEffect(() => {
-    if (notifications.length === 0) {
-      fetchNotifications();
+  const loadPage = useCallback(async (p: number) => {
+    setLoading(true);
+    try {
+      const res = await apiFetch(`/api/v1/notifications/notifications/?page=${p}&page_size=${PAGE_SIZE}`);
+      if (!res.ok) return;
+      const data = await res.json();
+      setNotifications((data.results || []) as Notification[]);
+      setTotalCount(data.count ?? 0);
+      setTotalPages(data.total_pages ?? Math.max(1, Math.ceil((data.count ?? 0) / PAGE_SIZE)));
+    } finally {
+      setLoading(false);
     }
   }, []);
 
-  const unreadCount = notifications.filter(n => !n.is_read).length;
-  
-  // Pagination
-  const totalPages = Math.ceil(notifications.length / PAGE_SIZE);
-  const paginatedNotifications = notifications.slice(
-    (page - 1) * PAGE_SIZE,
-    page * PAGE_SIZE
-  );
+  // Fetch the requested page whenever it changes
+  useEffect(() => {
+    loadPage(page);
+  }, [page, loadPage]);
 
   const handleNotificationClick = async (n: Notification) => {
     if (!n.is_read) {
       await markAsRead(n.id);
+      setNotifications(prev => prev.map(x => (x.id === n.id ? { ...x, is_read: true } : x)));
     }
     const path = getNotificationPath(n);
     if (path) {
@@ -156,8 +160,13 @@ export default function NotificationsPage() {
   };
 
   const handleRefresh = () => {
-    fetchNotifications();
-    setPage(1);
+    loadPage(page);
+  };
+
+  const handleMarkAllAsRead = async () => {
+    await markAllAsRead();
+    // Reflect the new read state on the current page
+    setNotifications(prev => prev.map(x => ({ ...x, is_read: true })));
   };
 
   return (
@@ -176,7 +185,7 @@ export default function NotificationsPage() {
           <div className="flex items-center gap-2 flex-wrap">
             {unreadCount > 0 && (
               <Button
-                onClick={markAllAsRead}
+                onClick={handleMarkAllAsRead}
                 variant="outline"
                 size="sm"
                 className="flex items-center gap-1.5 text-xs sm:text-sm"
@@ -227,7 +236,7 @@ export default function NotificationsPage() {
             <div className="space-y-2 sm:space-y-3">
               {/* Desktop View */}
               <div className="hidden sm:block space-y-2.5">
-                {paginatedNotifications.map((notification) => {
+                {notifications.map((notification) => {
                   const style = getNotificationStyle(notification.notification_type);
                   return (
                     <div
@@ -281,7 +290,7 @@ export default function NotificationsPage() {
 
               {/* Mobile View */}
               <div className="sm:hidden space-y-2">
-                {paginatedNotifications.map((notification) => (
+                {notifications.map((notification) => (
                   <NotificationMobileCard
                     key={notification.id}
                     notification={notification}
@@ -295,7 +304,7 @@ export default function NotificationsPage() {
             {totalPages > 1 && (
               <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-4 border-t border-gray-100">
                 <p className="text-xs text-gray-400 order-2 sm:order-1">
-                  Page {page} of {totalPages} · {notifications.length} notifications
+                  Page {page} of {totalPages} · {totalCount} notifications
                 </p>
                 <div className="flex items-center gap-1 order-1 sm:order-2">
                   <button

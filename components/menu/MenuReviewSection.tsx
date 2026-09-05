@@ -18,7 +18,9 @@ import { getCaptchaToken, clearCaptchaSession } from '@/lib/captcha';
 import { getErrorMessage } from '@/lib/errors';
 interface ReviewUser {
   id: number;
-  email: string;
+  // Public API never sends the full email — only the local-part alias.
+  email?: string | null;
+  email_alias?: string | null;
   first_name: string;
   last_name: string;
   avatar: string | null;
@@ -205,7 +207,9 @@ function getDisplayName(review: MenuReview): string {
   if (review.user?.first_name) {
     return `${review.user.first_name} ${review.user.last_name ?? ''}`.trim();
   }
-  return review.user?.email?.split('@')[0] ?? 'Guest';
+  // Public API never sends the reviewer's full email — it sends the
+  // email_alias (local part) instead, preserving this display convention.
+  return review.user?.email_alias || review.user?.email?.split('@')[0] || 'Guest';
 }
 
 function getInitials(review: MenuReview): string {

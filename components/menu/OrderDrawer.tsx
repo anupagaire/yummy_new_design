@@ -226,6 +226,14 @@ export default function OrderDrawer({
       });
    if (!orderRes.ok) { 
   const err = await orderRes.json().catch(() => ({})); 
+  if (err?.code === 'order_limit_reached') {
+    const used = err.used ?? '';
+    const limit = err.limit ?? '';
+    const reset = err.reset_date ? new Date(err.reset_date).toLocaleDateString('en-NP', { year: 'numeric', month: 'long', day: 'numeric' }) : '';
+    throw new Error(
+      `This restaurant has reached its monthly order limit (${used}/${limit}). Ordering is paused${reset ? ` until ${reset}` : ''} — please try again later.`
+    );
+  }
   throw new Error(getErrorMessage(err) || `Order failed (${orderRes.status})`); 
 }
 

@@ -12,11 +12,17 @@ export function getNotificationPath(n: Notification): string | null {
   switch (n.notification_type) {
     // ── Restaurant admin ──────────────────────────
     case 'new_order':
-    case 'order_status_changed':
       return `/restaurant-admin/orders?highlight=${d.order_id}`;
 
     case 'new_review':
       return `/restaurant-admin/review?highlight=${d.review_id}`;
+
+    // ── Customer ──────────────────────────────────
+    // `order_status_changed` is only ever sent to the order's own customer
+    // (restaurant staff get `new_order`), so it must deep-link to the
+    // customer account — /restaurant-admin is not accessible to customers.
+    case 'order_status_changed':
+      return `/customer/orders`;
 
     // ── Subscription / billing ────────────────────
     case 'subscription_activated':
@@ -27,6 +33,17 @@ export function getNotificationPath(n: Notification): string | null {
     case 'payment_approved':
     case 'payment_rejected':
       return `/restaurant-admin/subscription`;
+
+    // ── Support (restaurant + super admin) ────────
+    // Restaurant team receives support_ticket_reply / support_ticket_status;
+    // super admins receive support_ticket_new / support_ticket_activity.
+    case 'support_ticket_reply':
+    case 'support_ticket_status':
+      return `/restaurant-admin/support?focus=${d.ticket_id}`;
+
+    case 'support_ticket_new':
+    case 'support_ticket_activity':
+      return `/super-admin/support?focus=${d.ticket_id}`;
 
     // ── Super admin ───────────────────────────────
     case 'new_registration':

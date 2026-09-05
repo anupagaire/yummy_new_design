@@ -89,6 +89,10 @@ export default function TrackOrderPage() {
   const prevStatusRef = useRef<string>('');
 
   const esRef = useRef<EventSource | null>(null);
+  // True while the SSE stream is actually open. When BOTH the Go and Django
+  // streams are down, EventSource keeps retrying silently and the page would
+  // freeze — this flag drives a slow REST polling fallback instead.
+  const connectedRef = useRef(false);
 
   const fetchStatus = useCallback(async (trackingToken?: string) => {
     if (!orderId) return;
@@ -115,6 +119,15 @@ export default function TrackOrderPage() {
   // Initial fetch on mount — SSE handles real-time updates after that.
   useEffect(() => {
     fetchStatus(trackingToken);
+  }, [fetchStatus, trackingToken]);
+
+  // Slow polling fallback: if the SSE stream is down (both Go and Django
+  // failed), keep the order page fresh instead of freezing silently.
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      if (!connectedRef.current) fetchStatus(trackingToken);
+    }, 30000);
+    return () => window.clearInterval(id);
   }, [fetchStatus, trackingToken]);
 
   // Connect to Go SSE server for real-time order status updates.
@@ -165,6 +178,7 @@ export default function TrackOrderPage() {
       source.onopen = () => {
         // Reset fail counter on successful connection
         failCount = 0;
+        connectedRef.current = true;
       };
 
       source.onmessage = (e) => {
@@ -203,6 +217,7 @@ export default function TrackOrderPage() {
       // to switch from Go → Django after multiple consecutive failures.
       source.onerror = () => {
         if (disposed) return;
+        connectedRef.current = false;
         // EventSource is already attempting to reconnect — do NOT close it.
         // Track consecutive failures to decide when to switch servers.
         failCount++;

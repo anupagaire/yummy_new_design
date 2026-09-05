@@ -19,6 +19,8 @@ X,
 ChevronDown,
 ChevronRight,
 Activity,
+Gauge,
+LifeBuoy,
 } from 'lucide-react';
 
 import { apiFetch } from '@/lib/api';
@@ -37,6 +39,7 @@ title: 'Subscriptions',
 items: [
 { title: 'Subscriptions', href: '/super-admin/payments', icon: CreditCard, badgeKey: 'payments' },
 { title: 'Subscriptions Info', href: '/super-admin/subscription-info', icon: CreditCard },
+{ title: 'Limit Hits', href: '/super-admin/limit-hits', icon: Gauge },
 
 { title: 'Invoices', href: '/super-admin/subscriptions/invoices', icon: FileText },
 { title: 'Plans', href: '/super-admin/subscriptions/plans', icon: CreditCard },
@@ -49,6 +52,12 @@ items: [
 { title: 'Custom Domains', href: '/super-admin/custom-domains', icon: Globe, badgeKey: 'customDomains' },
 { title: 'Website Content', href: '/super-admin/website-content', icon: Globe },
 { title: 'Contact', href: '/super-admin/contact', icon: Contact, badgeKey: 'contact' },
+],
+},
+{
+title: 'Support',
+items: [
+{ title: 'Support Queue', href: '/super-admin/support', icon: LifeBuoy, badgeKey: 'supportOpen' },
 ],
 },
 {
@@ -78,6 +87,7 @@ const [openSections, setOpenSections] = useState({
 Main: true,
 Subscriptions: false,
 Website: false,
+Support: false,
 System: false,
 });
 
@@ -85,12 +95,13 @@ System: false,
 const [badges, setBadges] = useState<Record<string, number>>({});  useEffect(() => {
     const fetchBadges = async () => {
       try {
-        const [appsRes, paymentsRes, contactRes, domainsRes] = await Promise.all([
-          apiFetch('/api/v1/restaurant/register-restaurant/?status=pending&page_size=1').then(r => r.ok ? r.json() : null),
+        const [appsRes, paymentsRes, contactRes, domainsRes, supportRes] = await Promise.all([
+          apiFetch('/api/v1/admin/register-restaurant/?status=pending&page_size=1').then(r => r.ok ? r.json() : null),
           apiFetch('/api/v1/subscription/payments/?status=pending&page_size=1').then(r => r.ok ? r.json() : null),
-          apiFetch('/api/v1/restaurant/contact/?status=pending&page_size=1').then(r => r.ok ? r.json() : null),
+          apiFetch('/api/v1/admin/contact/?status=pending&page_size=1').then(r => r.ok ? r.json() : null),
           // NOTE: domains can't use page_size=1 — pending count requires client-side filtering
           apiFetch('/api/v1/admin/restaurant-domain/?page_size=50').then(r => r.ok ? r.json() : null),
+          apiFetch('/api/v1/support/tickets/?status=open&page_size=1').then(r => r.ok ? r.json() : null),
         ]);
 
         const newBadges: Record<string, number> = {};
@@ -98,6 +109,7 @@ const [badges, setBadges] = useState<Record<string, number>>({});  useEffect(() 
         if (appsRes?.count) newBadges.applications = appsRes.count;
         if (paymentsRes?.count) newBadges.payments = paymentsRes.count;
         if (contactRes?.count) newBadges.contact = contactRes.count;
+        if (supportRes?.count) newBadges.supportOpen = supportRes.count;
 
         if (domainsRes?.results) {
           const pendingDomains = domainsRes.results.filter(

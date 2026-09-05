@@ -204,6 +204,89 @@ const [suggestedImages, setSuggestedImages] = useState<
 >([]);
 const [loadingSuggestions, setLoadingSuggestions] = useState(false);
 
+// ── Web image search (Pixabay) ──────────────────────────────────────────────
+interface WebImage {
+  url: string;
+  thumbnail: string;
+  source_name: string;
+}
+const [webResults, setWebResults] = useState<WebImage[]>([]);
+const [webLoading, setWebLoading] = useState(false);
+const [webPaused, setWebPaused] = useState<{ reason: string; retryAfter: number } | null>(null);
+const [webCountdown, setWebCountdown] = useState(0);
+const [webRetryTick, setWebRetryTick] = useState(0);
+const [selectedWebUrl, setSelectedWebUrl] = useState<string | null>(null);
+
+// Debounced search of the web for the typed dish name. Quietly reports
+// "paused" instead of an error when the shared Pixabay limit is reached —
+// the feature hides itself and auto-resumes via the countdown below.
+useEffect(() => {
+  const name = formData.name.trim();
+  if (name.length < 2 || selectedFile) {
+    setWebResults([]);
+    setWebPaused(null);
+    setWebCountdown(0);
+    return;
+  }
+
+  const timer = setTimeout(async () => {
+    setWebLoading(true);
+    try {
+      const res = await apiFetch(`/api/v1/menu/image-search/?q=${encodeURIComponent(name)}`);
+      const data = await res.json();
+      if (data.status === 'ok') {
+        setWebResults(data.results ?? []);
+        setWebPaused(null);
+        setWebCountdown(0);
+      } else if (data.reason === 'provider_disabled') {
+        // Feature turned off entirely (env kill-switch / no API key) —
+        // stay invisible, don't show a misleading "paused" message.
+        setWebResults([]);
+        setWebPaused(null);
+        setWebCountdown(0);
+      } else {
+        setWebResults([]);
+        const retryAfter = data.retry_after_seconds ?? 60;
+        setWebPaused({ reason: data.reason || 'rate_limit', retryAfter });
+        setWebCountdown(retryAfter);
+      }
+    } catch {
+      // Network hiccup — quietly fall back to no web images.
+      setWebResults([]);
+      setWebPaused(null);
+    } finally {
+      setWebLoading(false);
+    }
+  }, 500);
+
+  return () => clearTimeout(timer);
+}, [formData.name, selectedFile, webRetryTick]);
+
+// Countdown -> auto-resume the web search when the pause ends.
+useEffect(() => {
+  if (!webPaused) return;
+  const interval = setInterval(() => {
+    setWebCountdown((c) => {
+      if (c <= 1) {
+        clearInterval(interval);
+        setWebPaused(null);
+        setWebRetryTick((t) => t + 1);
+        return 0;
+      }
+      return c - 1;
+    });
+  }, 1000);
+  return () => clearInterval(interval);
+}, [webPaused]);
+
+const handleWebPick = (img: WebImage) => {
+  setSelectedFile(null);
+  setCopyPhotosFrom(null);
+  setSelectedWebUrl(img.url);
+  setPreviewUrl(img.thumbnail);
+  setFormData((prev) => ({ ...prev, image: '' }));
+};
+
 useEffect(() => {
   if (formData.name.trim().length < 2 || selectedFile || editingItem) {
     setSuggestedImages([]);
@@ -264,6 +347,7 @@ useEffect(() => {
     setUploadError('');
     setIsCompressing(true);
     setCopyPhotosFrom(null);
+    setSelectedWebUrl(null);
 
     try {
       const processedFile = await compressImage(file, 300);
@@ -316,6 +400,10 @@ useEffect(() => {
     setCategoryError('');
     setUploadError('');
     setCopyPhotosFrom(null);
+    setSelectedWebUrl(null);
+    setWebResults([]);
+    setWebPaused(null);
+    setWebCountdown(0);
   }, [editingItem, categories, isOpen]);
 
   const handleCreateCategory = async () => {
@@ -376,6 +464,7 @@ useEffect(() => {
   price: formData.price.toString(),
   status: formData.isAvailable,
   image: selectedFile ? null : formData.image || null,
+  ...(selectedWebUrl ? { web_image_url: selectedWebUrl } : {}),
   ...(copyPhotosFrom && !selectedFile ? { copy_photos_from: copyPhotosFrom } : {}),
 };
 
@@ -575,6 +664,9 @@ useEffect(() => {
                       onClick={() => {
                         setPreviewUrl('');
                         setSelectedFile(null);
+                        setSelectedWebUrl(null);
+                        setCopyPhotosFrom(null);
+                        setFormData((prev) => ({ ...prev, image: '' }));
                       }}
                       className="absolute top-2 right-2 bg-secondary text-white p-1.5 rounded-full hover:bg-[#c9303c] transition-colors shadow-lg"
                     >
@@ -587,7 +679,18 @@ useEffect(() => {
 
                 <Input
                   value={formData.image}
-                  onChange={(e) => setFormData({ ...formData, image: e.target.value })}
+                  onChange={(e) => {
+                    const value = e.target.value;
+                    setFormData({ ...formData, image: value });
+                    // Pasting overrides any other image choice.
+                    setSelectedWebUrl(null);
+                    setCopyPhotosFrom(null);
+                    setSelectedFile(null);
+                    // Live preview for direct links, like web picks get.
+                    if (/^https?:\/\//i.test(value.trim())) {
+                      setPreviewUrl(value.trim());
+                    }
+                  }}
                   placeholder="Paste direct image URL"
                   disabled={!!selectedFile || isCompressing}
                   className="border-primary/10 focus:border-accent focus:ring-accent/20 disabled:opacity-50"
@@ -614,6 +717,7 @@ useEffect(() => {
   setPreviewUrl(item.photo_url);
   setSelectedFile(null);
   setCopyPhotosFrom(item.menu_id);
+  setSelectedWebUrl(null);
 }}
           className={`shrink-0 w-16 h-16 rounded-lg overflow-hidden border-2 ${
             formData.image === item.photo_url ? 'border-accent' : 'border-primary/10'
@@ -630,6 +734,57 @@ useEffect(() => {
     </div>
   </div>
 )}
+              {/* Search the web for a photo */}
+              {formData.name.trim().length >= 2 && !selectedFile && (
+                <div className="space-y-2">
+                  <p className="text-xs text-primary/60 font-medium">
+                    Search the web for a photo:
+                  </p>
+
+                  {webLoading && (
+                    <p className="text-xs text-primary/50 flex items-center gap-1">
+                      <Loader2 className="w-3 h-3 animate-spin" /> Searching the web...
+                    </p>
+                  )}
+
+                  {webPaused && !webLoading && (
+                    <p className="text-xs text-primary/50 flex items-center gap-1">
+                      🔍 Image search is paused for a moment — too many searches right now.{' '}
+                      It will come back automatically in about {Math.max(1, webCountdown)}s.{' '}
+                      You can still upload or paste an image.
+                    </p>
+                  )}
+
+                  {!webLoading && !webPaused && webResults.length === 0 && (
+                    <p className="text-xs text-primary/40">
+                      No web images found. Try uploading a photo instead.
+                    </p>
+                  )}
+
+                  {webResults.length > 0 && (
+                    <div className="flex gap-2 overflow-x-auto pb-1">
+                      {webResults.map((img, idx) => (
+                        <button
+                          key={idx}
+                          type="button"
+                          onClick={() => handleWebPick(img)}
+                          className={`shrink-0 w-16 h-16 rounded-lg overflow-hidden border-2 ${
+                            selectedWebUrl === img.url ? 'border-accent' : 'border-primary/10'
+                          }`}
+                        >
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={img.thumbnail}
+                            alt={formData.name}
+                            className="w-full h-full object-cover"
+                          />
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
               {/* Available */}
               <div className="flex items-center justify-between p-4 bg-[#FAF9F6] rounded-xl">
                 <div>

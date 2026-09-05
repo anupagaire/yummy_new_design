@@ -70,6 +70,14 @@ interface PaymentStatus {
   verified_at: string | null;
 }
 
+interface LimitUsageEntry {
+  limit: number | null;
+  used: number;
+  reached: boolean;
+  label: string;
+  message: string | null;
+}
+
 interface CurrentSub {
   is_active: boolean;
   message: string | null;
@@ -84,6 +92,14 @@ interface CurrentSub {
     id: number;
     status: string;
   } | null;
+  // Plan-limit enforcement fields (added by get_restriction_state).
+  limits_usage?: Record<string, LimitUsageEntry> | null;
+  order_limit_reached?: boolean;
+  restricted?: boolean;
+  order_limit_reset_date?: string | null;
+  limit_plan_name?: string | null;
+  limit_used?: number;
+  limit_value?: number;
 }
 function planAccent(plan: Plan) {
   if (plan.is_trial) return '#16a34a';
@@ -664,6 +680,70 @@ function CurrentSubCard({ data, onRefresh }: { data: CurrentSub; onRefresh: () =
   );
 }
 
+function LimitsUsageCard({ data }: { data: CurrentSub }) {
+  const usage = data.limits_usage;
+  const orderHit = data.order_limit_reached === true;
+  const entries = usage ? Object.entries(usage).filter(([, e]) => e.limit != null) : [];
+  if (!orderHit && entries.length === 0) return null;
+
+  const orderEntry = usage?.max_orders_per_month;
+  const used = data.limit_used ?? orderEntry?.used ?? 0;
+  const limit = data.limit_value ?? orderEntry?.limit ?? 0;
+  const planName = data.limit_plan_name ?? data.current_subscription?.plan.name ?? 'your plan';
+  const resetDate = data.order_limit_reset_date;
+
+  return (
+    <div className="rounded-2xl p-5 mb-6 bg-white" style={{ border: '1px solid secondary', boxShadow: '0 2px 12px rgba(0,0,0,0.05)' }}>
+      <div className="flex items-center justify-between mb-4">
+        <h2 className="font-bold text-lg text-secondary">Plan Limits Usage</h2>
+        {orderHit && (
+          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold"
+            style={{ background: '#fef2f2', color: '#dc2626', border: '1px solid rgba(220,38,38,0.25)' }}>
+            <AlertCircle size={10} /> Limit reached
+          </span>
+        )}
+      </div>
+
+      {orderHit && (
+        <div className="rounded-xl p-4 mb-4 flex items-start gap-3"
+          style={{ background: '#fef2f2', border: '2px solid rgba(220,38,38,0.3)' }}>
+          <AlertCircle size={18} style={{ color: '#dc2626', flexShrink: 0, marginTop: 1 }} />
+          <div className="flex-1">
+            <p className="font-bold text-sm" style={{ color: '#991b1b' }}>
+              🚫 Monthly order limit reached
+            </p>
+            <p className="text-xs mt-0.5" style={{ color: '#dc2626' }}>
+              You&apos;ve used <strong>{used}/{limit}</strong> orders this month on{' '}
+              <strong>{planName}</strong>. New customer orders are paused{resetDate ? (
+                <> until <strong>{fmtDate(resetDate)}</strong></>
+              ) : null} — online delivery has been turned off. Upgrade to continue immediately.
+            </p>
+          </div>
+        </div>
+      )}
+
+      <div className="space-y-4">
+        {entries.map(([key, e]) => {
+          const pct = e.limit ? Math.min(100, Math.round((e.used / e.limit) * 100)) : 0;
+          return (
+            <div key={key}>
+              <div className="flex items-center justify-between text-xs mb-1">
+                <span className="font-medium text-gray-700">{e.label}</span>
+                <span className={e.reached ? 'font-bold text-red-600' : 'text-gray-500'}>
+                  {e.used}/{e.limit}{e.reached && ' — reached'}
+                </span>
+              </div>
+              <div className="h-2 w-full rounded-full overflow-hidden" style={{ background: 'rgba(81,48,18,0.1)' }}>
+                <div className="h-full rounded-full" style={{ width: `${pct}%`, background: e.reached ? '#dc2626' : '#513012' }} />
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 function PromoInput({ planId, onApply, onClear }: {
   planId: number;
   onApply: (r: PromoResult & { code: string }) => void;
@@ -1234,6 +1314,7 @@ if (showSuccess && successPlan) {
           
           {/* {currentSub && <CurrentSubCard data={currentSub} onRefresh={loadData} />} */}
 {currentSub && <CurrentSubCard data={currentSub} onRefresh={loadData} />}
+{currentSub && <LimitsUsageCard data={currentSub} />}
 
 {/* Show pending requests */}
 <PendingRequestsCard paymentStatus={paymentStatus} onRefresh={loadData} />

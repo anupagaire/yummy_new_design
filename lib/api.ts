@@ -1,3 +1,5 @@
+import { dispatchAuthTokensChanged } from './authEvents';
+
 const API = process.env.NEXT_PUBLIC_API_URL;
 
 function buildUrl(path: string) {
@@ -57,6 +59,7 @@ async function doRefresh(): Promise<string | null> {
 
     // A new token invalidates anything cached under the old one.
     getCache.clear();
+    dispatchAuthTokensChanged();
     return payload.access;
   } catch {
     return null;
@@ -147,6 +150,7 @@ async function rawFetch(url: string, options: RequestInit = {}): Promise<Respons
         localStorage.clear();
         document.cookie = 'access_token=; path=/; max-age=0';
         document.cookie = 'role=; path=/; max-age=0';
+        dispatchAuthTokensChanged();
 
         if (typeof window !== 'undefined') {
           const p = window.location.pathname;

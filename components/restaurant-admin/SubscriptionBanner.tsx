@@ -28,6 +28,20 @@ interface CurrentSub {
     plan: { name: string };
   } | null;
   latest_subscription: { id: number; status: string } | null;
+  // Plan-limit enforcement fields (added by get_restriction_state).
+  limits_usage?: Record<string, {
+    limit: number | null;
+    used: number;
+    reached: boolean;
+    label: string;
+    message: string | null;
+  }> | null;
+  order_limit_reached?: boolean;
+  restricted?: boolean;
+  order_limit_reset_date?: string | null;
+  limit_plan_name?: string | null;
+  limit_used?: number;
+  limit_value?: number;
 }
 
 interface PaymentStatus {
@@ -98,6 +112,44 @@ export default function SubscriptionBanner() {
   if (loading || dismissed || !sub) return null;
   const activeSub    = sub?.current_subscription;
   const latestPay    = payments[0] ?? null;
+
+  // ── Monthly order limit reached ────────────────────────────────────────
+  // Highest priority: customers can't order until reset/upgrade, so this
+  // must be visible even when the subscription itself is active.
+  if (sub?.order_limit_reached === true) {
+    const orderUsage = sub?.limits_usage?.max_orders_per_month;
+    const used       = sub?.limit_used ?? orderUsage?.used ?? 0;
+    const limit      = sub?.limit_value ?? orderUsage?.limit ?? 0;
+    const planName   = sub?.limit_plan_name ?? activeSub?.plan.name ?? 'your plan';
+    const resetDate  = sub?.order_limit_reset_date;
+    return (
+      <div className="rounded-2xl p-4 mb-6 flex items-start gap-3"
+        style={{ background: '#fef2f2', border: '2px solid rgba(220,38,38,0.3)' }}>
+        <AlertCircle size={18} style={{ color: '#dc2626', flexShrink: 0, marginTop: 1 }} />
+        <div className="flex-1">
+          <div className="flex items-center justify-between">
+            <p className="font-bold text-sm" style={{ color: '#991b1b' }}>
+              🚫 Monthly order limit reached
+            </p>
+            <button onClick={() => setDismissed(true)} className="p-1 rounded hover:bg-red-100">
+              <X size={14} style={{ color: '#dc2626' }} />
+            </button>
+          </div>
+          <p className="text-xs mt-0.5" style={{ color: '#dc2626' }}>
+            You&apos;ve used <strong>{used}/{limit}</strong> orders this month on{' '}
+            <strong>{planName}</strong>. New customer orders are paused{resetDate ? (
+              <> until <strong>{fmtDateShared(resetDate)}</strong></>
+            ) : null} — upgrade to continue immediately.
+          </p>
+          <Link href="/restaurant-admin/subscription"
+            className="inline-flex items-center gap-1 mt-2 text-xs font-bold underline"
+            style={{ color: '#dc2626' }}>
+            Upgrade Plan <ArrowRight size={11} />
+          </Link>
+        </div>
+      </div>
+    );
+  }
   const isPending    = latestPay?.status === 'pending';
 const hasPendingRequests = payments.some(p => p.status === 'pending');
   const isRejected   = latestPay?.status === 'rejected';
