@@ -236,7 +236,6 @@ export default function FooterContentPage() {
       });
       if (refetch.ok) {
         const json = await refetch.json();
-        console.log('Footer GET response:', json); // TEMP: check DevTools console for the real shape
         const id = json.id ?? json.pk ?? json.data?.id;
         if (id) setData(prev => ({ ...prev, id }));
       }
