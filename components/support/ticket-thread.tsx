@@ -281,7 +281,10 @@ export default function TicketThreadDialog({
       prevTs = entry.ts;
     }
     flushCluster();
-    lastCountRef.current = 0; // re-anchor scroll each open/fresh detail
+    // NB: do NOT reset lastCountRef here. The dialog remounts on every open,
+    // so the scroll effect re-anchors on mount anyway; resetting on every
+    // ticket prop swap (background SSE/poll refetch) made the effect think
+    // it was a fresh open and force-scrolled the user away from history.
 
     return out;
   }, [ticket, admin]);

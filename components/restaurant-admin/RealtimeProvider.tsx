@@ -72,8 +72,13 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
         console.error(`[Realtime] handler error for "${event}":`, e);
       }
     });
-    // Invalidate the lightweight GET cache so the next REST fetch
-    // returns fresh data instead of a potentially stale cached response.
+    // Invalidate the lightweight GET cache so the next REST fetch returns
+    // fresh data instead of a potentially stale cached response.
+    //
+    // NB: this must happen AFTER handlers run. Handlers kick off their own
+    // refetches (e.g. a support ticket thread reloading on a reply event);
+    // clearing before them would let those refetches read a still-cached
+    // pre-event response and silently render stale data.
     if (CACHE_BUSTING_EVENTS.has(event)) {
       clearApiCache();
     }

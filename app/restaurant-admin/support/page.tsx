@@ -81,8 +81,14 @@ function TicketListInner() {
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [detail, setDetail] = useState<TicketDto | null>(null);
   const openedFocusRef = useRef(false);
+  // Id of the currently-open thread drawer — lets SSE-triggered refetches
+  // refresh the open conversation, not just the list behind it.
+  const detailIdRef = useRef<number | null>(null);
 
-  const loadTickets = useCallback(async (page = 1, status = statusFilter, cat = categoryFilter, silent = false) => {
+  const loadTickets = useCallback(async (
+    page = 1, status = statusFilter, cat = categoryFilter, silent = false,
+    refetchOpenDetail = false,
+  ) => {
     if (!silent) setLoading(true);
     setError(null);
     try {
@@ -98,6 +104,12 @@ function TicketListInner() {
       setTickets(data.results ?? []);
       setTotalCount(data.count ?? 0);
       setCurrentPage(page);
+      // A live refetch (SSE/poll) refreshes the open thread drawer too, with a
+      // full detail fetch (replies/status_events) — never with list rows.
+      if (refetchOpenDetail && detailIdRef.current != null) {
+        const dres = await apiFetch(`/api/v1/support/tickets/${detailIdRef.current}/`);
+        if (dres.ok) setDetail(await dres.json());
+      }
     } catch (err: any) {
       if (!silent) setError(err?.message || 'Something went wrong loading tickets.');
     } finally {
@@ -133,9 +145,12 @@ function TicketListInner() {
   useEffect(() => { loadCounts(); loadMeta(); }, [loadCounts, loadMeta]);
 
   // Live SSE: any support notification means something changed — reload silently.
-  const refreshAll = useCallback((silent = true) => {
+  // `focus` additionally refetches the open thread drawer so new messages,
+  // status pills and reopening show up in realtime while the user is reading
+  // the conversation (loadTickets refetches detail via the retrieve endpoint).
+  const refreshAll = useCallback((silent = true, focus = false) => {
     loadCounts();
-    loadTickets(currentPage, statusFilter, categoryFilter, silent);
+    loadTickets(currentPage, statusFilter, categoryFilter, silent, focus);
   }, [loadTickets, loadCounts, currentPage, statusFilter, categoryFilter]);
 
   useEffect(() => {
@@ -143,7 +158,8 @@ function TicketListInner() {
     return realtime.subscribe<any>('notification', (ev) => {
       if (isSupportNotification(ev?.notification_type || ev?.type || '')) {
         setLivePing(true);
-        refreshAll(true);
+        // `focus` is a no-op when no drawer is open (detailIdRef is null).
+        refreshAll(true, true);
         window.setTimeout(() => setLivePing(false), 3000);
       }
     });
@@ -153,7 +169,7 @@ function TicketListInner() {
   useEffect(() => {
     const intervalMs = sseConnected ? 45_000 : 12_000;
     const id = window.setInterval(() => {
-      if (document.visibilityState === 'visible') refreshAll(true);
+      if (document.visibilityState === 'visible') refreshAll(true, true);
     }, intervalMs);
     return () => window.clearInterval(id);
   }, [sseConnected, refreshAll]);
@@ -171,6 +187,7 @@ function TicketListInner() {
   }, [notifications]);
 
   const openDetail = async (ticket: TicketDto) => {
+    detailIdRef.current = ticket.id;
     setDetail(ticket);
     try {
       const res = await apiFetch(`/api/v1/support/tickets/${ticket.id}/`);
@@ -181,12 +198,7 @@ function TicketListInner() {
     refreshAll(true);
   };
 
-  const refreshDetail = async () => {
-    if (!detail) return;
-    const res = await apiFetch(`/api/v1/support/tickets/${detail.id}/`);
-    if (res.ok) setDetail(await res.json());
-    refreshAll(true);
-  };
+  const refreshDetail = () => refreshAll(true, true);
 
   // Bell deep-link (?focus=): open that ticket once the list is loaded.
   useEffect(() => {
@@ -367,7 +379,7 @@ function TicketListInner() {
         <TicketThreadDialog
           ticket={detail}
           admin={false}
-          onClose={() => setDetail(null)}
+          onClose={() => { detailIdRef.current = null; setDetail(null); }}
           onUpdated={refreshDetail}
         />
       )}
