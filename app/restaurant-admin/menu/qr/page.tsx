@@ -244,54 +244,6 @@ function ConfirmDialog({
   );
 }
 
-function ModeSelectionScreen({ onSelect, isHotel }: { onSelect: (mode: 'table' | 'restaurant') => void; isHotel: boolean }) {
-    return (
-    <Card className="border-accent">
-      <CardHeader>
-        <CardTitle className="text-lg" style={{ color: '#513012' }}>
-          How do you want to generate QR codes?
-        </CardTitle>
-        <p className="text-sm text-gray-600 mt-1">
-          Choose one — you can change this anytime from &quot;Change QR type&quot;.
-        </p>
-      </CardHeader>
-      <CardContent className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <button
-          onClick={() => onSelect('restaurant')}
-          className="text-left rounded-2xl p-5 transition-all hover:shadow-md"
-          style={{ border: '1.5px solid rgba(184,147,106,0.4)', background: '#fffdf8', cursor: 'pointer' }}
-        >
-          <div className="w-12 h-12 rounded-full flex items-center justify-center mb-3" style={{ background: '#f4ead9' }}>
-            <QrCode className="h-6 w-6" style={{ color: '#513012' }} />
-          </div>
-          <h3 className="font-bold text-base mb-1" style={{ color: '#513012', fontFamily: 'Georgia, serif' }}>
-            One QR for whole restaurant
-          </h3>
-          <p className="text-sm text-gray-600">
-            A single QR code that works on every table. Simple to print and manage.
-          </p>
-        </button>
-
-      <button
-          onClick={() => onSelect('table')}
-          className="text-left rounded-2xl p-5 transition-all hover:shadow-md"
-          style={{ border: '1.5px solid rgba(184,147,106,0.4)', background: '#fffdf8', cursor: 'pointer' }}
-        >
-          <div className="w-12 h-12 rounded-full flex items-center justify-center mb-3" style={{ background: '#f4ead9' }}>
-            <Table2 className="h-6 w-6" style={{ color: '#513012' }} />
-          </div>
-          <h3 className="font-bold text-base mb-1" style={{ color: '#513012', fontFamily: 'Georgia, serif' }}>
-            Separate QR per {isHotel ? 'room' : 'table'}
-          </h3>
-          <p className="text-sm text-gray-600">
-            Each {isHotel ? 'room' : 'table'} gets its own QR, so orders auto-tag with the {isHotel ? 'room' : 'table'} number.
-          </p>
-        </button>
-      </CardContent>
-    </Card>
-  );
-}
-
 function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
   ctx.beginPath();
   ctx.moveTo(x + r, y);
@@ -307,8 +259,6 @@ function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
 }
 
 const LOCAL_TABLE_QRS_KEY = (restaurantId: number) => `local_table_qrs_${restaurantId}`;
-// NEW: persists the admin's chosen QR mode ('table' | 'restaurant') per restaurant.
-const LOCAL_QR_MODE_KEY = (restaurantId: number) => `qr_mode_${restaurantId}`;
 
 export default function QRMenuPage() {
   const [restaurantId, setRestaurantId] = useState<number | null>(null);
@@ -331,7 +281,6 @@ const [restaurant, setRestaurant] = useState<{
   const locationLabelPlural = isHotel ? 'rooms' : 'tables';
   const locationLabelCap = isHotel ? 'Room' : 'Table';
 
-const [activeTab, setActiveTab] = useState<TabKey>('restaurant');
   const [tableNumberInput, setTableNumberInput] = useState(''); // single add input (label text)
   const [bulkInput, setBulkInput] = useState(''); // comma/newline separated bulk labels
   const [showTableConfirm, setShowTableConfirm] = useState(false);
@@ -365,24 +314,8 @@ const [activeTab, setActiveTab] = useState<TabKey>('restaurant');
     return () => clearTimeout(timer);
   }, [qrError]);
 
-  // ── NEW: which QR mode the admin has chosen for this restaurant ──
-  const [qrMode, setQrMode] = useState<'table' | 'restaurant' | null>(null);
-const [qrPhotoMap, setQrPhotoMap] = useState<Record<string, string>>({});
+  const [qrPhotoMap, setQrPhotoMap] = useState<Record<string, string>>({});
 
-
-// // Harek dine location ko QR photo fetch
-// useEffect(() => {
-//   if (!baseToken?.id || dineLocations.length === 0) return;
-//   (async () => {
-//     const entries: Record<string, string> = {};
-//     for (const loc of dineLocations) {
-//       const type = getQrType(`${locationLabelCap} ${loc.label}`);
-//       const url = await fetchQrPhoto(baseToken.id, type);
-//       if (url) entries[type] = url;
-//     }
-//     setQrPhotoMap((prev) => ({ ...prev, ...entries }));
-//   })();
-// }, [baseToken?.id, dineLocations]);
   const { profile } = useAuth();
 
   useRequirePermission('menuSettings');
@@ -421,8 +354,6 @@ const fetchDineLocations = async () => {
       }
       pages += 1;
     }
-    // Keep inactive labels too, so admins can re-activate them from the card
-    // (deactivating only blocks new orders — it doesn't remove the QR).
     setDineLocations(all);
   } catch {
     setDineLocations([]);
@@ -450,7 +381,7 @@ const fetchUsage = async () => {
     const list: MenuToken[] = Array.isArray(data) ? data : data.results ?? [];
 
     const parsedList = list.map((t) => {
-      if (t.table_number != null || t.room_number != null) return t; // already cha vane skip
+      if (t.table_number != null || t.room_number != null) return t;
       try {
         const url = new URL(t.menu_url || '');
         const tn = url.searchParams.get('table_number');
@@ -477,20 +408,13 @@ useEffect(() => {
     fetchRestaurant(restaurantId);
     fetchDineLocations();
     fetchUsage();
-    const savedMode = localStorage.getItem(LOCAL_QR_MODE_KEY(restaurantId));
-    if (savedMode === 'table' || savedMode === 'restaurant') {
-      setQrMode(savedMode);
-      setActiveTab(savedMode);
-    }
   } else {
     setLoading(false);
   }
 }, [restaurantId]);
-// Restaurant token = euta matra base token (sabai table le reuse garने)
-const restaurantTokens = tokens; // sabai token nai restaurant-level ho, ahile euटै हुन्छ
-const baseToken = tokens[0]; // euта matra token
-// Labels come from the dine-locations whitelist now, not from a sequential count
-const savedLabels = dineLocations.map(l => l.label);
+
+const restaurantTokens = tokens;
+const baseToken = tokens[0];
 
 const getMenuUrl = (tokenItem: MenuToken): string | null => {
   if (tokenItem.raw_token) {
@@ -499,9 +423,6 @@ const getMenuUrl = (tokenItem: MenuToken): string | null => {
   const saved = localStorage.getItem(`qr_token_url_${tokenItem.id}`);
   if (saved) return saved;
   if (tokenItem.menu_url) return tokenItem.menu_url;
-  // The real token only exists in the saved QR photo (and localStorage at
-  // generation time) — never mint a QR with the DB id as the token, which
-  // produces a broken link like /menu/<restaurantId>?token=<tokenId>.
   return null;
 };
   const handleGenerateClick = () => {
@@ -521,15 +442,7 @@ const getMenuUrl = (tokenItem: MenuToken): string | null => {
       setGenerating(false);
     }
   };
-// const handleConfirmedGenerate = async () => {
-//     setShowConfirm(false);
-//     if (!restaurantId) return;
-//     setGenerating(true);
-//     try {
 
-  // ── Get (or create) the single restaurant token that all table QRs reuse ──
-  // Single-flight: parallel callers (e.g. bulk QR generation) share one token
-  // creation instead of each minting a new token.
   const baseTokenPromiseRef = useRef<Promise<MenuToken | null> | null>(null);
   const getOrCreateBaseToken = async (): Promise<MenuToken | null> => {
     if (tokens.length > 0) return tokens[0];
@@ -569,16 +482,13 @@ const getMenuUrl = (tokenItem: MenuToken): string | null => {
 
     setTokens((prev) => [...prev, newToken]);
 
-    // Try to save the QR poster image with one retry.
-    // The SVG→canvas→upload pipeline can be flaky on first attempt.
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
         await saveQRImageForToken({ ...newToken, menu_url: frontendMenuUrl }, false);
-        break; // success
+        break;
       } catch (err) {
         console.warn(`QR poster upload attempt ${attempt + 1} failed:`, err);
         if (attempt === 0) {
-          // Wait 500ms before retry — DOM may need a moment to settle
           await new Promise((r) => setTimeout(r, 500));
         } else {
           setQrError('QR code created, but the poster image failed to upload. Click Refresh QR Image to retry.');
@@ -594,20 +504,6 @@ const handleTableGenerateClick = () => {
       return;
     }
     handleAddSingleLocation();
-  };
-
-  // ── NEW: mode selection / change handlers ──
-  const handleSelectMode = (mode: 'table' | 'restaurant') => {
-    if (restaurantId === null) return;
-    localStorage.setItem(LOCAL_QR_MODE_KEY(restaurantId), mode);
-    setQrMode(mode);
-    setActiveTab(mode);
-  };
-
-  const handleChangeMode = () => {
-    if (restaurantId === null) return;
-    localStorage.removeItem(LOCAL_QR_MODE_KEY(restaurantId));
-    setQrMode(null);
   };
 
  const generateQRForLabel = async (label: string) => {
@@ -637,7 +533,6 @@ const extractApiError = (data: unknown): string => {
     if (typeof v === 'string' && v.trim()) return v;
     if (Array.isArray(v) && typeof v[0] === 'string' && v[0].trim()) return v[0];
   }
-  // DRF field errors: {field: "msg"} or {field: ["msg"]}
   for (const v of Object.values(obj)) {
     if (typeof v === 'string' && v.trim()) return v;
     if (Array.isArray(v) && typeof v[0] === 'string' && v[0].trim()) return v[0];
@@ -645,8 +540,6 @@ const extractApiError = (data: unknown): string => {
   return '';
 };
 
-// Extract an error message from a response body string (already read once).
-// Never dumps raw HTML into the UI.
 const extractErrorFromBody = (body: string, fallback: string): string => {
   let data: unknown = null;
   try {
@@ -658,7 +551,6 @@ const extractErrorFromBody = (body: string, fallback: string): string => {
   return body.trim() || fallback;
 };
 
-// Bulk add labels (e.g. "1,2,3" or "100A, 100B, VIP-1")
 const handleBulkAddLocations = async () => {
   setShowTableConfirm(false);
   if (!restaurantId || !bulkInput.trim()) return;
@@ -686,10 +578,6 @@ const handleBulkAddLocations = async () => {
       throw new Error(extractErrorFromBody(body, `Failed to add ${locationLabelPlural}.`));
     }
 
-    // Generate QR images only for the labels that were actually created, in
-    // parallel — each render+upload is independent, so waiting sequentially
-    // just adds latency. (Older backends don't return created_labels, so fall
-    // back to the full location list, which is the previous behavior.)
     const createdLabels: string[] = Array.isArray(data.created_labels)
       ? (data.created_labels as string[])
       : ((data.locations as DineLocation[] | undefined) ?? []).map((l: DineLocation) => l.label);
@@ -719,10 +607,10 @@ const handleBulkAddLocations = async () => {
   }
 };
 const getQrType = (altText?: string): string => {
-  if (!altText) return 'qr'; // base/restaurant-wide QR
+  if (!altText) return 'qr';
   return `qr-${altText.replace(/[^a-zA-Z0-9]/g, '-').toLowerCase()}`;
 };
-// Add a single label
+
 const handleAddSingleLocation = async () => {
   if (!restaurantId || !tableNumberInput.trim()) return;
   setAddingLocation(true);
@@ -751,7 +639,6 @@ const handleAddSingleLocation = async () => {
   }
 };
 
-// Delete a label
 const handleDeleteLocation = async (id: number) => {
   setConfirmDialog({
     title: `Remove ${locationLabelCap}?`,
@@ -775,7 +662,6 @@ const executeDeleteLocation = async (id: number) => {
   }
 };
 
-// Activate / deactivate a table or room label (blocks new orders when off)
 const handleToggleLocationActive = async (location: DineLocation) => {
   const action = location.is_active ? 'Deactivate' : 'Activate';
   const hint = location.is_active
@@ -811,7 +697,6 @@ const executeToggleLocationActive = async (location: DineLocation) => {
   }
 };
 
-// ── Add tables WITHOUT generating per-table QRs (for restaurant-wide QR mode) ──
 const handleAddSingleLocationOnly = async () => {
   if (!restaurantId || !tableNumberInput.trim()) return;
   setAddingLocation(true);
@@ -871,8 +756,6 @@ const handleBulkAddLocationsOnly = async () => {
   }
 };
 
-// in the alt text with the table number for identification. ──
-// ── Print-poster QR drawing (shared by the saved photo & the live download fallback) ──
 const logoCacheRef = useRef<Map<string, Promise<HTMLImageElement | null>>>(new Map());
 const loadLogoImage = (): Promise<HTMLImageElement | null> => {
   const photo = (restaurant?.photos ?? []).find((p) => p.purpose === 'logo');
@@ -882,7 +765,6 @@ const loadLogoImage = (): Promise<HTMLImageElement | null> => {
     const apiBase = (process.env.NEXT_PUBLIC_API_URL || '').replace(/\/+$/, '');
     url = `${apiBase}${url.startsWith('/') ? '' : '/'}${url}`;
   }
-  // Cache per URL so bulk QR generation downloads the logo only once.
   const cached = logoCacheRef.current.get(url);
   if (cached) return cached;
   const promise = new Promise<HTMLImageElement | null>((resolve) => {
@@ -905,14 +787,12 @@ const drawQRPoster = (
   const W = QR_POSTER_W;
   const H = QR_POSTER_H;
 
-  // Background + brand bars
   ctx.fillStyle = '#fffdf8';
   ctx.fillRect(0, 0, W, H);
   ctx.fillStyle = '#513012';
   ctx.fillRect(0, 0, W, 12);
   ctx.fillRect(0, H - 12, W, 12);
 
-  // Decorative corner icons
   ctx.save();
   ctx.globalAlpha = 0.12;
   ctx.font = '26px sans-serif';
@@ -923,9 +803,8 @@ const drawQRPoster = (
   ctx.fillText('🍴', W - 42, H - 46);
   ctx.restore();
 
-  let y = 58; // vertical cursor
+  let y = 58;
 
-  // Table / room label — prominent on per-table QRs
   if (tableLabel) {
     ctx.font = 'bold 30px Georgia, serif';
     const pillW = ctx.measureText(tableLabel).width + 56;
@@ -949,7 +828,6 @@ const drawQRPoster = (
     y += pillH + 16;
   }
 
-  // Logo (circular) or initial-letter badge
   const r = tableLabel ? 34 : 46;
   const cx = W / 2;
   const cy = y + r;
@@ -987,7 +865,6 @@ const drawQRPoster = (
   ctx.restore();
   y = cy + r + (tableLabel ? 14 : 24);
 
-  // Restaurant name — shrink to fit
   let fontSize = tableLabel ? 24 : 30;
   ctx.font = `bold ${fontSize}px Georgia, serif`;
   while (ctx.measureText(name).width > 520 && fontSize > 16) {
@@ -999,7 +876,6 @@ const drawQRPoster = (
   ctx.fillText(name, W / 2, y);
   y += 26;
 
-  // Divider + scan instruction
   ctx.strokeStyle = '#d4b896';
   ctx.lineWidth = 1.5;
   ctx.beginPath();
@@ -1013,7 +889,6 @@ const drawQRPoster = (
   ctx.fillText('📱 Scan to view menu', W / 2, y);
   y += 42;
 
-  // QR in a white rounded box
   const QR_SIZE = 360;
   const boxX = (W - QR_SIZE - 32) / 2;
   const boxY = y;
@@ -1032,7 +907,6 @@ const drawQRPoster = (
   ctx.drawImage(qrImg, boxX + 16, boxY + 16, QR_SIZE, QR_SIZE);
   y = boxY + QR_SIZE + 32 + 42;
 
-  // Footer
   ctx.strokeStyle = '#d4b896';
   ctx.lineWidth = 1;
   ctx.beginPath();
@@ -1070,8 +944,6 @@ const drawQRPoster = (
     document.body.appendChild(tempDiv);
 
     const root = createRoot(tempDiv);
-    // flushSync renders the QR synchronously so the SVG is readable immediately
-    // — no artificial 100ms delay before drawing the poster.
     flushSync(() => {
       root.render(<QRCode value={menuUrl} size={CANVAS_SIZE} bgColor="#ffffff" fgColor="#000000" />);
     });
@@ -1084,7 +956,6 @@ const drawQRPoster = (
       return;
     }
     const svgData = new XMLSerializer().serializeToString(svgNode);
-      // Use a data URL instead of blob URL to avoid tainted-canvas CORS issues.
       const svgDataUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgData);
       const canvas = document.createElement('canvas');
       canvas.width = QR_POSTER_W;
@@ -1129,9 +1000,6 @@ const drawQRPoster = (
               res = await apiFetch('/api/v1/photo/', { method: 'POST', body: formData });
             }
             if (!res.ok) {
-              // Surface failures loudly instead of silently dropping the poster.
-              // A token whose poster never saved has no recoverable raw token, so
-              // it can never be reprinted — leaving the restaurant with only dead QRs.
               let msg = '';
               try {
                 const body = await res.text();
@@ -1165,9 +1033,6 @@ const fetchQrPhotoRecord = async (
   type: string
 ): Promise<{ id: number; photo_url: string } | null> => {
   try {
-    // 'type' here is the QR purpose ('qr' | 'qr-table-1' | ...). The backend's
-    // model-type filter is always 'qr' (MenuToken); purpose narrows the result
-    // so each table's poster is fetched independently.
     const res = await apiFetch(`/api/v1/photo/?type=qr&object_id=${tokenId}&purpose=${encodeURIComponent(type)}`);
     if (!res.ok) return null;
     const data = await res.json();
@@ -1182,12 +1047,9 @@ const fetchQrPhoto = async (tokenId: number, type: string): Promise<string | nul
   const rec = await fetchQrPhotoRecord(tokenId, type);
   return rec?.photo_url ?? null;
 };
-// ✅ Yaha ab safe cha — baseToken, getQrType sabai maathi already declare vaisakeko cha
+
 useEffect(() => {
   if (tokens.length === 0) return;
-  // Load the saved poster for EVERY token — not just the newest — so an older
-  // (inactive) token's printed QR stays visible on its card and the admin can
-  // re-activate it without reprinting.
   tokens.forEach((t) => {
     fetchQrPhoto(t.id, 'qr').then((url) => {
       if (url) {
@@ -1197,31 +1059,24 @@ useEffect(() => {
   });
 }, [tokens]);
 
-// Auto-generate missing posters once restaurantName is loaded.
-// Tokens created when restaurantName was empty won't have a poster —
-// this effect retries generation after a short delay to let the DOM settle.
 useEffect(() => {
   if (!restaurantName || tokens.length === 0) return;
   tokens.forEach((t) => {
-    if (qrPhotoMap[`base-${t.id}`]) return; // already has poster
+    if (qrPhotoMap[`base-${t.id}`]) return;
     const menuUrl = t.menu_url || getMenuUrl(t);
     if (!menuUrl) return;
-    // Wait 1s for DOM to be fully ready, then try generating the poster
     const timer = setTimeout(() => {
       saveQRImageForToken({ ...t, menu_url: menuUrl }, false, undefined, true)
         .then(() => fetchQrPhoto(t.id, 'qr'))
         .then((newUrl) => {
           if (newUrl) setQrPhotoMap((prev) => ({ ...prev, [`base-${t.id}`]: newUrl }));
         })
-        .catch(() => { /* will show raw QR as fallback — user can click Refresh */ });
+        .catch(() => {});
     }, 1000);
     return () => clearTimeout(timer);
   });
 }, [tokens, restaurantName]);
 
-// Fetch all table/room QR photos in parallel (one HTTP round-trip, not N
-// sequential). A cancelled flag drops stale results if the list changes
-// mid-flight, and types already loaded are skipped so re-renders don't refetch.
 const qrPhotoMapRef = useRef<Record<string, string>>(qrPhotoMap);
 useEffect(() => {
   qrPhotoMapRef.current = qrPhotoMap;
@@ -1235,7 +1090,7 @@ useEffect(() => {
     await Promise.all(
       dineLocations.map(async (loc) => {
         const type = getQrType(`${locationLabelCap} ${loc.label}`);
-        if (qrPhotoMapRef.current[type]) return; // already loaded
+        if (qrPhotoMapRef.current[type]) return;
         const url = await fetchQrPhoto(baseToken.id, type);
         if (url && !cancelled) entries[type] = url;
       })
@@ -1246,9 +1101,7 @@ useEffect(() => {
     cancelled = true;
   };
 }, [baseToken?.id, dineLocations]);
-// Download the server-saved QR image. Returns false when the fetch fails —
-// most often the image host blocks cross-origin reads (CORS) — so the caller
-// can fall back to rendering the QR locally from the on-page SVG instead.
+
 const downloadImage = async (url: string, filename: string): Promise<boolean> => {
   try {
     const res = await fetch(url);
@@ -1279,7 +1132,6 @@ const downloadQR = (svgElementId: string, filename: string, tableNumber?: string
     const tableLabel = tableNumber != null ? `${locationLabelCap} ${tableNumber}` : undefined;
 
     const svgData = new XMLSerializer().serializeToString(svgEl);
-    // Use data URL to avoid tainted-canvas CORS issues
     const svgDataUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgData);
 
     const canvas = document.createElement('canvas');
@@ -1305,7 +1157,6 @@ const downloadQR = (svgElementId: string, filename: string, tableNumber?: string
     img.src = svgDataUrl;
   };
 
-// Permanently delete an (inactive) QR token, its saved QR photo, and local state.
 const handleDeleteToken = async (token: MenuToken) => {
   setConfirmDialog({
     title: 'Delete QR Code?',
@@ -1331,14 +1182,12 @@ const executeDeleteToken = async (token: MenuToken) => {
           const d = JSON.parse(body);
           msg = d?.detail || d?.message || d?.error || '';
         } catch {
-          // Non-JSON body (e.g. a server error page) — never dump raw HTML.
           msg = /<[a-z][\s\S]*>/i.test(body) ? '' : body.trim();
         }
       } catch {}
       throw new Error(msg || `Failed to delete QR code (HTTP ${res.status}).`);
     }
 
-    // Best-effort: remove the saved QR photo so no orphaned image remains.
     try {
       const rec = await fetchQrPhotoRecord(token.id, 'qr');
       if (rec?.id != null) {
@@ -1360,8 +1209,6 @@ const executeDeleteToken = async (token: MenuToken) => {
   }
 };
 
-// Switch back to an already-printed QR: makes this token active again and
-// deactivates the current one (only one token can be active per restaurant).
 const handleActivateToken = async (token: MenuToken) => {
   setConfirmDialog({
     title: 'Activate This QR?',
@@ -1400,7 +1247,6 @@ const executeActivateToken = async (token: MenuToken) => {
   }
 };
 
-// Deactivate an active QR token so it can be deleted.
 const handleDeactivateToken = async (token: MenuToken) => {
   setConfirmDialog({
     title: 'Make QR Inactive?',
@@ -1441,8 +1287,6 @@ const executeDeactivateToken = async (token: MenuToken) => {
   }
 };
 
-// Re-render the saved QR image for an existing token (same link) so the printed
-// design can be refreshed without invalidating QRs already placed on tables.
 const refreshQRImage = async (
   token: MenuToken,
   menuUrl: string | null,
@@ -1477,8 +1321,6 @@ const refreshQRImage = async (
 
     const handleDownload = async () => {
       if (savedPhotoUrl) {
-        // The saved image lives on the API host; if the browser blocks the
-        // cross-origin fetch, re-render the same poster locally instead.
         const ok = await downloadImage(savedPhotoUrl, `QR-Token-${token.id}.png`);
         if (!ok) downloadQR(`qr-svg-${token.id}`, `QR-Token-${token.id}.png`);
       } else {
@@ -1502,9 +1344,6 @@ const refreshQRImage = async (
               {savedPhotoUrl ? (
                 <>
                   <img src={savedPhotoUrl} alt={`QR Token #${token.id}`} width={180} height={180} style={{ display: 'block' }} />
-                  {/* Hidden QR keeps a local SVG available so "Download for Printing"
-                      can fall back to rendering the poster locally if the saved
-                      image can't be fetched (cross-origin). */}
                   {menuUrl && (
                     <QRCode id={`qr-svg-${token.id}`} value={menuUrl} size={180} bgColor="#ffffff" fgColor="secondary" style={{ display: 'none' }} />
                   )}
@@ -1586,36 +1425,6 @@ const refreshQRImage = async (
     );
   };
 
-
-//             onClick={() => handleDeleteLocation(location.id)}
-//             className="text-xs px-2 py-0.5 rounded-full font-medium bg-red-400/80 text-white hover:bg-red-500 transition-colors"
-//           >
-//             Remove
-//           </button>
-//         </div>
-//         <div className="flex justify-center items-center p-6 bg-white">
-//           <div className="p-3 rounded-xl" style={{ border: '2px solid rgba(184,147,106,0.25)', background: 'white' }}>
-//             <QRCode id={svgId} value={menuUrl} size={180} bgColor="#ffffff" fgColor="secondary" />
-//           </div>
-//         </div>
-//         <div className="px-4 pb-2">
-//           <p className="text-xs text-center text-secondary italic">Secure QR — {locationLabelCap} {label} orders</p>
-//         </div>
-//         <div className="px-4 pb-4 pt-2">
-//           <Button
-//             onClick={() => downloadQR(svgId, `QR-${locationLabelCap}-${label}.png`, label)}
-//             className="w-full"
-//             variant="outline"
-//             style={{ borderColor: '#513012', color: '#513012' }}
-//           >
-//             <Download className="mr-2 h-4 w-4" />
-//             Download for Printing
-//           </Button>
-//         </div>
-//       </div>
-//     </SubscriptionGuard>
-//   );
-// };
 const renderTableQRCard = (location: DineLocation) => {
   if (!baseToken) return null;
   const label = location.label;
@@ -1625,7 +1434,7 @@ const renderTableQRCard = (location: DineLocation) => {
   const menuUrl = baseMenuUrl ? `${baseMenuUrl}&${urlParam}=${encodeURIComponent(label)}` : '';
   const altText = `${locationLabelCap} ${label}`;
   const type = getQrType(altText);
-  const savedPhotoUrl = qrPhotoMap[type];   // ✅ exact match, deterministic
+  const savedPhotoUrl = qrPhotoMap[type];
 
   const handleDownload = async () => {
     if (savedPhotoUrl) {
@@ -1722,18 +1531,19 @@ const renderTableQRCard = (location: DineLocation) => {
     </SubscriptionGuard>
   );
 };
+
   return (
     <>
       {showConfirm && (
         <GenerateConfirmDialog tokenCount={restaurantTokens.length} onConfirm={handleConfirmedGenerate} onCancel={() => setShowConfirm(false)} />
       )}
-   {showTableConfirm && (
-   <GenerateConfirmDialog
-    tokenCount={dineLocations.length}
-    tableLabel={`${locationLabelCap}s: ${bulkInput.split(/[\n,]/).map(s => s.trim()).filter(Boolean).join(', ')}`}
-    onConfirm={() => { setShowTableConfirm(false); if (bulkAddForRestaurant) { handleBulkAddLocationsOnly(); } else { handleBulkAddLocations(); } }}
-    onCancel={() => { setShowTableConfirm(false); setBulkAddForRestaurant(false); }}
-  />
+      {showTableConfirm && (
+        <GenerateConfirmDialog
+          tokenCount={dineLocations.length}
+          tableLabel={`${locationLabelCap}s: ${bulkInput.split(/[\n,]/).map(s => s.trim()).filter(Boolean).join(', ')}`}
+          onConfirm={() => { setShowTableConfirm(false); if (bulkAddForRestaurant) { handleBulkAddLocationsOnly(); } else { handleBulkAddLocations(); } }}
+          onCancel={() => { setShowTableConfirm(false); setBulkAddForRestaurant(false); }}
+        />
       )}
       {confirmDialog && (
         <ConfirmDialog
@@ -1746,7 +1556,7 @@ const renderTableQRCard = (location: DineLocation) => {
         />
       )}
 
-      <div className="px-4 sm:px-6 py-8 space-y-8 max-w-3xl mx-auto">
+      <div className="px-4 sm:px-6 py-8 space-y-8 max-w-7xl mx-auto">
         <div>
           <h1 className="text-3xl font-bold" style={{ color: '#513012', fontFamily: 'Georgia, serif' }}>QR Menu Codes</h1>
           <p className="text-sm text-secondary mt-1">
@@ -1761,265 +1571,150 @@ const renderTableQRCard = (location: DineLocation) => {
           </div>
         )}
 
-        {/* NEW: ask the admin which mode they want before showing any generation UI */}
-        {/* {qrMode === null && <ModeSelectionScreen onSelect={handleSelectMode} />} */}
-{qrMode === null && <ModeSelectionScreen onSelect={handleSelectMode} isHotel={isHotel} />}
-        {qrMode !== null && (
-          <>
-            <div className="flex items-center justify-between">
-              <div
-                className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold w-fit"
-                style={{ background: '#513012', color: '#fdf6ec' }}
-              >
-                {qrMode === 'restaurant' ? (
-                  <><QrCode className="h-4 w-4" /> Restaurant QR</>
-                ) : (
-                  <><Table2 className="h-4 w-4" /> {isHotel ? 'Room-wise QR' : 'Table-wise QR'}</>
-                )}
+        {/* ── TWO COLUMN GRID: Restaurant QR (left) + Table QR (right) ── */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          
+          {/* LEFT COLUMN: Restaurant QR */}
+          <div className="space-y-4">
+            <div className="flex items-center gap-2">
+              <div className="w-8 h-8 rounded-full flex items-center justify-center" style={{ background: '#513012' }}>
+                <QrCode className="h-4 w-4 text-white" />
               </div>
-              <button
-                onClick={handleChangeMode}
-                className="text-xs font-medium"
-                style={{ color: '#9a7458', background: 'none', border: 'none', cursor: 'pointer', textDecoration: 'underline' }}
-              >
-                ⚙️ Change QR type
-              </button>
+              <h2 className="text-xl font-bold" style={{ color: '#513012', fontFamily: 'Georgia, serif' }}>Restaurant QR</h2>
             </div>
 
-            {qrMode === 'restaurant' && (
-              <>
-                <Card className="border-accent">
-                  <CardHeader>
-                    <CardTitle className="text-lg" style={{ color: '#513012' }}>Generate New QR Code</CardTitle>
-                  </CardHeader>
-                  <CardContent className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
-                    <p className="text-sm text-gray-600 flex-1">
-                      Each QR code links directly to your restaurant menu via a secure token. Print and place on tables.
-                    </p>
-                    <Button
-                      onClick={handleGenerateClick}
-                      disabled={generating || !restaurantId}
-                      size="lg"
-                      className="whitespace-nowrap"
-                      style={{ background: '#513012', color: 'white' }}
-                    >
-                      {generating ? (<><RefreshCw className="mr-2 h-4 w-4 animate-spin" /> Generating…</>) : (<><QrCode className="mr-2 h-5 w-5" /> Generate QR Code</>)}
-                    </Button>
-                  </CardContent>
-                </Card>
+            <Card className="border-accent">
+              <CardHeader>
+                <CardTitle className="text-lg" style={{ color: '#513012' }}>Generate New QR Code</CardTitle>
+              </CardHeader>
+              <CardContent className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
+                <p className="text-sm text-gray-600 flex-1">
+                  Each QR code links directly to your restaurant menu via a secure token. Print and place on tables.
+                </p>
+                <Button
+                  onClick={handleGenerateClick}
+                  disabled={generating || !restaurantId}
+                  size="lg"
+                  className="whitespace-nowrap"
+                  style={{ background: '#513012', color: 'white' }}
+                >
+                  {generating ? (<><RefreshCw className="mr-2 h-4 w-4 animate-spin" /> Generating…</>) : (<><QrCode className="mr-2 h-5 w-5" /> Generate QR Code</>)}
+                </Button>
+              </CardContent>
+            </Card>
 
-                {/* ── Table/Room management for restaurant-wide QR mode ── */}
-                {!isHotel && (
-                  <>
-                    {dineLocations.length === 0 ? (
-                      <Card style={{ border: '1.5px solid #f59e0b', background: '#fffbeb' }}>
-                        <CardContent className="flex flex-col sm:flex-row items-start gap-4 py-4">
-                          <div className="w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0" style={{ background: '#fef3c7' }}>
-                            <span className="text-xl">⚠️</span>
-                          </div>
-                          <div className="flex-1">
-                            <p className="font-semibold text-sm" style={{ color: '#92400e' }}>
-                              No {locationLabelPlural} configured yet
-                            </p>
-                            <p className="text-xs mt-1" style={{ color: '#a16207' }}>
-                              Customers scanning this QR will need to select their {locationLabel} before ordering.
-                              Add your {locationLabelPlural} below so the selection grid works correctly.
-                            </p>
-                          </div>
-                        </CardContent>
-                      </Card>
-                    ) : (
-                      <Card style={{ border: '1px solid rgba(184,147,106,0.3)', background: '#f0faf4' }}>
-                        <CardContent className="py-3">
-                          <p className="text-xs font-medium" style={{ color: '#166534' }}>
-                            ✅ {dineLocations.length} {locationLabelPlural} configured — customers will see these when ordering
-                          </p>
-                        </CardContent>
-                      </Card>
-                    )}
-
-                    <Card>
-                      <CardHeader>
-                        <CardTitle className="text-base" style={{ color: '#513012' }}>Manage {locationLabelCap}s</CardTitle>
-                        {usage && (
-                          <p className="text-xs text-gray-500 mt-1">
-                            {usage.used}{usage.limit != null ? `/${usage.limit}` : ''} {locationLabelPlural} used
-                            {usage.remaining != null && ` · ${usage.remaining} remaining`}
-                          </p>
-                        )}
-                      </CardHeader>
-                      <CardContent className="space-y-4">
-                        {/* Single add */}
-                        <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3">
-                          <div className="flex-1 w-full">
-                            <label className="text-sm text-gray-600 mb-1 block">
-                              Add one {locationLabel} at a time
-                            </label>
-                            <input
-                              type="text"
-                              maxLength={30}
-                              value={tableNumberInput}
-                              onChange={(e) => setTableNumberInput(e.target.value)}
-                              placeholder="e.g. 1, 5, VIP, T99"
-                              className="mt-1 w-full sm:w-48 rounded-lg px-3 py-2 text-sm"
-                              style={{ border: '1px solid rgba(184,147,106,0.4)', color: '#513012' }}
-                            />
-                          </div>
-                          <Button
-                            onClick={() => {
-                              if (!tableNumberInput.trim()) { setQrError(`Please enter a ${locationLabel} label.`); return; }
-                              handleAddSingleLocationOnly();
-                            }}
-                            disabled={addingLocation || !restaurantId}
-                            size="lg"
-                            className="whitespace-nowrap"
-                            style={{ background: '#513012', color: 'white' }}
-                          >
-                            {addingLocation ? (<><RefreshCw className="mr-2 h-4 w-4 animate-spin" /> Adding…</>) : (<><Table2 className="mr-2 h-5 w-5" /> Add {locationLabelCap}</>)}
-                          </Button>
-                        </div>
-
-                        {/* Bulk add */}
-                        <div className="pt-3 border-t border-gray-100">
-                          <label className="text-sm text-gray-600 mb-1 block">
-                            Or add multiple at once (comma or newline separated)
-                          </label>
-                          <textarea
-                            value={bulkInput}
-                            onChange={(e) => setBulkInput(e.target.value)}
-                            placeholder="1, 2, 3, 5, VIP, T99"
-                            rows={2}
-                            className="mt-1 w-full rounded-lg px-3 py-2 text-sm"
-                            style={{ border: '1px solid rgba(184,147,106,0.4)', color: '#513012' }}
-                          />
-                          <Button
-                            onClick={() => { setBulkAddForRestaurant(true); setShowTableConfirm(true); }}
-                            disabled={generatingTable || !restaurantId || !bulkInput.trim()}
-                            size="sm"
-                            variant="outline"
-                            className="mt-2"
-                            style={{ borderColor: '#513012', color: '#513012' }}
-                          >
-                            {generatingTable ? (<><RefreshCw className="mr-2 h-4 w-4 animate-spin" /> Adding…</>) : `Bulk Add ${locationLabelCap}s`}
-                          </Button>
-                        </div>
-
-                        {locationError && (
-                          <p className="text-sm text-red-600 bg-red-50 border border-red-200 rounded p-2">{locationError}</p>
-                        )}
-                      </CardContent>
-                    </Card>
-                  </>
+            <Card>
+              <CardHeader>
+                <CardTitle style={{ color: '#513012' }}>Your QR Codes {!loading && `(${restaurantTokens.length})`}</CardTitle>
+              </CardHeader>
+              <CardContent>
+                {loading && <TokenGridSkeleton />}
+                {!loading && restaurantTokens.length === 0 && (
+                  <div className="text-center py-12 text-secondary">
+                    <QrCode className="mx-auto mb-3 h-12 w-12 opacity-30" />
+                    <p>No QR codes yet. Generate your first one above.</p>
+                  </div>
                 )}
+                <div className="grid grid-cols-1 gap-4">{restaurantTokens.map(renderRestaurantTokenCard)}</div>
+              </CardContent>
+            </Card>
+          </div>
 
-                <Card>
-                  <CardHeader>
-                    <CardTitle style={{ color: '#513012' }}>Your QR Codes {!loading && `(${restaurantTokens.length})`}</CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    {loading && <TokenGridSkeleton />}
-                    {!loading && restaurantTokens.length === 0 && (
-                      <div className="text-center py-12 text-secondary">
-                        <QrCode className="mx-auto mb-3 h-12 w-12 opacity-30" />
-                        <p>No QR codes yet. Generate your first one above.</p>
-                      </div>
-                    )}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">{restaurantTokens.map(renderRestaurantTokenCard)}</div>
-                  </CardContent>
-                </Card>
-              </>
-            )}
+          {/* RIGHT COLUMN: Table QR */}
+          <div className="space-y-4">
+            <div className="flex items-center gap-2">
+              <div className="w-8 h-8 rounded-full flex items-center justify-center" style={{ background: '#513012' }}>
+                <Table2 className="h-4 w-4 text-white" />
+              </div>
+              <h2 className="text-xl font-bold" style={{ color: '#513012', fontFamily: 'Georgia, serif' }}>{locationLabelCap} QR</h2>
+            </div>
 
-            {qrMode === 'table' && (
-              <>
-               <Card className="border-accent">
-                  <CardHeader>
-                    <CardTitle className="text-lg" style={{ color: '#513012' }}>Add {locationLabelCap}s</CardTitle>
-                    {usage && (
-                      <p className="text-xs text-gray-500 mt-1">
-                        {usage.used}{usage.limit != null ? `/${usage.limit}` : ''} {locationLabelPlural} used
-                        {usage.remaining != null && ` · ${usage.remaining} remaining`}
-                      </p>
-                    )}
-                  </CardHeader>
-                  <CardContent className="space-y-4">
-                    {/* Single add */}
-                    <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3">
-                      <div className="flex-1 w-full">
-                        <label className="text-sm text-gray-600 mb-1 block">
-                          Add one {locationLabel} at a time
-                        </label>
-                        <input
-                          type="text"
-                          maxLength={30}
-                          value={tableNumberInput}
-                          onChange={(e) => setTableNumberInput(e.target.value)}
-                          placeholder={isHotel ? 'e.g. 100A, 1001' : 'e.g. 1, 5, VIP, T99'}
-                          className="mt-1 w-full sm:w-48 rounded-lg px-3 py-2 text-sm"
-                          style={{ border: '1px solid rgba(184,147,106,0.4)', color: '#513012' }}
-                        />
-                      </div>
-                      <Button
-                        onClick={handleTableGenerateClick}
-                        disabled={addingLocation || !restaurantId}
-                        size="lg"
-                        className="whitespace-nowrap"
-                        style={{ background: '#513012', color: 'white' }}
-                      >
-                        {addingLocation ? (<><RefreshCw className="mr-2 h-4 w-4 animate-spin" /> Adding…</>) : (<><Table2 className="mr-2 h-5 w-5" /> Add {locationLabelCap}</>)}
-                      </Button>
-                    </div>
+            <Card className="border-accent">
+              <CardHeader>
+                <CardTitle className="text-lg" style={{ color: '#513012' }}>Add {locationLabelCap}s</CardTitle>
+                {usage && (
+                  <p className="text-xs text-gray-500 mt-1">
+                    {usage.used}{usage.limit != null ? `/${usage.limit}` : ''} {locationLabelPlural} used
+                    {usage.remaining != null && ` · ${usage.remaining} remaining`}
+                  </p>
+                )}
+              </CardHeader>
+              <CardContent className="space-y-4">
+                {/* Single add */}
+                <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3">
+                  <div className="flex-1 w-full">
+                    <label className="text-sm text-gray-600 mb-1 block">
+                      Add one {locationLabel} at a time
+                    </label>
+                    <input
+                      type="text"
+                      maxLength={30}
+                      value={tableNumberInput}
+                      onChange={(e) => setTableNumberInput(e.target.value)}
+                      placeholder={isHotel ? 'e.g. 100A, 1001' : 'e.g. 1, 5, VIP, T99'}
+                      className="mt-1 w-full sm:w-48 rounded-lg px-3 py-2 text-sm"
+                      style={{ border: '1px solid rgba(184,147,106,0.4)', color: '#513012' }}
+                    />
+                  </div>
+                  <Button
+                    onClick={handleTableGenerateClick}
+                    disabled={addingLocation || !restaurantId}
+                    size="lg"
+                    className="whitespace-nowrap"
+                    style={{ background: '#513012', color: 'white' }}
+                  >
+                    {addingLocation ? (<><RefreshCw className="mr-2 h-4 w-4 animate-spin" /> Adding…</>) : (<><Table2 className="mr-2 h-5 w-5" /> Add {locationLabelCap}</>)}
+                  </Button>
+                </div>
 
-                    {/* Bulk add */}
-                    <div className="pt-3 border-t border-gray-100">
-                      <label className="text-sm text-gray-600 mb-1 block">
-                        Or add multiple at once (comma or newline separated)
-                      </label>
-                      <textarea
-                        value={bulkInput}
-                        onChange={(e) => setBulkInput(e.target.value)}
-                        placeholder={isHotel ? '100A, 100B, 200A, VIP-1' : '1, 2, 5, VIP, T99'}
-                        rows={2}
-                        className="mt-1 w-full rounded-lg px-3 py-2 text-sm"
-                        style={{ border: '1px solid rgba(184,147,106,0.4)', color: '#513012' }}
-                      />
-                      <Button
-                        onClick={() => setShowTableConfirm(true)}
-                        disabled={generatingTable || !restaurantId || !bulkInput.trim()}
-                        size="sm"
-                        variant="outline"
-                        className="mt-2"
-                        style={{ borderColor: '#513012', color: '#513012' }}
-                      >
-                        {generatingTable ? (<><RefreshCw className="mr-2 h-4 w-4 animate-spin" /> Adding…</>) : `Bulk Add ${locationLabelCap}s`}
-                      </Button>
-                    </div>
+                {/* Bulk add */}
+                <div className="pt-3 border-t border-gray-100">
+                  <label className="text-sm text-gray-600 mb-1 block">
+                    Or add multiple at once (comma or newline separated)
+                  </label>
+                  <textarea
+                    value={bulkInput}
+                    onChange={(e) => setBulkInput(e.target.value)}
+                    placeholder={isHotel ? '100A, 100B, 200A, VIP-1' : '1, 2, 5, VIP, T99'}
+                    rows={2}
+                    className="mt-1 w-full rounded-lg px-3 py-2 text-sm"
+                    style={{ border: '1px solid rgba(184,147,106,0.4)', color: '#513012' }}
+                  />
+                  <Button
+                    onClick={() => setShowTableConfirm(true)}
+                    disabled={generatingTable || !restaurantId || !bulkInput.trim()}
+                    size="sm"
+                    variant="outline"
+                    className="mt-2"
+                    style={{ borderColor: '#513012', color: '#513012' }}
+                  >
+                    {generatingTable ? (<><RefreshCw className="mr-2 h-4 w-4 animate-spin" /> Adding…</>) : `Bulk Add ${locationLabelCap}s`}
+                  </Button>
+                </div>
 
-                    {locationError && (
-                      <p className="text-sm text-red-600 bg-red-50 border border-red-200 rounded p-2">{locationError}</p>
-                    )}
-                  </CardContent>
-                </Card>
+                {locationError && (
+                  <p className="text-sm text-red-600 bg-red-50 border border-red-200 rounded p-2">{locationError}</p>
+                )}
+              </CardContent>
+            </Card>
 
-                <Card>
-                  <CardHeader>
-                    <CardTitle style={{ color: '#513012' }}>{locationLabelCap} QR Codes {!locationsLoading && `(${dineLocations.length})`}</CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    {locationsLoading && <TokenGridSkeleton />}
-                    {!locationsLoading && dineLocations.length === 0 && (
-                      <div className="text-center py-12 text-secondary">
-                        <Table2 className="mx-auto mb-3 h-12 w-12 opacity-30" />
-                        <p>No {locationLabel} QR codes yet. Add a {locationLabel} above to generate one.</p>
-                      </div>
-                    )}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">{dineLocations.map(renderTableQRCard)}</div>
-                  </CardContent>
-                </Card>
-              </>
-            )}
-          </>
-        )}
+            <Card>
+              <CardHeader>
+                <CardTitle style={{ color: '#513012' }}>{locationLabelCap} QR Codes {!locationsLoading && `(${dineLocations.length})`}</CardTitle>
+              </CardHeader>
+              <CardContent>
+                {locationsLoading && <TokenGridSkeleton />}
+                {!locationsLoading && dineLocations.length === 0 && (
+                  <div className="text-center py-12 text-secondary">
+                    <Table2 className="mx-auto mb-3 h-12 w-12 opacity-30" />
+                    <p>No {locationLabel} QR codes yet. Add a {locationLabel} above to generate one.</p>
+                  </div>
+                )}
+                <div className="grid grid-cols-1 gap-4">{dineLocations.map(renderTableQRCard)}</div>
+              </CardContent>
+            </Card>
+          </div>
+        </div>
       </div>
     </>
   );
@@ -2027,7 +1722,7 @@ const renderTableQRCard = (location: DineLocation) => {
 
 function TokenGridSkeleton() {
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+    <div className="grid grid-cols-1 gap-4">
       {[...Array(2)].map((_, i) => (
         <div key={i} className="rounded-2xl overflow-hidden border flex flex-col" style={{ borderColor: 'rgba(184,147,106,0.3)', background: '#fffdf8' }}>
           <div className="px-4 py-3 flex items-center justify-between" style={{ background: '#513012' }}>

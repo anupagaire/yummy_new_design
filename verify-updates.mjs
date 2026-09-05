@@ -67,7 +67,6 @@ async function login(cdp, email, pass) {
   return await cdp.waitFor(`location.pathname !== '/login'`, 15000, 'login redirect');
 }
 
-// Find a button by its text (exact or contains) and click it.
 const clickBtn = (text) => `(() => {
   const btns = [...document.querySelectorAll('button')];
   const b = btns.find(x => (x.textContent || '').trim().includes('${text}') && !x.disabled);
@@ -101,11 +100,9 @@ async function main() {
       path: '/',
     }).catch(() => {});
   }
-  // Re-inject the confirm/alert hooks into EVERY new document (navigations
-  // create fresh JS contexts, so a one-off eval would be lost).
+
   await cdp.send('Page.addScriptToEvaluateOnNewDocument', { source: HOOKS });
   await cdp.eval(HOOKS);
-  // Auto-dismiss any real JS dialogs too (belt and braces).
   ws.addEventListener('message', (ev) => {
     const m = JSON.parse(ev.data);
     if (m.method === 'Page.javascriptDialogOpening') {
@@ -145,7 +142,6 @@ async function main() {
   }))()`);
   check('Track Order dropdown opens (input + Track button)', dd.input && dd.trackBtn, JSON.stringify(dd));
 
-  // ── PHASE 2: Login as restaurant admin ──────────────────────────────────
   console.log('\n== PHASE 2: Login (restaurant admin) ==');
   const loggedIn = await login(cdp, ADMIN_EMAIL, ADMIN_PASS);
   check('admin login redirects away from /login', loggedIn);
@@ -156,7 +152,6 @@ async function main() {
   }))()`);
   check('tokens stored (access + refresh)', authStored.access && authStored.refresh, JSON.stringify(authStored));
 
-  // ── PHASE 3: QR admin page — restaurant mode ────────────────────────────
   console.log('\n== PHASE 3: QR page — restaurant mode ==');
   await cdp.nav(`${APP}/restaurant-admin/menu/qr`, 4500);
   // Mode selection screen → choose "One QR for whole restaurant" (or proceed

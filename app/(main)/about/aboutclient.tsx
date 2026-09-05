@@ -745,7 +745,6 @@ export default function About({ promos, ads }: { promos: PromoData[]; ads: AdBan
       {feature.title}
     </h3>
 
-    {/* ✅ FIX: Render description as HTML */}
     <div 
       className="text-sm sm:text-base text-gray-600 font-light leading-relaxed flex-1 prose prose-sm max-w-none break-words"
       dangerouslySetInnerHTML={{ __html: feature.description || '' }}

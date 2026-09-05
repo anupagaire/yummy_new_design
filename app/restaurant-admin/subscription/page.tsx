@@ -951,7 +951,7 @@ function PaymentModal({ plan, onClose, onSuccess }: {
               </div>
               <div className="rounded-xl p-3 mb-5 text-xs"
                 style={{ background: '#fef3e2', border: '1px solid rgba(180,83,9,0.2)', color: '#b45309' }}>
-                Payment request <strong>#{paymentId}</strong> created. Pay the amount, then upload screenshot.
+                Payment request created. Pay the amount, then upload screenshot.
               </div>
               {error && <p className="mb-3 text-sm text-center text-red-600">{error}</p>}
               <button onClick={() => setStep('upload')}

@@ -28,7 +28,6 @@ async function main() {
   })()`);
   await cdp.send('Page.reload'); await sleep(3000);
 
-  // Desktop: button exists?
   const desktopBtn = await cdp.eval(`(() => {
     const btns = [...document.querySelectorAll('nav button')].filter(b => b.textContent.includes('Track Order'));
     return btns.length ? { count: btns.length, text: btns[0].textContent.trim() } : null;
@@ -66,7 +65,6 @@ async function main() {
   const afterNav = await cdp.eval(`(() => ({ path: location.pathname, title: (document.title || '').slice(0, 40) }))()`);
   console.log('After Track submit → navigated to:', JSON.stringify(afterNav));
 
-  // Mobile: hamburger menu has Track Your Order
   await cdp.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
   await cdp.send('Page.navigate', { url: APP + '/' }); await sleep(3000);
   await cdp.eval(`(() => {
@@ -74,7 +72,6 @@ async function main() {
     return true;
   })()`);
   await cdp.send('Page.reload'); await sleep(3000);
-  // open hamburger
   await cdp.eval(`(() => { const m = document.querySelector('nav button[aria-label]'); document.querySelectorAll('nav button').forEach(b => { if (b.querySelector('svg') && !b.textContent.trim()) b.click(); }); return true; })()`);
   // fallback: click the menu button (hamburger icon)
   await cdp.eval(`(() => {

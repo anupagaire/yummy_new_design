@@ -129,8 +129,30 @@ function BranchFormModal({
     }
     onSaved();
   } catch (err: any) {
-    setError(getErrorMessage(err) || 'Failed to save branch');
-  } finally {
+  // Try to extract error message from nested errors object
+  let errorMsg = 'Failed to save branch';
+  if (err?.errors) {
+    // Check if errors has nested field like { branches: "message" }
+    const firstField = Object.values(err.errors)[0];
+    if (typeof firstField === 'object' && firstField !== null) {
+      const nestedValue = Object.values(firstField)[0];
+      if (typeof nestedValue === 'string') {
+        errorMsg = nestedValue;
+      } else if (Array.isArray(nestedValue) && nestedValue.length > 0) {
+        errorMsg = nestedValue[0];
+      }
+    } else if (typeof firstField === 'string') {
+      errorMsg = firstField;
+    } else if (Array.isArray(firstField)) {
+      errorMsg = firstField[0] || 'Failed to save branch';
+    }
+  } else if (err?.message) {
+    errorMsg = err.message;
+  } else if (typeof err === 'string') {
+    errorMsg = err;
+  }
+  setError(errorMsg);
+} finally {
     setSaving(false);
   }
 };
