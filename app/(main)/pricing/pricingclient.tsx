@@ -78,11 +78,18 @@ function durationLabel(days: number) {
   return `${days} Days`;
 }
 
-function fmtLimit(n: number | null | undefined): string {
-  if (n === null || n === undefined || isNaN(n)) {
+// Plan JSON can arrive with native types (new rows) or as strings from legacy
+// rows ("10", "true", "null"). Normalize before displaying.
+function isFlagTrue(v: unknown): boolean {
+  return v === true || v === 'true' || v === 'True' || v === 'TRUE' || v === 1 || v === '1';
+}
+
+function fmtLimit(n: number | string | null | undefined): string {
+  if (n === null || n === undefined || n === '') {
     return 'Unlimited';
   }
-  return n.toLocaleString();
+  const num = typeof n === 'number' ? n : Number(String(n).trim());
+  return Number.isFinite(num) ? num.toLocaleString() : 'Unlimited';
 }
 
 // ── Skeleton ──────────────────────────────────────────────────────────────
@@ -153,19 +160,21 @@ function LimitsGrid({ limits, accent }: { limits: PlanLimits; accent: string }) 
 function PlanCard({ plan, onSelect }: { plan: Plan; onSelect: (plan: Plan) => void }) {
   const accent = planAccent(plan);
   const price = parseFloat(plan.price);
+  // features/limits can be a native object or a legacy JSON string — normalize first.
+  const features = parseJsonField(plan.features);
+  const limits = parseJsonField(plan.limits) as PlanLimits;
   // Genuinely free plans show "Free"; the premium/enterprise plan (flagged
   // custom_contract) shows "Custom"; plans with a real price show the amount.
   const isFree = price === 0 || plan.is_trial;
-  const isCustom = isPremiumPlan(plan) || plan.features.custom_contract === true;
+  const isCustom = isPremiumPlan(plan) || isFlagTrue(features.custom_contract);
 
-  const includedFeatures = Object.entries(plan.features)
-    .filter(([, v]) => v === true)
+  const includedFeatures = Object.entries(features)
+    .filter(([, v]) => isFlagTrue(v))
     .map(([k]) => FEATURE_LABELS[k] ?? k.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()));
 
   // Bonus checkmarks from the limits object — only shown when the plan actually includes them.
-  const limits = parseJsonField(plan.limits);
-  if (limits.analytics_enabled) includedFeatures.push('Analytics dashboard');
-  if (limits.custom_domain_enabled) includedFeatures.push('Custom domain support');
+  if (isFlagTrue(limits.analytics_enabled)) includedFeatures.push('Analytics dashboard');
+  if (isFlagTrue(limits.custom_domain_enabled)) includedFeatures.push('Custom domain support');
 
   return (
     <div
@@ -223,7 +232,7 @@ function PlanCard({ plan, onSelect }: { plan: Plan; onSelect: (plan: Plan) => vo
       <div className="mx-6 border-t border-dashed border-gray-200" />
       <div className="p-6 pt-4">
         <p className="text-xs font-bold uppercase tracking-widest mb-3 text-secondary">Plan limits</p>
-        <LimitsGrid limits={plan.limits} accent={accent} />
+        <LimitsGrid limits={limits} accent={accent} />
       </div>
 
       {/* Features — checklist */}
@@ -251,7 +260,7 @@ function RegisterModal({ plan, onClose }: { plan: Plan; onClose: () => void }) {
   const router = useRouter();
   const accent = planAccent(plan);
   const isFree = parseFloat(plan.price) === 0 || plan.is_trial;
-  const isCustom = isPremiumPlan(plan) || plan.features.custom_contract === true;
+  const isCustom = isPremiumPlan(plan) || isFlagTrue(parseJsonField(plan.features).custom_contract);
 
   return (
     <>
@@ -343,8 +352,10 @@ export default function PricingPage() {
       if (plan.code === 'premium' || plan.code === 'enterprise') {
         return {
           ...plan,
+          // parse first: legacy rows carry features as a JSON string, which
+          // cannot be spread as an object.
           features: {
-            ...plan.features,
+            ...parseJsonField(plan.features),
             custom_contract: true
           }
         };

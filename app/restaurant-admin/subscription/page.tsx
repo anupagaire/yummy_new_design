@@ -92,6 +92,8 @@ interface CurrentSub {
     id: number;
     status: string;
   } | null;
+  // True once the restaurant has ever been granted a trial (backend-driven).
+  trial_used?: boolean;
   // Plan-limit enforcement fields (added by get_restriction_state).
   limits_usage?: Record<string, LimitUsageEntry> | null;
   order_limit_reached?: boolean;
@@ -1363,9 +1365,10 @@ if (showSuccess && successPlan) {
                 const isCurrentPlan = currentPlanCode === plan.code;
 
                 // Is the trial plan (shown as "Free Trial") but already used?
-                // Backend hides it from the list, but as a safety net: if the current
-                // plan is NOT the trial plan and a subscription exists, the trial was used.
-                const trialUsed = isTrial && !!currentPlanCode && currentPlanCode !== plan.code;
+                // Backend reports this explicitly via currentSub.trial_used.
+                // (Comparing current-plan codes is wrong: a brand-new restaurant
+                // sits on FREE_FOREVER and would wrongly appear as "used".)
+                const trialUsed = isTrial && !!currentSub?.trial_used && currentPlanCode !== plan.code;
 
                 // Premium/Enterprise: price=0 but not trial → custom pricing
                 const isCustomPricing = price === 0 && !isTrial && plan.code === 'premium';
