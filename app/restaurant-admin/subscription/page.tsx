@@ -1182,11 +1182,6 @@ const [pendingPlan, setPendingPlan] = useState<Plan | null>(null);
           '/api/v1/subscription/payments/',
         );
         const list = Array.isArray(statusData) ? statusData : (statusData as any).results ?? [];
-
-      console.log('Payment Status Data:', list);
-console.log('Pending Count:', list.filter((p: PaymentStatus) => p.status === 'pending').length);
-
-      
         setPaymentStatus(list);
       } catch {}
     } catch (e) {
