@@ -42,8 +42,7 @@ const nextConfig = {
         hostname: 'restaurant.devrajsah.com.np',
         pathname: '/**',
       },
-      // Stock images imported via backend image search (Pixabay API)
-      {
+       {
         protocol: 'https',
         hostname: 'cdn.pixabay.com',
         pathname: '/**',
