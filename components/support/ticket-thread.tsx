@@ -14,7 +14,10 @@ import {
 } from 'lucide-react';
 
 export interface ThreadAttachment { id: number; url: string | null }
-export interface ThreadAuthor { id: number; email: string; name: string | null; is_super_admin: boolean }
+export interface ThreadAuthor {
+  id: number; email: string; name: string | null; is_super_admin: boolean;
+  avatar?: string | null;
+}
 export interface ThreadReply {
   id: number; body: string; created_on: string; is_staff_reply: boolean;
   author: ThreadAuthor | null; attachments: ThreadAttachment[];
@@ -31,6 +34,7 @@ export interface ThreadTicket {
   category_label: string; subject: string; description: string;
   status: string; status_label: string; priority: string; priority_label: string;
   raised_by: ThreadAuthor | null; sla_due_at: string | null; is_sla_overdue: boolean;
+  restaurant_avatar?: string | null;
   attachments: ThreadAttachment[]; created_on: string; updated_on: string;
   replies?: ThreadReply[]; status_events?: ThreadStatusEvent[];
 }
@@ -433,6 +437,7 @@ export default function TicketThreadDialog({
               <Avatar
                 name={admin ? ticket.restaurant_name : (ticket.raised_by?.name || ticket.raised_by?.email)}
                 email={admin ? null : ticket.raised_by?.email}
+                src={admin ? ticket.restaurant_avatar : ticket.raised_by?.avatar}
                 className="h-9 w-9 text-xs rounded-full shrink-0"
               />
               <div className="min-w-0 flex-1">
@@ -640,6 +645,7 @@ function MessageBubble({ m, brandColor, brandDark }: {
         <Avatar
           name={authorName}
           email={avatarEmailOf(m.author)}
+          src={m.author?.avatar}
           className="h-7 w-7 sm:h-8 sm:w-8 text-[10px] rounded-full shrink-0"
         />
       </div>

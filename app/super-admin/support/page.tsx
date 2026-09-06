@@ -24,17 +24,22 @@ import {
 
 const PAGE_SIZE = 25;
 
+interface AuthorDto {
+  id: number; email: string; name: string | null; is_super_admin: boolean;
+  avatar?: string | null;
+}
 interface AttachmentDto { id: number; url: string | null }
 interface ReplyDto {
   id: number; body: string; created_on: string; is_staff_reply: boolean;
-  author: { id: number; email: string; name: string | null; is_super_admin: boolean } | null;
+  author: AuthorDto | null;
   attachments: AttachmentDto[];
 }
 interface TicketDto {
   id: number; number: string; restaurant: number; restaurant_name: string;
+  restaurant_avatar?: string | null;
   category: string; category_label: string; subject: string; description: string;
   status: string; status_label: string; priority: string; priority_label: string;
-  raised_by: { id: number; email: string; name: string | null; is_super_admin: boolean } | null;
+  raised_by: AuthorDto | null;
   first_response_at: string | null; sla_due_at: string | null; is_sla_overdue: boolean;
   sla_escalated: boolean; reply_count: number; attachments: AttachmentDto[];
   created_on: string; updated_on: string; replies?: ReplyDto[];
@@ -108,29 +113,16 @@ function QueueInner() {
     }
   }, [buildQuery, tab, categoryFilter]);
 
-  // Queue stats: status counts + SLA breaches + escalations.
+  // Queue stats: status counts + SLA breaches + escalations — one aggregate
+  // request replaces the per-status ?page_size=1 fan-out.
   const loadCounts = useCallback(async () => {
     const next: Record<string, number> = {};
     try {
-      const entries = await Promise.all([
-        ...TABS.map(async (t) => {
-          const res = await apiFetch(buildQuery(t.key, 'all', 1));
-          return { key: t.key, count: res.ok ? (await res.json()).count ?? 0 : 0 };
-        }),
-        (async () => {
-          const res = await apiFetch(buildQuery('overdue', 'all', 1));
-          return { key: 'overdue', count: res.ok ? (await res.json()).count ?? 0 : 0 };
-        })(),
-        (async () => {
-          const q = new URLSearchParams({ page: '1', page_size: '1', escalated: '1' });
-          const res = await apiFetch(`/api/v1/support/tickets/?${q.toString()}`);
-          return { key: 'escalated', count: res.ok ? (await res.json()).count ?? 0 : 0 };
-        })(),
-      ]);
-      for (const e of entries) next[e.key] = e.count;
+      const res = await apiFetch('/api/v1/support/tickets/counts/');
+      if (res.ok) Object.assign(next, await res.json());
     } catch { /* stats decorative */ }
     setCounts(next);
-  }, [buildQuery]);
+  }, []);
 
   useEffect(() => { loadTickets(1); }, [loadTickets]);
   useEffect(() => { loadCounts(); }, [loadCounts]);
@@ -188,7 +180,8 @@ function QueueInner() {
       const res = await apiFetch(`/api/v1/support/tickets/${ticket.id}/`);
       if (res.ok) setSelected(await res.json());
     } catch { /* keep row data */ }
-    markReadByType(ADMIN_SUPPORT_TYPES);
+    // Scope to this ticket so other tickets' unread dots are preserved.
+    markReadByType(ADMIN_SUPPORT_TYPES, ticket.id);
     refreshAll(true);
   };
 
@@ -332,7 +325,7 @@ function QueueInner() {
                   ${isNew ? 'ring-2 ring-cyan-400 bg-cyan-50/60 animate-[pulse_1.5s_ease-in-out_2]' : ''}`}>
                   <div className="p-4">
                     <div className="flex items-center gap-2.5">
-                      <Avatar name={t.restaurant_name} className="h-8 w-8 text-[10px] rounded-lg" />
+                      <Avatar name={t.restaurant_name} src={t.restaurant_avatar} className="h-8 w-8 text-[10px] rounded-lg" />
                       <div className="min-w-0">
                         <p className="text-sm font-semibold text-gray-800 leading-tight truncate">{t.restaurant_name}</p>
                         <p className="text-[10px] text-gray-400 font-mono">{t.number} · {t.category_label}</p>

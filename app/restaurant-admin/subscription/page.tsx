@@ -164,20 +164,32 @@ function planHighlights(plan: { features: Record<string, any> | string | null; l
 
   for (const item of all) {
     const label = item.key.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
-    const val = item.value;
+    const raw = item.value.trim();
+    const lower = raw.toLowerCase();
 
-    // null / None / 'null' → Unlimited
-    if (val === 'null' || val === 'None' || val === 'null' || val === '') {
+    // null / None / empty / '-' → Unlimited
+    if (raw === '' || raw === '-' || lower === 'null' || lower === 'none') {
       result.push(`${label}: Unlimited`);
       continue;
     }
-    // Boolean true
-    if (val === 'true' || val === 'True') {
+    // Boolean true → the feature name on its own ("Analytics Dashboard")
+    if (raw === 'true') {
       result.push(label);
       continue;
     }
+    // Boolean false → skip entirely (a "Analytics: false" row is noise, and
+    // the docstring above promises falsy values are skipped)
+    if (raw === 'false') {
+      continue;
+    }
+    // Numbers → format with thousands separators ("Max Tables: 1,000")
+    const num = Number(raw);
+    if (raw !== '' && Number.isFinite(num) && !/[a-zA-Z]/.test(raw)) {
+      result.push(`${label}: ${num.toLocaleString()}`);
+      continue;
+    }
     // Everything else → "Label: value"
-    result.push(`${label}: ${val}`);
+    result.push(`${label}: ${raw}`);
   }
 
   return result;

@@ -29,17 +29,22 @@ import {
 
 const PAGE_SIZE = 20;
 
+interface AuthorDto {
+  id: number; email: string; name: string | null; is_super_admin: boolean;
+  avatar?: string | null;
+}
 interface AttachmentDto { id: number; url: string | null }
 interface ReplyDto {
   id: number; body: string; created_on: string; is_staff_reply: boolean;
-  author: { id: number; email: string; name: string | null; is_super_admin: boolean } | null;
+  author: AuthorDto | null;
   attachments: AttachmentDto[];
 }
 interface TicketDto {
   id: number; number: string; restaurant: number; restaurant_name: string;
+  restaurant_avatar?: string | null;
   category: string; category_label: string; subject: string; description: string;
   status: string; status_label: string; priority: string; priority_label: string;
-  raised_by: { id: number; email: string; name: string | null; is_super_admin: boolean } | null;
+  raised_by: AuthorDto | null;
   first_response_at: string | null; sla_due_at: string | null; is_sla_overdue: boolean;
   reply_count: number; attachments: AttachmentDto[];
   created_on: string; updated_on: string; replies?: ReplyDto[];
@@ -118,18 +123,11 @@ function TicketListInner() {
   }, [statusFilter, categoryFilter]);
 
   const loadCounts = useCallback(async () => {
-    const counts: Record<string, number> = { all: 0 };
+    // Single aggregate request replaces the old ?status=X&page_size=1 fan-out.
+    const counts: Record<string, number> = { all: 0, open: 0, in_progress: 0, resolved: 0, closed: 0 };
     try {
-      const entries = await Promise.all(
-        STATUS_FILTERS.filter((s) => s.value !== 'all').map(async (s) => {
-          const res = await apiFetch(`/api/v1/support/tickets/?status=${s.value}&page_size=1`);
-          if (!res.ok) return { value: s.value, count: 0 };
-          const data = await res.json();
-          return { value: s.value, count: data.count ?? 0 };
-        }),
-      );
-      for (const e of entries) counts[e.value] = e.count;
-      counts.all = Object.values(counts).reduce((a, b) => a + b, 0);
+      const res = await apiFetch('/api/v1/support/tickets/counts/');
+      if (res.ok) Object.assign(counts, await res.json());
     } catch { /* stats are decorative */ }
     setStatusCounts(counts);
   }, []);
@@ -193,8 +191,9 @@ function TicketListInner() {
       const res = await apiFetch(`/api/v1/support/tickets/${ticket.id}/`);
       if (res.ok) setDetail(await res.json());
     } catch { /* keep row data */ }
-    // Mark this ticket's support notifications as read (bell + dot).
-    markReadByType(RESTAURANT_SUPPORT_TYPES);
+    // Mark only THIS ticket's support notifications as read (bell + dot) so
+    // other tickets keep their unread badges.
+    markReadByType(RESTAURANT_SUPPORT_TYPES, ticket.id);
     refreshAll(true);
   };
 

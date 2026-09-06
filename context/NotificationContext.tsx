@@ -27,7 +27,7 @@ interface NotificationContextValue {
   markAsRead: (id: number) => Promise<void>;
   markAllAsRead: () => Promise<void>;
   /** Mark all unread notifications of the given types as read (bulk endpoint). */
-  markReadByType: (types: string[]) => Promise<void>;
+  markReadByType: (types: string[], ticketId?: number) => Promise<void>;
   dismissToast: (toastId: string) => void;
 }
 
@@ -135,14 +135,18 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
     setToasts(prev => prev.filter(t => t.toastId !== toastId));
   }, []);
 
-  const markReadByType = useCallback(async (types: string[]) => {
+  const markReadByType = useCallback(async (types: string[], ticketId?: number) => {
     const token = localStorage.getItem('access_token');
     if (!token || types.length === 0) return;
     try {
+      const body: Record<string, unknown> = { types };
+      // When opening one support ticket, scope the mark-read to that ticket so
+      // other tickets' unread dots stay intact.
+      if (ticketId !== undefined) body.ticket_id = ticketId;
       const res = await apiFetch('/api/v1/notifications/notifications/mark_read_by_type/', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ types }),
+        body: JSON.stringify(body),
       });
       if (res.ok) {
         const data = await res.json();
@@ -152,7 +156,12 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
           // badge from a (possibly partial) list page.
           setUnreadCount(prev => Math.max(0, prev - marked));
           setNotifications(prev =>
-            prev.map(n => (types.includes(n.notification_type) ? { ...n, is_read: true } : n)),
+            prev.map(n =>
+              types.includes(n.notification_type) &&
+              (ticketId === undefined || Number(n.data?.ticket_id) === ticketId)
+                ? { ...n, is_read: true }
+                : n,
+            ),
           );
         }
       }

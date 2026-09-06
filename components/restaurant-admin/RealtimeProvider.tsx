@@ -57,6 +57,14 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
   const [connected, setConnected] = useState(false);
 
   const dispatch = useCallback((event: string, raw: string) => {
+    // Invalidate the lightweight GET cache BEFORE handlers run. Handlers kick
+    // off their refetches synchronously (e.g. a support ticket thread reloading
+    // on a reply event), and apiFetch() reads the 5s GET cache synchronously at
+    // call time — so clearing after the loop would still serve those refetches
+    // a stale pre-event cached response.
+    if (CACHE_BUSTING_EVENTS.has(event)) {
+      clearApiCache();
+    }
     const handlers = handlersRef.current.get(event);
     if (!handlers || handlers.size === 0) return;
     let data: unknown = raw;
@@ -72,16 +80,6 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
         console.error(`[Realtime] handler error for "${event}":`, e);
       }
     });
-    // Invalidate the lightweight GET cache so the next REST fetch returns
-    // fresh data instead of a potentially stale cached response.
-    //
-    // NB: this must happen AFTER handlers run. Handlers kick off their own
-    // refetches (e.g. a support ticket thread reloading on a reply event);
-    // clearing before them would let those refetches read a still-cached
-    // pre-event response and silently render stale data.
-    if (CACHE_BUSTING_EVENTS.has(event)) {
-      clearApiCache();
-    }
   }, []);
 
   const ensureBound = useCallback(

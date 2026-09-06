@@ -1,6 +1,6 @@
 'use client';
 
-import { ReactNode } from 'react';
+import { ReactNode, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Clock, Star } from 'lucide-react';
 
@@ -44,12 +44,7 @@ export function fmtRemaining(deadlineIso: string, overdue: boolean): string {
   return overdue ? `overdue by ${base}` : `${base} left`;
 }
 
-// ── Avatar (initials) ───────────────────────────────────────────────────────
-
-const AVATAR_PALETTE = [
-  'bg-cyan-600', 'bg-violet-600', 'bg-emerald-600', 'bg-rose-600',
-  'bg-amber-600', 'bg-indigo-600', 'bg-teal-600', 'bg-fuchsia-600',
-];
+// ── Avatar (initials / uploaded image) ──────────────────────────────────────
 
 export function avatarInitials(name: string | null | undefined, email?: string | null | undefined): string {
   const src = (name || email || '?').trim();
@@ -58,22 +53,44 @@ export function avatarInitials(name: string | null | undefined, email?: string |
   return src.slice(0, 2).toUpperCase();
 }
 
-export function avatarColor(key: string): string {
+/** Deterministic hue for a name/email — inline styles can't be purged by Tailwind. */
+export function avatarHue(key: string): number {
   let hash = 0;
   for (let i = 0; i < key.length; i++) hash = (hash * 31 + key.charCodeAt(i)) >>> 0;
-  return AVATAR_PALETTE[hash % AVATAR_PALETTE.length];
+  return hash % 360;
 }
 
-export function Avatar({ name, email, className = 'h-9 w-9 text-xs', rounded = 'rounded-full' }: {
+export function Avatar({ name, email, src, className = 'h-9 w-9 text-xs', rounded = 'rounded-full' }: {
   name?: string | null;
   email?: string | null;
+  src?: string | null;
   className?: string;
   rounded?: string;
 }) {
+  const [imgError, setImgError] = useState(false);
   const key = name || email || '?';
+
+  if (src && !imgError) {
+    return (
+      <span
+        className={`inline-flex shrink-0 items-center justify-center overflow-hidden bg-gray-100 ${rounded} ${className}`}
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={src}
+          alt={name || 'avatar'}
+          loading="lazy"
+          onError={() => setImgError(true)}
+          className="h-full w-full object-cover"
+        />
+      </span>
+    );
+  }
+
   return (
     <span
-      className={`inline-flex shrink-0 items-center justify-center font-semibold text-white ${avatarColor(key)} ${rounded} ${className}`}
+      className={`inline-flex shrink-0 items-center justify-center font-semibold text-white ${rounded} ${className}`}
+      style={{ backgroundColor: `hsl(${avatarHue(key)}, 55%, 42%)` }}
     >
       {avatarInitials(name, email)}
     </span>
