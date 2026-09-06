@@ -53,7 +53,7 @@ export default function Navbar({ logo, links, loginBtn, registerBtn, darkBg = fa
   const [userAvatar, setUserAvatar] = useState<string | null>(null);
   const [showUserMenu, setShowUserMenu] = useState(false);
   const userMenuRef = useRef<HTMLDivElement>(null);
-
+const mobileMenuRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const handleScroll = () => setScrolled(window.scrollY > 50);
     window.addEventListener('scroll', handleScroll);
@@ -83,6 +83,7 @@ export default function Navbar({ logo, links, loginBtn, registerBtn, darkBg = fa
 
   useEffect(() => {
     const handler = (e: MouseEvent) => {
+      // Existing refs (अरू हरू जस्तै)
       if (searchRef.current && !searchRef.current.contains(e.target as Node)) {
         setIsSearchDesktop(false);
         setSuggestions([]);
@@ -93,13 +94,17 @@ export default function Navbar({ logo, links, loginBtn, registerBtn, darkBg = fa
       if (userMenuRef.current && !userMenuRef.current.contains(e.target as Node)) {
         setShowUserMenu(false);
       }
+
+      if (mobileMenuRef.current && !mobileMenuRef.current.contains(e.target as Node)) {
+        setIsOpen(false);
+      }
     };
-    if (isSearchDesktop || isTrackOpen || showUserMenu) {
+
+    if (isSearchDesktop || isTrackOpen || showUserMenu || isOpen) {
       document.addEventListener('mousedown', handler);
     }
     return () => document.removeEventListener('mousedown', handler);
-  }, [isSearchDesktop, isTrackOpen, showUserMenu]);
-
+  }, [isSearchDesktop, isTrackOpen, showUserMenu, isOpen]);
   useEffect(() => {
     if (isTrackOpen && trackInputRef.current) {
       const t = setTimeout(() => trackInputRef.current?.focus(), 80);
@@ -543,13 +548,13 @@ export default function Navbar({ logo, links, loginBtn, registerBtn, darkBg = fa
                 setSearchQuery('');
                 setSuggestions([]);
               }}
-              className={`flex items-center gap-1.5 px-3 py-2 rounded-full border text-xs font-medium transition ${
-                isSearchMobile
-                  ? 'bg-secondary border-secondary text-white'
-                  : isTransparent 
-                    ? 'border-[#F2E8D5]/40 text-[#F2E8D5] hover:bg-[#F2E8D5]/10' 
-                    : 'border-primary/20 text-primary hover:bg-primary/5'
-              }`}
+            className={`flex items-center gap-1.5 px-4 py-2.5 rounded-2xl border-2 text-xs font-bold shadow-md transition-all duration-200 ${
+  isSearchMobile
+    ? 'bg-secondary border-secondary text-white shadow-secondary/30'
+    : isTransparent 
+      ? 'border-[#F2E8D5]/50 text-[#F2E8D5] hover:bg-[#F2E8D5]/20' 
+      : 'bg-gradient-to-r from-[#0F172A] to-[#1E293B] text-white border-transparent hover:scale-105'
+}`}
             >
               <Search size={15} />
               <span>Search</span>
@@ -600,20 +605,29 @@ export default function Navbar({ logo, links, loginBtn, registerBtn, darkBg = fa
           )}
         </AnimatePresence>
 
-        <AnimatePresence>
-          {isOpen && (
-            <motion.div
-              initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }}
-              transition={{ duration: 0.25 }}
-              className="md:hidden border-t border-[#1A0D06]/10 px-4 py-6 bg-white max-h-[calc(100vh-64px)] overflow-y-auto"
-            >
-              <div className="flex flex-col gap-4 text-base">
-                {resolvedLinks.map((link) => (
-                  <Link key={link.url} href={link.url} onClick={closeMenu} className="text-[#1A0D06] hover:text-secondary transition font-medium">
-                    {link.name}
-                  </Link>
-                ))}
-
+      <AnimatePresence>
+  {isOpen && (
+    <motion.div
+      ref={mobileMenuRef} // यो ref थप्नुहोस्
+      initial={{ opacity: 0, y: -10, scale: 0.98 }} 
+      animate={{ opacity: 1, y: 0, scale: 1 }} 
+      exit={{ opacity: 0, y: -10, scale: 0.98 }}
+      transition={{ duration: 0.25 }}
+      className="md:hidden mx-4 mt-2 rounded-3xl overflow-hidden bg-gradient-to-b from-[#0F172A] to-[#1E293B] border border-white/10 shadow-2xl max-h-[calc(100vh-80px)] overflow-y-auto"
+    >
+      <div className="flex flex-col gap-4 p-6 text-base">
+        {/* Links */}
+        {resolvedLinks.map((link) => (
+          <Link 
+            key={link.url} 
+            href={link.url} 
+            onClick={closeMenu} 
+            className="text-white/90 hover:text-accent hover:bg-white/5 px-4 py-2 rounded-xl transition font-medium"
+          >
+            {link.name}
+          </Link>
+        ))}
+        
                 {/* Track Your Order - Mobile */}
                 {recentOrders.length > 0 && (
                   <div className="pt-4 border-t border-[#1A0D06]/10">
@@ -672,7 +686,7 @@ export default function Navbar({ logo, links, loginBtn, registerBtn, darkBg = fa
                       <Link
                         href={resolvedLoginBtn.url}
                         onClick={closeMenu}
-                        className="block w-full text-center px-5 py-3 rounded-full border border-[#1A0D06]/15 text-[#1A0D06] font-medium hover:bg-accent/10 transition"
+                        className="block w-full text-center px-5 py-3 rounded-full border border-white text-white font-medium hover:bg-accent/10 transition"
                       >
                         {resolvedLoginBtn.text}
                       </Link>

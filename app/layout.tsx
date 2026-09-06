@@ -3,6 +3,7 @@ import "./globals.css";
 import { getWebsiteContent } from "@/lib/websiteContent";
 import Script from "next/script";
 import ClientLayout from "./ClientLayout";
+import WhatsAppButton from '@/components/common/WhatsAppButton';
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? 'https://yummynepal.com'),
@@ -56,6 +57,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           footerData={footerData}
         >
           {children}
+          <WhatsAppButton />
         </ClientLayout>
         {/* Meta Pixel Code */}
         <Script
