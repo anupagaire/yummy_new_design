@@ -6,7 +6,6 @@ import MenuComparison from '@/components/home/MenuComparision';
 function MenuSearchSkeleton() {
   return (
     <div className="min-h-screen bg-[#FAF9F6]">
-      {/* Header Skeleton */}
       <div className="bg-gradient-to-br from-primaryvia-[#132842] to-primarypy-14 px-4">
         <div className="max-w-7xl mx-auto">
           <div className="h-3 w-24 bg-accent/30 rounded-full mx-auto mb-3 animate-pulse" />

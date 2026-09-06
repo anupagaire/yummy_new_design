@@ -1556,14 +1556,37 @@ const renderTableQRCard = (location: DineLocation) => {
         />
       )}
 
-      <div className="px-4 sm:px-6 py-8 space-y-8 max-w-7xl mx-auto">
+      <div className="px-4 sm:px-2 py-1 space-y-8 max-w-7xl mx-auto">
         <div>
           <h1 className="text-3xl font-bold" style={{ color: '#513012', fontFamily: 'Georgia, serif' }}>QR Menu Codes</h1>
           <p className="text-sm text-secondary mt-1">
             Generate QR codes for your restaurant or per table. Customers scan to view your menu instantly.
           </p>
         </div>
-
+<div className="mb-2 rounded-xl border-l-4 border-yellow-500 bg-yellow-50 p-4 sm:p-2 shadow-sm">
+  <div className="flex items-start gap-3">
+    <div className="mt-0.5">
+      <AlertTriangle size={20} className="text-yellow-600" />
+    </div>
+    <div className="space-y-2">
+      <p className="font-bold text-yellow-800 text-sm sm:text-base">
+        ⚠️ Please read this carefully before generating QR codes:
+      </p>
+      
+      <div className="space-y-1.5 text-sm text-yellow-900/90">
+        <p>
+          <strong className="font-semibold">Restaurant QR</strong> is your main menu QR code. You can <strong>print it and place it on any table</strong> — the same QR code will work everywhere.
+        </p>
+        <p>
+          However, if you create a <strong>Table-wise QR</strong>, it is <strong>only for that specific table</strong>. (For example: Do NOT place the "Table 1" QR on Table 2.)
+        </p>
+        <p className="pt-1 border-t border-yellow-200 mt-1">
+          <strong className="font-semibold">Important:</strong> Even if you only generate a <strong>Restaurant QR</strong>, you must <strong>add your table names/numbers (e.g., Table 1, Table 2) beforehand</strong>. This allows customers to easily select and fix their table number when ordering.
+        </p>
+      </div>
+    </div>
+  </div>
+</div>
         {qrError && (
           <div className="flex items-center gap-2 p-3 rounded-xl bg-red-50 border border-red-200 text-sm text-red-700">
             <AlertTriangle size={16} className="shrink-0" />
@@ -1571,10 +1594,8 @@ const renderTableQRCard = (location: DineLocation) => {
           </div>
         )}
 
-        {/* ── TWO COLUMN GRID: Restaurant QR (left) + Table QR (right) ── */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           
-          {/* LEFT COLUMN: Restaurant QR */}
           <div className="space-y-4">
             <div className="flex items-center gap-2">
               <div className="w-8 h-8 rounded-full flex items-center justify-center" style={{ background: '#513012' }}>
@@ -1615,7 +1636,7 @@ const renderTableQRCard = (location: DineLocation) => {
                     <p>No QR codes yet. Generate your first one above.</p>
                   </div>
                 )}
-                <div className="grid grid-cols-1 gap-4">{restaurantTokens.map(renderRestaurantTokenCard)}</div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">{restaurantTokens.map(renderRestaurantTokenCard)}</div>
               </CardContent>
             </Card>
           </div>
@@ -1710,8 +1731,9 @@ const renderTableQRCard = (location: DineLocation) => {
                     <p>No {locationLabel} QR codes yet. Add a {locationLabel} above to generate one.</p>
                   </div>
                 )}
-                <div className="grid grid-cols-1 gap-4">{dineLocations.map(renderTableQRCard)}</div>
-              </CardContent>
+ <div className="grid grid-cols-1 md:grid-cols-2 gap-4 lg:max-h-[600px] lg:overflow-y-auto lg:pr-2 lg:pb-2">
+      {dineLocations.map(renderTableQRCard)}
+    </div>              </CardContent>
             </Card>
           </div>
         </div>

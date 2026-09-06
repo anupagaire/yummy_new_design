@@ -659,7 +659,6 @@ export default function GlobalSettingsPage() {
         </div>
       </SettingsSection>
 
-      {/* ═══════════ SECTION 3: Tax & Compliance ═══════════ */}
       <SettingsSection
         icon={<Receipt size={18} />}
         title="Tax & Compliance"
@@ -741,10 +740,8 @@ export default function GlobalSettingsPage() {
         </div>
       </SettingsSection>
 
-      {/* ═══════════ SECTION 4: Online Ordering ═══════════ */}
       <OnlineOrderingToggle restaurantId={restaurantId} />
 
-      {/* ═══════════ SECTION 5: Location ═══════════ */}
       <SettingsSection
         icon={<MapPin size={18} />}
         title="Location"

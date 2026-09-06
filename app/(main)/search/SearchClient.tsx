@@ -342,7 +342,7 @@ function SearchPageContent() {
         <div className="absolute top-0 right-0 w-60 sm:w-80 md:w-100 h-60 sm:h-80 md:h-100 bg-accent/10 rounded-full blur-[80px] sm:blur-[100px] -translate-y-1/2 translate-x-1/4" />
         <div className="absolute bottom-0 left-0 w-50 sm:w-60 md:w-75 h-50 sm:h-60 md:w-75 bg-secondary/10 rounded-full blur-[80px] sm:blur-[100px] translate-y-1/2 -translate-x-1/4" />
         
-        <div className="relative z-10 max-w-2xl mx-auto">
+        <div className="relative z-10 max-w-2xl mx-auto py-10">
           <p className="text-accent text-[10px] sm:text-xs font-semibold uppercase tracking-widest mb-2 sm:mb-3 text-center">
             🍽️ Discover Nepal&apos;s Best
           </p>

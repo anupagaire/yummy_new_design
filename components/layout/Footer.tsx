@@ -263,7 +263,6 @@ export default function Footer({ data, loading = false }: FooterProps) {
   return (
     <footer>
       <div className="relative overflow-hidden bg-white/50 backdrop-blur-sm border-t border-black/5">
-        {/* Background Image */}
         <div className="pointer-events-none absolute inset-0 opacity-[0.30]">
           <Image
             src="/himal1.png"
