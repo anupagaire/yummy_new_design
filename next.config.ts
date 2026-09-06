@@ -42,6 +42,11 @@ const nextConfig = {
         hostname: 'restaurant.devrajsah.com.np',
         pathname: '/**',
       },
+       {
+        protocol: 'https',
+        hostname: 'cdn.pixabay.com',
+        pathname: '/**',
+      },
     ],
   },
 

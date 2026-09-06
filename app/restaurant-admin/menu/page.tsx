@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from '@/components/ui/table';
-
+import { toast } from 'sonner';
 import { Plus, Pencil, Trash2, Image as ImageIcon, RefreshCw, ScanLine, UtensilsCrossed, X, Search, ChevronLeft, ChevronRight, Loader2, Building2, ChevronDown, ChevronUp } from 'lucide-react';
 import MenuModal from '@/components/restaurant-admin/MenuModal';
 import { apiFetch } from '@/lib/api';
@@ -278,33 +278,34 @@ const [editCategoryStatus, setEditCategoryStatus] = useState(true);
     }
   }, [profile]);
 
-  const handleCreateCategory = async () => {
-    if (!newCategoryName.trim() || !restaurantId) return;
-    setCreatingCategory(true);
-    setCategoryCreateError('');
-    try {
-      const res = await apiFetch('/api/v1/category/', {
-        method: 'POST',
-        body: JSON.stringify({
-          restaurant: restaurantId,
-          name: newCategoryName.trim(),
-          status: categoryStatus,
-        }),
-      });
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        throw new Error(err?.detail || 'Failed to create category');
-      }
-      await fetchCategories();
-      setNewCategoryName('');
-      setCategoryStatus(true);
-      setIsCategoryModalOpen(false);
-    } catch (err: any) {
-      setCategoryCreateError(err.message || 'Something went wrong');
-    } finally {
-      setCreatingCategory(false);
+ const handleCreateCategory = async () => {
+  if (!newCategoryName.trim() || !restaurantId) return;
+  setCreatingCategory(true);
+  setCategoryCreateError('');
+  try {
+    const res = await apiFetch('/api/v1/category/', {
+      method: 'POST',
+      body: JSON.stringify({
+        restaurant: restaurantId,
+        name: newCategoryName.trim(),
+        status: categoryStatus,
+      }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err?.detail || 'Failed to create category');
     }
-  };
+    await fetchCategories();
+    setNewCategoryName('');
+    setCategoryStatus(true);
+    setIsCategoryModalOpen(false);
+    toast.success('Category created successfully');
+  } catch (err: any) {
+    setCategoryCreateError(err.message || 'Something went wrong');
+  } finally {
+    setCreatingCategory(false);
+  }
+};
 const handleDeleteCategory = async (categoryId: number) => {
   if (!confirm('Are you sure you want to delete this category? This will not delete menu items but they will become uncategorized.')) {
     return;
@@ -320,17 +321,15 @@ const handleDeleteCategory = async (categoryId: number) => {
       throw new Error(err?.detail || 'Failed to delete category');
     }
     
-    // Refresh categories
     await fetchCategories();
-    // If the deleted category was selected, reset to 'All'
     if (selectedCategoryId === categoryId) {
       setSelectedCategoryId('All');
     }
+    toast.success('Category deleted successfully');
   } catch (err: any) {
-    alert(err.message || 'Failed to delete category');
+    toast.error(err.message || 'Failed to delete category');
   }
 };
-
 const handleEditCategory = (category: Category) => {
   setEditingCategory(category);
   setEditCategoryName(category.name);
@@ -358,8 +357,9 @@ const handleUpdateCategory = async () => {
     await fetchCategories();
     setIsCategoryEditModalOpen(false);
     setEditingCategory(null);
+    toast.success('Category updated successfully');
   } catch (err: any) {
-    alert(err.message || 'Failed to update category');
+    toast.error(err.message || 'Failed to update category');
   }
 };
   const fetchRestaurant = async (id: number) => {
@@ -698,19 +698,19 @@ const handleUpdateCategory = async () => {
     finally { setSavingPriceId(null); setEditingPriceId(null); }
   };
 
-  const handleDelete = async (id: number) => {
-    if (!confirm('Are you sure?')) return;
-    try {
-      await apiFetch(`/api/v1/menu/${id}/`, { method: 'DELETE' });
-      const isLastItemOnPage = menuItems.length === 1 && currentPage > 1;
-      const targetPage = isLastItemOnPage ? currentPage - 1 : currentPage;
-      await fetchMenuItems(targetPage, searchQuery, selectedCategoryId);
-      await fetchMenuPhotos();
-    } catch {
-      alert('Failed to delete');
-    }
-  };
-
+ const handleDelete = async (id: number) => {
+  if (!confirm('Are you sure?')) return;
+  try {
+    await apiFetch(`/api/v1/menu/${id}/`, { method: 'DELETE' });
+    const isLastItemOnPage = menuItems.length === 1 && currentPage > 1;
+    const targetPage = isLastItemOnPage ? currentPage - 1 : currentPage;
+    await fetchMenuItems(targetPage, searchQuery, selectedCategoryId);
+    await fetchMenuPhotos();
+    toast.success('Menu item deleted successfully');
+  } catch {
+    toast.error('Failed to delete menu item');
+  }
+};
   const filteredItems = menuItems;
 
   const goToPage = (page: number) => {

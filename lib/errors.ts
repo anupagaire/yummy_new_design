@@ -10,31 +10,39 @@ export function getErrorMessage(err: any): string {
   // Handle errors object with nested fields
   if (err.errors) {
     // If errors is an object with field names
-    if (typeof err.errors === 'object') {
-      // Try to get first error message from any field
-      const firstKey = Object.keys(err.errors)[0];
-      if (firstKey) {
-        const firstValue = err.errors[firstKey];
-        if (Array.isArray(firstValue)) {
-          return firstValue.join(', ');
+    if (typeof err.errors === 'object' && err.errors !== null) {
+      // Loop through all fields in errors object
+      for (const [field, value] of Object.entries(err.errors)) {
+        // If value is a string (like "branches": "Your plan allows...")
+        if (typeof value === 'string') {
+          return value;
         }
-        if (typeof firstValue === 'string') {
-          return firstValue;
-        }
-        if (typeof firstValue === 'object') {
-          // Nested errors like { branches: "message" }
-          const nestedKey = Object.keys(firstValue)[0];
-          if (nestedKey) {
-            const nestedValue = firstValue[nestedKey];
-            if (Array.isArray(nestedValue)) {
-              return nestedValue.join(', ');
+        // If value is an array
+        if (Array.isArray(value)) {
+          const firstItem = value[0];
+          if (typeof firstItem === 'string') return firstItem;
+          // Nested: { branches: ["message"] } 
+          if (typeof firstItem === 'object' && firstItem !== null) {
+            const nestedValue = Object.values(firstItem)[0];
+            if (typeof nestedValue === 'string') return nestedValue;
+            if (Array.isArray(nestedValue) && nestedValue.length > 0) {
+              return nestedValue[0];
             }
-            if (typeof nestedValue === 'string') {
-              return nestedValue;
+          }
+        }
+        // If value is an object with nested errors
+       if (typeof value === 'object' && value !== null) {
+  const nestedKey = Object.keys(value)[0];
+  if (nestedKey) {
+    const nestedValue = (value as Record<string, unknown>)[nestedKey];
+            if (typeof nestedValue === 'string') return nestedValue;
+            if (Array.isArray(nestedValue) && nestedValue.length > 0) {
+              return nestedValue[0];
             }
           }
         }
       }
+      
       // If no field found, try to get all error messages
       const allErrors = Object.values(err.errors)
         .flat()
@@ -67,7 +75,7 @@ export function getErrorMessage(err: any): string {
       }
       return `${key}: ${value.join(', ')}`;
     }
-    if (typeof value === 'string') return `${key}: ${value}`;
+    if (typeof value === 'string') return value;  // Return just the string, not "${key}: ${value}"
     if (typeof value === 'object' && value !== null) {
       const nested = getErrorMessage(value);
       if (nested) return nested;
@@ -76,6 +84,7 @@ export function getErrorMessage(err: any): string {
   
   return 'Something went wrong. Please try again.';
 }
+
 /**
  * Format error for display with proper message
  */

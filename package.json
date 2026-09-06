@@ -45,6 +45,7 @@
     "react-quill-new": "^3.8.3",
     "recharts": "^3.9.0",
     "sharp": "^0.35.3",
+    "sonner": "^2.0.8",
     "sweetalert2": "^11.26.25",
     "tailwind-merge": "^3.5.0",
     "tesseract.js": "^7.0.0",

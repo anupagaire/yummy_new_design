@@ -122,7 +122,7 @@ const RegisterRestaurant = () => {
                     name="restaurant_name"
                     value={form.restaurant_name}
                     onChange={handleChange}
-                    placeholder="e.g. Momo Palace"
+                    placeholder="e.g. Restaurant Name"
                     required
                     className={inputClass}
                   />
@@ -157,7 +157,7 @@ const RegisterRestaurant = () => {
                     name="area"
                     value={form.area}
                     onChange={handleChange}
-                    placeholder="e.g. Thamel"
+                    placeholder="e.g. Your Locality"
                     required
                     className={inputClass}
                   />

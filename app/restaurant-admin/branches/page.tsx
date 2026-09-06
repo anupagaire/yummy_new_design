@@ -105,23 +105,23 @@ function BranchFormModal({
       longitude: formattedLng,
     });
   };
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setSaving(true);
-    setError(null);
+ const handleSubmit = async (e: React.FormEvent) => {
+  e.preventDefault();
+  setSaving(true);
+  setError(null);
 
-    const body: Record<string, any> = {
-      name: form.name,
-      address: form.address,
-      city: form.city,
-      zip: form.zip || undefined,
-      latitude: form.latitude ? parseFloat(form.latitude) : null,
-      longitude: form.longitude ? parseFloat(form.longitude) : null,
-      table_count: form.table_count ? parseInt(form.table_count) : null,
-      venue_type: form.venue_type,
-    };
+  const body: Record<string, any> = {
+    name: form.name,
+    address: form.address,
+    city: form.city,
+    zip: form.zip || undefined,
+    latitude: form.latitude ? parseFloat(form.latitude) : null,
+    longitude: form.longitude ? parseFloat(form.longitude) : null,
+    table_count: form.table_count ? parseInt(form.table_count) : null,
+    venue_type: form.venue_type,
+  };
 
-   try {
+  try {
     if (branch) {
       await updateBranch(branch.id, body);
     } else {
@@ -129,30 +129,8 @@ function BranchFormModal({
     }
     onSaved();
   } catch (err: any) {
-  // Try to extract error message from nested errors object
-  let errorMsg = 'Failed to save branch';
-  if (err?.errors) {
-    // Check if errors has nested field like { branches: "message" }
-    const firstField = Object.values(err.errors)[0];
-    if (typeof firstField === 'object' && firstField !== null) {
-      const nestedValue = Object.values(firstField)[0];
-      if (typeof nestedValue === 'string') {
-        errorMsg = nestedValue;
-      } else if (Array.isArray(nestedValue) && nestedValue.length > 0) {
-        errorMsg = nestedValue[0];
-      }
-    } else if (typeof firstField === 'string') {
-      errorMsg = firstField;
-    } else if (Array.isArray(firstField)) {
-      errorMsg = firstField[0] || 'Failed to save branch';
-    }
-  } else if (err?.message) {
-    errorMsg = err.message;
-  } else if (typeof err === 'string') {
-    errorMsg = err;
-  }
-  setError(errorMsg);
-} finally {
+    setError(getErrorMessage(err) || 'Failed to save branch');
+  } finally {
     setSaving(false);
   }
 };
