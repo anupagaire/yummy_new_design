@@ -167,6 +167,7 @@ export default function StaffsPage() {
   const [customerRoleId, setCustomerRoleId] = useState<number | null>(null);
   const [reassignUser, setReassignUser] = useState<{ id: number; name: string; email: string } | null>(null);
   const [reassignModalOpen, setReassignModalOpen] = useState(false);
+  const [staffLimit, setStaffLimit] = useState<{ limit: number | null; used: number } | null>(null);
 
   useRequirePermission('manageStaff');
 
@@ -227,16 +228,30 @@ export default function StaffsPage() {
     }
   }, []);
 
+  // Fetch subscription staff limit on mount
+  const fetchStaffLimit = useCallback(async () => {
+    try {
+      const res = await apiFetch('/api/v1/subscription/current/');
+      if (!res.ok) return;
+      const data = await res.json();
+      const usage = data.limits_usage?.max_staff_accounts;
+      if (usage && usage.limit != null) {
+        setStaffLimit({ limit: usage.limit, used: usage.used });
+      }
+    } catch { /* non-critical */ }
+  }, []);
+
   useEffect(() => {
     fetchStaff();
     fetchRoles();
+    fetchStaffLimit();
     planSupportsBranches().then(enabled => {
       setBranchesEnabled(enabled);
       if (enabled) {
         fetchBranches().then(setBranches).catch(() => {});
       }
     }).catch(() => {});
-  }, [fetchStaff, fetchRoles]);
+  }, [fetchStaff, fetchRoles, fetchStaffLimit]);
 
   useEffect(() => {
     setRoles(
@@ -472,7 +487,15 @@ const handleSubmitStaff = async (formData: any) => {
           <p className="text-gray-500 text-xs sm:text-sm mt-0.5">Manage your restaurant team</p>
         </div>
         <Button
-          onClick={() => { setEditingStaff(null); setIsModalOpen(true); }}
+          onClick={() => {
+            // Pre-check staff limit before opening the form
+            if (staffLimit && staffLimit.limit != null && staffLimit.used >= staffLimit.limit) {
+              showUpgradePrompt(`You have reached the staff limit (${staffLimit.used}/${staffLimit.limit}) for your current plan.`);
+              return;
+            }
+            setEditingStaff(null);
+            setIsModalOpen(true);
+          }}
           className="bg-[#513012] hover:bg-[#3f250e] text-white flex items-center justify-center gap-2 w-full sm:w-auto text-sm"
         >
           <Plus className="w-4 h-4" /> Add New Staff

@@ -1,9 +1,11 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { MapPin, Loader2, CheckCircle2, AlertCircle } from 'lucide-react';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { MapPin, Loader2, CheckCircle2, AlertCircle, Link, ExternalLink } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import { getErrorMessage } from '@/lib/errors';
 const InteractiveLocationPicker = dynamic(
@@ -15,6 +17,84 @@ const InteractiveLocationPicker = dynamic(
 );
 import { apiFetch } from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
+
+// ── Google Maps URL coordinate extraction (ported from test_url_lan_lon.py) ──
+const ALLOWED_HOSTS = new Set([
+  'google.com', 'www.google.com', 'maps.google.com',
+  'maps.app.goo.gl', 'goo.gl',
+]);
+
+function isGoogleMapsUrl(url: string): boolean {
+  try {
+    const parsed = new URL(url);
+    const hostname = parsed.hostname.toLowerCase();
+    return (
+      ALLOWED_HOSTS.has(hostname) ||
+      hostname.endsWith('.google.com')
+    );
+  } catch {
+    return false;
+  }
+}
+
+function extractCoordinatesFromUrl(url: string): {
+  success: boolean; latitude?: number; longitude?: number; error?: string;
+} {
+  if (!isGoogleMapsUrl(url)) {
+    return { success: false, error: 'URL is not a supported Google Maps URL.' };
+  }
+
+  const decoded = decodeURIComponent(url);
+
+  // Priority 1: !3dLAT!4dLNG (place coordinates)
+  let match = decoded.match(/!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/);
+  if (match) {
+    const lat = parseFloat(match[1]);
+    const lng = parseFloat(match[2]);
+    if (lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180) {
+      return { success: true, latitude: lat, longitude: lng };
+    }
+  }
+
+  // Priority 2: /place/LAT,LNG
+  match = decoded.match(/\/place\/(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/);
+  if (match) {
+    const lat = parseFloat(match[1]);
+    const lng = parseFloat(match[2]);
+    if (lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180) {
+      return { success: true, latitude: lat, longitude: lng };
+    }
+  }
+
+  // Priority 3: query=LAT,LNG (or q, destination, origin)
+  try {
+    const parsed = new URL(decoded);
+    for (const key of ['query', 'q', 'destination', 'origin']) {
+      const value = parsed.searchParams.get(key);
+      if (!value) continue;
+      const qMatch = value.match(/(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)/);
+      if (qMatch) {
+        const lat = parseFloat(qMatch[1]);
+        const lng = parseFloat(qMatch[2]);
+        if (lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180) {
+          return { success: true, latitude: lat, longitude: lng };
+        }
+      }
+    }
+  } catch { /* ignore */ }
+
+  // Priority 4: @LAT,LNG (viewport)
+  match = decoded.match(/@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/);
+  if (match) {
+    const lat = parseFloat(match[1]);
+    const lng = parseFloat(match[2]);
+    if (lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180) {
+      return { success: true, latitude: lat, longitude: lng };
+    }
+  }
+
+  return { success: false, error: 'No coordinates were found in the URL.' };
+}
 
 interface LocationSettingsProps {
   restaurantId: number;
@@ -119,6 +199,25 @@ export default function LocationSettings({
     }
   };
 
+  const [mapsUrl, setMapsUrl] = useState('');
+  const [urlError, setUrlError] = useState('');
+
+  const handleExtractFromUrl = useCallback(() => {
+    setUrlError('');
+    if (!mapsUrl.trim()) {
+      setUrlError('Please enter a Google Maps URL.');
+      return;
+    }
+    const result = extractCoordinatesFromUrl(mapsUrl.trim());
+    if (!result.success) {
+      setUrlError(result.error || 'Failed to extract coordinates.');
+      return;
+    }
+    setLatitude(result.latitude!.toFixed(6));
+    setLongitude(result.longitude!.toFixed(6));
+    setMapsUrl('');
+  }, [mapsUrl]);
+
   const hasLocation = latitude && longitude;
 
   return (
@@ -140,6 +239,44 @@ export default function LocationSettings({
       </CardHeader>
 
       <CardContent className="space-y-4">
+        {/* Google Maps URL input */}
+        <div className="rounded-xl border border-dashed border-gray-300 bg-gray-50/50 p-4 space-y-3">
+          <div className="flex items-center gap-2">
+            <Link className="w-4 h-4 text-gray-500" />
+            <Label className="text-sm font-semibold text-gray-700">Import from Google Maps URL</Label>
+          </div>
+          <p className="text-xs text-gray-500">
+            Paste a Google Maps link to auto-fill coordinates. Example:
+            <br />
+            <code className="text-[10px] text-gray-400 break-all">https://www.google.com/maps/place/Restaurant/@27.67,85.42,17z/...!3d27.67!4d85.42...</code>
+          </p>
+          <div className="flex gap-2">
+            <Input
+              value={mapsUrl}
+              onChange={(e) => { setMapsUrl(e.target.value); setUrlError(''); setUrlWarning(''); }}
+              placeholder="Paste Google Maps URL here…"
+              className="flex-1 text-sm"
+              onKeyDown={(e) => { if (e.key === 'Enter') handleExtractFromUrl(); }}
+            />
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={handleExtractFromUrl}
+              disabled={!mapsUrl.trim()}
+              className="shrink-0"
+            >
+              <ExternalLink className="w-3.5 h-3.5 mr-1" />
+              Extract
+            </Button>
+          </div>
+          {urlError && (
+            <p className="text-xs text-red-600 flex items-center gap-1">
+              <AlertCircle className="w-3 h-3" /> {urlError}
+            </p>
+          )}
+        </div>
+
         <InteractiveLocationPicker
           latitude={latitude}
           longitude={longitude}
