@@ -253,7 +253,7 @@ export default function LocationSettings({
           <div className="flex gap-2">
             <Input
               value={mapsUrl}
-              onChange={(e) => { setMapsUrl(e.target.value); setUrlError(''); setUrlWarning(''); }}
+              onChange={(e) => { setMapsUrl(e.target.value); setUrlError(''); }}
               placeholder="Paste Google Maps URL here…"
               className="flex-1 text-sm"
               onKeyDown={(e) => { if (e.key === 'Enter') handleExtractFromUrl(); }}
