@@ -219,18 +219,17 @@ export default function AdminSidebar({ isOpen, onClose, collapsed = false, onTog
       const branchSuffix = branchId && branchId !== 'null' ? `&branch=${branchId}` : '';
       const headers = { Authorization: `Bearer ${token}` };
 
-      const [ordersRes, subRes] = await Promise.all([
+      const [ordersRes, paymentsRes] = await Promise.all([
         fetch(`${base}/api/v1/admin/orders/?status=pending&page_size=1${branchSuffix}`, { headers }),
-        fetch(`${base}/api/v1/subscription/payments/status/?1=1${branchSuffix}`, { headers }),
+        fetch(`${base}/api/v1/subscription/payments/?status=pending&page_size=1`, { headers }),
       ]);
 
       const ordersData = ordersRes.ok ? await ordersRes.json() : { count: 0 };
-      const subData = subRes.ok ? await subRes.json() : [];
-      const pendingPayments = Array.isArray(subData) ? subData.filter((p: any) => p.status === 'pending').length : 0;
+      const paymentsData = paymentsRes.ok ? await paymentsRes.json() : { count: 0 };
 
       const newBadges: Record<string, number> = {};
       if (ordersData.count) newBadges.orders = ordersData.count;
-      if (pendingPayments > 0) newBadges.subscription = pendingPayments;
+      if (paymentsData.count) newBadges.subscription = paymentsData.count;
       setBadges(newBadges);
     } catch { /* ignore */ }
   }, []);

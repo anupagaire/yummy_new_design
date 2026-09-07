@@ -231,7 +231,7 @@ export default function StaffsPage() {
   // Fetch subscription staff limit on mount
   const fetchStaffLimit = useCallback(async () => {
     try {
-      const res = await apiFetch('/api/v1/subscription/current/');
+      const res = await apiFetch('/api/v1/subscription/subscriptions/current/');
       if (!res.ok) return;
       const data = await res.json();
       const usage = data.limits_usage?.max_staff_accounts;
@@ -386,13 +386,16 @@ const handleSubmitStaff = async (formData: any) => {
       }
 
       if (formData.role_id) {
+        // Remove all current roles in parallel (independent calls)
         const currentRoles = editingStaff.roles ?? [];
-        for (const r of currentRoles) {
-          await apiFetch(`/api/v1/user/${editingStaff.id}/remove-role/`, {
-            method: 'POST',
-            body:   JSON.stringify({ role_id: r.id }),
-          }).catch(() => {});
-        }
+        await Promise.all(
+          currentRoles.map(r =>
+            apiFetch(`/api/v1/user/${editingStaff.id}/remove-role/`, {
+              method: 'POST',
+              body: JSON.stringify({ role_id: r.id }),
+            }).catch(() => {})
+          )
+        );
 
         const roleRes = await apiFetch(`/api/v1/user/${editingStaff.id}/assign-role/`, {
           method: 'POST',

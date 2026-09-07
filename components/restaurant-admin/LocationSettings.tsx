@@ -120,9 +120,6 @@ export default function LocationSettings({
   const [success, setSuccess] = useState(false);
   const [error, setError] = useState('');
 
-  useEffect(() => {
-  }, [currentUser, profile, restaurantId]);
-
   const handleLocationSelect = (lat: number, lng: number) => {
     // ✅ Format to 6 decimal places (max 9 digits total)
     // Latitude: -90 to 90 (2 digits before decimal + 6 after = 8 digits)

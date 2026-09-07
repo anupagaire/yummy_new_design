@@ -625,16 +625,16 @@ export default function SuperAdminPaymentsPage() {
   const loadStatusCounts = useCallback(async () => {
     setCountsLoading(true);
     try {
-      const statuses = ['pending', 'approved', 'rejected', 'expired', 'cancelled'] as const;
-      const counts = await Promise.all(
-        statuses.map(async (s) => {
-          const res = await apiGet<{ count: number }>(
-            `/api/v1/subscription/payments/?status=${s}&page_size=1`,
-          );
-          return [s, res.count ?? 0] as const;
-        })
+      const data = await apiGet<Record<string, number>>(
+        '/api/v1/subscription/payments/counts/',
       );
-      setStatusCounts(Object.fromEntries(counts) as typeof statusCounts);
+      setStatusCounts({
+        pending: data.pending ?? 0,
+        approved: data.approved ?? 0,
+        rejected: data.rejected ?? 0,
+        expired: data.expired ?? 0,
+        cancelled: data.cancelled ?? 0,
+      });
     } catch {
       // Silently ignore
     } finally {
