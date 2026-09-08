@@ -4,8 +4,31 @@ import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
 
-type PermissionKey = 'viewOrders' | 'manageOrders' | 'addMenuItems' | 
-  'editMenuItems' | 'menuSettings' | 'globalSettings' | 'manageStaff';
+type PermissionKey =
+  | 'viewOrders'
+  | 'manageOrders'
+  | 'addMenuItems'
+  | 'editMenuItems'
+  | 'menuSettings'
+  | 'globalSettings'
+  | 'manageStaff'
+  | 'inventory'
+  | 'inventoryItems'
+  | 'inventoryCategories'
+  | 'inventoryUnits'
+  | 'inventorySuppliers'
+  | 'inventoryPurchaseOrders'
+  | 'inventoryReceiving'
+  | 'inventoryRecipes'
+  | 'inventoryWastage'
+  | 'inventoryStockCounts'
+  | 'inventoryTransfers'
+  | 'inventoryStock'
+  | 'inventoryAlerts'
+  | 'inventoryValuation'
+  | 'inventoryReports'
+  | 'inventoryAudit'
+  | 'inventorySettings';
 
 export function useRequirePermission(permissionKey: PermissionKey | null) {
   const { currentUser, isLoading } = useAuth();   

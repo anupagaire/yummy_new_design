@@ -1257,7 +1257,7 @@ if (loading) return (
         <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-4">
           <div>
             <h1 className="text-2xl sm:text-3xl font-bold text-secondary">Orders Management</h1>
-            <p className="text-secondary text-sm mt-1">Live via SSE</p>
+            {/* <p className="text-secondary text-sm mt-1">Live via SSE</p> */}
           </div>
           <div className="flex items-center gap-2 flex-wrap">
             {/* Branch filter for brand owners */}

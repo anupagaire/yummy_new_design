@@ -16,6 +16,24 @@ interface UserPermissions {
   menuSettings: boolean;
   globalSettings: boolean;
   manageStaff: boolean;
+  // Inventory module (mirrors backend inventory codenames; backend enforces)
+  inventory: boolean;
+  inventoryItems: boolean;
+  inventoryCategories: boolean;
+  inventoryUnits: boolean;
+  inventorySuppliers: boolean;
+  inventoryPurchaseOrders: boolean;
+  inventoryReceiving: boolean;
+  inventoryRecipes: boolean;
+  inventoryWastage: boolean;
+  inventoryStockCounts: boolean;
+  inventoryTransfers: boolean;
+  inventoryStock: boolean;
+  inventoryAlerts: boolean;
+  inventoryValuation: boolean;
+  inventoryReports: boolean;
+  inventoryAudit: boolean;
+  inventorySettings: boolean;
 }
 
 interface CurrentUser {
@@ -88,6 +106,11 @@ function buildUserFromProfile(me: any): CurrentUser {
   const hasPerm = (codename: string) =>
     isOwnerOrAdmin || isBranchManager || isStaff || backendPerms.includes(codename) || false;
 
+  // Inventory access is role-based: admin/brand owner full access, branch
+  // managers operational, staff their branch documents, and config/approval
+  // pages stay admin-only (the backend enforces the real permissions).
+  const invOperational = isOwnerOrAdmin || isBranchManager || isStaff;
+
   return {
     id: me.id,
     name: me.name || `${me.first_name || ''} ${me.last_name || ''}`.trim() || me.email || 'User',
@@ -102,6 +125,24 @@ function buildUserFromProfile(me: any): CurrentUser {
       globalSettings: isOwnerOrAdmin,
       // Branch managers can manage staff for their branch (scoped by backend)
       manageStaff:    isOwnerOrAdmin || isBranchManager,
+      // ── Inventory ───────────────────────────────────────────────────────
+      inventory:              invOperational || hasPerm('view_stockbalance'),
+      inventoryItems:         invOperational || hasPerm('view_inventoryitem'),
+      inventoryCategories:    isOwnerOrAdmin,
+      inventoryUnits:         isOwnerOrAdmin,
+      inventorySuppliers:     isOwnerOrAdmin,
+      inventoryPurchaseOrders: isOwnerOrAdmin || isBranchManager || hasPerm('view_purchaseorder'),
+      inventoryReceiving:     isOwnerOrAdmin || hasPerm('receive_purchaseorder'),
+      inventoryRecipes:       isOwnerOrAdmin,
+      inventoryWastage:       invOperational || hasPerm('view_wastage'),
+      inventoryStockCounts:   invOperational || hasPerm('view_stockcount'),
+      inventoryTransfers:     invOperational || hasPerm('view_stocktransfer'),
+      inventoryStock:         invOperational || hasPerm('view_stockbalance'),
+      inventoryAlerts:        invOperational || hasPerm('view_stockbalance'),
+      inventoryValuation:     isOwnerOrAdmin || hasPerm('view_valuation'),
+      inventoryReports:       isOwnerOrAdmin || hasPerm('view_valuation'),
+      inventoryAudit:         isOwnerOrAdmin || hasPerm('view_audit'),
+      inventorySettings:      isOwnerOrAdmin,
     },
   };
 }

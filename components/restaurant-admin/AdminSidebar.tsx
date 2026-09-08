@@ -24,6 +24,20 @@ import {
   Building2,
   Bell,
   LifeBuoy,
+  Package,
+  PackagePlus,
+  FolderTree,
+  Scale,
+  Truck,
+  PackageCheck,
+  ChefHat,
+  ClipboardCheck,
+  ArrowLeftRight,
+  Boxes,
+  AlertTriangle,
+  DollarSign,
+  BarChart3,
+  Trash2,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useNotifications } from '@/context/NotificationContext';
@@ -33,7 +47,13 @@ interface MenuItem {
   title: string;
   href: string;
   icon: React.ComponentType<{ className?: string }>;
-  permissionKey: null | 'viewOrders' | 'manageStaff' | 'menuSettings' | 'globalSettings';
+  permissionKey: null | 'viewOrders' | 'manageStaff' | 'menuSettings' | 'globalSettings'
+    | 'inventory' | 'inventoryItems' | 'inventoryCategories' | 'inventoryUnits'
+    | 'inventorySuppliers' | 'inventoryPurchaseOrders' | 'inventoryReceiving'
+    | 'inventoryRecipes' | 'inventoryWastage' | 'inventoryStockCounts'
+    | 'inventoryTransfers' | 'inventoryStock' | 'inventoryAlerts'
+    | 'inventoryValuation' | 'inventoryReports' | 'inventoryAudit'
+    | 'inventorySettings';
   exact?: boolean;
   premium?: boolean;
   /** When true, only the brand owner (user on the brand row) sees this item.
@@ -154,6 +174,111 @@ const menuItems: MenuItem[] = [
     brandOnly: true,
     featureKey: 'custom_domain_enabled',
   },
+  // ── Inventory (backend: /api/v1/inventory/*) ───────────────────────────
+  { 
+    title: 'Inventory', 
+    href: '/restaurant-admin/inventory', 
+    icon: Package,
+    permissionKey: 'inventory',
+    exact: true,
+  },
+  { 
+    title: 'Items', 
+    href: '/restaurant-admin/inventory/items', 
+    icon: PackagePlus,
+    permissionKey: 'inventoryItems',
+  },
+  { 
+    title: 'Categories', 
+    href: '/restaurant-admin/inventory/categories', 
+    icon: FolderTree,
+    permissionKey: 'inventoryCategories',
+    brandOnly: true,
+  },
+  { 
+    title: 'Units & Conversions', 
+    href: '/restaurant-admin/inventory/units', 
+    icon: Scale,
+    permissionKey: 'inventoryUnits',
+    brandOnly: true,
+  },
+  { 
+    title: 'Suppliers', 
+    href: '/restaurant-admin/inventory/suppliers', 
+    icon: Truck,
+    permissionKey: 'inventorySuppliers',
+    brandOnly: true,
+  },
+  { 
+    title: 'Purchase Orders', 
+    href: '/restaurant-admin/inventory/purchase-orders', 
+    icon: FileText,
+    permissionKey: 'inventoryPurchaseOrders',
+  },
+  { 
+    title: 'Receiving', 
+    href: '/restaurant-admin/inventory/receiving', 
+    icon: PackageCheck,
+    permissionKey: 'inventoryReceiving',
+  },
+  { 
+    title: 'Recipes', 
+    href: '/restaurant-admin/inventory/recipes', 
+    icon: ChefHat,
+    permissionKey: 'inventoryRecipes',
+    brandOnly: true,
+  },
+  { 
+    title: 'Wastage', 
+    href: '/restaurant-admin/inventory/wastage', 
+    icon: Trash2,
+    permissionKey: 'inventoryWastage',
+  },
+  { 
+    title: 'Stock Counts', 
+    href: '/restaurant-admin/inventory/stock-counts', 
+    icon: ClipboardCheck,
+    permissionKey: 'inventoryStockCounts',
+  },
+  { 
+    title: 'Transfers', 
+    href: '/restaurant-admin/inventory/transfers', 
+    icon: ArrowLeftRight,
+    permissionKey: 'inventoryTransfers',
+  },
+  { 
+    title: 'Stock & Ledger', 
+    href: '/restaurant-admin/inventory/stock', 
+    icon: Boxes,
+    permissionKey: 'inventoryStock',
+  },
+  { 
+    title: 'Alerts', 
+    href: '/restaurant-admin/inventory/alerts', 
+    icon: AlertTriangle,
+    permissionKey: 'inventoryAlerts',
+  },
+  { 
+    title: 'Valuation', 
+    href: '/restaurant-admin/inventory/valuation', 
+    icon: DollarSign,
+    permissionKey: 'inventoryValuation',
+    brandOnly: true,
+  },
+  { 
+    title: 'Reports', 
+    href: '/restaurant-admin/inventory/reports', 
+    icon: BarChart3,
+    permissionKey: 'inventoryReports',
+    brandOnly: true,
+  },
+  { 
+    title: 'Audit Trail', 
+    href: '/restaurant-admin/inventory/audit', 
+    icon: History,
+    permissionKey: 'inventoryAudit',
+    brandOnly: true,
+  },
   { 
     title: 'Support', 
     href: '/restaurant-admin/support', 
@@ -263,10 +388,21 @@ export default function AdminSidebar({ isOpen, onClose, collapsed = false, onTog
     // Only apply when planFeatures has been loaded (non-empty).
     if (item.featureKey && Object.keys(planFeatures).length > 0 && !planHasFeature(item.featureKey)) return false;
     
-    // Staff can ONLY see Orders, Notifications, and Support (they can raise
-    // support tickets per product decision, but nothing else).
+    // Staff see Orders/Notifications/Support plus their branch inventory
+    // pages (Stock, Alerts, Wastage, Stock Counts, Transfers, Receiving).
     if (currentUser?.role === 'staff') {
-      return ['/restaurant-admin/orders', '/restaurant-admin/notifications', '/restaurant-admin/support'].includes(item.href);
+      return [
+        '/restaurant-admin/orders',
+        '/restaurant-admin/notifications',
+        '/restaurant-admin/support',
+        '/restaurant-admin/inventory',
+        '/restaurant-admin/inventory/stock',
+        '/restaurant-admin/inventory/alerts',
+        '/restaurant-admin/inventory/wastage',
+        '/restaurant-admin/inventory/stock-counts',
+        '/restaurant-admin/inventory/transfers',
+        '/restaurant-admin/inventory/receiving',
+      ].includes(item.href);
     }
     
     if (item.permissionKey === null) return true;
@@ -296,6 +432,9 @@ export default function AdminSidebar({ isOpen, onClose, collapsed = false, onTog
     ),
     website: visibleMenuItems.filter(item => 
       ['/restaurant-admin/about', '/restaurant-admin/services', '/restaurant-admin/custom-domain'].includes(item.href)
+    ),
+    inventory: visibleMenuItems.filter(item =>
+      item.href.startsWith('/restaurant-admin/inventory')
     ),
     support: visibleMenuItems.filter(item => 
       ['/restaurant-admin/support'].includes(item.href)
@@ -488,6 +627,7 @@ export default function AdminSidebar({ isOpen, onClose, collapsed = false, onTog
             {renderSection('Orders & QR', groupedItems.orders, <Store className="w-3 h-3" />)}
             {renderSection('Content', groupedItems.content, <Utensils className="w-3 h-3" />)}
             {renderSection('Locations', groupedItems.location, <Building2 className="w-3 h-3" />)}
+            {renderSection('Inventory', groupedItems.inventory, <Package className="w-3 h-3" />)}
             {renderSection('Website', groupedItems.website, <Globe className="w-3 h-3" />)}
             {renderSection('Help & Support', groupedItems.support, <LifeBuoy className="w-3 h-3" />)}
             {renderSection('Account', groupedItems.account, <Settings className="w-3 h-3" />)}
