@@ -74,7 +74,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             s.parentNode.insertBefore(t,s)}(window, document,'script',
             'https://connect.facebook.net/en_US/fbevents.js');
 
-            fbq('init', '1567819467912557');
+            fbq('init', '1701796650892873');
             fbq('track', 'PageView');
           `,
         }}
@@ -85,7 +85,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           height="1"
           width="1"
           style={{ display: "none" }}
-          src="https://www.facebook.com/tr?id=1567819467912557&ev=PageView&noscript=1"
+          src="https://www.facebook.com/tr?id=1701796650892873&ev=PageView&noscript=1"
           alt=""
         />
       </noscript>
