@@ -382,16 +382,28 @@ const fetchUsage = async () => {
 
     const parsedList = list.map((t) => {
       if (t.table_number != null || t.room_number != null) return t;
+      if (!t.menu_url) return t;
       try {
-        const url = new URL(t.menu_url || '');
+        // menu_url may be relative (e.g. "/menu/123?token=abc&table_number=5").
+        // Use a base to avoid URL constructor throwing on relative paths.
+        const base = typeof window !== 'undefined' ? window.location.origin : 'http://localhost';
+        const url = new URL(t.menu_url, base);
         const tn = url.searchParams.get('table_number');
         const rn = url.searchParams.get('room_number');
         if (tn) return { ...t, table_number: tn };
         if (rn) return { ...t, room_number: rn };
-        return t;
       } catch {
-        return t;
+        // fallback: parse query string manually for relative URLs
+        const qIdx = t.menu_url.indexOf('?');
+        if (qIdx !== -1) {
+          const params = new URLSearchParams(t.menu_url.slice(qIdx));
+          const tn = params.get('table_number');
+          const rn = params.get('room_number');
+          if (tn) return { ...t, table_number: tn };
+          if (rn) return { ...t, room_number: rn };
+        }
       }
+      return t;
     });
 
     setTokens(parsedList);
@@ -422,7 +434,14 @@ const getMenuUrl = (tokenItem: MenuToken): string | null => {
   }
   const saved = localStorage.getItem(`qr_token_url_${tokenItem.id}`);
   if (saved) return saved;
-  if (tokenItem.menu_url) return tokenItem.menu_url;
+  if (tokenItem.menu_url) {
+    // menu_url may be a relative path like "/menu/123?token=abc" from the model.
+    // Make it absolute so QR codes encode a full URL.
+    if (tokenItem.menu_url.startsWith('http://') || tokenItem.menu_url.startsWith('https://')) {
+      return tokenItem.menu_url;
+    }
+    return `${BASE_URL}${tokenItem.menu_url.startsWith('/') ? '' : '/'}${tokenItem.menu_url}`;
+  }
   return null;
 };
   const handleGenerateClick = () => {
@@ -1063,7 +1082,9 @@ useEffect(() => {
   if (!restaurantName || tokens.length === 0) return;
   tokens.forEach((t) => {
     if (qrPhotoMap[`base-${t.id}`]) return;
-    const menuUrl = t.menu_url || getMenuUrl(t);
+    // Always use getMenuUrl which constructs the correct frontend URL.
+    // Do NOT use t.menu_url directly as it may be a backend API URL.
+    const menuUrl = getMenuUrl(t);
     if (!menuUrl) return;
     const timer = setTimeout(() => {
       saveQRImageForToken({ ...t, menu_url: menuUrl }, false, undefined, true)

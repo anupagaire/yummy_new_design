@@ -122,9 +122,9 @@ function OrderCard({ order }: { order: Order }) {
       .then(data => {
         if (data?.menu_url) {
           setMenuUrl(data.menu_url);
-        } else if (data?.token) {
-          setMenuUrl(`/menu/${order.restaurant}?token=${data.token}`);
         }
+        // NOTE: data.token is the hashed token and cannot be used in URLs.
+        // Only menu_url (stored on the model) produces a working link.
       })
       .catch(() => {});
   }, [order.restaurant, order.status]);

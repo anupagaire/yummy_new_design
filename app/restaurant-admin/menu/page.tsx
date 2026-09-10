@@ -7,7 +7,7 @@ import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from '@/components/ui/table';
 import { toast } from 'sonner';
-import { Plus, Pencil, Trash2, Image as ImageIcon, RefreshCw, ScanLine, UtensilsCrossed, X, Search, ChevronLeft, ChevronRight, Loader2, Building2, ChevronDown, ChevronUp } from 'lucide-react';
+import { Plus, Pencil, Trash2, Image as ImageIcon, RefreshCw, ScanLine, UtensilsCrossed, X, Search, ChevronLeft, ChevronRight, Loader2, Building2, ChevronDown, ChevronUp, ListChecks } from 'lucide-react';
 import MenuModal from '@/components/restaurant-admin/MenuModal';
 import { apiFetch } from '@/lib/api';
 import { Badge } from '@/components/ui/badge';
@@ -21,6 +21,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import BulkMenuOcrModal from '@/components/restaurant-admin/BulkMenuOcrModal';
 import BranchAvailabilityModal from '@/components/restaurant-admin/BranchAvailabilityModal';
 import { planSupportsBranches } from '@/lib/branches';
+import MenuOptionsDialog from '@/components/restaurant-admin/MenuOptionsDialog';
 
 interface MenuItem {
   id: number;
@@ -31,6 +32,7 @@ interface MenuItem {
   category_name?: string;
   image?: string;
   status: boolean;
+  is_veg?: boolean | null;
 }
 
 interface Category {
@@ -72,7 +74,8 @@ function MenuMobileCard({
   handleEdit, 
   handleDelete, 
   branchesEnabled, 
-  setAvailabilityModal 
+  setAvailabilityModal,
+  onManageOptions
 }: any) {
   const [expanded, setExpanded] = useState(false);
 
@@ -100,7 +103,26 @@ function MenuMobileCard({
         <div className="flex-1 min-w-0">
           <div className="flex items-start justify-between gap-2">
             <div className="flex-1 min-w-0">
-              <h3 className="font-semibold text-sm text-gray-900 truncate">{item.name}</h3>
+              <h3 className="font-semibold text-sm text-gray-900 truncate">
+                {item.is_veg !== undefined && item.is_veg !== null && (
+                  <span
+                    className="inline-flex items-center justify-center mr-1.5 align-middle"
+                    style={{
+                      width: 13, height: 13, borderRadius: 3,
+                      border: `1.5px solid ${item.is_veg ? '#2e7d32' : '#b3261e'}`,
+                    }}
+                    title={item.is_veg ? 'Veg' : 'Non-veg'}
+                  >
+                    <span
+                      style={{
+                        width: 6, height: 6, borderRadius: '50%', display: 'block',
+                        background: item.is_veg ? '#2e7d32' : '#b3261e',
+                      }}
+                    />
+                  </span>
+                )}
+                {item.name}
+              </h3>
               <p className="text-xs text-gray-500 truncate">{categoryName || 'Uncategorized'}</p>
             </div>
             <div className="flex items-center gap-1.5 shrink-0">
@@ -188,6 +210,15 @@ function MenuMobileCard({
         <Button
           variant="ghost"
           size="sm"
+          onClick={() => onManageOptions(item)}
+          className="text-xs h-7 px-2.5"
+        >
+          <ListChecks className="h-3.5 w-3.5 mr-1" />
+          Options
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
           onClick={() => handleEdit(item)}
           className="text-xs h-7 px-2.5"
         >
@@ -248,6 +279,7 @@ export default function MenuPage() {
   const [tableCountInput, setTableCountInput] = useState('');
   const [savingTableCount, setSavingTableCount] = useState(false);
   const [tableCountError, setTableCountError] = useState<string | null>(null);
+  const [optionsDialog, setOptionsDialog] = useState<{ menuId: number; menuName: string; isVeg: boolean | null } | null>(null);
 const [editingCategory, setEditingCategory] = useState<Category | null>(null);
 const [isCategoryEditModalOpen, setIsCategoryEditModalOpen] = useState(false);
 const [editCategoryName, setEditCategoryName] = useState('');
@@ -718,10 +750,25 @@ const handleUpdateCategory = async () => {
     fetchMenuItems(page, searchQuery, selectedCategoryId);
   };
 
+  const [dineLocationCount, setDineLocationCount] = useState<number | null>(null);
+
+  // Fetch DineLocation count as a safety net — table_count may lag behind
+  // when tables are added via the QR page before the backend syncs.
+  useEffect(() => {
+    if (!restaurantId) return;
+    apiFetch('/api/v1/dine-locations/?page_size=1')
+      .then((r) => r.json())
+      .then((data) => {
+        const total = typeof data?.count === 'number' ? data.count : (Array.isArray(data) ? data.length : 0);
+        setDineLocationCount(total);
+      })
+      .catch(() => {});
+  }, [restaurantId]);
+
   const hasNoLocations = restaurant && (
     isHotel
-      ? (!restaurant.room_count || restaurant.room_count < 1)
-      : (!restaurant.table_count || restaurant.table_count < 1)
+      ? (!restaurant.room_count || restaurant.room_count < 1) && (dineLocationCount === null || dineLocationCount < 1)
+      : (!restaurant.table_count || restaurant.table_count < 1) && (dineLocationCount === null || dineLocationCount < 1)
   );
 
   if (!loading && hasNoLocations) {
@@ -1036,6 +1083,23 @@ const handleUpdateCategory = async () => {
                             )}
                           </TableCell>
                           <TableCell className="font-medium">
+                            {item.is_veg !== undefined && item.is_veg !== null && (
+                              <span
+                                className="inline-flex items-center justify-center mr-1.5 align-middle"
+                                style={{
+                                  width: 13, height: 13, borderRadius: 3,
+                                  border: `1.5px solid ${item.is_veg ? '#2e7d32' : '#b3261e'}`,
+                                }}
+                                title={item.is_veg ? 'Veg' : 'Non-veg'}
+                              >
+                                <span
+                                  style={{
+                                    width: 6, height: 6, borderRadius: '50%', display: 'block',
+                                    background: item.is_veg ? '#2e7d32' : '#b3261e',
+                                  }}
+                                />
+                              </span>
+                            )}
                             {item.name}
                             {isBrandItem(item) && (
                               <span className="ml-1.5 inline-flex items-center px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider bg-blue-100 text-blue-700 rounded-full">
@@ -1101,6 +1165,14 @@ const handleUpdateCategory = async () => {
                                 <Building2 className="h-4 w-4 text-primary/60" />
                               </Button>
                             )}
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => setOptionsDialog({ menuId: item.id, menuName: item.name, isVeg: item.is_veg ?? null })}
+                              title="Veg badge & variants"
+                            >
+                              <ListChecks className="h-4 w-4" />
+                            </Button>
                             {!isBrandItem(item) && (
                               <Button variant="ghost" size="sm" onClick={() => handleEdit(item)}>
                                 <Pencil className="h-4 w-4" />
@@ -1144,6 +1216,9 @@ const handleUpdateCategory = async () => {
                         handleDelete={handleDelete}
                         branchesEnabled={branchesEnabled}
                         setAvailabilityModal={setAvailabilityModal}
+                        onManageOptions={(item: MenuItem) =>
+                          setOptionsDialog({ menuId: item.id, menuName: item.name, isVeg: item.is_veg ?? null })
+                        }
                       />
                     );
                   })}
@@ -1483,6 +1558,23 @@ const handleUpdateCategory = async () => {
         menuName={availabilityModal.menuName}
         brandId={availabilityModal.brandId}
         onClose={() => setAvailabilityModal(null)}
+      />
+    )}
+
+    {optionsDialog && (
+      <MenuOptionsDialog
+        menuId={optionsDialog.menuId}
+        menuName={optionsDialog.menuName}
+        isVeg={optionsDialog.isVeg}
+        open
+        onClose={() => setOptionsDialog(null)}
+        onSaved={(v) =>
+          setMenuItems((items) =>
+            items.map((i) =>
+              i.id === optionsDialog.menuId ? { ...i, is_veg: v } : i,
+            ),
+          )
+        }
       />
     )}
     </>

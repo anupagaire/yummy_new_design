@@ -12,6 +12,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
 import OnlineOrderingToggle from '@/components/restaurant-admin/OnlineOrderingToggle';
+import QrLocationToggle from '@/components/restaurant-admin/QrLocationToggle';
 
 interface RestaurantData {
   id: number;
@@ -430,6 +431,8 @@ export default function GlobalSettingsPage() {
         </SettingsSection>
 
         <OnlineOrderingToggle restaurantId={restaurantId} />
+
+        <QrLocationToggle restaurantId={restaurantId} />
       </div>
     );
   }
@@ -741,6 +744,8 @@ export default function GlobalSettingsPage() {
       </SettingsSection>
 
       <OnlineOrderingToggle restaurantId={restaurantId} />
+
+      <QrLocationToggle restaurantId={restaurantId} />
 
       <SettingsSection
         icon={<MapPin size={18} />}
