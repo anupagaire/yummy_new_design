@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { apiFetch } from '@/lib/api';
 import { useRequirePermission } from '@/hooks/usePermission';
+import InventoryNav from '@/components/restaurant-admin/InventoryNav';
 import { useAuth } from '@/context/AuthContext';
 import { fmtMoney, fmtQty, Txn, StockBalance } from '@/lib/inventory';
 
@@ -69,6 +70,7 @@ export default function InventoryDashboardPage() {
 
   return (
     <div className="px-3 sm:px-4 md:px-6 lg:px-8 py-4 sm:py-6 space-y-4 sm:space-y-6 max-w-7xl mx-auto">
+      <InventoryNav />
       <div>
         <h2 className="text-xl sm:text-2xl md:text-3xl font-bold text-[#513012] flex items-center gap-2">
           <Package className="w-5 h-5 sm:w-6 sm:h-6" /> Inventory

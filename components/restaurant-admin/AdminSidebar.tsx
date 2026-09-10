@@ -38,6 +38,8 @@ import {
   DollarSign,
   BarChart3,
   Trash2,
+  ChevronDown,
+  ChevronRight,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useNotifications } from '@/context/NotificationContext';
@@ -304,6 +306,25 @@ export default function AdminSidebar({ isOpen, onClose, collapsed = false, onTog
   const pathname = usePathname();
   const { currentUser, logout, isBrandOwner, isLoading, profileLoading } = useAuth();
 
+  // Collapsible Inventory group: expanded state is remembered per-browser and
+  // auto-opens whenever the user is on an inventory page.
+  const [inventoryOpen, setInventoryOpen] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return localStorage.getItem('inv_sidebar_open') === '1';
+  });
+
+  useEffect(() => {
+    if (pathname.startsWith('/restaurant-admin/inventory')) setInventoryOpen(true);
+  }, [pathname]);
+
+  const toggleInventory = () => {
+    setInventoryOpen((prev) => {
+      const next = !prev;
+      try { localStorage.setItem('inv_sidebar_open', next ? '1' : '0'); } catch { /* ignore */ }
+      return next;
+    });
+  };
+
   // Subscription plan features
   const [planFeatures, setPlanFeatures] = useState<Record<string, any>>({});
   useEffect(() => {
@@ -558,6 +579,69 @@ export default function AdminSidebar({ isOpen, onClose, collapsed = false, onTog
     );
   };
 
+  /**
+   * Inventory section as a collapsible accordion: a parent "Inventory" row
+   * (linking to the overview page) plus a chevron that expands/collapses the
+   * sub-pages underneath. Keeps the sidebar compact instead of listing 15+
+   * inventory links flat. Sub-pages are also reachable from the in-page
+   * InventoryNav tabs on every inventory page.
+   */
+  const renderInventorySection = () => {
+    const parent = groupedItems.inventory.find(item => item.href === '/restaurant-admin/inventory');
+    const children = groupedItems.inventory.filter(item => item.href !== '/restaurant-admin/inventory');
+    if (!parent && children.length === 0) return null;
+    const isActive = parent ? isItemActive(parent) : false;
+
+    return (
+      <div className="space-y-0.5">
+        {!collapsed && (
+          <div className="flex items-center gap-1.5 px-3 py-1.5">
+            <Package className="w-3 h-3 text-primary/40" />
+            <p className="text-[9px] font-bold text-primary/30 uppercase tracking-wider">Inventory</p>
+          </div>
+        )}
+        <ul className="space-y-0.5">
+          {parent && (
+            <li>
+              <div className="flex items-center gap-0">
+                <Link
+                  href={parent.href}
+                  onClick={onClose}
+                  title={collapsed ? parent.title : undefined}
+                  className={`
+                    flex items-center gap-1 px-3 py-1 rounded-lg text-sm transition-all duration-200 group relative flex-1 min-w-0
+                    ${collapsed ? 'justify-center px-2' : ''}
+                    ${isActive
+                      ? 'bg-gradient-to-r from-primary/10 to-primary/5 text-primary font-medium shadow-sm'
+                      : 'text-gray-600 hover:bg-primary/5 hover:text-primary'
+                    }
+                  `}
+                >
+                  <Package className={`w-4 h-4 shrink-0 transition-all ${isActive ? 'text-primary' : 'text-gray-400 group-hover:text-primary'}`} />
+                  {!collapsed && <span className="flex-1 truncate">{parent.title}</span>}
+                  {isActive && !collapsed && (
+                    <span className="absolute w-1 h-6 rounded-full bg-primary right-2" />
+                  )}
+                </Link>
+                {!collapsed && (
+                  <button
+                    onClick={toggleInventory}
+                    title={inventoryOpen ? 'Collapse inventory' : 'Expand inventory'}
+                    aria-expanded={inventoryOpen}
+                    className={`p-1.5 rounded-lg transition-colors shrink-0 ${inventoryOpen ? 'text-primary' : 'text-gray-400 hover:text-primary hover:bg-primary/5'}`}
+                  >
+                    {inventoryOpen ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
+                  </button>
+                )}
+              </div>
+            </li>
+          )}
+          {!collapsed && inventoryOpen && children.map(item => renderNavItem(item, 'Inventory'))}
+        </ul>
+      </div>
+    );
+  };
+
   return (
     <>
       {isOpen && (
@@ -627,7 +711,7 @@ export default function AdminSidebar({ isOpen, onClose, collapsed = false, onTog
             {renderSection('Orders & QR', groupedItems.orders, <Store className="w-3 h-3" />)}
             {renderSection('Content', groupedItems.content, <Utensils className="w-3 h-3" />)}
             {renderSection('Locations', groupedItems.location, <Building2 className="w-3 h-3" />)}
-            {renderSection('Inventory', groupedItems.inventory, <Package className="w-3 h-3" />)}
+            {renderInventorySection()}
             {renderSection('Website', groupedItems.website, <Globe className="w-3 h-3" />)}
             {renderSection('Help & Support', groupedItems.support, <LifeBuoy className="w-3 h-3" />)}
             {renderSection('Account', groupedItems.account, <Settings className="w-3 h-3" />)}
