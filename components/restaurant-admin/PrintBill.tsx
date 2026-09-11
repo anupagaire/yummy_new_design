@@ -19,6 +19,7 @@ interface BillData {
   subtotal: string;
   vat_rate: string;
   vat_amount: string;
+  round_off: string;
   total: string;
   created_on: string;
   printer_width: string;
@@ -48,6 +49,14 @@ function generateReceiptHTML(bill: BillData): string {
   const total = parseFloat(bill.total).toFixed(2);
   const subtotal = parseFloat(bill.subtotal).toFixed(2);
   const vatAmt = parseFloat(bill.vat_amount).toFixed(2);
+  // Uplift from rounding each line's VAT-inclusive price up to the nearest Rs. 5.
+  const roundOff = parseFloat(bill.round_off || '0') || 0;
+  const roundOffRow = roundOff > 0
+    ? `<div class="trow">
+      <span class="tlbl">Round off</span>
+      <span>Rs. ${roundOff.toFixed(2)}</span>
+    </div>`
+    : '';
 
   // Build item rows
   const itemRows = bill.items.map(item => {
@@ -294,6 +303,7 @@ function generateReceiptHTML(bill: BillData): string {
       <span class="tlbl">VAT (${bill.vat_rate})</span>
       <span>Rs. ${vatAmt}</span>
     </div>
+    ${roundOffRow}
   </div>
   <hr class="divider-bold"/>
   <div class="total-grand footer-group">

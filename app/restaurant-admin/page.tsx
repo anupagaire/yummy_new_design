@@ -92,7 +92,38 @@ useEffect(() => {
     const d = new Date(o.created_on);
     return d.getMonth() === currentMonth && d.getFullYear() === currentYear;
   });
-  const monthlyRevenue = monthlyOrders.reduce((s, o) => s + parseFloat(o.total_price || '0'), 0);
+  // Cancelled orders are not revenue — show them separately instead of summing them in.
+  const monthlyPaidOrders = monthlyOrders.filter(o => o.status !== 'cancelled');
+  const clientMonthlyRevenue = monthlyPaidOrders.reduce((s, o) => s + parseFloat(o.total_price || '0'), 0);
+  const clientMonthlyCancelled = monthlyOrders.length - monthlyPaidOrders.length;
+
+  // Server-side month totals (accurate beyond the 100 fetched orders). Falls
+  // back to the client-side numbers if the request fails.
+  const [monthlySummary, setMonthlySummary] = useState<{
+    total_revenue: string;
+    revenue_orders: number;
+    cancelled_orders: number;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!profile?.restaurant) return;
+    const now = new Date();
+    const ym = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    const start = `${ym}-01`;
+    const end = `${ym}-${String(now.getDate()).padStart(2, '0')}`;
+    (async () => {
+      try {
+        const res = await apiFetch(`/api/v1/admin/orders/summary/?start=${start}&end=${end}`);
+        if (res.ok) setMonthlySummary(await res.json());
+      } catch {
+        // keep the client-side fallback
+      }
+    })();
+  }, [profile?.restaurant, orders.length]);
+
+  const monthlyRevenue = monthlySummary ? Number(monthlySummary.total_revenue) : clientMonthlyRevenue;
+  const monthlyPaidCount = monthlySummary ? monthlySummary.revenue_orders : monthlyPaidOrders.length;
+  const monthlyCancelled = monthlySummary ? monthlySummary.cancelled_orders : clientMonthlyCancelled;
 
   const fetchDashboardData = async (restaurantId: number) => {
     try {
@@ -369,7 +400,10 @@ useEffect(() => {
           </CardHeader>
           <CardContent className="px-3 sm:px-4 pb-3 sm:pb-4">
             <p className="text-xl sm:text-2xl md:text-3xl font-bold text-purple-600">Rs. {monthlyRevenue.toFixed(0)}</p>
-            <p className="text-[10px] sm:text-xs text-gray-400 mt-0.5">{monthlyOrders.length} orders this month</p>
+            <p className="text-[10px] sm:text-xs text-gray-400 mt-0.5">
+              {monthlyPaidCount} orders this month
+              {monthlyCancelled > 0 ? ` · ${monthlyCancelled} cancelled` : ''}
+            </p>
           </CardContent>
         </Card>
 
@@ -452,12 +486,14 @@ useEffect(() => {
                   const name = (o as any).restaurant_name || '';
                   return name.toLowerCase() === branch.name.toLowerCase();
                 });
-              const branchRevenue = branchOrders.reduce((s: number, o: any) => s + parseFloat(o.total_price || '0'), 0);
+              // Cancelled orders never count towards earnings.
+              const branchPaidOrders = branchOrders.filter((o: any) => o.status !== 'cancelled');
+              const branchRevenue = branchPaidOrders.reduce((s: number, o: any) => s + parseFloat(o.total_price || '0'), 0);
               return (
                 <Card key={branch.id} className="hover:shadow-md transition-shadow cursor-pointer border-l-4 border-l-[#513012]/30">
                   <CardContent className="p-3 sm:p-4">
                     <p className="text-[10px] sm:text-xs font-semibold text-[#513012] truncate">{branch.name}</p>
-                    <p className="text-lg sm:text-xl font-bold text-gray-800 mt-0.5">{branchOrders.length}</p>
+                    <p className="text-lg sm:text-xl font-bold text-gray-800 mt-0.5">{branchPaidOrders.length}</p>
                     <p className="text-[10px] sm:text-xs text-gray-400">Rs. {branchRevenue.toFixed(0)}</p>
                   </CardContent>
                 </Card>
@@ -472,7 +508,7 @@ useEffect(() => {
         <h2 className="text-base sm:text-lg md:text-xl font-semibold text-gray-800 mb-3 sm:mb-4 flex items-center gap-2">
           <TrendingUp className="h-4 w-4 sm:h-5 sm:w-5 text-[#513012]" /> Analytics
         </h2>
-        <RestaurantAnalytics orders={orders} />
+        <RestaurantAnalytics />
       </div>
 
       {/* Bottom Grid */}

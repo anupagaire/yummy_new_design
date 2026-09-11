@@ -39,6 +39,17 @@ export interface OptionableItem {
   option_groups?: MenuOptionGroup[];
 }
 
+/**
+ * Round an amount UP to the nearest Rs. 5. Nepal has no notes below Rs. 5, so
+ * every VAT-inclusive price a customer sees or pays is rounded up so it is
+ * settleable with available notes. Must mirror the backend's
+ * ``restaurant.pricing.round_up_to_5``.
+ */
+export function roundUpTo5(value: number): number {
+  if (!Number.isFinite(value) || value <= 0) return 0;
+  return Math.ceil(value / 5) * 5;
+}
+
 export function vatMultiplier(item: { vat_percentage?: number }): number {
   return 1 + (item.vat_percentage || 0) / 100;
 }
@@ -72,7 +83,7 @@ export function unitPriceWithVat(
   item: OptionableItem,
   options: SelectedOption[],
 ): number {
-  return unitPriceExVat(item, options) * vatMultiplier(item);
+  return roundUpTo5(unitPriceExVat(item, options) * vatMultiplier(item));
 }
 
 /**
@@ -88,7 +99,9 @@ export function unitPriceWithVat(
  */
 export function fromPriceWithVat(item: OptionableItem): number {
   if (!item.option_groups || item.option_groups.length === 0) {
-    return item.price_with_vat ?? item.price;
+    return item.price_with_vat != null
+      ? roundUpTo5(item.price_with_vat)
+      : roundUpTo5(item.price * vatMultiplier(item));
   }
 
   const cheapestOptionOf = (g: MenuOptionGroup): number | null => {
@@ -126,8 +139,12 @@ export function fromPriceWithVat(item: OptionableItem): number {
   }
 
   const exVat = candidates.filter((p) => p > 0).sort((a, b) => a - b)[0];
-  if (exVat === undefined) return item.price_with_vat ?? item.price;
-  return exVat * vatMultiplier(item);
+  if (exVat === undefined) {
+    return item.price_with_vat != null
+      ? roundUpTo5(item.price_with_vat)
+      : roundUpTo5(item.price * vatMultiplier(item));
+  }
+  return roundUpTo5(exVat * vatMultiplier(item));
 }
 
 /** Human-readable label of the selected options, e.g. "Half, Non-veg". */
@@ -208,11 +225,12 @@ export function OptionPickerModal({
       if (opt) selectedOptions.push(opt);
     }
   }
-  const unit =
+  const unit = roundUpTo5(
     selectedOptions.length > 0
       ? selectedOptions.reduce((s, o) => s + parseFloat(o.price), 0) *
         vatMultiplier(item)
-      : item.price * vatMultiplier(item);
+      : item.price * vatMultiplier(item),
+  );
 
   return (
     <div

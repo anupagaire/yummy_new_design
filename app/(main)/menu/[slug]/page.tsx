@@ -179,6 +179,16 @@ function getCategoryEmoji(category?: string): string {
  * backend (which prices lines ex-VAT and adds VAT at order level).
  * ---------------------------------------------------------------------- */
 
+/**
+ * Round an amount UP to the nearest Rs. 5. Nepal has no notes below Rs. 5, so
+ * every VAT-inclusive price a customer sees or pays is rounded up so it is
+ * settleable with available notes. Mirrors the backend round_up_to_5.
+ */
+function roundUpTo5(value: number): number {
+  if (!Number.isFinite(value) || value <= 0) return 0;
+  return Math.ceil(value / 5) * 5;
+}
+
 function vatMultiplier(item: MenuItem): number {
   return 1 + (item.vat_percentage || 0) / 100;
 }
@@ -203,7 +213,7 @@ function unitPriceExVat(item: MenuItem, options: SelectedOption[]): number {
 }
 
 function unitPriceWithVat(item: MenuItem, options: SelectedOption[]): number {
-  return unitPriceExVat(item, options) * vatMultiplier(item);
+  return roundUpTo5(unitPriceExVat(item, options) * vatMultiplier(item));
 }
 
 /**
@@ -219,7 +229,9 @@ function unitPriceWithVat(item: MenuItem, options: SelectedOption[]): number {
  */
 function fromPriceWithVat(item: MenuItem): number {
   if (!item.option_groups || item.option_groups.length === 0) {
-    return parseFloat(item.price_with_vat || item.price);
+    return item.price_with_vat
+      ? roundUpTo5(parseFloat(item.price_with_vat))
+      : roundUpTo5(parseFloat(item.price) * vatMultiplier(item));
   }
 
   const cheapestOptionOf = (g: OptionGroup): number | null => {
@@ -258,8 +270,12 @@ function fromPriceWithVat(item: MenuItem): number {
   }
 
   const exVat = candidates.filter((p) => p > 0).sort((a, b) => a - b)[0];
-  if (exVat === undefined) return parseFloat(item.price_with_vat || item.price);
-  return exVat * vatMultiplier(item);
+  if (exVat === undefined) {
+    return item.price_with_vat
+      ? roundUpTo5(parseFloat(item.price_with_vat))
+      : roundUpTo5(parseFloat(item.price) * vatMultiplier(item));
+  }
+  return roundUpTo5(exVat * vatMultiplier(item));
 }
 
 function optionsLabel(item: MenuItem, options: SelectedOption[]): string {
@@ -1075,9 +1091,9 @@ function OptionPickerModal({ item, categoryName, selection, onSelectSingle, onTo
       if (opt) selectedOptions.push(opt);
     }
   }
-  const unit = selectedOptions.length > 0
+  const unit = roundUpTo5(selectedOptions.length > 0
     ? selectedOptions.reduce((s, o) => s + parseFloat(o.price), 0) * vatMultiplier(item)
-    : parseFloat(item.price) * vatMultiplier(item);
+    : parseFloat(item.price) * vatMultiplier(item));
 
   return (
     <div
@@ -1238,7 +1254,7 @@ function MenuItemCard({ item, categoryName, qty, onAdd, onUpdate }: {
         <span className="font-bold menu-serif" style={{ fontSize: 13, color: '#513012', marginTop: 3, display: 'block' }}>
           {item.option_groups && item.option_groups.length > 0
             ? `from Rs. ${fromPriceWithVat(item).toFixed(0)}`
-            : `Rs. ${item.price_with_vat || item.price}`}
+            : `Rs. ${fromPriceWithVat(item).toFixed(0)}`}
         </span>
         {item.vat_percentage && item.vat_percentage > 0 && (
           <span style={{ fontSize: 10, color: '#16a34a', fontWeight: 500 }}>
