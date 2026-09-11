@@ -1217,9 +1217,8 @@ useEffect(() => {
   if (!restaurantName || tokens.length === 0) return;
   tokens.forEach((t) => {
     if (qrPhotoMap[`base-${t.id}`]) return;
-    // Always use getMenuUrl which constructs the correct frontend URL.
-    // Do NOT use t.menu_url directly as it may be a backend API URL.
-    const menuUrl = getMenuUrl(t);
+    // const menuUrl = t.menu_url || getMenuUrl(t);
+    const menuUrl = getMenuUrl(t) || t.menu_url;
     if (!menuUrl) return;
     const timer = setTimeout(() => {
       saveQRImageForToken({ ...t, menu_url: menuUrl }, false, undefined, true)
