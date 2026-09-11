@@ -1127,6 +1127,20 @@ function PaymentModal({ plan, onClose, onSuccess }: {
 }
 
 export default function SubscriptionPage() {
+  // Opening the billing page clears its unread bells. The hook was imported
+  // here but never called, so plan/payment/grace notifications kept the badge
+  // lit after the owner had already seen them on this page.
+  useMarkNotificationsRead([
+    'subscription_expired',
+    'subscription_activated',
+    'subscription_restricted',
+    'grace_period_ending',
+    'staff_grace_ended',
+    'payment_approved',
+    'payment_rejected',
+    'limit_reached',
+  ]);
+
   const [currentSub,    setCurrentSub]    = useState<CurrentSub | null>(null);
   const [plans,         setPlans]         = useState<Plan[]>([]);
   const [paymentStatus, setPaymentStatus] = useState<PaymentStatus[]>([]);

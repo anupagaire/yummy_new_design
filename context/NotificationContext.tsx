@@ -130,9 +130,14 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  // Both mark-read calls only touch local state when the server actually
+  // accepted the write. Updating optimistically on a failed request used to
+  // show the bell as cleared while the row stayed unread server-side, so the
+  // notification "came back" on the next refresh.
   const markAsRead = async (id: number) => {
     try {
-      await apiFetch(`/api/v1/notifications/notifications/${id}/mark_read/`, { method: 'POST' });
+      const res = await apiFetch(`/api/v1/notifications/notifications/${id}/mark_read/`, { method: 'POST' });
+      if (!res.ok) return;
       setNotifications(prev => prev.map(n => (n.id === id ? { ...n, is_read: true } : n)));
       setUnreadCount(prev => Math.max(0, prev - 1));
     } catch {}
@@ -140,7 +145,8 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
 
   const markAllAsRead = async () => {
     try {
-      await apiFetch('/api/v1/notifications/notifications/mark_all_read/', { method: 'POST' });
+      const res = await apiFetch('/api/v1/notifications/notifications/mark_all_read/', { method: 'POST' });
+      if (!res.ok) return;
       setNotifications(prev => prev.map(n => ({ ...n, is_read: true })));
       setUnreadCount(0);
     } catch {}

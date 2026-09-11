@@ -14,6 +14,12 @@ export function getNotificationPath(n: Notification): string | null {
     case 'new_order':
       return `/restaurant-admin/orders?highlight=${d.order_id}`;
 
+    // Items added to an existing order (staff add-item or a customer's
+    // follow-up order merged into the same visit) — same destination as a new
+    // order, so the admin lands on the order the bell is about.
+    case 'order_item_added':
+      return `/restaurant-admin/orders?highlight=${d.order_id}`;
+
     case 'new_review':
       return `/restaurant-admin/review?highlight=${d.review_id}`;
 
@@ -32,6 +38,7 @@ export function getNotificationPath(n: Notification): string | null {
     case 'staff_grace_ended':
     case 'payment_approved':
     case 'payment_rejected':
+    case 'limit_reached':
       return `/restaurant-admin/subscription`;
 
     // ── Support (restaurant + super admin) ────────

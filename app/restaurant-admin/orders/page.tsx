@@ -969,8 +969,15 @@ function OrdersPageContent() {
   // Review modal state
   const [reviewModalOpen, setReviewModalOpen] = useState(false);
 
-  // Mark order-related notifications as read when visiting this page
-  useMarkNotificationsRead(['new_order', 'order_status_changed']);
+  // Mark order-related notifications as read when visiting this page.
+  // ``order_item_added`` covers items appended to an existing order (staff or
+  // customer) — it was missing here, so those bells never cleared when the
+  // admin opened the order they referred to.
+  useMarkNotificationsRead([
+    'new_order',
+    'order_item_added',
+    'order_status_changed',
+  ]);
   const [reviewOrder, setReviewOrder] = useState<Order | null>(null);
 
   // Staff order, add item, print bill modals
