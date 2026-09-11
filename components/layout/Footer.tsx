@@ -170,6 +170,9 @@ function BrandSection({ brand }: { brand: Brand }) {
             src={logoSrc}
             alt={brand.name || 'Yummy Nepal'}
             fill
+            // This logo is the reported LCP element on short pages (e.g. the
+            // public menu), so load it eagerly instead of letting Next warn.
+            loading="eager"
             sizes="(max-width: 640px) 80px, (max-width: 1024px) 112px, 128px"
             className="object-contain transition-transform group-hover:scale-105"
             onError={(e) => {

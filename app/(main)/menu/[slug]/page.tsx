@@ -316,8 +316,8 @@ function LocationPicker({ labels, selected, onSelect }: {
  * captcha flow, and submit logic are identical to the original.
  * ---------------------------------------------------------------------- */
 function OrderDrawer({
-  cart, restaurant, token, onClose, onUpdateQty, onSuccess, presetTableNumber, isHotel,
-  cachedCoords, onCoordsCached,
+  cart, restaurant, token, onClose, onUpdateQty, onSuccess, presetTableNumber, initialTableNumber,
+  onLocationChange, isHotel, cachedCoords, onCoordsCached,
 }: {
   cart: CartItem[];
   restaurant: Restaurant;
@@ -326,13 +326,33 @@ function OrderDrawer({
   onUpdateQty: (cartKey: string, delta: number) => void;
   onSuccess: (tableNumber: string | number, orderId?: number | null, trackingToken?: string | null) => void;
   presetTableNumber?: string | number | null;
+  initialTableNumber?: string | number | null;
+  onLocationChange?: (label: string | null) => void;
   isHotel: boolean;
   cachedCoords?: CustomerCoords | null;
   onCoordsCached?: (coords: CustomerCoords) => void;
 }) {
-  const [tableNumber, setTableNumber] = useState<string | null>((presetTableNumber != null ? String(presetTableNumber) : null));
   const locationLabel = isHotel ? 'Room' : 'Table';
   const dineLocations: string[] = isHotel ? [] : (restaurant as any).dine_locations ?? [];
+  // A location is only usable when it still exists on this menu, so a stale
+  // remembered table is ignored instead of blocking the order on submit.
+  const asUsableLocation = (value?: string | number | null): string | null => {
+    if (value == null || value === '') return null;
+    const label = String(value);
+    if (!isHotel && dineLocations.length > 0 && !dineLocations.includes(label)) return null;
+    return label;
+  };
+  // The QR-encoded location wins (it is fixed to that table/room); otherwise
+  // fall back to the table this device picked last time.
+  const [tableNumber, setTableNumber] = useState<string | null>(
+    () => asUsableLocation(presetTableNumber) ?? asUsableLocation(initialTableNumber),
+  );
+
+  // Keep the parent's remembered location in sync so re-opening this drawer (or
+  // refreshing the page) restores the table/room the customer actually chose.
+  useEffect(() => {
+    onLocationChange?.(tableNumber);
+  }, [tableNumber, onLocationChange]);
   const [name, setName] = useState(() => getCustomerDetails().name);
   const savedPhone = getCustomerDetails().phone;
   // Parse saved phone into country code + number
@@ -1253,16 +1273,17 @@ function PublicMenuPageContent() {
   const [visibleCount, setVisibleCount] = useState(50);
   const [searchQuery, setSearchQuery] = useState('');
 
-  const [tableNumber, setTableNumber] = useState<string | number | null>(locationFromQR ?? null);
+  // The table/room this device ordered from last time. When the QR is
+  // whole-restaurant (no table param) the order drawer pre-selects it so a
+  // refresh — or a new scan — does not start with a blank location. Read from
+  // localStorage in an effect (not the initializer) to keep server and client
+  // renders identical.
+  const [rememberedLocation, setRememberedLocation] = useState<string | number | null>(null);
 
-  // When the QR is whole-restaurant (no table param), pre-select the table this
-  // device picked last time so the customer doesn't accidentally order against
-  // the wrong table. Read from localStorage in an effect (not the initializer)
-  // to keep server and client renders identical.
   useEffect(() => {
     if (locationFromQR) return;
     const cached = slug ? getLastLocation(slug) : null;
-    if (cached) setTableNumber(cached);
+    if (cached) setRememberedLocation(cached);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [slug]);
 
@@ -1289,11 +1310,12 @@ function PublicMenuPageContent() {
     saveMenuUrl(restaurant.id, `/menu/${restaurant.id}?token=${encodeURIComponent(token)}`);
   }, [restaurant?.id, token]);
 
-  // Remember the chosen table/room so the next scan auto-selects it.
+  // Remember the chosen table/room so the next scan (or a page refresh)
+  // auto-selects it.
   useEffect(() => {
-    if (!restaurant?.id || tableNumber === null || tableNumber === '') return;
-    saveLastLocation(restaurant.id, tableNumber);
-  }, [restaurant?.id, tableNumber]);
+    if (!restaurant?.id || rememberedLocation === null || rememberedLocation === '') return;
+    saveLastLocation(restaurant.id, rememberedLocation);
+  }, [restaurant?.id, rememberedLocation]);
 
   useEffect(() => {
     const fetchMenu = async () => {
@@ -1856,6 +1878,8 @@ function PublicMenuPageContent() {
           onClose={() => setDrawerOpen(false)}
           onUpdateQty={updateQty}
           presetTableNumber={locationFromQR}
+          initialTableNumber={rememberedLocation}
+          onLocationChange={setRememberedLocation}
           isHotel={restaurant.venue_type === 'hotel'}
           cachedCoords={cachedCoordsRef.current}
           onCoordsCached={(coords) => { cachedCoordsRef.current = coords; }}

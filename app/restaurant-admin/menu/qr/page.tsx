@@ -637,22 +637,50 @@ const tableQrAltText = (location: DineLocation) => `${locationLabelCap} ${locati
 const hasGeneratedTableQr = (location: DineLocation) =>
   Boolean(qrPhotoMap[getQrType(tableQrAltText(location))]);
 
-const handleDeleteLocation = async (id: number) => {
+// Deleting a table also throws away its printed QR: the label is part of the
+// QR link, so re-adding the same label later still needs a fresh QR + print.
+const handleDeleteLocation = (location: DineLocation) => {
+  const hasQr = hasGeneratedTableQr(location);
   setConfirmDialog({
-    title: `Remove ${locationLabelCap}?`,
-    message: `This will permanently remove this ${locationLabel} and its QR code.`,
+    title: `Remove ${locationLabelCap} ${location.label}?`,
+    message: hasQr
+      ? `This removes ${locationLabelCap} ${location.label} and deletes its saved QR poster. The QR already printed for this ${locationLabel} will stop working — customers scanning it can no longer order. If you want that ${locationLabel} back, you must add it again and print a new QR.`
+      : `This will permanently remove ${locationLabelCap} ${location.label} from your list.`,
     confirmLabel: 'Yes, Remove',
     variant: 'danger',
     onConfirm: () => {
       setConfirmDialog(null);
-      executeDeleteLocation(id);
+      executeDeleteLocation(location);
     },
   });
 };
 
-const executeDeleteLocation = async (id: number) => {
+// Remove a table's saved QR poster (keyed by its label) so the backend does not
+// keep an orphaned poster that no table points at any more.
+const deleteTableQrPoster = async (location: DineLocation): Promise<boolean> => {
+  if (!baseToken) return true;
+  const type = getQrType(`${locationLabelCap} ${location.label}`);
   try {
-    await apiFetch(`/api/v1/dine-locations/${id}/`, { method: 'DELETE' });
+    const rec = await fetchQrPhotoRecord(baseToken.id, type);
+    if (rec?.id != null) {
+      await apiFetch(`/api/v1/photo/${rec.id}/`, { method: 'DELETE' });
+    }
+    setQrPhotoMap((prev) => {
+      const next = { ...prev };
+      delete next[type];
+      return next;
+    });
+    return true;
+  } catch {
+    // Best-effort — the table/rename still succeeds even if cleanup fails.
+    return false;
+  }
+};
+
+const executeDeleteLocation = async (location: DineLocation) => {
+  try {
+    await deleteTableQrPoster(location);
+    await apiFetch(`/api/v1/dine-locations/${location.id}/`, { method: 'DELETE' });
     await fetchDineLocations();
     await fetchUsage();
   } catch {
@@ -749,6 +777,30 @@ const cancelRename = () => {
   setRenameValue('');
 };
 
+// Renaming changes the label inside the QR link, so an already-generated QR
+// becomes unusable. Warn before doing it (only when a QR actually exists).
+const handleRenameLocation = (location: DineLocation) => {
+  const next = renameValue.trim();
+  if (!next || next === location.label) {
+    cancelRename();
+    return;
+  }
+  if (!hasGeneratedTableQr(location)) {
+    executeRenameLocation(location);
+    return;
+  }
+  setConfirmDialog({
+    title: `Rename ${locationLabelCap} ${location.label}?`,
+    message: `The QR code generated for ${locationLabelCap} ${location.label} points at "${location.label}". After renaming it to "${next}" that QR will stop working and its saved poster will be deleted — you must generate and print a new QR for ${locationLabelCap} ${next}.`,
+    confirmLabel: 'Yes, Rename',
+    variant: 'warning',
+    onConfirm: () => {
+      setConfirmDialog(null);
+      executeRenameLocation(location);
+    },
+  });
+};
+
 const executeRenameLocation = async (location: DineLocation) => {
   const next = renameValue.trim();
   if (!next || next === location.label) {
@@ -764,6 +816,9 @@ const executeRenameLocation = async (location: DineLocation) => {
       const body = await res.text();
       throw new Error(extractErrorFromBody(body, `Failed to rename ${locationLabel}.`));
     }
+    // The stale poster is keyed by the old label and now points at a table that
+    // no longer exists — drop it so it cannot be downloaded/printed by mistake.
+    await deleteTableQrPoster(location);
     cancelRename();
     await fetchDineLocations();
   } catch (err) {
@@ -788,20 +843,10 @@ const handleDeleteTableQrPoster = (location: DineLocation) => {
 
 const executeDeleteTableQrPoster = async (location: DineLocation, altText: string) => {
   if (!baseToken) return;
-  const type = getQrType(altText);
-  setDeletingQrType(type);
+  setDeletingQrType(getQrType(altText));
   try {
-    const rec = await fetchQrPhotoRecord(baseToken.id, type);
-    if (rec?.id != null) {
-      await apiFetch(`/api/v1/photo/${rec.id}/`, { method: 'DELETE' });
-    }
-    setQrPhotoMap((prev) => {
-      const next = { ...prev };
-      delete next[type];
-      return next;
-    });
-  } catch {
-    setQrError('Failed to delete the QR poster. Please try again.');
+    const ok = await deleteTableQrPoster(location);
+    if (!ok) setQrError('Failed to delete the QR poster. Please try again.');
   } finally {
     setDeletingQrType(null);
   }
@@ -1811,7 +1856,7 @@ const renderTableQRCard = (location: DineLocation) => {
                           value={renameValue}
                           onChange={(e) => setRenameValue(e.target.value)}
                           onKeyDown={(e) => {
-                            if (e.key === 'Enter') executeRenameLocation(location);
+                            if (e.key === 'Enter') handleRenameLocation(location);
                             if (e.key === 'Escape') cancelRename();
                           }}
                           maxLength={30}
@@ -1831,7 +1876,7 @@ const renderTableQRCard = (location: DineLocation) => {
 
                     {renamingId === location.id ? (
                       <div className="flex items-center gap-1.5">
-                        <Button size="sm" onClick={() => executeRenameLocation(location)} style={{ background: '#513012', color: 'white' }}>
+                        <Button size="sm" onClick={() => handleRenameLocation(location)} style={{ background: '#513012', color: 'white' }}>
                           Save
                         </Button>
                         <Button size="sm" variant="ghost" onClick={cancelRename}>Cancel</Button>
@@ -1853,7 +1898,7 @@ const renderTableQRCard = (location: DineLocation) => {
                         <Button
                           size="sm"
                           variant="ghost"
-                          onClick={() => handleDeleteLocation(location.id)}
+                          onClick={() => handleDeleteLocation(location)}
                           title={`Delete ${locationLabel}`}
                           className="text-red-500 hover:text-red-700"
                         >

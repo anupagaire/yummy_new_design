@@ -38,7 +38,10 @@ export default function QrLocationToggle({ restaurantId }: Props) {
           setError(`Could not load settings (server ${res.status}). Make sure the database migration has been run.`);
           return;
         }
-        const data = await res.json();
+        const raw = await res.json();
+        // The API normally returns the object directly; unwrap defensively so a
+        // `{ data: {...} }` envelope can never silently hide the saved values.
+        const data = raw?.data ?? raw;
         if (data.qr_geo_enabled !== undefined) setEnabled(data.qr_geo_enabled);
         if (data.qr_geo_radius_meters != null) setRadius(String(data.qr_geo_radius_meters));
         setHasCoords(!!(data.latitude != null && data.longitude != null));
@@ -49,35 +52,50 @@ export default function QrLocationToggle({ restaurantId }: Props) {
     fetchSetting();
   }, [restaurantId]);
 
-  const handleSave = async () => {
-    if (!restaurantId) return;
+  const patchSetting = async (patch: Record<string, unknown>): Promise<boolean> => {
+    if (!restaurantId) return false;
     setSaving(true);
     setSuccess('');
     setError('');
     try {
-      const body: Record<string, unknown> = { qr_geo_enabled: enabled };
-      const parsedRadius = radius.trim() === '' ? null : Number(radius);
-      if (parsedRadius !== null && (!Number.isFinite(parsedRadius) || parsedRadius < 50 || parsedRadius > 50000)) {
-        setError('Radius must be between 50 and 50,000 meters (or left empty for the default).');
-        return;
-      }
-      body.qr_geo_radius_meters = parsedRadius;
       const res = await fetch(`${BASE_URL}/api/v1/restaurant/${restaurantId}/`, {
         method: 'PATCH',
         headers: authHeaders(),
-        body: JSON.stringify(body),
+        body: JSON.stringify(patch),
       });
       if (!res.ok) {
         const errData = await res.json().catch(() => ({}));
         const detail = errData.detail || errData.error || `Server error (${res.status})`;
         setError(`Failed to update: ${detail}`);
-        return;
+        return false;
       }
-      setSuccess('QR location settings saved');
-      setTimeout(() => setSuccess(''), 3000);
+      return true;
     } catch {
       setError('Network error — please try again.');
+      return false;
     } finally { setSaving(false); }
+  };
+
+  // Save immediately on toggle. The radius row (which used to hold the only Save
+  // button) is hidden while the check is off, so an explicit save there made it
+  // impossible to ever persist "off".
+  const handleToggle = async () => {
+    const next = !enabled;
+    if (!(await patchSetting({ qr_geo_enabled: next }))) return;
+    setEnabled(next);
+    setSuccess(next ? 'QR location check enabled' : 'QR location check disabled');
+    setTimeout(() => setSuccess(''), 3000);
+  };
+
+  const handleSaveRadius = async () => {
+    const parsedRadius = radius.trim() === '' ? null : Number(radius);
+    if (parsedRadius !== null && (!Number.isFinite(parsedRadius) || parsedRadius < 50 || parsedRadius > 50000)) {
+      setError('Radius must be between 50 and 50,000 meters (or left empty for the default).');
+      return;
+    }
+    if (!(await patchSetting({ qr_geo_radius_meters: parsedRadius }))) return;
+    setSuccess(parsedRadius === null ? 'Radius reset to the default' : 'Allowed radius saved');
+    setTimeout(() => setSuccess(''), 3000);
   };
 
   if (loading) return null;
@@ -108,8 +126,9 @@ export default function QrLocationToggle({ restaurantId }: Props) {
           </div>
 
           <button
-            onClick={() => setEnabled(!enabled)}
-            className="relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-secondary focus:ring-offset-2"
+            onClick={handleToggle}
+            disabled={saving}
+            className="relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-secondary focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed"
             style={{ background: enabled ? '#22c55e' : '#d1d5db' }}
             aria-label="Toggle QR location requirement"
           >
@@ -138,11 +157,11 @@ export default function QrLocationToggle({ restaurantId }: Props) {
               />
             </div>
             <button
-              onClick={handleSave}
+              onClick={handleSaveRadius}
               disabled={saving}
               className="h-10 px-5 rounded-xl text-sm font-bold text-white bg-[#513012] hover:bg-[#7a4820] disabled:opacity-50 transition-colors"
             >
-              {saving ? 'Saving…' : 'Save'}
+              {saving ? 'Saving…' : 'Save radius'}
             </button>
           </div>
         )}
