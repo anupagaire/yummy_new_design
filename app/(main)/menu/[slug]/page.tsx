@@ -454,8 +454,12 @@ function OrderDrawer({
       setError(`Please select your ${locationLabel.toLowerCase()} number before placing the order.`);
       return;
     }
-    if (!isLoggedIn && !phone.trim() && !email.trim()) {
-      setError('Please provide at least a phone number or email so we can reach you.');
+    // Always require a way to reach the customer. The QR order endpoint runs
+    // anonymously (no auth classes), so the backend rejects an order with
+    // neither phone nor email — even for a logged-in customer. A logged-in
+    // profile normally pre-fills the email, so this is seamless for them.
+    if (!phone.trim() && !email.trim()) {
+      setError('Please provide at least a phone number or email so we can confirm your order.');
       return;
     }
     setSubmitting(true);
@@ -810,8 +814,8 @@ function OrderDrawer({
 
               <div className="my-3 sm:my-5" style={{ borderTop: '1px solid rgba(184,147,106,0.2)' }} />
 
-              {isLoggedIn ? (
-                /* ── Logged-in: show confirmation, skip form ── */
+              {isLoggedIn && (email.trim() || phone.trim()) ? (
+                /* ── Logged-in with contact on file: skip the form ── */
                 <div>
                   <div className="flex items-center gap-2 p-3 rounded-xl" style={{ background: '#f0faf4', border: '1px solid rgba(34,197,94,0.3)' }}>
                     <span style={{ fontSize: 14 }}>✅</span>
@@ -884,7 +888,7 @@ function OrderDrawer({
                 </>
               )}
 
-              {!isLoggedIn && (
+              {(!isLoggedIn || (!email.trim() && !phone.trim())) && (
                 <div className="mb-3 sm:mb-4">
                   <label htmlFor="order-email" className="text-xs sm:text-sm font-semibold mb-1.5 block" style={{ color: '#513012' }}>Email</label>
                   <div className="relative">

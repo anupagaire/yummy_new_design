@@ -7,7 +7,7 @@ import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from '@/components/ui/table';
 import { toast } from 'sonner';
-import { Plus, Pencil, Trash2, Image as ImageIcon, RefreshCw, ScanLine, UtensilsCrossed, X, Search, ChevronLeft, ChevronRight, Loader2, Building2, ChevronDown, ChevronUp, ListChecks } from 'lucide-react';
+import { Plus, Pencil, Trash2, Image as ImageIcon, RefreshCw, ScanLine, UtensilsCrossed, X, Search, ChevronLeft, ChevronRight, Loader2, Building2, ChevronDown, ChevronUp, ListChecks, QrCode } from 'lucide-react';
 import MenuModal from '@/components/restaurant-admin/MenuModal';
 import { apiFetch } from '@/lib/api';
 import { Badge } from '@/components/ui/badge';
@@ -842,38 +842,22 @@ const handleUpdateCategory = async () => {
               </p>
             </div>
 
+            {/* Tables/rooms are managed in ONE place: the QR Menu Codes page.
+                That page owns named DineLocation rows (and keeps table_count in
+                sync), so we no longer ask for a raw count here. */}
             <div className="w-full space-y-3">
-              <Label htmlFor="location_count" className="text-left block text-sm font-medium">
-                How many {locationLabel} does your {isHotel ? 'hotel' : 'restaurant'} have?
-              </Label>
-              <div className="flex gap-2">
-                <Input
-                  id="location_count"
-                  type="number"
-                  min={1}
-                  placeholder={isHotel ? 'e.g. 50' : 'e.g. 10'}
-                  value={tableCountInput}
-                  onChange={(e) => {
-                    setTableCountInput(e.target.value);
-                    setTableCountError(null);
-                  }}
-                  onKeyDown={(e) => { if (e.key === 'Enter') handleSaveTableCount(); }}
-                  className="flex-1"
-                />
-                <Button
-                  onClick={handleSaveTableCount}
-                  disabled={savingTableCount || !tableCountInput}
-                  className="bg-secondary hover:bg-[#3d2209] whitespace-nowrap"
-                >
-                  {savingTableCount ? 'Saving…' : 'Save & Continue'}
-                </Button>
-              </div>
-
-              {tableCountError && (
-                <p className="text-sm text-red-600 bg-red-50 border border-red-200 rounded p-2 text-left">
-                  {tableCountError}
-                </p>
-              )}
+              <p className="text-sm text-secondary leading-relaxed">
+                {isHotel
+                  ? 'Add your rooms on the QR Menu Codes page — it is the single place where rooms and their QR codes are created and managed.'
+                  : 'Add your tables on the QR Menu Codes page — it is the single place where tables and their QR codes are created and managed.'}
+              </p>
+              <a
+                href="/restaurant-admin/menu/qr"
+                className="inline-flex items-center justify-center gap-2 w-full px-4 py-2.5 rounded-lg font-semibold text-white bg-secondary hover:bg-[#3d2209] transition-colors"
+              >
+                <QrCode className="w-4 h-4" />
+                Manage {isHotel ? 'Rooms' : 'Tables'} &amp; QR Codes
+              </a>
             </div>
           </CardContent>
         </Card>
