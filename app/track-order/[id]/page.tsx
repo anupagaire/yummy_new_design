@@ -125,7 +125,10 @@ export default function TrackOrderPage() {
   // failed), keep the order page fresh instead of freezing silently.
   useEffect(() => {
     const id = window.setInterval(() => {
-      if (!connectedRef.current) fetchStatus(trackingToken);
+      // Only poll when the SSE stream is down AND the tab is visible.
+      if (document.visibilityState === 'visible' && !connectedRef.current) {
+        fetchStatus(trackingToken);
+      }
     }, 30000);
     return () => window.clearInterval(id);
   }, [fetchStatus, trackingToken]);
