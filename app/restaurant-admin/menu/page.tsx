@@ -28,11 +28,13 @@ interface MenuItem {
   name: string;
   description?: string | null;
   price: string;
+  price_with_vat?: string;
   category: number;
   category_name?: string;
   image?: string;
   status: boolean;
   is_veg?: boolean | null;
+  option_groups?: { id: number }[];
 }
 
 interface Category {
@@ -57,6 +59,16 @@ interface Restaurant {
 }
 
 const PAGE_SIZE = 10;
+
+/**
+ * Items with options derive their base price from the starred default option
+ * (see the Options dialog). Inline edits still work: the backend mirrors a
+ * base-price edit onto that option and re-derives the stored price, so both
+ * surfaces stay in agreement.
+ */
+function itemHasOptions(item: MenuItem): boolean {
+  return Array.isArray(item.option_groups) && item.option_groups.length > 0;
+}
 
 // Mobile Menu Card Component
 function MenuMobileCard({ 
@@ -172,7 +184,7 @@ function MenuMobileCard({
                 <button
                   onClick={() => { setEditingPriceId(item.id); setEditingPriceValue(item.price); }}
                   className="text-sm font-bold text-[#513012] hover:text-[#3f250e] hover:underline cursor-pointer flex items-center gap-1"
-                  title="Click to edit price"
+                  title={itemHasOptions(item) ? 'Editing this also updates the starred default option' : 'Click to edit price'}
                 >
                   Rs. {savingPriceId === item.id ? '...' : item.price}
                   <span className="text-[10px] text-gray-400 font-normal">(click to edit)</span>
@@ -724,7 +736,19 @@ const handleUpdateCategory = async () => {
         body: JSON.stringify({ price: newPrice }),
       });
       if (res.ok) {
-        setMenuItems(prev => prev.map(m => m.id === item.id ? { ...m, price: newPrice } : m));
+        // Use the server's recalculated values so the VAT-inclusive line (and
+        // anything else derived from the price) stays in step with the base
+        // price instead of holding the pre-edit amount until a refetch.
+        const updated = await res.json().catch(() => null);
+        setMenuItems(prev => prev.map(m => m.id === item.id ? {
+          ...m,
+          price: updated?.price ?? newPrice,
+          price_with_vat: updated?.price_with_vat ?? m.price_with_vat,
+        } : m));
+      } else {
+        // e.g. the new price can't be mirrored onto the item's default options.
+        const err = await res.json().catch(() => ({}));
+        toast.error(err.price?.[0] || err.detail || 'Could not update price');
       }
     } catch { /* ignore */ }
     finally { setSavingPriceId(null); setEditingPriceId(null); }
@@ -1112,15 +1136,20 @@ const handleUpdateCategory = async () => {
                                 />
                               </div>
                             ) : (
-                              <button
-                                onClick={() => { setEditingPriceId(item.id); setEditingPriceValue(item.price); }}
-                                className={`text-sm cursor-pointer ${isBrandItem(item) ? 'text-gray-400 cursor-not-allowed' : 'hover:text-secondary hover:underline'}`}
-                                title={isBrandItem(item) ? 'Brand item — cannot edit' : 'Click to edit price'}
-                                disabled={isBrandItem(item)}
-                              >
-                                Rs. {savingPriceId === item.id ? '...' : item.price}
-                                <span className="text-[10px] text-gray-400 font-normal">(edit)</span>
-                              </button>
+                              <>
+                                <button
+                                  onClick={() => { setEditingPriceId(item.id); setEditingPriceValue(item.price); }}
+                                  className={`text-sm cursor-pointer ${isBrandItem(item) ? 'text-gray-400 cursor-not-allowed' : 'hover:text-secondary hover:underline'}`}
+                                  title={isBrandItem(item) ? 'Brand item — cannot edit' : itemHasOptions(item) ? 'Editing this also updates the starred default option' : 'Click to edit price'}
+                                  disabled={isBrandItem(item)}
+                                >
+                                  Rs. {savingPriceId === item.id ? '...' : item.price}
+                                  <span className="text-[10px] text-gray-400 font-normal">(edit)</span>
+                                </button>
+                                {itemHasOptions(item) && !isBrandItem(item) && (
+                                  <span className="block text-[10px] text-gray-400">base = default option</span>
+                                )}
+                              </>
                             )}
                           </TableCell>
                           <TableCell>
@@ -1558,6 +1587,9 @@ const handleUpdateCategory = async () => {
               i.id === optionsDialog.menuId ? { ...i, is_veg: v } : i,
             ),
           )
+        }
+        onChanged={() =>
+          fetchMenuItems(currentPage, searchQuery, selectedCategoryId)
         }
       />
     )}

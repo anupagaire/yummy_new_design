@@ -10,7 +10,7 @@ import {
   SelectedOption,
   VegBadge,
   lineKeyOf,
-  fromPriceWithVat,
+  displayPriceWithVat,
   OptionPickerModal,
 } from '@/components/menu/menuOptions';
 
@@ -154,11 +154,7 @@ export default function TopRatedSectionClient({
                 </div>
                 <div className="mt-2 flex items-center justify-between">
                   <div>
-                    {item.option_groups && item.option_groups.length > 0 ? (
-                      <span className="text-xs sm:text-sm font-bold text-primary">from Rs. {fromPriceWithVat(item).toFixed(0)}</span>
-                    ) : (
-                      <span className="text-xs sm:text-sm font-bold text-primary">Rs. {item.price_with_vat.toLocaleString()}</span>
-                    )}
+                    <span className="text-xs sm:text-sm font-bold text-primary">Rs. {displayPriceWithVat(item).toLocaleString()}</span>
                     {(item.vat_percentage ?? 0) > 0 && <span className="block text-[9px] text-green-600 font-medium">VAT incl.</span>}
                   </div>
                   <div className="flex items-center gap-0.5 sm:gap-1 bg-secondary px-1.5 sm:px-2 py-0.5 rounded-full">

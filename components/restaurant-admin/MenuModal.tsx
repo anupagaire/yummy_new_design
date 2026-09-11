@@ -30,6 +30,7 @@ interface MenuItem {
   category: number;
   image?: string;
   status?: boolean;
+  option_groups?: unknown[];
 }
 
 interface MenuModalProps {
@@ -539,6 +540,11 @@ useEffect(() => {
                     required
                     className="border-primary/10 focus:border-accent focus:ring-accent/20"
                   />
+                  {!!(editingItem?.option_groups && editingItem.option_groups.length > 0) && (
+                    <p className="text-[11px] text-gray-500">
+                      This is your default option&apos;s price — saving also updates the starred option.
+                    </p>
+                  )}
                 </div>
 
                 {/* Category */}

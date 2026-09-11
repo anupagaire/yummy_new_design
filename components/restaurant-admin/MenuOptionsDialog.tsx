@@ -32,6 +32,12 @@ interface Props {
   open: boolean;
   onClose: () => void;
   onSaved: (isVeg: boolean | null) => void;
+  /**
+   * Fired after an option group is created, edited or deleted. The backend
+   * re-derives the item's base price from the starred default option, so the
+   * caller must refetch the item to show the new price.
+   */
+  onChanged?: () => void;
 }
 
 function authHeaders(): Record<string, string> {
@@ -48,7 +54,7 @@ const EMPTY_DRAFT: OptionGroup = {
   options: [],
 };
 
-export default function MenuOptionsDialog({ menuId, menuName, isVeg, open, onClose, onSaved }: Props) {
+export default function MenuOptionsDialog({ menuId, menuName, isVeg, open, onClose, onSaved, onChanged }: Props) {
   const [groups, setGroups] = useState<OptionGroup[]>([]);
   const [veg, setVeg] = useState<boolean | null>(isVeg);
   const [loading, setLoading] = useState(false);
@@ -137,6 +143,12 @@ export default function MenuOptionsDialog({ menuId, menuName, isVeg, open, onClo
   const updateDraftOption = (idx: number, patch: Partial<MenuOption>) =>
     setDraftOptions(draft.options.map((o, i) => (i === idx ? { ...o, ...patch } : o)));
 
+  // The default option's price becomes the item's base price (the price shown
+  // in public places when the customer changes nothing), so exactly one option
+  // per single-choice group is the default.
+  const setDefaultDraftOption = (idx: number) =>
+    setDraftOptions(draft.options.map((o, i) => ({ ...o, is_default: i === idx })));
+
   const removeDraftOption = (idx: number) =>
     setDraftOptions(draft.options.filter((_, i) => i !== idx));
 
@@ -207,6 +219,9 @@ export default function MenuOptionsDialog({ menuId, menuName, isVeg, open, onClo
       setDraft({ ...EMPTY_DRAFT, options: [] });
       setEditing(false);
       loadGroups();
+      // The starred default option drives the item's base price — refresh the
+      // menu list so the price column and Edit Menu Item form agree.
+      onChanged?.();
     } catch {
       setError('Network error saving group.');
     } finally {
@@ -227,6 +242,7 @@ export default function MenuOptionsDialog({ menuId, menuName, isVeg, open, onClo
         return;
       }
       setGroups((gs) => gs.filter((g) => g.id !== id));
+      onChanged?.();
     } catch {
       setError('Network error deleting group.');
     }
@@ -240,7 +256,9 @@ export default function MenuOptionsDialog({ menuId, menuName, isVeg, open, onClo
             Options &amp; Type — {menuName}
           </DialogTitle>
           <DialogDescription>
-            Veg/non-veg badge and selectable variants (e.g. Half/Full, 1 pc/2 pc). The item's price is the sum of the selected options' prices.
+            Veg/non-veg badge and selectable variants (e.g. Half/Full, 1 pc/2 pc). The
+            starred default option sets the item&apos;s base price — the price shown in
+            public places. Customers pay for whichever option they pick (VAT added).
           </DialogDescription>
         </DialogHeader>
 
@@ -317,7 +335,10 @@ export default function MenuOptionsDialog({ menuId, menuName, isVeg, open, onClo
               <div className="mt-2 space-y-1">
                 {g.options.map((o) => (
                   <div key={o.id ?? o.name} className="flex items-center justify-between text-xs text-gray-600">
-                    <span>{o.name}</span>
+                    <span>
+                      {o.is_default && !g.allow_multiple ? '★ ' : ''}
+                      {o.name}
+                    </span>
                     <span className="font-semibold text-gray-800">Rs. {o.price}</span>
                   </div>
                 ))}
@@ -369,12 +390,26 @@ export default function MenuOptionsDialog({ menuId, menuName, isVeg, open, onClo
             </div>
 
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-gray-600">Options (each option&apos;s price becomes the item&apos;s price when it is chosen)</Label>
+              <Label className="text-xs font-semibold text-gray-600">Options (the starred default sets the base price; each option&apos;s price is what the customer pays when chosen)</Label>
               {draft.options.length === 0 && (
                 <p className="text-[11px] text-gray-400">No options yet.</p>
               )}
               {draft.options.map((o, idx) => (
                 <div key={idx} className="flex items-center gap-2">
+                  {!draft.allow_multiple && (
+                    <button
+                      type="button"
+                      onClick={() => setDefaultDraftOption(idx)}
+                      title="Make this the default option (its price becomes the item's base price)"
+                      className={`h-9 w-8 shrink-0 rounded-lg border text-base leading-none ${
+                        o.is_default
+                          ? 'border-[#513012] bg-amber-100 text-[#513012]'
+                          : 'border-gray-200 text-gray-300 hover:border-gray-300'
+                      }`}
+                    >
+                      {o.is_default ? '★' : '☆'}
+                    </button>
+                  )}
                   <Input
                     value={o.name}
                     onChange={(e) => updateDraftOption(idx, { name: e.target.value })}

@@ -1356,10 +1356,13 @@ if (loading) return (
           <StatCard label="Online Orders" value={onlineCount}         sub={`Rs. ${onlineRevenue.toFixed(0)}`} accent="#16a34a" />
           <StatCard label="Table Orders"  value={tableCount}          sub={`Rs. ${tableRevenue.toFixed(0)}`}  accent="#b45309" />
           <StatCard label="Today Revenue"   value={`Rs. ${totalRevenue.toFixed(0)}`}   sub={`${todayOrders.length} orders`}   accent="#513012" />
-          {/* Full-width on mobile so the last card doesn't dangle alone */}
-          <div className="col-span-2 sm:col-span-1">
-            <StatCard label="Monthly Revenue" value={`Rs. ${monthlyRevenue.toFixed(0)}`} sub={`${monthlyOrders.length} orders`} accent="#7e22ce" />
-          </div>
+          {/* Monthly revenue is financial data — hidden from staff accounts.
+              Full-width on mobile so the last card doesn't dangle alone. */}
+          {currentUser?.role !== 'staff' && (
+            <div className="col-span-2 sm:col-span-1">
+              <StatCard label="Monthly Revenue" value={`Rs. ${monthlyRevenue.toFixed(0)}`} sub={`${monthlyOrders.length} orders`} accent="#7e22ce" />
+            </div>
+          )}
         </div>
 
         {/* Branch Summary for Brand Owners */}

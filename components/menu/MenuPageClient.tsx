@@ -5,7 +5,7 @@ import Image from 'next/image';
 import { Plus, Minus } from 'lucide-react';
 import MenuSection, { CartItem, AuthData, MenuItem } from '@/components/menu/MenuSection';
 import CategorySlider from '@/components/home/CategorySlider';
-import { SelectedOption, lineKeyOf, VegBadge, fromPriceWithVat, OptionPickerModal } from '@/components/menu/menuOptions';
+import { SelectedOption, lineKeyOf, VegBadge, displayPriceWithVat, OptionPickerModal } from '@/components/menu/menuOptions';
 import { motion, AnimatePresence } from 'framer-motion';
 
 const CART_KEY = 'qr_menu_cart';
@@ -259,15 +259,9 @@ export default function MenuPageClient({ menuItems, topRated, restaurantId, rest
                       </div>
                       <div className="mt-2 flex items-center justify-between">
                         <div>
-                          {item.option_groups && item.option_groups.length > 0 ? (
-                            <span className="text-sm font-bold text-primary">
-                              from Rs. {fromPriceWithVat(item).toFixed(0)}
-                            </span>
-                          ) : (
-                            <span className="text-sm font-bold text-primary">
-                              Rs. {item.price_with_vat.toLocaleString()}
-                            </span>
-                          )}
+                          <span className="text-sm font-bold text-primary">
+                            Rs. {displayPriceWithVat(item).toLocaleString()}
+                          </span>
                           {item.vat_percentage > 0 && (
                             <span className="block text-[9px] text-green-600 font-medium">VAT incl.</span>
                           )}

@@ -140,7 +140,7 @@ export default async function EnterpriseBranchPage({ params }: { params: Promise
                   <div className="p-4">
                     <div className="flex items-start justify-between gap-2">
                       <h3 className="font-semibold">{item.name}</h3>
-                      <span className="text-sm font-bold text-accent whitespace-nowrap">Rs. {item.price}</span>
+                      <span className="text-sm font-bold text-accent whitespace-nowrap">Rs. {item.price_with_vat ?? item.price}</span>
                     </div>
                     {item.description && (
                       <p className="text-sm text-gray-400 mt-1 line-clamp-2">{item.description}</p>

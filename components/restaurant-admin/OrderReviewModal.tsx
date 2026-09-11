@@ -162,12 +162,12 @@ export default function OrderReviewModal({
   if (submitted) {
     return (
       <Dialog open={isOpen} onOpenChange={handleClose}>
-        <DialogContent className="max-w-md p-0 overflow-hidden">
+        <DialogContent aria-describedby={undefined} className="max-w-md p-0 overflow-hidden">
           <div className="flex flex-col items-center py-12 px-6">
             <div className="w-20 h-20 rounded-full bg-gradient-to-br from-green-400 to-emerald-500 flex items-center justify-center mb-6 shadow-lg">
               <CheckCircle className="w-10 h-10 text-white" />
             </div>
-            <h3 className="text-2xl font-bold text-gray-900 mb-2">Thank You!</h3>
+            <DialogTitle className="text-2xl font-bold text-gray-900 mb-2">Thank You!</DialogTitle>
             <p className="text-gray-500 text-center max-w-xs">
               Your reviews have been submitted successfully. Your feedback helps us improve!
             </p>
@@ -179,7 +179,7 @@ export default function OrderReviewModal({
 
   return (
     <Dialog open={isOpen} onOpenChange={handleClose}>
-      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto p-0">
+      <DialogContent aria-describedby={undefined} className="max-w-2xl max-h-[90vh] overflow-y-auto p-0">
         {/* Header */}
         <div className="sticky top-0 z-10 bg-white border-b border-gray-100 px-6 py-4">
           <div className="flex items-center justify-between">

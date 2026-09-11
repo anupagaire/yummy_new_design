@@ -219,67 +219,16 @@ function unitPriceWithVat(item: MenuItem, options: SelectedOption[]): number {
 }
 
 /**
- * Cheapest price a customer can actually pay, VAT included (the
- * "from Rs. X" label on cards).
+ * Price shown on every card: the item's base price, VAT included.
  *
- * Mirrors the backend pricing rule: a line is priced either from the item's
- * base price (nothing selected) or from the sum of the selected options.
- * Required single-choice groups must be picked, so they always contribute
- * their cheapest option; optional/multi groups can be skipped. If no valid
- * price can be derived from the groups, the item's base price is used rather
- * than surfacing 0.
+ * Items with options have their base price kept equal to the default
+ * selection on the backend, so this single number is also what the customer
+ * pays when they change nothing.
  */
-function fromPriceWithVat(item: MenuItem): number {
-  if (!item.option_groups || item.option_groups.length === 0) {
-    return item.price_with_vat
-      ? roundUpTo5(parseFloat(item.price_with_vat))
-      : roundUpTo5(parseFloat(item.price) * vatMultiplier(item));
-  }
-
-  const cheapestOptionOf = (g: OptionGroup): number | null => {
-    const prices = (g.options || [])
-      .map((o) => parseFloat(o.price))
-      .filter((p) => Number.isFinite(p));
-    return prices.length > 0 ? Math.min(...prices) : null;
-  };
-
-  const basePrice = parseFloat(item.price);
-  let forcedSum = 0;
-  let hasForcedChoice = false;
-  let cheapestOption: number | null = null;
-
-  for (const g of item.option_groups) {
-    const cheapest = cheapestOptionOf(g);
-    if (cheapest !== null && (cheapestOption === null || cheapest < cheapestOption)) {
-      cheapestOption = cheapest;
-    }
-    // Required single-choice groups must be selected (backend enforces this).
-    if (g.is_required && !g.allow_multiple) {
-      hasForcedChoice = true;
-      if (cheapest !== null) forcedSum += cheapest;
-    }
-  }
-
-  const candidates: number[] = [];
-  if (hasForcedChoice) {
-    // The base price is unreachable: at least one option must be chosen.
-    candidates.push(forcedSum);
-  } else {
-    // Nothing has to be selected, so the item's own price is valid…
-    if (basePrice > 0) candidates.push(basePrice);
-    // Optional groups only add a choice on top of the item, so they must not
-    // drag the advertised "from" price below the base price the admin set.
-    // Fall back to the cheapest option only when the base price is 0/unset.
-    else if (cheapestOption !== null) candidates.push(cheapestOption);
-  }
-
-  const exVat = candidates.filter((p) => p > 0).sort((a, b) => a - b)[0];
-  if (exVat === undefined) {
-    return item.price_with_vat
-      ? roundUpTo5(parseFloat(item.price_with_vat))
-      : roundUpTo5(parseFloat(item.price) * vatMultiplier(item));
-  }
-  return roundUpTo5(exVat * vatMultiplier(item));
+function basePriceWithVat(item: MenuItem): number {
+  return item.price_with_vat
+    ? roundUpTo5(parseFloat(item.price_with_vat))
+    : roundUpTo5(parseFloat(item.price) * vatMultiplier(item));
 }
 
 function optionsLabel(item: MenuItem, options: SelectedOption[]): string {
@@ -1161,7 +1110,9 @@ function OptionPickerModal({ item, categoryName, selection, onSelectSingle, onTo
                         )}
                         {o.name}
                       </span>
-                      <span className="text-xs font-bold" style={{ color: '#8a6040' }}>Rs. {o.price}</span>
+                      <span className="text-xs font-bold" style={{ color: '#8a6040' }}>
+                        Rs. {roundUpTo5(parseFloat(o.price) * vatMultiplier(item)).toFixed(0)}
+                      </span>
                     </button>
                   );
                 })}
@@ -1241,9 +1192,7 @@ function MenuItemCard({ item, categoryName, qty, onAdd, onUpdate }: {
           </p>
         )}
         <span className="font-bold menu-serif" style={{ fontSize: 13, color: '#513012', marginTop: 3, display: 'block' }}>
-          {item.option_groups && item.option_groups.length > 0
-            ? `from Rs. ${fromPriceWithVat(item).toFixed(0)}`
-            : `Rs. ${fromPriceWithVat(item).toFixed(0)}`}
+          Rs. {basePriceWithVat(item).toFixed(0)}
         </span>
         {item.vat_percentage && item.vat_percentage > 0 && (
           <span style={{ fontSize: 10, color: '#16a34a', fontWeight: 500 }}>

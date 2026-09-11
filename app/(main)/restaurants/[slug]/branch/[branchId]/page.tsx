@@ -133,6 +133,8 @@ export default async function BranchDetailPage({ params }: PageProps) {
       vat_percentage: vatPct,
       image: resolveUrl(photoUrl),
       category: item.category_name || categoryMap[item.category] || 'Other',
+      is_veg: item.is_veg ?? null,
+      option_groups: item.option_groups ?? undefined,
       rating: {
         avg: Number(item.rating_average ?? 0) || 0,
         count: Number(item.rating_count ?? 0) || 0,

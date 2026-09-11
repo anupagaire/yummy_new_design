@@ -16,7 +16,7 @@ import {
   SelectedOption,
   VegBadge,
   unitPriceWithVat,
-  fromPriceWithVat,
+  displayPriceWithVat,
   lineKeyOf,
   OptionPickerModal,
 } from '@/components/menu/menuOptions';
@@ -201,7 +201,7 @@ function OrderSuccess({ onBack,  restaurantSlug }: {
   );
 }
 
-function MenuCard({ item, restaurantId, qty, onAdd, onUpdate, rating, acceptsOnlineOrders }: {
+function MenuCard({ item, restaurantId, qty, onAdd, onUpdate, rating, acceptsOnlineOrders, priority = false }: {
   item: MenuItem;
   restaurantId: number;
   qty: number;
@@ -209,6 +209,8 @@ function MenuCard({ item, restaurantId, qty, onAdd, onUpdate, rating, acceptsOnl
   onUpdate: (delta: number) => void;
   rating?: { avg: number; count: number };
   acceptsOnlineOrders?: boolean;
+  /** Eager-load above-the-fold cards so the first row can be the LCP image. */
+  priority?: boolean;
 }) {
   const [imgError, setImgError] = useState(false);
   const [reviewDrawerOpen, setReviewDrawerOpen] = useState(false);
@@ -224,7 +226,7 @@ function MenuCard({ item, restaurantId, qty, onAdd, onUpdate, rating, acceptsOnl
           {showPlaceholder ? (
             <div className="w-full h-full min-h-[112px] flex items-center justify-center text-4xl bg-gray-100">{getCategoryEmoji(item.category)}</div>
           ) : (
-            <Image src={item.image!} alt={item.name} fill sizes="(max-width: 640px) 112px, 33vw" onError={() => setImgError(true)} className="object-cover" />
+            <Image src={item.image!} alt={item.name} fill sizes="(max-width: 640px) 112px, 33vw" priority={priority} onError={() => setImgError(true)} className="object-cover" />
           )}
           <VegBadge isVeg={item.is_veg} overlay />
         </div>
@@ -252,11 +254,7 @@ function MenuCard({ item, restaurantId, qty, onAdd, onUpdate, rating, acceptsOnl
           <div className="flex-1"></div>
           <div className="flex items-center justify-between mt-3 pt-2 border-t border-gray-50">
             <div>
-              {item.option_groups && item.option_groups.length > 0 ? (
-                <span className="font-bold text-base text-gray-900">from Rs. {fromPriceWithVat(item).toFixed(0)}</span>
-              ) : (
-                <span className="font-bold text-base text-gray-900">Rs. {(item.price_with_vat ?? item.price).toLocaleString()}</span>
-              )}
+              <span className="font-bold text-base text-gray-900">Rs. {displayPriceWithVat(item).toLocaleString()}</span>
               {(item.vat_percentage ?? 0) > 0 && <span className="block text-[9px] text-green-600 font-medium">VAT incl.</span>}
             </div>
             {acceptsOnlineOrders !== false && (
@@ -431,9 +429,10 @@ export default function MenuSection(props: MenuSectionProps) {
 
         <motion.div variants={stagger} initial="hidden" animate="show" className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-6 gap-4">
           <AnimatePresence mode="popLayout">
-            {filtered.map((item: any) => (
+            {filtered.map((item: any, index: number) => (
               <MenuCard
                 key={item.id}
+                priority={index < 3}
                 item={item}
                 restaurantId={restaurantId}
                 qty={getQty(item.id)}
