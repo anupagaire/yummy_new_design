@@ -134,8 +134,12 @@ export function fromPriceWithVat(item: OptionableItem): number {
   } else {
     // Nothing has to be selected, so the item's own price is valid…
     if (item.price > 0) candidates.push(item.price);
-    // …and so is picking the cheapest option.
-    if (cheapestOption !== null) candidates.push(cheapestOption);
+    // Optional groups only add a choice on top of the item, so they must not
+    // drag the advertised "from" price below the base price the admin set.
+    // (A cheaper optional option used to make the card show less than the
+    // listed item price.) Fall back to the cheapest option only when the item
+    // has no usable base price.
+    else if (cheapestOption !== null) candidates.push(cheapestOption);
   }
 
   const exVat = candidates.filter((p) => p > 0).sort((a, b) => a - b)[0];
@@ -172,9 +176,38 @@ export function lineKeyOf(
 /* ------------------------------------------------------------------ *
  * Veg / non-veg badge (green square + dot / red square + dot).
  * ------------------------------------------------------------------ */
-export function VegBadge({ isVeg }: { isVeg?: boolean | null }) {
+export function VegBadge({ isVeg, overlay = false }: { isVeg?: boolean | null; overlay?: boolean }) {
   if (isVeg === undefined || isVeg === null) return null;
   const color = isVeg ? '#2e7d32' : '#b3261e';
+  const dot = (
+    <span style={{ width: 7, height: 7, borderRadius: '50%', background: color, display: 'block' }} />
+  );
+  const label = isVeg ? 'Veg' : 'Non-veg';
+
+  // Overlay variant — pinned to the top-left corner of the item image.
+  // The parent element must be ``position: relative``.
+  if (overlay) {
+    return (
+      <span
+        className="absolute z-10 inline-flex items-center justify-center shrink-0"
+        style={{
+          top: 6,
+          left: 6,
+          width: 16,
+          height: 16,
+          borderRadius: 4,
+          border: `1.5px solid ${color}`,
+          background: '#fff',
+          boxShadow: '0 1px 4px rgba(0,0,0,0.28)',
+        }}
+        title={label}
+        aria-label={label}
+      >
+        <span style={{ width: 8, height: 8, borderRadius: '50%', background: color, display: 'block' }} />
+      </span>
+    );
+  }
+
   return (
     <span
       className="inline-flex items-center justify-center shrink-0"
@@ -186,10 +219,10 @@ export function VegBadge({ isVeg }: { isVeg?: boolean | null }) {
         marginRight: 5,
         verticalAlign: 'middle',
       }}
-      title={isVeg ? 'Veg' : 'Non-veg'}
-      aria-label={isVeg ? 'Veg' : 'Non-veg'}
+      title={label}
+      aria-label={label}
     >
-      <span style={{ width: 7, height: 7, borderRadius: '50%', background: color, display: 'block' }} />
+      {dot}
     </span>
   );
 }

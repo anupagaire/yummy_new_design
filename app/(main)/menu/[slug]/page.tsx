@@ -7,7 +7,9 @@ import { getCaptchaToken, clearCaptchaSession, prefetchCaptchaToken } from '@/li
 import { getCustomerCoords, checkQrLocation, type CustomerCoords } from '@/lib/geo';
 import {
   saveOrder, getRecentOrders, saveCustomerDetails, getCustomerDetails, TrackedOrder,
+  saveMenuUrl, getLastLocation, saveLastLocation,
 } from '@/lib/orderTracking';
+import { VegBadge } from '@/components/menu/menuOptions';
 interface MenuItem {
   id: number;
   name: string;
@@ -265,8 +267,10 @@ function fromPriceWithVat(item: MenuItem): number {
   } else {
     // Nothing has to be selected, so the item's own price is valid…
     if (basePrice > 0) candidates.push(basePrice);
-    // …and so is picking the cheapest option.
-    if (cheapestOption !== null) candidates.push(cheapestOption);
+    // Optional groups only add a choice on top of the item, so they must not
+    // drag the advertised "from" price below the base price the admin set.
+    // Fall back to the cheapest option only when the base price is 0/unset.
+    else if (cheapestOption !== null) candidates.push(cheapestOption);
   }
 
   const exVat = candidates.filter((p) => p > 0).sort((a, b) => a - b)[0];
@@ -1055,25 +1059,6 @@ function OrderSuccess({
   );
 }
 
-function VegBadge({ isVeg }: { isVeg?: boolean | null }) {
-  if (isVeg === undefined || isVeg === null) return null;
-  const color = isVeg ? '#2e7d32' : '#b3261e';
-  return (
-    <span
-      className="inline-flex items-center justify-center shrink-0"
-      style={{
-        width: 14, height: 14, borderRadius: 3,
-        border: `1.5px solid ${color}`,
-        marginRight: 5, verticalAlign: 'middle',
-      }}
-      title={isVeg ? 'Veg' : 'Non-veg'}
-      aria-label={isVeg ? 'Veg' : 'Non-veg'}
-    >
-      <span style={{ width: 7, height: 7, borderRadius: '50%', background: color, display: 'block' }} />
-    </span>
-  );
-}
-
 function OptionPickerModal({ item, categoryName, selection, onSelectSingle, onToggleMulti, onConfirm, onClose, error }: {
   item: MenuItem;
   categoryName: string;
@@ -1233,11 +1218,11 @@ function MenuItemCard({ item, categoryName, qty, onAdd, onUpdate }: {
         ) : (
           <span style={{ fontSize: 22, lineHeight: 1 }}>{getCategoryEmoji(categoryName)}</span>
         )}
+        <VegBadge isVeg={item.is_veg} overlay />
       </div>
 
       <div className="menu-row-body">
         <h4 className="menu-serif font-semibold leading-snug" style={{ fontSize: 13.5, color: '#513012' }}>
-          <VegBadge isVeg={item.is_veg} />
           {item.name}
         </h4>
         {item.description && (
@@ -1317,6 +1302,17 @@ function PublicMenuPageContent() {
 
   const [tableNumber, setTableNumber] = useState<string | number | null>(locationFromQR ?? null);
 
+  // When the QR is whole-restaurant (no table param), pre-select the table this
+  // device picked last time so the customer doesn't accidentally order against
+  // the wrong table. Read from localStorage in an effect (not the initializer)
+  // to keep server and client renders identical.
+  useEffect(() => {
+    if (locationFromQR) return;
+    const cached = slug ? getLastLocation(slug) : null;
+    if (cached) setTableNumber(cached);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [slug]);
+
   // Cache customer coordinates to avoid fetching GPS/IP twice (pre-check + submit).
   const cachedCoordsRef = useRef<CustomerCoords | null>(null);
   const API = process.env.NEXT_PUBLIC_API_URL;
@@ -1332,6 +1328,19 @@ function PublicMenuPageContent() {
   useEffect(() => {
     if (restaurant?.id) setRecentOrders(getRecentOrders(restaurant.id));
   }, [restaurant?.id]);
+
+  // Remember the menu URL (token included) so the track-order page's
+  // "Order More Items" button can return to this exact menu on this device.
+  useEffect(() => {
+    if (!restaurant?.id || !token) return;
+    saveMenuUrl(restaurant.id, `/menu/${restaurant.id}?token=${encodeURIComponent(token)}`);
+  }, [restaurant?.id, token]);
+
+  // Remember the chosen table/room so the next scan auto-selects it.
+  useEffect(() => {
+    if (!restaurant?.id || tableNumber === null || tableNumber === '') return;
+    saveLastLocation(restaurant.id, tableNumber);
+  }, [restaurant?.id, tableNumber]);
 
   useEffect(() => {
     const fetchMenu = async () => {

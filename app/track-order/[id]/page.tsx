@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useParams, useSearchParams } from 'next/navigation';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { getCaptchaToken, clearCaptchaSession } from '@/lib/captcha';
-import { getCustomerDetails } from '@/lib/orderTracking';
+import { getCustomerDetails, getMenuUrl } from '@/lib/orderTracking';
 import { resolveGoSSEBase } from '@/lib/sse';
 
 const API = process.env.NEXT_PUBLIC_API_URL;
@@ -247,17 +247,20 @@ export default function TrackOrderPage() {
     if (!order?.restaurant) return;
     const restaurantId = typeof order.restaurant === 'number' ? order.restaurant : order.restaurant?.id;
     if (!restaurantId) return;
+    // The QR menu URL this device used to place the order is the most reliable
+    // fallback — the backend only stores menu_url for QR codes generated after
+    // the field was added, so older tokens return no URL at all.
+    const cached = getMenuUrl(restaurantId);
     fetch(`${API}/api/v1/qr-menu/active_token/?restaurant_id=${restaurantId}&order_id=${orderId}`)
       .then(r => r.ok ? r.json() : null)
       .then(data => {
-        if (data?.menu_url) {
-          setMenuUrl(data.menu_url);
-        }
+        // Prefer the backend URL (authoritative, includes the order's table);
+        // fall back to the URL this device used to open the menu.
+        setMenuUrl(data?.menu_url || cached || '');
         // NOTE: data.token is the hashed token and cannot be used in URLs.
-        // Only menu_url (stored on the model) produces a working link.
       })
-      .catch(() => {});
-  }, [order?.restaurant, API]);
+      .catch(() => { if (cached) setMenuUrl(cached); });
+  }, [order?.restaurant, API, orderId]);
 
   const isHotel = order?.venue_type === 'hotel';
   const locationLabel = isHotel ? 'Room' : 'Table';

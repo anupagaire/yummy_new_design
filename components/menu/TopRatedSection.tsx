@@ -139,13 +139,13 @@ export default function TopRatedSectionClient({
                 ) : (
                   <div className="w-full h-full flex items-center justify-center text-2xl sm:text-3xl">🍽️</div>
                 )}
-                <span className="absolute top-1.5 left-1.5 sm:top-2 sm:left-2 text-base sm:text-lg leading-none drop-shadow">{medals[index]}</span>
+                <span className="absolute top-1.5 right-1.5 sm:top-2 sm:right-2 text-base sm:text-lg leading-none drop-shadow">{medals[index]}</span>
+                <VegBadge isVeg={item.is_veg} overlay />
               </div>
 
               <div className="flex-1 p-2 sm:p-3 flex flex-col justify-between min-w-0">
                 <div>
                   <p className="font-semibold text-xs sm:text-sm text-primary line-clamp-1">
-                    <VegBadge isVeg={item.is_veg} />
                     {item.name}
                   </p>
                   {item.description && (

@@ -19,6 +19,7 @@ import StaffOrderModal from '@/components/restaurant-admin/StaffOrderModal';
 import AddItemModal from '@/components/restaurant-admin/AddItemModal';
 import PrintBill from '@/components/restaurant-admin/PrintBill';
 import { Skeleton } from '@/components/ui/skeleton';
+import { VegBadge } from '@/components/menu/menuOptions';
 interface OrderItem {
   id: number;
   menu_name: string;
@@ -32,7 +33,8 @@ interface OrderItem {
   batch_status_display?: string;
   // Fallbacks in case the API sends the name under a different field
   name?: string;
-  menu?: number | { name?: string; photos?: { photo_url?: string; alt?: string | null }[] };
+  is_veg?: boolean | null;
+  menu?: number | { name?: string; is_veg?: boolean | null; photos?: { photo_url?: string; alt?: string | null }[] };
   menu_photo?: string | null;
   photo_url?: string | null;
 }
@@ -141,6 +143,14 @@ function getItemName(item: OrderItem): string {
   if (typeof item.menu === 'object' && item.menu?.name) return item.menu.name;
   if (item.name) return item.name;
   return `Item #${item.id}`;
+}
+
+// Veg / non-veg comes from the nested menu summary (option groups live on the
+// menu, not on the order item), so fall back to it when present.
+function getItemIsVeg(item: OrderItem): boolean | null | undefined {
+  if (item.is_veg !== undefined) return item.is_veg;
+  if (typeof item.menu === 'object' && item.menu) return item.menu.is_veg ?? null;
+  return undefined;
 }
 
 function getItemImage(item: OrderItem): string | null {
@@ -656,7 +666,10 @@ function OrderDetails({
                     </div>
                   )}
                   <div className="min-w-0">
-                    <p className="text-sm text-gray-700 font-medium truncate">{getItemName(item)}</p>
+                    <p className="text-sm text-gray-700 font-medium truncate">
+                      <VegBadge isVeg={getItemIsVeg(item)} />
+                      {getItemName(item)}
+                    </p>
                     <p className="text-xs text-gray-400">Qty: {item.quantity}</p>
                   </div>
                 </div>

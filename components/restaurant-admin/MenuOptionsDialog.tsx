@@ -369,7 +369,7 @@ export default function MenuOptionsDialog({ menuId, menuName, isVeg, open, onClo
             </div>
 
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-gray-600">Options (price = added to item price)</Label>
+              <Label className="text-xs font-semibold text-gray-600">Options (each option&apos;s price becomes the item&apos;s price when it is chosen)</Label>
               {draft.options.length === 0 && (
                 <p className="text-[11px] text-gray-400">No options yet.</p>
               )}

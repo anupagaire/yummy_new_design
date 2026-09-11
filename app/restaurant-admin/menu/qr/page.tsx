@@ -16,6 +16,7 @@ import Swal from 'sweetalert2';
 const QR_POSTER_W = 600;
 const QR_POSTER_H = 840;
 import { Skeleton } from '@/components/ui/skeleton'
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 interface DineLocation {
@@ -265,6 +266,9 @@ export default function QRMenuPage() {
   const [restaurantName, setRestaurantName] = useState<string>('');
   const [tokens, setTokens] = useState<MenuToken[]>([]);
   const [generating, setGenerating] = useState(false);
+  // QR type tabs: tables come first (they are the prerequisite), then the
+  // single whole-restaurant code.
+  const [qrTab, setQrTab] = useState<'restaurant' | 'tables'>('tables');
   const [loading, setLoading] = useState(true);
   const [showConfirm, setShowConfirm] = useState(false);
 const [restaurant, setRestaurant] = useState<{
@@ -1581,8 +1585,19 @@ const renderTableQRCard = (location: DineLocation) => {
         <div>
           <h1 className="text-3xl font-bold" style={{ color: '#513012', fontFamily: 'Georgia, serif' }}>QR Menu Codes</h1>
           <p className="text-sm text-secondary mt-1">
-            Generate QR codes for your restaurant or per table. Customers scan to view your menu instantly.
+            First add your tables/rooms, then print one QR for the whole restaurant or a different QR for each table.
           </p>
+          <ol className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-secondary/80">
+            <li className="flex items-center gap-1.5">
+              <span className="inline-flex h-5 w-5 items-center justify-center rounded-full text-white text-[10px] font-bold" style={{ background: '#b8936a' }}>1</span>
+              Add your {locationLabelPlural}
+            </li>
+            <li aria-hidden className="text-secondary/40">→</li>
+            <li className="flex items-center gap-1.5">
+              <span className="inline-flex h-5 w-5 items-center justify-center rounded-full text-white text-[10px] font-bold" style={{ background: '#b8936a' }}>2</span>
+              Choose a QR type and print
+            </li>
+          </ol>
         </div>
 <div className="mb-2 rounded-xl border-l-4 border-yellow-500 bg-yellow-50 p-4 sm:p-2 shadow-sm">
   <div className="flex items-start gap-3">
@@ -1615,7 +1630,20 @@ const renderTableQRCard = (location: DineLocation) => {
           </div>
         )}
 
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <Tabs value={qrTab} onValueChange={(v) => setQrTab(v as 'restaurant' | 'tables')} className="w-full">
+          <TabsList className="h-auto w-full flex-col sm:flex-row sm:h-11 gap-1 p-1">
+            <TabsTrigger value="tables" className="w-full sm:flex-1 gap-2 py-2.5">
+              <Table2 className="h-4 w-4" />
+              <span className="font-semibold">{locationLabelCap} QR codes</span>
+            </TabsTrigger>
+            <TabsTrigger value="restaurant" className="w-full sm:flex-1 gap-2 py-2.5">
+              <QrCode className="h-4 w-4" />
+              <span className="font-semibold">One QR for the whole restaurant</span>
+            </TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="restaurant" className="mt-4">
+          <div className="grid grid-cols-1 gap-6">
           
           <div className="space-y-4">
             <div className="flex items-center gap-2">
@@ -1662,6 +1690,11 @@ const renderTableQRCard = (location: DineLocation) => {
             </Card>
           </div>
 
+          </div>
+          </TabsContent>
+
+          <TabsContent value="tables" className="mt-4">
+          <div className="grid grid-cols-1 gap-6">
           {/* RIGHT COLUMN: Table QR */}
           <div className="space-y-4">
             <div className="flex items-center gap-2">
@@ -1757,7 +1790,9 @@ const renderTableQRCard = (location: DineLocation) => {
     </div>              </CardContent>
             </Card>
           </div>
-        </div>
+          </div>
+          </TabsContent>
+        </Tabs>
       </div>
     </>
   );

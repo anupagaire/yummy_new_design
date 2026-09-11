@@ -241,14 +241,14 @@ export default function MenuPageClient({ menuItems, topRated, restaurantId, rest
                       ) : (
                         <div className="w-full h-full flex items-center justify-center text-3xl">🍽️</div>
                       )}
-                      <span className="absolute top-2 left-2 text-lg leading-none drop-shadow">
+                      <span className="absolute top-2 right-2 text-lg leading-none drop-shadow">
                         {medals[index]}
                       </span>
+                      <VegBadge isVeg={item.is_veg} overlay />
                     </div>
                     <div className="flex-1 p-3 flex flex-col justify-between min-w-0">
                       <div>
                         <p className="font-semibold text-sm text-primary line-clamp-1">
-                          <VegBadge isVeg={item.is_veg} />
                           {item.name}
                         </p>
                         {item.description && (

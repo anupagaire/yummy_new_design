@@ -226,13 +226,13 @@ function MenuCard({ item, restaurantId, qty, onAdd, onUpdate, rating, acceptsOnl
           ) : (
             <Image src={item.image!} alt={item.name} fill sizes="(max-width: 640px) 112px, 33vw" onError={() => setImgError(true)} className="object-cover" />
           )}
+          <VegBadge isVeg={item.is_veg} overlay />
         </div>
         <div className="flex flex-col flex-1 p-3 sm:p-4 min-w-0">
           {item.category && (
             <span className="text-[10px] font-semibold text-gray-600 bg-gray-100 px-2 py-0.5 rounded-full w-fit mb-1.5 uppercase tracking-wide">{item.category}</span>
           )}
           <h3 className="font-bold text-sm text-gray-900 line-clamp-2 leading-snug">
-            <VegBadge isVeg={item.is_veg} />
             {item.name}
           </h3>
           <button onClick={() => setReviewDrawerOpen(true)} className="flex items-center gap-1 mt-1.5 w-fit cursor-pointer hover:opacity-80 transition-opacity" style={{ background: 'none', border: 'none', padding: 0 }} title="Tap to read or write a review">
