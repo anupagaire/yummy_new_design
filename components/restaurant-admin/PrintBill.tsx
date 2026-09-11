@@ -7,6 +7,7 @@ import { apiFetch } from '@/lib/api';
 interface BillData {
   restaurant_name: string;
   restaurant_address: string;
+  logo_url?: string;
   pan_vat_number: string;
   bill_number: string;
   order_id: number;
@@ -129,6 +130,11 @@ function generateReceiptHTML(bill: BillData): string {
 
     /* ── Header ── */
     .hdr { text-align: center; padding-bottom: 3mm; margin-bottom: 2mm; }
+    .hdr .logo {
+      display: block; margin: 0 auto 1.5mm;
+      max-height: ${is58mm ? '12mm' : '16mm'}; max-width: 75%;
+      object-fit: contain;
+    }
     .hdr h1 {
       font-size: ${namePx}px; font-weight: 800;
       letter-spacing: 1px; text-transform: uppercase;
@@ -255,6 +261,7 @@ function generateReceiptHTML(bill: BillData): string {
 
   <!-- ═══════ HEADER ═══════ -->
   <div class="hdr">
+    ${bill.logo_url ? `<img src="${bill.logo_url}" alt="" class="logo" />` : ''}
     <h1>${bill.restaurant_name}</h1>
     <div class="addr">${bill.restaurant_address}</div>
     ${panVatHtml}

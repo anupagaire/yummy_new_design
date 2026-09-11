@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useNotifications } from '@/context/NotificationContext';
+import { useRealtimeStream } from '@/components/restaurant-admin/RealtimeProvider';
 import { useState, useEffect, useCallback } from 'react';
 
 interface MenuItem {
@@ -244,6 +245,21 @@ export default function AdminSidebar({ isOpen, onClose, collapsed = false, onTog
     window.addEventListener('focus', onFocus);
     return () => window.removeEventListener('focus', onFocus);
   }, [fetchBadges]);
+
+  // Live badge updates: a new order (or items added to an existing one) should
+  // bump the pending-orders badge immediately, without waiting for a focus or
+  // navigation event.
+  const realtime = useRealtimeStream();
+  useEffect(() => {
+    if (!realtime) return;
+    const refresh = () => fetchBadges();
+    const unCreated = realtime.subscribe('order_created', refresh);
+    const unUpdated = realtime.subscribe('order_updated', refresh);
+    return () => {
+      unCreated();
+      unUpdated();
+    };
+  }, [realtime, fetchBadges]);
 
   const visibleMenuItems = isLoading ? [] : menuItems.filter((item) => {
     // brandOnly items are hidden from branch managers and staff.

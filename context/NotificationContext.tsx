@@ -56,10 +56,10 @@ export function useNotifications() {
 // Keep the badge authoritative: it must come from the server unread_count
 // endpoint / SSE heartbeats, never re-derived from a (possibly partial) list.
 const NOTIFICATION_LIST_PAGE_SIZE = 50;
-// How often to re-pull the authoritative unread count. SSE heartbeats keep the
-// badge in sync when the Go gateway is healthy; this timer is the safety net
-// for the Django fallback stream and for Redis TTL expirations.
-const UNREAD_RESYNC_MS = 60_000;
+// Safety-net interval to re-pull the authoritative unread count. SSE heartbeats
+// keep the badge in sync (~2s on the Django fallback stream), so this timer only
+// matters when SSE is down. Kept long to avoid a REST request every minute.
+const UNREAD_RESYNC_MS = 300_000;
 const TOAST_LIFETIME_MS = 6_000;
 
 export function NotificationProvider({ children }: { children: ReactNode }) {
@@ -86,9 +86,24 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
   // This context never opens its own EventSource — it only subscribes.
   const realtime = useRealtimeStream();
 
-  const fetchUnreadCount = useCallback(async () => {
+  // Guards so the unread_count REST call is not spammed. SSE heartbeats already
+  // carry the authoritative count, which makes the REST call unnecessary.
+  const lastCountFetchRef = useRef(0);
+  const lastHeartbeatRef = useRef(0);
+  const sseConnectedRef = useRef(false);
+
+  const fetchUnreadCount = useCallback(async (force = false) => {
     const token = localStorage.getItem('access_token');
     if (!token) return;
+    const now = Date.now();
+    if (!force) {
+      // Recently fetched → skip.
+      if (now - lastCountFetchRef.current < 30_000) return;
+      // SSE is live and delivered a heartbeat recently → the count is already
+      // authoritative from the stream, so skip the REST round-trip entirely.
+      if (sseConnectedRef.current && now - lastHeartbeatRef.current < 30_000) return;
+    }
+    lastCountFetchRef.current = now;
     try {
       const res = await apiFetch('/api/v1/notifications/notifications/unread_count/');
       if (res.ok) {
@@ -181,9 +196,14 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
     [dismissToast],
   );
 
+  // Track SSE connectivity so the resync can skip REST while the stream is live.
+  useEffect(() => {
+    sseConnectedRef.current = Boolean(realtime?.connected);
+  }, [realtime?.connected]);
+
   // Initial load — fetch both the unread count and the notifications list
   useEffect(() => {
-    fetchUnreadCount();
+    fetchUnreadCount(true);
     fetchNotifications();
   }, [fetchUnreadCount, fetchNotifications]);
 
@@ -197,7 +217,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
     const onVisibility = () => {
       if (document.visibilityState === 'visible') resync();
     };
-    const onAuthChange = () => resync();
+    const onAuthChange = () => fetchUnreadCount(true);
 
     const id = window.setInterval(resync, UNREAD_RESYNC_MS);
     document.addEventListener('visibilitychange', onVisibility);
@@ -236,6 +256,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
     });
 
     const unHeart = realtime.subscribe<{ unread_count?: number }>('heartbeat', (ev) => {
+      lastHeartbeatRef.current = Date.now();
       if (typeof ev?.unread_count === 'number') setUnreadCount(ev.unread_count);
     });
 

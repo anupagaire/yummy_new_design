@@ -72,7 +72,16 @@ interface Order {
   customer_email: string;
   notes: string;
   created_on: string;
+  updated_on?: string;
 }
+
+// An order that gains items is updated, so it should jump to the top of the
+// list — sort by the last change, falling back to creation time.
+const orderTimestamp = (o: Order) => new Date(o.updated_on ?? o.created_on).getTime();
+const sortOrdersDesc = (list: Order[]) =>
+  [...list].sort((a, b) => orderTimestamp(b) - orderTimestamp(a));
+// Cancelled orders are not revenue.
+const countsAsRevenue = (o: Order) => o.status !== 'cancelled';
 
 // REFRESH_INTERVAL removed — Go SSE handles real-time order updates.
 type TabType = "all" | "online" | "table" | "pending";
@@ -1000,7 +1009,9 @@ function OrdersPageContent() {
     return d.getMonth() === currentMonth && d.getFullYear() === currentYear;
   });
 
-  const monthlyRevenue = monthlyOrders.reduce((s, o) => s + parseFloat(o.total_price || '0'), 0);
+  const monthlyRevenue = monthlyOrders
+    .filter(countsAsRevenue)
+    .reduce((s, o) => s + parseFloat(o.total_price || '0'), 0);
 
   const handleOrderUpdated = useCallback((updatedOrder: Order) => {
     setOrders(prev =>
@@ -1078,9 +1089,7 @@ function OrdersPageContent() {
         return;
       }
 
-      const merged = dedupeOrders(results).sort(
-        (a, b) => new Date(b.created_on).getTime() - new Date(a.created_on).getTime(),
-      );
+      const merged = sortOrdersDesc(dedupeOrders(results));
 
       setOrders(merged);
       setError("");
@@ -1135,24 +1144,26 @@ function OrdersPageContent() {
     const unCreated = realtime.subscribe('order_created', (newOrder: Order) => {
       setOrders(prev => {
         if (prev.some(o => o.id === newOrder.id)) return prev; // avoid dupes
-        return [{ ...newOrder, items: newOrder.items ?? [] }, ...prev];
+        return sortOrdersDesc([{ ...newOrder, items: newOrder.items ?? [] }, ...prev]);
       });
     });
     const unUpdated = realtime.subscribe('order_updated', (updated: Order) => {
       // SSE payload is lightweight — re-fetch the full order to get
       // complete admin serializer data (menu details, batches, etc.)
       setOrders(prev =>
-        prev.map(o => {
-          if (o.id !== updated.id) return o;
-          // Optimistically update status immediately for instant UI feedback
-          return { ...o, ...updated };
-        })
+        sortOrdersDesc(
+          prev.map(o => {
+            if (o.id !== updated.id) return o;
+            // Optimistically update status immediately for instant UI feedback
+            return { ...o, ...updated };
+          }),
+        ),
       );
       // Then re-fetch full order data in background for complete accuracy
       apiFetch(`/api/v1/admin/orders/${updated.id}/`).then(res => {
         if (res.ok) {
           res.json().then((full: Order) => {
-            setOrders(prev => prev.map(o => o.id === full.id ? full : o));
+            setOrders(prev => sortOrdersDesc(prev.map(o => o.id === full.id ? full : o)));
           });
         }
       }).catch(() => {});
@@ -1166,7 +1177,11 @@ function OrdersPageContent() {
   const todayOrders = useMemo(() => {
     if (!showTodayOnly) return orders;
     const today = new Date().toISOString().split("T")[0];
-    return orders.filter((o) => new Date(o.created_on).toISOString().split("T")[0] === today);
+    // Use the last-change time so an existing order that receives new items
+    // today still appears (and sorts to the top).
+    return orders.filter(
+      (o) => new Date(o.updated_on ?? o.created_on).toISOString().split("T")[0] === today,
+    );
   }, [orders, showTodayOnly]);
 
   const pendingOrders = useMemo(() => {
@@ -1183,9 +1198,10 @@ function OrdersPageContent() {
   const onlineCount   = todayOrders.filter(isOnlineOrder).length;
   const tableCount    = todayOrders.filter((o) => !isOnlineOrder(o)).length;
   const pendingCount  = pendingOrders.length;
-  const totalRevenue  = todayOrders.reduce((s, o) => s + parseFloat(o.total_price || "0"), 0);
-  const onlineRevenue = todayOrders.filter(isOnlineOrder).reduce((s, o) => s + parseFloat(o.total_price || "0"), 0);
-  const tableRevenue  = todayOrders.filter((o) => !isOnlineOrder(o)).reduce((s, o) => s + parseFloat(o.total_price || "0"), 0);
+  const revenueOrders = todayOrders.filter(countsAsRevenue);
+  const totalRevenue  = revenueOrders.reduce((s, o) => s + parseFloat(o.total_price || "0"), 0);
+  const onlineRevenue = revenueOrders.filter(isOnlineOrder).reduce((s, o) => s + parseFloat(o.total_price || "0"), 0);
+  const tableRevenue  = revenueOrders.filter((o) => !isOnlineOrder(o)).reduce((s, o) => s + parseFloat(o.total_price || "0"), 0);
 
 if (loading) return (
   <SubscriptionGuard>
@@ -1358,7 +1374,9 @@ if (loading) return (
                   const name = o.restaurant_name || '';
                   return name.toLowerCase() === branch.name.toLowerCase();
                 });
-                const branchRevenue = branchOrders.reduce((s, o) => s + parseFloat(o.total_price || '0'), 0);
+                const branchRevenue = branchOrders
+                  .filter(countsAsRevenue)
+                  .reduce((s, o) => s + parseFloat(o.total_price || '0'), 0);
                 return (
                   <button
                     key={branch.id}
