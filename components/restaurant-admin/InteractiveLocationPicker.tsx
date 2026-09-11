@@ -3,9 +3,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { MapPin, Loader2 } from 'lucide-react';
 
-// Import Leaflet styles and modules
-import 'leaflet/dist/leaflet.css';
-import 'leaflet-control-geocoder/dist/Control.Geocoder.css';
+// Import Leaflet styles via <link> tags to avoid Turbopack PostCSS panic
+// with leaflet's CSS files. JS-only import:
 import L from 'leaflet';
 import 'leaflet-control-geocoder';
 
@@ -133,6 +132,25 @@ export default function InteractiveLocationPicker({
         mapInstanceRef.current = null;
       }
     };
+  }, []);
+
+  // Inject leaflet CSS dynamically to avoid Turbopack PostCSS panic
+  useEffect(() => {
+    const cssLinks: HTMLLinkElement[] = [];
+    const sheets = [
+      'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css',
+      'https://unpkg.com/leaflet-control-geocoder@2.4.0/dist/Control.Geocoder.css',
+    ];
+    sheets.forEach((href) => {
+      if (!document.querySelector(`link[href="${href}"]`)) {
+        const link = document.createElement('link');
+        link.rel = 'stylesheet';
+        link.href = href;
+        document.head.appendChild(link);
+        cssLinks.push(link);
+      }
+    });
+    return () => { cssLinks.forEach((l) => l.remove()); };
   }, []);
 
   // Update marker position when props change

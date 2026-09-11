@@ -1,7 +1,7 @@
 'use client';
 
 import { useParams, useSearchParams } from 'next/navigation';
-import { useState, useEffect, Suspense } from 'react';
+import { useState, useEffect, useRef, Suspense } from 'react';
 import Image from 'next/image';
 import { getCaptchaToken, clearCaptchaSession, prefetchCaptchaToken } from '@/lib/captcha';
 import { getCustomerCoords, checkQrLocation, type CustomerCoords } from '@/lib/geo';
@@ -309,6 +309,7 @@ function LocationPicker({ labels, selected, onSelect }: {
  * ---------------------------------------------------------------------- */
 function OrderDrawer({
   cart, restaurant, token, onClose, onUpdateQty, onSuccess, presetTableNumber, isHotel,
+  cachedCoords, onCoordsCached,
 }: {
   cart: CartItem[];
   restaurant: Restaurant;
@@ -318,6 +319,8 @@ function OrderDrawer({
   onSuccess: (tableNumber: string | number, orderId?: number | null, trackingToken?: string | null) => void;
   presetTableNumber?: string | number | null;
   isHotel: boolean;
+  cachedCoords?: CustomerCoords | null;
+  onCoordsCached?: (coords: CustomerCoords) => void;
 }) {
   const [tableNumber, setTableNumber] = useState<string | null>((presetTableNumber != null ? String(presetTableNumber) : null));
   const locationLabel = isHotel ? 'Room' : 'Table';
@@ -339,7 +342,6 @@ function OrderDrawer({
 
   // Check if user is logged in and pre-fill from profile
   useEffect(() => {
-    prefetchCaptchaToken('order');
     // Check for auth token
     const accessToken = localStorage.getItem('access_token');
     if (accessToken) {
@@ -403,15 +405,21 @@ function OrderDrawer({
     try {
       if (!token) throw new Error('Invalid QR token. Please scan again.');
       if (!restaurant?.id) throw new Error('Restaurant not found.');
-      const captchaToken = await getCaptchaToken('order');
 
-      // QR location binding: capture fresh coordinates at submit time so a
-      // photographed QR code can't be reused from home. The server enforces
-      // the radius; GPS first, IP fallback if permission is denied.
-      let customerCoords: CustomerCoords | null = null;
-      if (restaurant.qr_geo_enabled !== false) {
-        customerCoords = await getCustomerCoords();
-      }
+      // Run captcha and geolocation in parallel for maximum speed.
+      const [captchaToken, customerCoords] = await Promise.all([
+        getCaptchaToken('order'),
+        (async () => {
+          if (restaurant.qr_geo_enabled === false) return null;
+          // Reuse cached coords from the early pre-check if available.
+          if (cachedCoords && cachedCoords.latitude != null && cachedCoords.longitude != null) {
+            return cachedCoords;
+          }
+          const coords = await getCustomerCoords();
+          if (onCoordsCached) onCoordsCached(coords);
+          return coords;
+        })(),
+      ]);
 
       const payload = {
         restaurant: restaurant.id,
@@ -1253,6 +1261,9 @@ function PublicMenuPageContent() {
   const [searchQuery, setSearchQuery] = useState('');
 
   const [tableNumber, setTableNumber] = useState<string | number | null>(locationFromQR ?? null);
+
+  // Cache customer coordinates to avoid fetching GPS/IP twice (pre-check + submit).
+  const cachedCoordsRef = useRef<CustomerCoords | null>(null);
   const API = process.env.NEXT_PUBLIC_API_URL;
 
   // QR location binding: pre-check on load for the "outside" banner.
@@ -1310,6 +1321,22 @@ function PublicMenuPageContent() {
     fetchMenu();
   }, [slug, token, API]);
 
+  // Start geolocation early (don't wait for restaurant to load) so coords
+  // are cached by the time the user taps "Place Order".
+  useEffect(() => {
+    if (!token) return;
+    let cancelled = false;
+    getCustomerCoords().then((coords) => {
+      if (!cancelled) cachedCoordsRef.current = coords;
+    });
+    return () => { cancelled = true; };
+  }, [token]);
+
+  // Pre-warm captcha token as soon as we have the token param.
+  useEffect(() => {
+    if (token) prefetchCaptchaToken('order');
+  }, [token]);
+
   // Geo pre-check for the outside-the-restaurant banner (QR orders only).
   useEffect(() => {
     let cancelled = false;
@@ -1319,7 +1346,12 @@ function PublicMenuPageContent() {
       return;
     }
     (async () => {
-      const coords = await getCustomerCoords();
+      // Use cached coords if available from the early fetch; otherwise fetch now.
+      let coords = cachedCoordsRef.current;
+      if (!coords || coords.latitude == null) {
+        coords = await getCustomerCoords();
+        if (!cancelled) cachedCoordsRef.current = coords;
+      }
       if (cancelled) return;
       if (coords.latitude == null || coords.longitude == null) {
         setGeoStatus({ checking: false, enabled: true, inside: true });
@@ -1808,6 +1840,8 @@ function PublicMenuPageContent() {
           onUpdateQty={updateQty}
           presetTableNumber={locationFromQR}
           isHotel={restaurant.venue_type === 'hotel'}
+          cachedCoords={cachedCoordsRef.current}
+          onCoordsCached={(coords) => { cachedCoordsRef.current = coords; }}
           onSuccess={(tableNum, orderId, token) => {
             setOrderedTable(tableNum);
             setDrawerOpen(false);

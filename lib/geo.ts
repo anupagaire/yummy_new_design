@@ -30,8 +30,8 @@ function getGpsCoords(timeoutMs = 8000): Promise<CustomerCoords> {
     navigator.geolocation.getCurrentPosition(
       (pos) =>
         resolve({
-          latitude: pos.coords.latitude,
-          longitude: pos.coords.longitude,
+          latitude: parseFloat(pos.coords.latitude.toFixed(6)),
+          longitude: parseFloat(pos.coords.longitude.toFixed(6)),
           source: 'gps',
         }),
       () => resolve({ latitude: null, longitude: null, source: 'none' }),
@@ -49,7 +49,7 @@ async function getIpCoords(): Promise<CustomerCoords> {
       const lat = Number(data.latitude);
       const lng = Number(data.longitude);
       if (Number.isFinite(lat) && Number.isFinite(lng) && lat !== 0 && lng !== 0) {
-        return { latitude: lat, longitude: lng, source: 'ip' };
+        return { latitude: parseFloat(lat.toFixed(6)), longitude: parseFloat(lng.toFixed(6)), source: 'ip' };
       }
     } catch {
       // Try the next provider.
