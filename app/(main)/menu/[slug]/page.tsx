@@ -206,21 +206,60 @@ function unitPriceWithVat(item: MenuItem, options: SelectedOption[]): number {
   return unitPriceExVat(item, options) * vatMultiplier(item);
 }
 
-/** Cheapest possible combination (for the "from Rs. X" label on cards). */
+/**
+ * Cheapest price a customer can actually pay, VAT included (the
+ * "from Rs. X" label on cards).
+ *
+ * Mirrors the backend pricing rule: a line is priced either from the item's
+ * base price (nothing selected) or from the sum of the selected options.
+ * Required single-choice groups must be picked, so they always contribute
+ * their cheapest option; optional/multi groups can be skipped. If no valid
+ * price can be derived from the groups, the item's base price is used rather
+ * than surfacing 0.
+ */
 function fromPriceWithVat(item: MenuItem): number {
   if (!item.option_groups || item.option_groups.length === 0) {
     return parseFloat(item.price_with_vat || item.price);
   }
-  let sum = 0;
-  for (const g of item.option_groups) {
-    if (!g.is_required) continue;
+
+  const cheapestOptionOf = (g: OptionGroup): number | null => {
     const prices = (g.options || [])
       .map((o) => parseFloat(o.price))
       .filter((p) => Number.isFinite(p));
-    if (prices.length === 0) continue;
-    sum += Math.min(...prices);
+    return prices.length > 0 ? Math.min(...prices) : null;
+  };
+
+  const basePrice = parseFloat(item.price);
+  let forcedSum = 0;
+  let hasForcedChoice = false;
+  let cheapestOption: number | null = null;
+
+  for (const g of item.option_groups) {
+    const cheapest = cheapestOptionOf(g);
+    if (cheapest !== null && (cheapestOption === null || cheapest < cheapestOption)) {
+      cheapestOption = cheapest;
+    }
+    // Required single-choice groups must be selected (backend enforces this).
+    if (g.is_required && !g.allow_multiple) {
+      hasForcedChoice = true;
+      if (cheapest !== null) forcedSum += cheapest;
+    }
   }
-  return sum * vatMultiplier(item);
+
+  const candidates: number[] = [];
+  if (hasForcedChoice) {
+    // The base price is unreachable: at least one option must be chosen.
+    candidates.push(forcedSum);
+  } else {
+    // Nothing has to be selected, so the item's own price is valid…
+    if (basePrice > 0) candidates.push(basePrice);
+    // …and so is picking the cheapest option.
+    if (cheapestOption !== null) candidates.push(cheapestOption);
+  }
+
+  const exVat = candidates.filter((p) => p > 0).sort((a, b) => a - b)[0];
+  if (exVat === undefined) return parseFloat(item.price_with_vat || item.price);
+  return exVat * vatMultiplier(item);
 }
 
 function optionsLabel(item: MenuItem, options: SelectedOption[]): string {
