@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import MenuSection from '@/components/menu/MenuSection';
 import ReviewSection from '@/components/home/ReviewSection';
+import { SelectedOption } from '@/components/menu/menuOptions';
 import { MapPin, Building2, ExternalLink } from 'lucide-react';
 
 interface MenuItem {
@@ -33,8 +34,8 @@ interface Props {
   brandSlug?: string;
   acceptsOnlineOrders?: boolean;
   cart?: any[];
-  addToCart?: (item: any) => void;
-  updateQty?: (itemId: string | number, delta: number) => void;
+  addToCart?: (item: any, options?: SelectedOption[]) => void;
+  updateQty?: (cartKey: string, delta: number) => void;
   getQty?: (itemId: string | number) => number;
   auth?: any;
   handleAuthChange?: (a: any) => void;

@@ -7,6 +7,7 @@ import RestaurantHero from '@/components/restaurant/RestaurantHero';
 import RestaurantLocation from '@/components/restaurant/RestaurantLocation';
 import ScrollToTop from '@/components/ScrollToTop';
 import { CartItem, AuthData } from '@/components/menu/MenuSection';
+import { SelectedOption, lineKeyOf } from '@/components/menu/menuOptions';
 
 const CART_KEY = 'qr_menu_cart';
 const AUTH_KEY = 'qr_menu_auth';
@@ -84,29 +85,31 @@ export default function RestaurantPageClient({
     setAuth(a);
   };
 
-  const addToCart = (item: MenuItem) => {
+  const addToCart = (item: MenuItem, options: SelectedOption[] = []) => {
     setCart((prev) => {
-      const existing = prev.find((c) => c.item.id === item.id);
+      const key = lineKeyOf(item.id, options);
+      const existing = prev.find((c) => lineKeyOf(c.item.id, c.options || []) === key);
       if (existing) {
         return prev.map((c) =>
-          c.item.id === item.id ? { ...c, quantity: c.quantity + 1 } : c
+          lineKeyOf(c.item.id, c.options || []) === key ? { ...c, quantity: c.quantity + 1 } : c
         );
       }
-      return [...prev, { item: item as any, quantity: 1 }];
+      return [...prev, { item: item as any, quantity: 1, options }];
     });
   };
 
-  const updateQty = (itemId: string | number, delta: number) => {
+  const updateQty = (cartKey: string, delta: number) => {
     setCart((prev) => {
       const updated = prev
-        .map((c) => c.item.id === itemId ? { ...c, quantity: c.quantity + delta } : c)
+        .map((c) => lineKeyOf(c.item.id, c.options || []) === cartKey ? { ...c, quantity: c.quantity + delta } : c)
         .filter((c) => c.quantity > 0);
       if (updated.length === 0) clearCart();
       return updated;
     });
   };
 
-  const getQty = (itemId: string | number) => cart.find((c) => c.item.id === itemId)?.quantity || 0;
+  const getQty = (itemId: string | number) =>
+    cart.filter((c) => c.item.id === itemId).reduce((s, c) => s + c.quantity, 0);
 
   const handleOrderSuccess = () => {
     setCart([]);

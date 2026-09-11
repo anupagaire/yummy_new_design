@@ -100,7 +100,7 @@ export async function getRestaurantDetail(id: number) {
         `${BASE_URL}/api/v1/category/?restaurant=${id}&fields=id,name,status&page_size=100`
       ),
       fetchAllPages(
-        `${BASE_URL}/api/v1/menu/?restaurant=${id}&fields=id,name,description,price,price_with_vat,vat_percentage,category,status,rating_average,rating_count,photos&page_size=100`
+        `${BASE_URL}/api/v1/menu/?restaurant=${id}&fields=id,name,description,price,price_with_vat,vat_percentage,category,status,rating_average,rating_count,photos,is_veg,option_groups&page_size=100`
       ),
     ]);
 

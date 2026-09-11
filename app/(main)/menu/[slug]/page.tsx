@@ -530,10 +530,9 @@ function OrderDrawer({
     <>
       {/* Overlay */}
       <div
-        className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 md:p-6"
-        style={{ background: 'rgba(30,15,2,0.6)', backdropFilter: 'blur(3px)' }}
-        onClick={onClose}
-      >
+        className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 md:p-6"      style={{ background: 'rgba(20,10,2,0.92)', backdropFilter: 'blur(4px)' }}
+      onClick={onClose}
+    >
         {/* Card */}
         <div
           onClick={(e) => e.stopPropagation()}
@@ -1035,8 +1034,8 @@ function OptionPickerModal({ item, categoryName, selection, onSelectSingle, onTo
 
   return (
     <div
-      className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center p-0 sm:p-4"
-      style={{ background: 'rgba(30,15,2,0.6)', backdropFilter: 'blur(3px)' }}
+      className="fixed inset-0 flex items-end sm:items-center justify-center p-0 sm:p-4"
+      style={{ background: 'rgba(20,10,2,0.92)', backdropFilter: 'blur(4px)', zIndex: 60 }}
       onClick={onClose}
     >
       <div

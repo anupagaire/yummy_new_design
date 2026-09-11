@@ -8,6 +8,7 @@ import {
   User, Phone, FileText, Loader2,
 } from 'lucide-react';
 import { getCaptchaToken } from '@/lib/captcha'; // Adjust path as needed
+import { SelectedOption, unitPriceWithVat, lineKeyOf, optionsLabel } from '@/components/menu/menuOptions';
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL || '';
 
@@ -22,9 +23,11 @@ interface MenuItem {
   photo_url?: string | null;
   photos?: { photo_url?: string | null }[];
   category?: string;
+  is_veg?: boolean | null;
+  option_groups?: { id: number; name: string; is_required?: boolean; allow_multiple?: boolean; options?: { id: number; name: string; price: string; is_default?: boolean }[] }[];
 }
 
-interface CartItem { item: MenuItem; quantity: number; }
+interface CartItem { item: MenuItem; quantity: number; options?: SelectedOption[]; }
 
 interface AuthData { access: string; refresh: string; email: string; }
 
@@ -33,7 +36,7 @@ interface OrderDrawerProps {
   restaurantId: number;
   auth: AuthData | null;
   onClose: () => void;
-  onUpdateQty: (itemId: string | number, delta: number) => void;
+  onUpdateQty: (cartKey: string, delta: number) => void;
   onSuccess: () => void;
   onAuthChange: (a: AuthData | null) => void;
 }
@@ -92,7 +95,7 @@ export default function OrderDrawer({
   const [captchaLoading, setCaptchaLoading] = useState(false);
 
   const isLoggedIn = !!auth;
-  const totalPrice = cart.reduce((s, c) => s + (c.item.price_with_vat ?? c.item.price) * c.quantity, 0);
+  const totalPrice = cart.reduce((s, c) => s + unitPriceWithVat(c.item, c.options || []) * c.quantity, 0);
   const totalItems = cart.reduce((s, c) => s + c.quantity, 0);
   const deliveryReady = name.trim().length > 0 && phone.trim().length > 5 && address.trim().length > 0;
   const loginReady = email.trim().length > 0 && password.length >= 1;
@@ -220,7 +223,11 @@ export default function OrderDrawer({
           customer_phone: phone.trim() || null,
           customer_email: currentAuth!.email || null,
           notes: [address.trim() ? `Delivery address: ${address.trim()}` : '', notes.trim()].filter(Boolean).join('\n') || null,
-          items: cart.map(c => ({ menu_id: c.item.id, quantity: c.quantity })),
+          items: cart.map(c => ({
+            menu_id: c.item.id,
+            quantity: c.quantity,
+            ...(c.options && c.options.length > 0 ? { options: c.options } : {}),
+          })),
           captcha_token: orderCaptchaToken,
         }),
       });
@@ -319,8 +326,9 @@ export default function OrderDrawer({
                 <div className="space-y-3">
                   {cart.map(c => {
                     const img = getItemImage(c.item);
+                    const optsLabel = optionsLabel(c.item, c.options || []);
                     return (
-                      <div key={c.item.id} className="flex items-center gap-3 p-3 rounded-2xl bg-gray-50 border border-gray-100">
+                      <div key={lineKeyOf(c.item.id, c.options || [])} className="flex items-center gap-3 p-3 rounded-2xl bg-gray-50 border border-gray-100">
                         {/* Image */}
                         {img ? (
                           <div className="w-14 h-14 rounded-xl overflow-hidden bg-gray-200 shrink-0">
@@ -335,23 +343,27 @@ export default function OrderDrawer({
                         {/* Info */}
                         <div className="flex-1 min-w-0">
                           <p className="font-semibold text-sm text-gray-900 truncate">{c.item.name}</p>
+                          {optsLabel && <p className="text-xs text-gray-500 truncate">{optsLabel}</p>}
                           {c.item.category && <p className="text-xs text-gray-400">{c.item.category}</p>}
                           <p className="text-sm font-bold mt-1" style={{ color: '#513012' }}>
-                            Rs. {((c.item.price_with_vat ?? c.item.price) * c.quantity).toFixed(0)}
+                            Rs. {(unitPriceWithVat(c.item, c.options || []) * c.quantity).toFixed(0)}
                           </p>
                         </div>
 
                         {/* Quantity controls */}
                         <div className="flex items-center gap-1.5 shrink-0">
                           <button
-                            onClick={() => c.quantity <= 1 ? onUpdateQty(c.item.id, -c.quantity) : onUpdateQty(c.item.id, -1)}
+                            onClick={() => {
+                              const key = lineKeyOf(c.item.id, c.options || []);
+                              c.quantity <= 1 ? onUpdateQty(key, -c.quantity) : onUpdateQty(key, -1);
+                            }}
                             className="w-8 h-8 rounded-full bg-white border border-gray-200 flex items-center justify-center text-gray-600 hover:bg-red-50 hover:border-red-200 hover:text-red-500 transition-colors"
                           >
                             {c.quantity <= 1 ? <Trash2 size={13} /> : <Minus size={13} />}
                           </button>
                           <span className="w-6 text-center text-sm font-bold text-gray-900">{c.quantity}</span>
                           <button
-                            onClick={() => onUpdateQty(c.item.id, 1)}
+                            onClick={() => onUpdateQty(lineKeyOf(c.item.id, c.options || []), 1)}
                             className="w-8 h-8 rounded-full flex items-center justify-center text-white transition-colors"
                             style={{ background: '#513012' }}
                           >
