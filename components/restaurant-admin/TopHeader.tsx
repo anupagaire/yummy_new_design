@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
 import { apiFetch } from '@/lib/api';
 import NotificationBell from '@/components/NotificationBell';
+import ThemeToggle from '@/components/ThemeToggle';
 import BranchSwitcher from './BranchSwitcher';
 interface TopHeaderProps {
   title: string;
@@ -138,6 +139,7 @@ setRestaurantLogo(logo || null);
 
         {/* RIGHT */}
         <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+          <ThemeToggle />
           <BranchSwitcher />
           <NotificationBell />
           

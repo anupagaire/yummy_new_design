@@ -50,8 +50,15 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   } : null;
 
   return (
-  <html lang="en" data-scroll-behavior="smooth">
+  <html lang="en" data-scroll-behavior="smooth" suppressHydrationWarning>
     <body className="antialiased">
+      {/* Apply the saved theme before first paint so admin pages never flash
+          light content before switching to dark. Dark mode is admin-only. */}
+      <script
+        dangerouslySetInnerHTML={{
+          __html: `(function(){try{var t=localStorage.getItem('yn-theme');var p=location.pathname;if(t==='dark'&&(p==='/restaurant-admin'||p.indexOf('/restaurant-admin/')===0||p==='/super-admin'||p.indexOf('/super-admin/')===0)){document.documentElement.classList.add('dark')}}catch(e){}})();`,
+        }}
+      />
       <ClientLayout
         navbarProps={navbarProps}
         footerData={footerData}

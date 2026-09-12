@@ -466,12 +466,31 @@ const getMenuUrl = (tokenItem: MenuToken): string | null => {
   };
 
   const baseTokenPromiseRef = useRef<Promise<MenuToken | null> | null>(null);
+  // `tokens` is captured per render. Right after we create a token the state
+  // update has not been applied to an in-flight handler's closure yet, so that
+  // closure would still see an empty list and generate a SECOND token —
+  // uploading posters against one token while the UI looks them up on the
+  // other. This ref bridges that gap.
+  const baseTokenRef = useRef<MenuToken | null>(null);
+  // Once the token list is authoritative again, drop the cached token —
+  // otherwise a base token the user deleted could linger here and later
+  // upload posters against a token that no longer exists.
+  useEffect(() => {
+    if (tokens.length === 0) baseTokenRef.current = null;
+  }, [tokens]);
   const getOrCreateBaseToken = async (): Promise<MenuToken | null> => {
-    if (tokens.length > 0) return tokens[0];
+    // Live state wins; the ref only covers the window right after creation.
+    const known = tokens.length > 0 ? tokens[0] : baseTokenRef.current;
+    if (known) return known;
     if (!baseTokenPromiseRef.current) {
-      baseTokenPromiseRef.current = generateBaseToken().finally(() => {
-        baseTokenPromiseRef.current = null;
-      });
+      baseTokenPromiseRef.current = generateBaseToken()
+        .then((token) => {
+          if (token) baseTokenRef.current = token;
+          return token;
+        })
+        .finally(() => {
+          baseTokenPromiseRef.current = null;
+        });
     }
     return baseTokenPromiseRef.current;
   };
@@ -532,9 +551,14 @@ const handleTableGenerateClick = () => {
     handleAddSingleLocationOnly();
   };
 
- const generateQRForLabel = async (label: string) => {
-  const base = await getOrCreateBaseToken();
-  if (!base) { setQrError('Could not create QR code. Please try again.'); return; }
+ const generateQRForLabel = async (label: string, existingBase?: MenuToken) => {
+  // Prefer the token the caller already resolved. Re-resolving it here goes
+  // through getOrCreateBaseToken() and, on a stale closure, would mint a new
+  // token whose poster the caller then fails to find.
+  const base = existingBase ?? (await getOrCreateBaseToken());
+  // Throw instead of returning quietly: callers batch these and rely on the
+  // rejection to report which tables failed.
+  if (!base) { throw new Error('Could not create QR code. Please try again.'); }
   const baseMenuUrl = getMenuUrl(base);
   const menuUrl = menuUrlWithLocation(baseMenuUrl, isHotel, label);
   if (!menuUrl) {
@@ -738,9 +762,20 @@ const generateSelectedTableQrs = async () => {
         batch.map(async (l) => {
           const type = getQrType(`${locationLabelCap} ${l.label}`);
           try {
-            await generateQRForLabel(l.label);
-            const url = await fetchQrPhoto(base.id, type);
-            if (url) entries[type] = url;
+            await generateQRForLabel(l.label, base);
+            // Read the poster back so the card can render it. Retry briefly —
+            // a null here used to be swallowed and looked like nothing
+            // happened, so a persistent miss is now reported as a failure.
+            let url: string | null = null;
+            for (let attempt = 0; attempt < 3 && !url; attempt += 1) {
+              if (attempt > 0) await new Promise((r) => setTimeout(r, 400));
+              url = await fetchQrPhoto(base.id, type);
+            }
+            if (url) {
+              entries[type] = url;
+            } else {
+              failedIds.push(l.id);
+            }
           } catch {
             // One bad table must not abort the whole batch.
             failedIds.push(l.id);

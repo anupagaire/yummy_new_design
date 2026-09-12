@@ -4,6 +4,7 @@ import { usePathname } from 'next/navigation';
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import { AuthProvider } from "@/context/AuthContext";
+import { ThemeProvider } from "@/context/ThemeContext";
 import { RealtimeProvider } from '@/components/restaurant-admin/RealtimeProvider';
 import { NotificationProvider } from '@/context/NotificationContext';
 import NotificationToastContainer from '@/components/restaurant-admin/NotificationToastContainer';
@@ -58,19 +59,21 @@ export default function ClientLayout({
   const isHomePage = pathname === '/';
 
   return (
-    <AuthProvider>
-      <RealtimeProvider>
-        <NotificationProvider>
-          <script
-            type="application/ld+json"
-            dangerouslySetInnerHTML={{ __html: JSON.stringify(schemaData) }}
-          />
-          {!shouldHideNavbar && <Navbar {...navbarProps} darkBg={isHomePage} />}
-          {children}
-          {!shouldHideFooter && <Footer data={footerData} />}
-          <NotificationToastContainer />
-        </NotificationProvider>
-      </RealtimeProvider>
-    </AuthProvider>
+    <ThemeProvider>
+      <AuthProvider>
+        <RealtimeProvider>
+          <NotificationProvider>
+            <script
+              type="application/ld+json"
+              dangerouslySetInnerHTML={{ __html: JSON.stringify(schemaData) }}
+            />
+            {!shouldHideNavbar && <Navbar {...navbarProps} darkBg={isHomePage} />}
+            {children}
+            {!shouldHideFooter && <Footer data={footerData} />}
+            <NotificationToastContainer />
+          </NotificationProvider>
+        </RealtimeProvider>
+      </AuthProvider>
+    </ThemeProvider>
   );
 }
