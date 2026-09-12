@@ -27,6 +27,59 @@ function ordersKey(restaurantId: number): string {
   return `my_orders_${restaurantId}`;
 }
 
+function menuUrlKey(restaurantId: number | string): string {
+  return `qr_menu_url_${restaurantId}`;
+}
+
+function lastLocationKey(restaurantId: number | string): string {
+  return `qr_last_location_${restaurantId}`;
+}
+
+/**
+ * Remember the QR menu URL for a restaurant on this device.
+ *
+ * The "Order More" button on the track-order page uses this so a customer can
+ * jump straight back into the exact menu (with its still-valid token) they
+ * ordered from — even when the backend has no stored menu URL for the token.
+ */
+export function saveMenuUrl(restaurantId: number | string, url: string): void {
+  try {
+    if (url.includes('token=')) localStorage.setItem(menuUrlKey(restaurantId), url);
+  } catch {
+    // storage unavailable — best-effort
+  }
+}
+
+export function getMenuUrl(restaurantId: number | string): string | null {
+  try {
+    return localStorage.getItem(menuUrlKey(restaurantId));
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Remember the last table/room the customer picked for a restaurant so that a
+ * follow-up QR scan pre-selects it instead of silently starting at table 1
+ * (which made people place a second order at the wrong table).
+ */
+export function saveLastLocation(restaurantId: number | string, label: string | number): void {
+  try {
+    const value = String(label).trim();
+    if (value) localStorage.setItem(lastLocationKey(restaurantId), value);
+  } catch {
+    // best-effort
+  }
+}
+
+export function getLastLocation(restaurantId: number | string): string | null {
+  try {
+    return localStorage.getItem(lastLocationKey(restaurantId));
+  } catch {
+    return null;
+  }
+}
+
 export function getCustomerDetails(): CustomerDetails {
   try {
     const raw = localStorage.getItem(CUSTOMER_KEY);

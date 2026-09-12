@@ -19,6 +19,7 @@ import StaffOrderModal from '@/components/restaurant-admin/StaffOrderModal';
 import AddItemModal from '@/components/restaurant-admin/AddItemModal';
 import PrintBill from '@/components/restaurant-admin/PrintBill';
 import { Skeleton } from '@/components/ui/skeleton';
+import { VegBadge } from '@/components/menu/menuOptions';
 interface OrderItem {
   id: number;
   menu_name: string;
@@ -32,7 +33,8 @@ interface OrderItem {
   batch_status_display?: string;
   // Fallbacks in case the API sends the name under a different field
   name?: string;
-  menu?: number | { name?: string; photos?: { photo_url?: string; alt?: string | null }[] };
+  is_veg?: boolean | null;
+  menu?: number | { name?: string; is_veg?: boolean | null; photos?: { photo_url?: string; alt?: string | null }[] };
   menu_photo?: string | null;
   photo_url?: string | null;
 }
@@ -70,7 +72,16 @@ interface Order {
   customer_email: string;
   notes: string;
   created_on: string;
+  updated_on?: string;
 }
+
+// An order that gains items is updated, so it should jump to the top of the
+// list — sort by the last change, falling back to creation time.
+const orderTimestamp = (o: Order) => new Date(o.updated_on ?? o.created_on).getTime();
+const sortOrdersDesc = (list: Order[]) =>
+  [...list].sort((a, b) => orderTimestamp(b) - orderTimestamp(a));
+// Cancelled orders are not revenue.
+const countsAsRevenue = (o: Order) => o.status !== 'cancelled';
 
 // REFRESH_INTERVAL removed — Go SSE handles real-time order updates.
 type TabType = "all" | "online" | "table" | "pending";
@@ -141,6 +152,14 @@ function getItemName(item: OrderItem): string {
   if (typeof item.menu === 'object' && item.menu?.name) return item.menu.name;
   if (item.name) return item.name;
   return `Item #${item.id}`;
+}
+
+// Veg / non-veg comes from the nested menu summary (option groups live on the
+// menu, not on the order item), so fall back to it when present.
+function getItemIsVeg(item: OrderItem): boolean | null | undefined {
+  if (item.is_veg !== undefined) return item.is_veg;
+  if (typeof item.menu === 'object' && item.menu) return item.menu.is_veg ?? null;
+  return undefined;
 }
 
 function getItemImage(item: OrderItem): string | null {
@@ -656,7 +675,10 @@ function OrderDetails({
                     </div>
                   )}
                   <div className="min-w-0">
-                    <p className="text-sm text-gray-700 font-medium truncate">{getItemName(item)}</p>
+                    <p className="text-sm text-gray-700 font-medium truncate">
+                      <VegBadge isVeg={getItemIsVeg(item)} />
+                      {getItemName(item)}
+                    </p>
                     <p className="text-xs text-gray-400">Qty: {item.quantity}</p>
                   </div>
                 </div>
@@ -947,8 +969,15 @@ function OrdersPageContent() {
   // Review modal state
   const [reviewModalOpen, setReviewModalOpen] = useState(false);
 
-  // Mark order-related notifications as read when visiting this page
-  useMarkNotificationsRead(['new_order', 'order_status_changed']);
+  // Mark order-related notifications as read when visiting this page.
+  // ``order_item_added`` covers items appended to an existing order (staff or
+  // customer) — it was missing here, so those bells never cleared when the
+  // admin opened the order they referred to.
+  useMarkNotificationsRead([
+    'new_order',
+    'order_item_added',
+    'order_status_changed',
+  ]);
   const [reviewOrder, setReviewOrder] = useState<Order | null>(null);
 
   // Staff order, add item, print bill modals
@@ -987,7 +1016,9 @@ function OrdersPageContent() {
     return d.getMonth() === currentMonth && d.getFullYear() === currentYear;
   });
 
-  const monthlyRevenue = monthlyOrders.reduce((s, o) => s + parseFloat(o.total_price || '0'), 0);
+  const monthlyRevenue = monthlyOrders
+    .filter(countsAsRevenue)
+    .reduce((s, o) => s + parseFloat(o.total_price || '0'), 0);
 
   const handleOrderUpdated = useCallback((updatedOrder: Order) => {
     setOrders(prev =>
@@ -1065,9 +1096,7 @@ function OrdersPageContent() {
         return;
       }
 
-      const merged = dedupeOrders(results).sort(
-        (a, b) => new Date(b.created_on).getTime() - new Date(a.created_on).getTime(),
-      );
+      const merged = sortOrdersDesc(dedupeOrders(results));
 
       setOrders(merged);
       setError("");
@@ -1122,24 +1151,26 @@ function OrdersPageContent() {
     const unCreated = realtime.subscribe('order_created', (newOrder: Order) => {
       setOrders(prev => {
         if (prev.some(o => o.id === newOrder.id)) return prev; // avoid dupes
-        return [{ ...newOrder, items: newOrder.items ?? [] }, ...prev];
+        return sortOrdersDesc([{ ...newOrder, items: newOrder.items ?? [] }, ...prev]);
       });
     });
     const unUpdated = realtime.subscribe('order_updated', (updated: Order) => {
       // SSE payload is lightweight — re-fetch the full order to get
       // complete admin serializer data (menu details, batches, etc.)
       setOrders(prev =>
-        prev.map(o => {
-          if (o.id !== updated.id) return o;
-          // Optimistically update status immediately for instant UI feedback
-          return { ...o, ...updated };
-        })
+        sortOrdersDesc(
+          prev.map(o => {
+            if (o.id !== updated.id) return o;
+            // Optimistically update status immediately for instant UI feedback
+            return { ...o, ...updated };
+          }),
+        ),
       );
       // Then re-fetch full order data in background for complete accuracy
       apiFetch(`/api/v1/admin/orders/${updated.id}/`).then(res => {
         if (res.ok) {
           res.json().then((full: Order) => {
-            setOrders(prev => prev.map(o => o.id === full.id ? full : o));
+            setOrders(prev => sortOrdersDesc(prev.map(o => o.id === full.id ? full : o)));
           });
         }
       }).catch(() => {});
@@ -1153,7 +1184,11 @@ function OrdersPageContent() {
   const todayOrders = useMemo(() => {
     if (!showTodayOnly) return orders;
     const today = new Date().toISOString().split("T")[0];
-    return orders.filter((o) => new Date(o.created_on).toISOString().split("T")[0] === today);
+    // Use the last-change time so an existing order that receives new items
+    // today still appears (and sorts to the top).
+    return orders.filter(
+      (o) => new Date(o.updated_on ?? o.created_on).toISOString().split("T")[0] === today,
+    );
   }, [orders, showTodayOnly]);
 
   const pendingOrders = useMemo(() => {
@@ -1170,9 +1205,10 @@ function OrdersPageContent() {
   const onlineCount   = todayOrders.filter(isOnlineOrder).length;
   const tableCount    = todayOrders.filter((o) => !isOnlineOrder(o)).length;
   const pendingCount  = pendingOrders.length;
-  const totalRevenue  = todayOrders.reduce((s, o) => s + parseFloat(o.total_price || "0"), 0);
-  const onlineRevenue = todayOrders.filter(isOnlineOrder).reduce((s, o) => s + parseFloat(o.total_price || "0"), 0);
-  const tableRevenue  = todayOrders.filter((o) => !isOnlineOrder(o)).reduce((s, o) => s + parseFloat(o.total_price || "0"), 0);
+  const revenueOrders = todayOrders.filter(countsAsRevenue);
+  const totalRevenue  = revenueOrders.reduce((s, o) => s + parseFloat(o.total_price || "0"), 0);
+  const onlineRevenue = revenueOrders.filter(isOnlineOrder).reduce((s, o) => s + parseFloat(o.total_price || "0"), 0);
+  const tableRevenue  = revenueOrders.filter((o) => !isOnlineOrder(o)).reduce((s, o) => s + parseFloat(o.total_price || "0"), 0);
 
 if (loading) return (
   <SubscriptionGuard>
@@ -1327,10 +1363,13 @@ if (loading) return (
           <StatCard label="Online Orders" value={onlineCount}         sub={`Rs. ${onlineRevenue.toFixed(0)}`} accent="#16a34a" />
           <StatCard label="Table Orders"  value={tableCount}          sub={`Rs. ${tableRevenue.toFixed(0)}`}  accent="#b45309" />
           <StatCard label="Today Revenue"   value={`Rs. ${totalRevenue.toFixed(0)}`}   sub={`${todayOrders.length} orders`}   accent="#513012" />
-          {/* Full-width on mobile so the last card doesn't dangle alone */}
-          <div className="col-span-2 sm:col-span-1">
-            <StatCard label="Monthly Revenue" value={`Rs. ${monthlyRevenue.toFixed(0)}`} sub={`${monthlyOrders.length} orders`} accent="#7e22ce" />
-          </div>
+          {/* Monthly revenue is financial data — hidden from staff accounts.
+              Full-width on mobile so the last card doesn't dangle alone. */}
+          {currentUser?.role !== 'staff' && (
+            <div className="col-span-2 sm:col-span-1">
+              <StatCard label="Monthly Revenue" value={`Rs. ${monthlyRevenue.toFixed(0)}`} sub={`${monthlyOrders.length} orders`} accent="#7e22ce" />
+            </div>
+          )}
         </div>
 
         {/* Branch Summary for Brand Owners */}
@@ -1345,7 +1384,9 @@ if (loading) return (
                   const name = o.restaurant_name || '';
                   return name.toLowerCase() === branch.name.toLowerCase();
                 });
-                const branchRevenue = branchOrders.reduce((s, o) => s + parseFloat(o.total_price || '0'), 0);
+                const branchRevenue = branchOrders
+                  .filter(countsAsRevenue)
+                  .reduce((s, o) => s + parseFloat(o.total_price || '0'), 0);
                 return (
                   <button
                     key={branch.id}

@@ -1127,6 +1127,20 @@ function PaymentModal({ plan, onClose, onSuccess }: {
 }
 
 export default function SubscriptionPage() {
+  // Opening the billing page clears its unread bells. The hook was imported
+  // here but never called, so plan/payment/grace notifications kept the badge
+  // lit after the owner had already seen them on this page.
+  useMarkNotificationsRead([
+    'subscription_expired',
+    'subscription_activated',
+    'subscription_restricted',
+    'grace_period_ending',
+    'staff_grace_ended',
+    'payment_approved',
+    'payment_rejected',
+    'limit_reached',
+  ]);
+
   const [currentSub,    setCurrentSub]    = useState<CurrentSub | null>(null);
   const [plans,         setPlans]         = useState<Plan[]>([]);
   const [paymentStatus, setPaymentStatus] = useState<PaymentStatus[]>([]);
@@ -1143,6 +1157,7 @@ const [pendingPlan, setPendingPlan] = useState<Plan | null>(null);
   const [expandedPlans, setExpandedPlans] = useState<Set<number>>(new Set());
   const [resubmitPayment, setResubmitPayment] = useState<PaymentStatus | null>(null);
   const [enterpriseInquiry, setEnterpriseInquiry] = useState<Plan | null>(null);
+  const [enterpriseSubmittedPlan, setEnterpriseSubmittedPlan] = useState<Plan | null>(null);
   const [cancelling, setCancelling] = useState(false);
   const [cancelSuccess, setCancelSuccess] = useState(false);
   const [cancelError, setCancelError] = useState('');
@@ -1269,6 +1284,26 @@ if (showSuccess && successPlan) {
         className="px-8 py-3 rounded-2xl font-bold text-sm"
         style={{ background: '#513012', color: '#fff' }}>
         View Subscription Status
+      </button>
+    </div>
+  );
+}
+
+if (enterpriseSubmittedPlan) {
+  return (
+    <div className="flex flex-col items-center justify-center text-center py-16 px-6 max-w-lg mx-auto">
+      <div className="text-6xl mb-5">📨</div>
+      <h2 className="text-2xl font-bold mb-2" style={{ color: '#7e22ce' }}>
+        Inquiry Sent!
+      </h2>
+      <p className="text-secondary text-sm mb-6 max-w-sm">
+        Thanks for your interest in the {enterpriseSubmittedPlan.name} plan. Our team has been
+        notified and will contact you within 24 hours to discuss a custom plan tailored to your needs.
+      </p>
+      <button onClick={() => { setEnterpriseSubmittedPlan(null); loadData(); }}
+        className="px-8 py-3 rounded-2xl font-bold text-sm"
+        style={{ background: '#7e22ce', color: '#fff' }}>
+        Back to Plans
       </button>
     </div>
   );
@@ -1520,6 +1555,17 @@ if (showSuccess && successPlan) {
         setShowSuccess(true);
       }
       setSelectedPlan(null);
+    }}
+  />
+)}
+         {enterpriseInquiry && (
+  <EnterpriseInquiryModal
+    plan={enterpriseInquiry}
+    onClose={() => setEnterpriseInquiry(null)}
+    onSuccess={() => {
+      // Remember which plan was asked about so the success screen can name it.
+      setEnterpriseSubmittedPlan(enterpriseInquiry);
+      setEnterpriseInquiry(null);
     }}
   />
 )}

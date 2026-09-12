@@ -5,6 +5,7 @@ import Image from 'next/image';
 import { Plus, Minus } from 'lucide-react';
 import MenuSection, { CartItem, AuthData, MenuItem } from '@/components/menu/MenuSection';
 import CategorySlider from '@/components/home/CategorySlider';
+import { SelectedOption, lineKeyOf, VegBadge, displayPriceWithVat, OptionPickerModal } from '@/components/menu/menuOptions';
 import { motion, AnimatePresence } from 'framer-motion';
 
 const CART_KEY = 'qr_menu_cart';
@@ -49,6 +50,8 @@ interface TopRatedItem {
   image: string;
   category: string;
   rating: { avg: number; count: number };
+  is_veg?: boolean | null;
+  option_groups?: { id: number; name: string; is_required?: boolean; allow_multiple?: boolean; options?: { id: number; name: string; price: string; is_default?: boolean }[] }[];
 }
 
 interface Props {
@@ -84,35 +87,76 @@ export default function MenuPageClient({ menuItems, topRated, restaurantId, rest
     setAuth(a);
   };
 
-  const addToCart = (item: MenuItem) => {
+  const addToCart = (item: MenuItem, options: SelectedOption[] = []) => {
     setCart((prev) => {
-      const existing = prev.find((c) => c.item.id === item.id);
+      const key = lineKeyOf(item.id, options);
+      const existing = prev.find((c) => lineKeyOf(c.item.id, c.options || []) === key);
       if (existing) {
         return prev.map((c) =>
-          c.item.id === item.id ? { ...c, quantity: c.quantity + 1 } : c
+          lineKeyOf(c.item.id, c.options || []) === key ? { ...c, quantity: c.quantity + 1 } : c
         );
       }
-      return [...prev, { item: item as any, quantity: 1 }];
+      return [...prev, { item: item as any, quantity: 1, options }];
     });
   };
 
-  const updateQty = (itemId: string | number, delta: number) => {
+  const updateQty = (cartKey: string, delta: number) => {
     setCart((prev) => {
       const updated = prev
-        .map((c) => c.item.id === itemId ? { ...c, quantity: c.quantity + delta } : c)
+        .map((c) => lineKeyOf(c.item.id, c.options || []) === cartKey ? { ...c, quantity: c.quantity + delta } : c)
         .filter((c) => c.quantity > 0);
       if (updated.length === 0) clearCart();
       return updated;
     });
   };
 
-  const getQty = (itemId: string | number) => cart.find((c) => c.item.id === itemId)?.quantity || 0;
+  const getQty = (itemId: string | number) =>
+    cart.filter((c) => c.item.id === itemId).reduce((s, c) => s + c.quantity, 0);
 
   const handleOrderSuccess = () => {
     setCart([]);
     clearCart();
     setDrawerOpen(false);
     setOrderSuccess(true);
+  };
+
+  // ── Option-group picker for items with variants ──
+  const [pickerItem, setPickerItem] = useState<MenuItem | null>(null);
+  const [pickerSelection, setPickerSelection] = useState<Record<number, number[]>>({});
+  const [pickerError, setPickerError] = useState('');
+
+  const openPicker = (item: MenuItem) => {
+    const selection: Record<number, number[]> = {};
+    for (const g of item.option_groups || []) {
+      if (g.is_required && !g.allow_multiple) {
+        const def = (g.options || []).find((o) => o.is_default) || (g.options || [])[0];
+        selection[g.id] = def ? [def.id] : [];
+      } else {
+        selection[g.id] = [];
+      }
+    }
+    setPickerItem(item);
+    setPickerSelection(selection);
+    setPickerError('');
+  };
+
+  const confirmPicker = () => {
+    if (!pickerItem) return;
+    const options: SelectedOption[] = [];
+    for (const g of pickerItem.option_groups || []) {
+      const ids = pickerSelection[g.id] || [];
+      if (g.is_required && !g.allow_multiple && ids.length !== 1) {
+        setPickerError(`Please choose an option for "${g.name}".`);
+        return;
+      }
+      if (!g.allow_multiple && ids.length > 1) {
+        setPickerError(`Only one option can be selected for "${g.name}".`);
+        return;
+      }
+      for (const oid of ids) options.push({ group_id: g.id, option_id: oid });
+    }
+    addToCart(pickerItem, options);
+    setPickerItem(null);
   };
 
   // ── Search & pagination ──
@@ -197,13 +241,16 @@ export default function MenuPageClient({ menuItems, topRated, restaurantId, rest
                       ) : (
                         <div className="w-full h-full flex items-center justify-center text-3xl">🍽️</div>
                       )}
-                      <span className="absolute top-2 left-2 text-lg leading-none drop-shadow">
+                      <span className="absolute top-2 right-2 text-lg leading-none drop-shadow">
                         {medals[index]}
                       </span>
+                      <VegBadge isVeg={item.is_veg} overlay />
                     </div>
                     <div className="flex-1 p-3 flex flex-col justify-between min-w-0">
                       <div>
-                        <p className="font-semibold text-sm text-primary line-clamp-1">{item.name}</p>
+                        <p className="font-semibold text-sm text-primary line-clamp-1">
+                          {item.name}
+                        </p>
                         {item.description && (
                           <p className="text-xs text-primary/50 mt-0.5 line-clamp-2 leading-relaxed">
                             {item.description}
@@ -213,7 +260,7 @@ export default function MenuPageClient({ menuItems, topRated, restaurantId, rest
                       <div className="mt-2 flex items-center justify-between">
                         <div>
                           <span className="text-sm font-bold text-primary">
-                            Rs. {item.price_with_vat.toLocaleString()}
+                            Rs. {displayPriceWithVat(item).toLocaleString()}
                           </span>
                           {item.vat_percentage > 0 && (
                             <span className="block text-[9px] text-green-600 font-medium">VAT incl.</span>
@@ -228,9 +275,20 @@ export default function MenuPageClient({ menuItems, topRated, restaurantId, rest
                         )}
                       </div>
                       {acceptsOnlineOrders && (
-                        qty === 0 ? (
+                        item.option_groups && item.option_groups.length > 0 ? (
+                          <div className="mt-2 flex items-center justify-between gap-2">
+                            {qty > 0 && <span className="text-xs font-bold" style={{ color: '#513012' }}>×{qty}</span>}
+                            <button
+                              onClick={() => openPicker(item)}
+                              className="flex-1 inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold text-white justify-center active:scale-95 transition-transform"
+                              style={{ background: '#513012' }}
+                            >
+                              🛒 Order
+                            </button>
+                          </div>
+                        ) : qty === 0 ? (
                           <button
-                            onClick={() => addToCart(item)}
+                            onClick={() => addToCart(item, [])}
                             className="mt-2 inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold text-white w-full justify-center active:scale-95 transition-transform"
                             style={{ background: '#513012' }}
                           >
@@ -238,11 +296,11 @@ export default function MenuPageClient({ menuItems, topRated, restaurantId, rest
                           </button>
                         ) : (
                           <div className="mt-2 flex items-center gap-1 bg-secondary rounded-xl px-2 py-1 justify-center">
-                            <button onClick={() => updateQty(item.id, -1)} className="w-6 h-6 flex items-center justify-center text-white rounded-full hover:bg-white/20 transition-colors">
+                            <button onClick={() => updateQty(lineKeyOf(item.id, []), -1)} className="w-6 h-6 flex items-center justify-center text-white rounded-full hover:bg-white/20 transition-colors">
                               <Minus size={12} />
                             </button>
                             <span className="text-white font-bold text-sm w-5 text-center">{qty}</span>
-                            <button onClick={() => updateQty(item.id, 1)} className="w-6 h-6 flex items-center justify-center text-white rounded-full hover:bg-white/20 transition-colors">
+                            <button onClick={() => updateQty(lineKeyOf(item.id, []), 1)} className="w-6 h-6 flex items-center justify-center text-white rounded-full hover:bg-white/20 transition-colors">
                               <Plus size={12} />
                             </button>
                           </div>
@@ -316,6 +374,31 @@ export default function MenuPageClient({ menuItems, topRated, restaurantId, rest
           )}
         </div>
       </div>
+
+      {pickerItem && (
+        <OptionPickerModal
+          item={pickerItem}
+          categoryName={pickerItem.category || ''}
+          selection={pickerSelection}
+          error={pickerError}
+          onSelectSingle={(groupId, optionId) =>
+            setPickerSelection((s) => ({ ...s, [groupId]: [optionId] }))
+          }
+          onToggleMulti={(groupId, optionId) =>
+            setPickerSelection((s) => {
+              const cur = s[groupId] || [];
+              return {
+                ...s,
+                [groupId]: cur.includes(optionId)
+                  ? cur.filter((x) => x !== optionId)
+                  : [...cur, optionId],
+              };
+            })
+          }
+          onConfirm={confirmPicker}
+          onClose={() => setPickerItem(null)}
+        />
+      )}
     </>
   );
 }

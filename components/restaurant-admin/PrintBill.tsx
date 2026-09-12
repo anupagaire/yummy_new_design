@@ -7,6 +7,7 @@ import { apiFetch } from '@/lib/api';
 interface BillData {
   restaurant_name: string;
   restaurant_address: string;
+  logo_url?: string;
   pan_vat_number: string;
   bill_number: string;
   order_id: number;
@@ -19,6 +20,7 @@ interface BillData {
   subtotal: string;
   vat_rate: string;
   vat_amount: string;
+  round_off: string;
   total: string;
   created_on: string;
   printer_width: string;
@@ -48,6 +50,14 @@ function generateReceiptHTML(bill: BillData): string {
   const total = parseFloat(bill.total).toFixed(2);
   const subtotal = parseFloat(bill.subtotal).toFixed(2);
   const vatAmt = parseFloat(bill.vat_amount).toFixed(2);
+  // Uplift from rounding each line's VAT-inclusive price up to the nearest Rs. 5.
+  const roundOff = parseFloat(bill.round_off || '0') || 0;
+  const roundOffRow = roundOff > 0
+    ? `<div class="trow">
+      <span class="tlbl">Round off</span>
+      <span>Rs. ${roundOff.toFixed(2)}</span>
+    </div>`
+    : '';
 
   // Build item rows
   const itemRows = bill.items.map(item => {
@@ -120,6 +130,11 @@ function generateReceiptHTML(bill: BillData): string {
 
     /* ── Header ── */
     .hdr { text-align: center; padding-bottom: 3mm; margin-bottom: 2mm; }
+    .hdr .logo {
+      display: block; margin: 0 auto 1.5mm;
+      max-height: ${is58mm ? '12mm' : '16mm'}; max-width: 75%;
+      object-fit: contain;
+    }
     .hdr h1 {
       font-size: ${namePx}px; font-weight: 800;
       letter-spacing: 1px; text-transform: uppercase;
@@ -246,6 +261,7 @@ function generateReceiptHTML(bill: BillData): string {
 
   <!-- ═══════ HEADER ═══════ -->
   <div class="hdr">
+    ${bill.logo_url ? `<img src="${bill.logo_url}" alt="" class="logo" />` : ''}
     <h1>${bill.restaurant_name}</h1>
     <div class="addr">${bill.restaurant_address}</div>
     ${panVatHtml}
@@ -294,6 +310,7 @@ function generateReceiptHTML(bill: BillData): string {
       <span class="tlbl">VAT (${bill.vat_rate})</span>
       <span>Rs. ${vatAmt}</span>
     </div>
+    ${roundOffRow}
   </div>
   <hr class="divider-bold"/>
   <div class="total-grand footer-group">

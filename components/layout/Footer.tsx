@@ -170,6 +170,9 @@ function BrandSection({ brand }: { brand: Brand }) {
             src={logoSrc}
             alt={brand.name || 'Yummy Nepal'}
             fill
+            // This logo is the reported LCP element on short pages (e.g. the
+            // public menu), so load it eagerly instead of letting Next warn.
+            loading="eager"
             sizes="(max-width: 640px) 80px, (max-width: 1024px) 112px, 128px"
             className="object-contain transition-transform group-hover:scale-105"
             onError={(e) => {
@@ -263,18 +266,17 @@ export default function Footer({ data, loading = false }: FooterProps) {
   return (
     <footer>
       <div className="relative overflow-hidden bg-white/50 backdrop-blur-sm border-t border-black/5">
-        <div className="pointer-events-none absolute inset-0 opacity-[0.30]">
-          <Image
-  src="/himal1.png"
-  alt=""
-  fill
-  sizes="100vw"
-  className="object-cover"
-  priority
-  aria-hidden="true"
-/>
-
-        </div>
+        {/* Decorative background — a plain CSS background rather than next/image,
+            so this large footer art is never mistaken for the LCP element. */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 opacity-[0.30]"
+          style={{
+            backgroundImage: 'url(/himal1.png)',
+            backgroundSize: 'cover',
+            backgroundPosition: 'center',
+          }}
+        />
 
         <div className="relative z-10 max-w-7xl mx-auto px-5 sm:px-8 lg:px-10 py-6 sm:py-8 lg:py-10">
           <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6 lg:gap-8">

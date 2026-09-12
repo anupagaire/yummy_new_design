@@ -11,6 +11,7 @@ import {
 import OrderReviewModal from '@/components/restaurant-admin/OrderReviewModal';
 import Image from 'next/image';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useMarkNotificationsRead } from '@/hooks/useMarkNotificationsRead';
 
 interface MenuPhoto {
   id: number;
@@ -122,9 +123,9 @@ function OrderCard({ order }: { order: Order }) {
       .then(data => {
         if (data?.menu_url) {
           setMenuUrl(data.menu_url);
-        } else if (data?.token) {
-          setMenuUrl(`/menu/${order.restaurant}?token=${data.token}`);
         }
+        // NOTE: data.token is the hashed token and cannot be used in URLs.
+        // Only menu_url (stored on the model) produces a working link.
       })
       .catch(() => {});
   }, [order.restaurant, order.status]);
@@ -348,6 +349,11 @@ function OrderCard({ order }: { order: Order }) {
 }
 
 export default function CustomerOrdersPage() {
+  // Order status bells deep-link here (see notificationRoutes). Viewing the
+  // orders list is the customer "reading" them, so clear them like the admin
+  // orders page does — otherwise the bell stays lit after checking an order.
+  useMarkNotificationsRead(['order_status_changed']);
+
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');

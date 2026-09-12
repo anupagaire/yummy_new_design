@@ -28,6 +28,8 @@ interface ApiMenu {
   status: boolean;
   rating_average?: string | number | null;
   rating_count?: number | null;
+  is_veg?: boolean | null;
+  option_groups?: any[];
   photos?: ApiPhoto[];
 }
 
@@ -159,6 +161,8 @@ export default async function RestaurantPage({ params }: PageProps) {
       vat_percentage: parseFloat(item.vat_percentage ?? 0),
       image: resolveUrl(nestedPhotoUrl),
       category: item.category_name || categoryMap[item.category] || 'Other',
+      is_veg: item.is_veg ?? null,
+      option_groups: item.option_groups ?? undefined,
       rating: {
         avg: Number(item.rating_average ?? 0) || 0,
         count: Number(item.rating_count ?? 0) || 0,

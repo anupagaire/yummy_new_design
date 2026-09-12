@@ -11,6 +11,15 @@ import OrderDrawer from '@/components/menu/OrderDrawer';
 import MenuReviewSection from './MenuReviewSection';
 import CategorySlider from '@/components/home/CategorySlider';
 import { useRouter } from 'next/navigation';
+import {
+  MenuOptionGroup,
+  SelectedOption,
+  VegBadge,
+  unitPriceWithVat,
+  displayPriceWithVat,
+  lineKeyOf,
+  OptionPickerModal,
+} from '@/components/menu/menuOptions';
 export interface MenuItem {
   id: string | number;
   name: string;
@@ -21,9 +30,11 @@ export interface MenuItem {
   image: string | null;
   category?: string;
   rating?: { avg: number; count: number };
+  is_veg?: boolean | null;
+  option_groups?: MenuOptionGroup[];
 }
 
-export interface CartItem { item: MenuItem & { photo_url?: string | null; photos?: { photo_url?: string | null }[] }; quantity: number; }
+export interface CartItem { item: MenuItem & { photo_url?: string | null; photos?: { photo_url?: string | null }[] }; quantity: number; options?: SelectedOption[]; }
 
 export interface AuthData { access: string; refresh: string; email: string; }
 
@@ -64,8 +75,8 @@ interface MenuSectionProps {
   ratingsById?: Record<number, { avg: number; count: number }>;
   // Cart props — optional, falls back to internal state when not provided (e.g. RestaurantTabs)
   cart?: CartItem[];
-  addToCart?: (item: MenuItem) => void;
-  updateQty?: (itemId: string | number, delta: number) => void;
+  addToCart?: (item: MenuItem, options?: SelectedOption[]) => void;
+  updateQty?: (cartKey: string, delta: number) => void;
   getQty?: (itemId: string | number) => number;
   auth?: AuthData | null;
   handleAuthChange?: (a: AuthData | null) => void;
@@ -88,7 +99,7 @@ const stagger = { show: { transition: { staggerChildren: 0.05 } } };
 
 function CartBar({ cart, onOpen }: { cart: CartItem[]; onOpen: () => void }) {
   const totalItems = cart.reduce((s, c) => s + c.quantity, 0);
-  const totalPrice = cart.reduce((s, c) => s + (c.item.price_with_vat ?? c.item.price) * c.quantity, 0);
+  const totalPrice = cart.reduce((s, c) => s + unitPriceWithVat(c.item, c.options || []) * c.quantity, 0);
   if (totalItems === 0) return null;
   return (
     <div className="fixed bottom-4 sm:bottom-6 left-0 right-0 z-50 flex justify-center px-3 sm:px-4">
@@ -190,7 +201,7 @@ function OrderSuccess({ onBack,  restaurantSlug }: {
   );
 }
 
-function MenuCard({ item, restaurantId, qty, onAdd, onUpdate, rating, acceptsOnlineOrders }: {
+function MenuCard({ item, restaurantId, qty, onAdd, onUpdate, rating, acceptsOnlineOrders, priority = false }: {
   item: MenuItem;
   restaurantId: number;
   qty: number;
@@ -198,6 +209,8 @@ function MenuCard({ item, restaurantId, qty, onAdd, onUpdate, rating, acceptsOnl
   onUpdate: (delta: number) => void;
   rating?: { avg: number; count: number };
   acceptsOnlineOrders?: boolean;
+  /** Eager-load above-the-fold cards so the first row can be the LCP image. */
+  priority?: boolean;
 }) {
   const [imgError, setImgError] = useState(false);
   const [reviewDrawerOpen, setReviewDrawerOpen] = useState(false);
@@ -213,14 +226,17 @@ function MenuCard({ item, restaurantId, qty, onAdd, onUpdate, rating, acceptsOnl
           {showPlaceholder ? (
             <div className="w-full h-full min-h-[112px] flex items-center justify-center text-4xl bg-gray-100">{getCategoryEmoji(item.category)}</div>
           ) : (
-            <Image src={item.image!} alt={item.name} fill sizes="(max-width: 640px) 112px, 33vw" onError={() => setImgError(true)} className="object-cover" />
+            <Image src={item.image!} alt={item.name} fill sizes="(max-width: 640px) 112px, 33vw" priority={priority} onError={() => setImgError(true)} className="object-cover" />
           )}
+          <VegBadge isVeg={item.is_veg} overlay />
         </div>
         <div className="flex flex-col flex-1 p-3 sm:p-4 min-w-0">
           {item.category && (
             <span className="text-[10px] font-semibold text-gray-600 bg-gray-100 px-2 py-0.5 rounded-full w-fit mb-1.5 uppercase tracking-wide">{item.category}</span>
           )}
-          <h3 className="font-bold text-sm text-gray-900 line-clamp-2 leading-snug">{item.name}</h3>
+          <h3 className="font-bold text-sm text-gray-900 line-clamp-2 leading-snug">
+            {item.name}
+          </h3>
           <button onClick={() => setReviewDrawerOpen(true)} className="flex items-center gap-1 mt-1.5 w-fit cursor-pointer hover:opacity-80 transition-opacity" style={{ background: 'none', border: 'none', padding: 0 }} title="Tap to read or write a review">
             {displayRating.count > 0 ? (
               <span className="inline-flex flex-col gap-0.5">
@@ -238,7 +254,7 @@ function MenuCard({ item, restaurantId, qty, onAdd, onUpdate, rating, acceptsOnl
           <div className="flex-1"></div>
           <div className="flex items-center justify-between mt-3 pt-2 border-t border-gray-50">
             <div>
-              <span className="font-bold text-base text-gray-900">Rs. {(item.price_with_vat ?? item.price).toLocaleString()}</span>
+              <span className="font-bold text-base text-gray-900">Rs. {displayPriceWithVat(item).toLocaleString()}</span>
               {(item.vat_percentage ?? 0) > 0 && <span className="block text-[9px] text-green-600 font-medium">VAT incl.</span>}
             </div>
             {acceptsOnlineOrders !== false && (
@@ -296,25 +312,31 @@ export default function MenuSection(props: MenuSectionProps) {
   };
   const handleAuthChange = handleAuthChangeProp ?? handleAuthChangeInternal;
 
-  const addToCartInternal = (item: MenuItem) => {
+  const addToCartInternal = (item: MenuItem, options: SelectedOption[] = []) => {
     setInternalCart((prev) => {
-      const existing = prev.find((c) => c.item.id === item.id);
-      if (existing) return prev.map((c) => c.item.id === item.id ? { ...c, quantity: c.quantity + 1 } : c);
-      return [...prev, { item: item as any, quantity: 1 }];
+      const key = lineKeyOf(item.id, options);
+      const existing = prev.find((c) => lineKeyOf(c.item.id, c.options || []) === key);
+      if (existing) {
+        return prev.map((c) => (lineKeyOf(c.item.id, c.options || []) === key ? { ...c, quantity: c.quantity + 1 } : c));
+      }
+      return [...prev, { item: item as any, quantity: 1, options }];
     });
   };
   const addToCart = addToCartProp ?? addToCartInternal;
 
-  const updateQtyInternal = (itemId: string | number, delta: number) => {
+  const updateQtyInternal = (cartKey: string, delta: number) => {
     setInternalCart((prev) => {
-      const updated = prev.map((c) => c.item.id === itemId ? { ...c, quantity: c.quantity + delta } : c).filter((c) => c.quantity > 0);
+      const updated = prev
+        .map((c) => (lineKeyOf(c.item.id, c.options || []) === cartKey ? { ...c, quantity: c.quantity + delta } : c))
+        .filter((c) => c.quantity > 0);
       if (updated.length === 0) clearCart();
       return updated;
     });
   };
   const updateQty = updateQtyProp ?? updateQtyInternal;
 
-  const getQtyInternal = (itemId: string | number) => internalCart.find((c) => c.item.id === itemId)?.quantity || 0;
+  const getQtyInternal = (itemId: string | number) =>
+    internalCart.filter((c) => c.item.id === itemId).reduce((s, c) => s + c.quantity, 0);
   const getQty = getQtyProp ?? getQtyInternal;
 
   const handleOrderSuccessInternal = () => {
@@ -324,6 +346,55 @@ export default function MenuSection(props: MenuSectionProps) {
     setInternalOrderSuccess(true);
   };
   const handleOrderSuccess = handleOrderSuccessProp ?? handleOrderSuccessInternal;
+
+  // ── Option-group picker (items with variants like Half/Full, 1pc/2pc) ──
+  const [pickerItem, setPickerItem] = useState<MenuItem | null>(null);
+  const [pickerCategory, setPickerCategory] = useState('');
+  const [pickerSelection, setPickerSelection] = useState<Record<number, number[]>>({});
+  const [pickerError, setPickerError] = useState('');
+
+  const openPicker = (item: MenuItem, categoryName: string) => {
+    const selection: Record<number, number[]> = {};
+    for (const g of item.option_groups || []) {
+      if (g.is_required && !g.allow_multiple) {
+        const def = (g.options || []).find((o) => o.is_default) || (g.options || [])[0];
+        selection[g.id] = def ? [def.id] : [];
+      } else {
+        selection[g.id] = [];
+      }
+    }
+    setPickerItem(item);
+    setPickerCategory(categoryName);
+    setPickerSelection(selection);
+    setPickerError('');
+  };
+
+  const handleAdd = (item: MenuItem) => {
+    if (item.option_groups && item.option_groups.length > 0) {
+      openPicker(item, item.category || '');
+      return;
+    }
+    addToCart(item, []);
+  };
+
+  const confirmPicker = () => {
+    if (!pickerItem) return;
+    const options: SelectedOption[] = [];
+    for (const g of pickerItem.option_groups || []) {
+      const ids = pickerSelection[g.id] || [];
+      if (g.is_required && !g.allow_multiple && ids.length !== 1) {
+        setPickerError(`Please choose an option for "${g.name}".`);
+        return;
+      }
+      if (!g.allow_multiple && ids.length > 1) {
+        setPickerError(`Only one option can be selected for "${g.name}".`);
+        return;
+      }
+      for (const oid of ids) options.push({ group_id: g.id, option_id: oid });
+    }
+    addToCart(pickerItem, options);
+    setPickerItem(null);
+  };
 
   const [activeCategory, setActiveCategory] = useState('All');
 
@@ -358,15 +429,19 @@ export default function MenuSection(props: MenuSectionProps) {
 
         <motion.div variants={stagger} initial="hidden" animate="show" className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-6 gap-4">
           <AnimatePresence mode="popLayout">
-            {filtered.map((item: any) => (
+            {filtered.map((item: any, index: number) => (
               <MenuCard
                 key={item.id}
+                priority={index < 3}
                 item={item}
                 restaurantId={restaurantId}
                 qty={getQty(item.id)}
                 rating={ratingsById?.[Number(item.id)] || { avg: 0, count: 0 }}
-                onAdd={() => addToCart(item)}
-                onUpdate={(delta) => updateQty(item.id, delta)}
+                onAdd={() => handleAdd(item)}
+                onUpdate={(delta) => {
+                  const existing = cart.find((c) => c.item.id === item.id);
+                  if (existing) updateQty(lineKeyOf(existing.item.id, existing.options || []), delta);
+                }}
                 acceptsOnlineOrders={acceptsOnlineOrders}
               />
             ))}
@@ -385,6 +460,31 @@ export default function MenuSection(props: MenuSectionProps) {
           onUpdateQty={updateQty}
           onAuthChange={handleAuthChange}
           onSuccess={handleOrderSuccess}
+        />
+      )}
+
+      {pickerItem && (
+        <OptionPickerModal
+          item={pickerItem}
+          categoryName={pickerCategory}
+          selection={pickerSelection}
+          error={pickerError}
+          onSelectSingle={(groupId, optionId) =>
+            setPickerSelection((s) => ({ ...s, [groupId]: [optionId] }))
+          }
+          onToggleMulti={(groupId, optionId) =>
+            setPickerSelection((s) => {
+              const cur = s[groupId] || [];
+              return {
+                ...s,
+                [groupId]: cur.includes(optionId)
+                  ? cur.filter((x) => x !== optionId)
+                  : [...cur, optionId],
+              };
+            })
+          }
+          onConfirm={confirmPicker}
+          onClose={() => setPickerItem(null)}
         />
       )}
     </>
