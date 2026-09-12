@@ -265,14 +265,15 @@ export default function Footer({ data, loading = false }: FooterProps) {
       <div className="relative overflow-hidden bg-white/50 backdrop-blur-sm border-t border-black/5">
         <div className="pointer-events-none absolute inset-0 opacity-[0.30]">
           <Image
-            src="/himal1.png"
-            alt=""
-            fill
-            sizes="100vw"
-            className="object-cover"
-            aria-hidden="true"
-            priority={false}
-          />
+  src="/himal1.png"
+  alt=""
+  fill
+  sizes="100vw"
+  className="object-cover"
+  priority
+  aria-hidden="true"
+/>
+
         </div>
 
         <div className="relative z-10 max-w-7xl mx-auto px-5 sm:px-8 lg:px-10 py-6 sm:py-8 lg:py-10">
@@ -289,8 +290,18 @@ export default function Footer({ data, loading = false }: FooterProps) {
             )}
           </div>
 
-          <div className="border-t border-black/10 mt-5 sm:mt-8 pt-3 sm:pt-5 flex flex-col sm:flex-row items-center justify-between gap-3 text-[10px] sm:text-xs text-black/40 text-center sm:text-left">
-            <span>© {new Date().getFullYear()} Yummy Nepal. All rights reserved.</span>
+          <div className="border-t border-black/10 mt-5 sm:mt-8 pt-3 sm:pt-5 flex flex-col sm:flex-row items-center justify-between gap-3 text-[10px] sm:text-xs text-black/80 text-center sm:text-left">
+<span>
+    © {new Date().getFullYear()} Yummy Nepal. All rights reserved. · A product by{" "}
+    <a
+      href="https://backbytetech.com"
+      target="_blank"
+      rel="noopener noreferrer"
+      className="text-black/70 font-bold hover:text-black hover:underline transition-colors"
+    >
+      Back Byte Technology
+    </a>
+  </span>
             {data.socials && data.socials.length > 0 && (
               <div className="flex items-center gap-2 sm:gap-3">
                 {data.socials.map((s) => (
