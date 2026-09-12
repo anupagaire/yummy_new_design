@@ -1751,166 +1751,276 @@ const renderTableQRCard = (location: DineLocation) => {
         )}
 
         {/* ── STEP 1 — MANAGE TABLES / ROOMS ───────────────────────────── */}
-        <section className="space-y-4">
-          <div className="flex items-start gap-3">
-            <div className="w-8 h-8 shrink-0 rounded-full flex items-center justify-center text-white text-sm font-bold" style={{ background: '#513012' }}>1</div>
-            <div>
-              <h2 className="text-xl font-bold" style={{ color: '#513012', fontFamily: 'Georgia, serif' }}>Manage Your {locationLabelCap}s</h2>
-              <p className="text-sm text-secondary">Create your {locationLabelPlural} first. You can generate QR codes after your {locationLabelPlural} are ready.</p>
-            </div>
+       <section className="space-y-4">
+  {/* Section heading */}
+  <div className="flex items-start gap-3">
+    <div
+      className="w-8 h-8 shrink-0 rounded-full flex items-center justify-center text-white text-sm font-bold"
+      style={{ background: '#513012' }}
+    >
+      1
+    </div>
+
+    <div>
+      <h2
+        className="text-xl font-bold"
+        style={{ color: '#513012', fontFamily: 'Georgia, serif' }}
+      >
+        Manage Your {locationLabelCap}s
+      </h2>
+
+      <p className="text-sm text-secondary">
+        Create your {locationLabelPlural} first. You can generate QR codes after your{' '}
+        {locationLabelPlural} are ready.
+      </p>
+    </div>
+  </div>
+
+  {/* Two-column layout */}
+  <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
+
+    {/* LEFT: Add Locations */}
+    <Card className="border-accent h-full">
+      <CardHeader>
+        <CardTitle className="text-lg" style={{ color: '#513012' }}>
+          Add {locationLabelCap}s
+        </CardTitle>
+
+        {usage && (
+          <p className="text-xs text-gray-500 mt-1">
+            {usage.used}
+            {usage.limit != null ? `/${usage.limit}` : ''} {locationLabelPlural} used
+            {usage.remaining != null && ` · ${usage.remaining} remaining`}
+          </p>
+        )}
+      </CardHeader>
+
+      <CardContent className="space-y-4">
+        {/* Single add */}
+        <div className="flex flex-col sm:flex-row items-start sm:items-end gap-3">
+          <div className="flex-1 w-full">
+            <label className="text-sm text-gray-600 mb-1 block">
+              Add one {locationLabel} at a time
+            </label>
+
+            <input
+              type="text"
+              maxLength={30}
+              value={tableNumberInput}
+              onChange={(e) => setTableNumberInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') handleTableGenerateClick();
+              }}
+              placeholder={isHotel ? 'e.g. 100A, 1001' : 'e.g. 1, 5, VIP, T99'}
+              className="mt-1 w-full rounded-lg px-3 py-2 text-sm"
+              style={{
+                border: '1px solid rgba(184,147,106,0.4)',
+                color: '#513012'
+              }}
+            />
           </div>
 
-          <Card className="border-accent">
-            <CardHeader>
-              <CardTitle className="text-lg" style={{ color: '#513012' }}>Add {locationLabelCap}s</CardTitle>
-              {usage && (
-                <p className="text-xs text-gray-500 mt-1">
-                  {usage.used}{usage.limit != null ? `/${usage.limit}` : ''} {locationLabelPlural} used
-                  {usage.remaining != null && ` · ${usage.remaining} remaining`}
-                </p>
-              )}
-            </CardHeader>
-            <CardContent className="space-y-4">
-              {/* Single add */}
-              <div className="flex flex-col sm:flex-row items-start sm:items-end gap-3">
-                <div className="flex-1 w-full">
-                  <label className="text-sm text-gray-600 mb-1 block">Add one {locationLabel} at a time</label>
+          <Button
+            onClick={handleTableGenerateClick}
+            disabled={addingLocation || !restaurantId}
+            size="lg"
+            className="whitespace-nowrap"
+            style={{ background: '#513012', color: 'white' }}
+          >
+            {addingLocation ? (
+              <>
+                <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
+                Adding…
+              </>
+            ) : (
+              <>
+                <Table2 className="mr-2 h-5 w-5" />
+                Add {locationLabelCap}
+              </>
+            )}
+          </Button>
+        </div>
+
+        {/* Bulk add */}
+        <div className="pt-3 border-t border-gray-100">
+          <label className="text-sm text-gray-600 mb-1 block">
+            Or add multiple at once (comma or newline separated)
+          </label>
+
+          <textarea
+            value={bulkInput}
+            onChange={(e) => setBulkInput(e.target.value)}
+            placeholder={isHotel ? '100A, 100B, 200A, VIP-1' : '1, 2, 5, VIP, T99'}
+            rows={2}
+            className="mt-1 w-full rounded-lg px-3 py-2 text-sm"
+            style={{
+              border: '1px solid rgba(184,147,106,0.4)',
+              color: '#513012'
+            }}
+          />
+
+          <Button
+            onClick={handleBulkAddLocations}
+            disabled={generatingTable || !restaurantId || !bulkInput.trim()}
+            size="sm"
+            variant="outline"
+            className="mt-2"
+            style={{ borderColor: '#513012', color: '#513012' }}
+          >
+            {generatingTable ? (
+              <>
+                <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
+                Adding…
+              </>
+            ) : (
+              `Bulk Add ${locationLabelCap}s`
+            )}
+          </Button>
+        </div>
+
+        <p className="text-xs text-gray-500">
+          Creating a {locationLabel} does <strong>not</strong> create a QR code.
+          You generate QR codes in Step 2.
+        </p>
+
+        {locationError && (
+          <p className="text-sm text-red-600 bg-red-50 border border-red-200 rounded p-2">
+            {locationError}
+          </p>
+        )}
+      </CardContent>
+    </Card>
+
+    {/* RIGHT: Your Locations */}
+    <Card className="h-full">
+      <CardHeader>
+        <CardTitle style={{ color: '#513012' }}>
+          Your {locationLabelCap}s {!locationsLoading && `(${dineLocations.length})`}
+        </CardTitle>
+      </CardHeader>
+
+      <CardContent>
+        {locationsLoading && <TokenGridSkeleton />}
+
+        {!locationsLoading && dineLocations.length === 0 && (
+          <div className="text-center py-10 text-secondary">
+            <Table2 className="mx-auto mb-3 h-12 w-12 opacity-30" />
+
+            <p className="font-medium">
+              No {locationLabelPlural} created yet.
+            </p>
+
+            <p className="text-xs mt-1">
+              Create your {locationLabelPlural} first. QR codes can be generated afterward.
+            </p>
+          </div>
+        )}
+
+        <div className="divide-y divide-gray-100 max-h-[360px] overflow-y-auto overscroll-contain pr-1">
+          {dineLocations.map((location) => (
+            <div
+              key={location.id}
+              className="flex flex-wrap items-center gap-2 py-2.5"
+            >
+              <div className="flex-1 min-w-[150px]">
+                {renamingId === location.id ? (
                   <input
-                    type="text"
+                    autoFocus
+                    value={renameValue}
+                    onChange={(e) => setRenameValue(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') handleRenameLocation(location);
+                      if (e.key === 'Escape') cancelRename();
+                    }}
                     maxLength={30}
-                    value={tableNumberInput}
-                    onChange={(e) => setTableNumberInput(e.target.value)}
-                    onKeyDown={(e) => { if (e.key === 'Enter') handleTableGenerateClick(); }}
-                    placeholder={isHotel ? 'e.g. 100A, 1001' : 'e.g. 1, 5, VIP, T99'}
-                    className="mt-1 w-full rounded-lg px-3 py-2 text-sm"
-                    style={{ border: '1px solid rgba(184,147,106,0.4)', color: '#513012' }}
+                    className="w-full rounded-lg px-3 py-1.5 text-sm"
+                    style={{
+                      border: '1px solid #513012',
+                      color: '#513012'
+                    }}
                   />
-                </div>
-                <Button
-                  onClick={handleTableGenerateClick}
-                  disabled={addingLocation || !restaurantId}
-                  size="lg"
-                  className="whitespace-nowrap"
-                  style={{ background: '#513012', color: 'white' }}
-                >
-                  {addingLocation ? (<><RefreshCw className="mr-2 h-4 w-4 animate-spin" /> Adding…</>) : (<><Table2 className="mr-2 h-5 w-5" /> Add {locationLabelCap}</>)}
-                </Button>
+                ) : (
+                  <span
+                    className="font-semibold text-sm"
+                    style={{ color: '#513012' }}
+                  >
+                    {locationLabelCap} {location.label}
+                  </span>
+                )}
               </div>
 
-              {/* Bulk add */}
-              <div className="pt-3 border-t border-gray-100">
-                <label className="text-sm text-gray-600 mb-1 block">
-                  Or add multiple at once (comma or newline separated)
-                </label>
-                <textarea
-                  value={bulkInput}
-                  onChange={(e) => setBulkInput(e.target.value)}
-                  placeholder={isHotel ? '100A, 100B, 200A, VIP-1' : '1, 2, 5, VIP, T99'}
-                  rows={2}
-                  className="mt-1 w-full rounded-lg px-3 py-2 text-sm"
-                  style={{ border: '1px solid rgba(184,147,106,0.4)', color: '#513012' }}
-                />
-                <Button
-                  onClick={handleBulkAddLocations}
-                  disabled={generatingTable || !restaurantId || !bulkInput.trim()}
-                  size="sm"
-                  variant="outline"
-                  className="mt-2"
-                  style={{ borderColor: '#513012', color: '#513012' }}
-                >
-                  {generatingTable ? (<><RefreshCw className="mr-2 h-4 w-4 animate-spin" /> Adding…</>) : `Bulk Add ${locationLabelCap}s`}
-                </Button>
-              </div>
+              <span
+                className={`text-xs px-2 py-0.5 rounded-full font-medium ${
+                  location.is_active
+                    ? 'bg-green-100 text-green-800'
+                    : 'bg-red-100 text-red-800'
+                }`}
+              >
+                {location.is_active ? 'Active' : 'Inactive'}
+              </span>
 
-              <p className="text-xs text-gray-500">
-                Creating a {locationLabel} does <strong>not</strong> create a QR code. You generate QR codes in Step 2.
-              </p>
+              {renamingId === location.id ? (
+                <div className="flex items-center gap-1.5">
+                  <Button
+                    size="sm"
+                    onClick={() => handleRenameLocation(location)}
+                    style={{ background: '#513012', color: 'white' }}
+                  >
+                    Save
+                  </Button>
 
-              {locationError && (
-                <p className="text-sm text-red-600 bg-red-50 border border-red-200 rounded p-2">{locationError}</p>
-              )}
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle style={{ color: '#513012' }}>Your {locationLabelCap}s {!locationsLoading && `(${dineLocations.length})`}</CardTitle>
-            </CardHeader>
-            <CardContent>
-              {locationsLoading && <TokenGridSkeleton />}
-              {!locationsLoading && dineLocations.length === 0 && (
-                <div className="text-center py-10 text-secondary">
-                  <Table2 className="mx-auto mb-3 h-12 w-12 opacity-30" />
-                  <p className="font-medium">No {locationLabelPlural} created yet.</p>
-                  <p className="text-xs mt-1">Create your {locationLabelPlural} first. QR codes can be generated afterward.</p>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={cancelRename}
+                  >
+                    Cancel
+                  </Button>
                 </div>
-              )}
-              <div className="divide-y divide-gray-100 max-h-[360px] overflow-y-auto overscroll-contain pr-1">
-                {dineLocations.map((location) => (
-                  <div key={location.id} className="flex flex-wrap items-center gap-2 py-2.5">
-                    <div className="flex-1 min-w-[150px]">
-                      {renamingId === location.id ? (
-                        <input
-                          autoFocus
-                          value={renameValue}
-                          onChange={(e) => setRenameValue(e.target.value)}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter') handleRenameLocation(location);
-                            if (e.key === 'Escape') cancelRename();
-                          }}
-                          maxLength={30}
-                          className="w-full rounded-lg px-3 py-1.5 text-sm"
-                          style={{ border: '1px solid #513012', color: '#513012' }}
-                        />
-                      ) : (
-                        <span className="font-semibold text-sm" style={{ color: '#513012' }}>
-                          {locationLabelCap} {location.label}
-                        </span>
-                      )}
-                    </div>
+              ) : (
+                <div className="flex items-center gap-1">
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => startRename(location)}
+                    title={`Rename ${locationLabel}`}
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                  </Button>
 
-                    <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${location.is_active ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}`}>
-                      {location.is_active ? 'Active' : 'Inactive'}
-                    </span>
-
-                    {renamingId === location.id ? (
-                      <div className="flex items-center gap-1.5">
-                        <Button size="sm" onClick={() => handleRenameLocation(location)} style={{ background: '#513012', color: 'white' }}>
-                          Save
-                        </Button>
-                        <Button size="sm" variant="ghost" onClick={cancelRename}>Cancel</Button>
-                      </div>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => handleToggleLocationActive(location)}
+                    disabled={togglingLocationId === location.id}
+                    title={location.is_active ? 'Deactivate' : 'Activate'}
+                  >
+                    {location.is_active ? (
+                      <Power className="h-3.5 w-3.5" />
                     ) : (
-                      <div className="flex items-center gap-1">
-                        <Button size="sm" variant="ghost" onClick={() => startRename(location)} title={`Rename ${locationLabel}`}>
-                          <Pencil className="h-3.5 w-3.5" />
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => handleToggleLocationActive(location)}
-                          disabled={togglingLocationId === location.id}
-                          title={location.is_active ? 'Deactivate' : 'Activate'}
-                        >
-                          {location.is_active ? <Power className="h-3.5 w-3.5" /> : <RotateCcw className="h-3.5 w-3.5" />}
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => handleDeleteLocation(location)}
-                          title={`Delete ${locationLabel}`}
-                          className="text-red-500 hover:text-red-700"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </Button>
-                      </div>
+                      <RotateCcw className="h-3.5 w-3.5" />
                     )}
-                  </div>
-                ))}
-              </div>
-            </CardContent>
-          </Card>
-        </section>
+                  </Button>
+
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => handleDeleteLocation(location)}
+                    title={`Delete ${locationLabel}`}
+                    className="text-red-500 hover:text-red-700"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </Button>
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      </CardContent>
+    </Card>
+
+  </div>
+</section>
 
         {/* ── STEP 2 — YOUR QR CODES ─────────────────────────────────── */}
         <section id="your-qr-codes" className="space-y-4 scroll-mt-24">
@@ -1931,34 +2041,42 @@ const renderTableQRCard = (location: DineLocation) => {
             style={{ borderColor: 'rgba(184,147,106,0.45)' }}
           >
             <TabsTrigger
-              value="tables"
-              className="group w-full sm:flex-1 flex items-center gap-3 rounded-xl px-4 py-3 text-left text-[#513012] transition-all hover:bg-[#f3e7d5] data-[state=active]:bg-[#513012] data-[state=active]:text-white data-[state=active]:shadow-md"
-            >
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#513012]/10 group-data-[state=active]:bg-white/20">
-                <Table2 className="h-5 w-5" />
-              </span>
-              <span className="flex flex-col items-start leading-tight">
-                <span className="font-bold text-sm">Table QR Codes</span>
-                <span className="text-[11px] font-normal opacity-70">
-                  One QR per table — the table is set automatically
-                </span>
-              </span>
-            </TabsTrigger>
-            <TabsTrigger
-              value="restaurant"
-              className="group w-full sm:flex-1 flex items-center gap-3 rounded-xl px-4 py-3 text-left text-[#513012] transition-all hover:bg-[#f3e7d5] data-[state=active]:bg-[#513012] data-[state=active]:text-white data-[state=active]:shadow-md"
-            >
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#513012]/10 group-data-[state=active]:bg-white/20">
-                <QrCode className="h-5 w-5" />
-              </span>
-              <span className="flex flex-col items-start leading-tight">
-                <span className="font-bold text-sm">Restaurant QR</span>
-                <span className="text-[11px] font-normal opacity-70">
-                  One QR for the whole restaurant — customer picks the table
-                </span>
-              </span>
-            </TabsTrigger>
-          </TabsList>
+  value="tables"
+  className="group w-full sm:flex-1 min-w-0 flex items-center gap-2.5 sm:gap-3 rounded-xl px-3 sm:px-4 py-2.5 sm:py-3 text-left text-[#513012] transition-all hover:bg-[#f3e7d5] data-[state=active]:bg-[#513012] data-[state=active]:text-white data-[state=active]:shadow-md"
+>
+  <span className="flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-full bg-[#513012]/10 group-data-[state=active]:bg-white/20">
+    <Table2 className="h-4 w-4 sm:h-5 sm:w-5" />
+  </span>
+
+  <span className="flex min-w-0 flex-1 flex-col items-start leading-tight">
+    <span className="font-bold text-xs sm:text-sm">
+      Table QR Codes
+    </span>
+
+    <span className="mt-0.5 text-[10px] sm:text-[11px] font-normal leading-snug opacity-70">
+      One QR per table — the table is set automatically
+    </span>
+  </span>
+</TabsTrigger>
+
+<TabsTrigger
+  value="restaurant"
+  className="group w-full sm:flex-1 min-w-0 flex items-center gap-2.5 sm:gap-3 rounded-xl px-3 sm:px-4 py-2.5 sm:py-3 text-left text-[#513012] transition-all hover:bg-[#f3e7d5] data-[state=active]:bg-[#513012] data-[state=active]:text-white data-[state=active]:shadow-md"
+>
+  <span className="flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-full bg-[#513012]/10 group-data-[state=active]:bg-white/20">
+    <QrCode className="h-4 w-4 sm:h-5 sm:w-5" />
+  </span>
+
+  <span className="flex min-w-0 flex-1 flex-col items-start leading-tight">
+    <span className="font-bold text-xs sm:text-sm">
+      Restaurant QR
+    </span>
+
+    <span className="mt-0.5 text-[10px] sm:text-[11px] font-normal leading-snug opacity-70">
+      One QR for the whole restaurant — <br/>customer picks the table
+    </span>
+  </span>
+</TabsTrigger>          </TabsList>
 
           <TabsContent value="restaurant" className="mt-4">
           <div className="grid grid-cols-1 gap-6">
