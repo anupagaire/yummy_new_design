@@ -111,6 +111,8 @@ export async function middleware(request: NextRequest) {
 
   const isAdminRoute    = pathname.startsWith("/super-admin") || pathname.startsWith("/restaurant-admin");
   const isCustomerRoute = pathname.startsWith("/customer");
+  // Shared account page — any signed-in role may open it (no role restriction).
+  const isProfileRoute  = pathname === "/profile" || pathname.startsWith("/profile/");
   // Dedicated operational workspaces (each has its own role).
   const workspaceByRoute: Record<string, string> = {
     "/kitchen": "kitchen",
@@ -122,7 +124,7 @@ export async function middleware(request: NextRequest) {
   );
   const isWorkspaceRoute = Boolean(matchedWorkspace);
 
-  if (!isAdminRoute && !isCustomerRoute && !isWorkspaceRoute) return NextResponse.next();
+  if (!isAdminRoute && !isCustomerRoute && !isWorkspaceRoute && !isProfileRoute) return NextResponse.next();
 
   let token = request.cookies.get("access_token")?.value;
   if (!token) {
@@ -168,6 +170,11 @@ export async function middleware(request: NextRequest) {
     }
   }
 
+  if (isProfileRoute) {
+    // Authenticated by the token check above; no further role rules.
+    return NextResponse.next();
+  }
+
   if (isAdminRoute) {
     if (isOperationalOnly) {
       return NextResponse.redirect(new URL(homeForRole(role), request.url));
@@ -189,11 +196,11 @@ export async function middleware(request: NextRequest) {
 export const config = {
 matcher: [
   "/super-admin/:path*",
-  "/restaurant-admin/:path*",
-  "/kitchen", "/kitchen/:path*",
-  "/waiter", "/waiter/:path*",
-  "/billing", "/billing/:path*",
-  "/customer/:path*",
+  "/restaurant-admin/:path*",    "/kitchen", "/kitchen/:path*",
+    "/waiter", "/waiter/:path*",
+    "/billing", "/billing/:path*",
+    "/profile", "/profile/:path*",
+    "/customer/:path*",
   "/((?!api|_next/static|_next/image|favicon.ico|.*\\..*).*)",
 ],
 };

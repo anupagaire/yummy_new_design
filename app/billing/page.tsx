@@ -6,6 +6,7 @@ import { Printer, ReceiptText } from 'lucide-react';
 import RoleGuard from '@/components/workspace/RoleGuard';
 import WorkspaceShell from '@/components/workspace/WorkspaceShell';
 import OrderCard from '@/components/workspace/OrderCard';
+import DateScopeFilter from '@/components/workspace/DateScopeFilter';
 import { useWorkspaceOrders } from '@/hooks/useWorkspaceOrders';
 import { fetchBill, type WorkflowOrder } from '@/lib/orderWorkflow';
 import { printBill } from '@/lib/printBill';
@@ -18,8 +19,12 @@ const TABS: { key: Tab; label: string }[] = [
   { key: 'all', label: 'All orders' },
 ];
 
+const CLOSED_STATUSES = new Set(['cancelled', 'abandoned']);
+
 export default function BillingPage() {
-  const { orders, loading, error, reload } = useWorkspaceOrders({ pageSize: 50 });
+  const { orders, loading, error, reload, dateScope, setDateScope } = useWorkspaceOrders({
+    pageSize: 50,
+  });
   const [tab, setTab] = useState<Tab>('to_bill');
   const [actionError, setActionError] = useState('');
   const [printingId, setPrintingId] = useState<number | null>(null);
@@ -27,7 +32,9 @@ export default function BillingPage() {
   const visible = useMemo(() => {
     if (tab === 'billed') return orders.filter((o) => o.is_billed);
     if (tab === 'all') return orders;
-    return orders.filter((o) => !o.is_billed && o.status !== 'cancelled');
+    // "To bill" = still open at the table: not billed yet and not cancelled /
+    // auto-closed. Delivered orders stay here until the bill is raised.
+    return orders.filter((o) => !o.is_billed && !CLOSED_STATUSES.has(o.status));
   }, [orders, tab]);
 
   const handlePrint = async (order: WorkflowOrder) => {
@@ -57,6 +64,10 @@ export default function BillingPage() {
             {actionError || error}
           </div>
         )}
+
+        <div className="mb-3">
+          <DateScopeFilter value={dateScope} onChange={setDateScope} />
+        </div>
 
         <div className="mb-4 flex flex-wrap gap-2">
           {TABS.map((t) => (

@@ -9,6 +9,7 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Plus, Pencil, Trash2, Users, Mail, Phone, User, RefreshCw} from 'lucide-react';
 import { apiFetch } from '@/lib/api';
+import { fetchLiveAttendance, formatClock } from '@/lib/attendance';
 import { useRequirePermission } from '@/hooks/usePermission';
 import StaffModal from '@/components/restaurant-admin/StaffModal';
 import { useAuth } from '@/context/AuthContext';
@@ -38,6 +39,8 @@ function StaffMobileCard({
   staff,
   branchesEnabled,
   branchMap,
+  rootBranchId,
+  liveSince,
   onEdit,
   onDelete,
   onReassign,
@@ -47,6 +50,9 @@ function StaffMobileCard({
   staff: Staff;
   branchesEnabled: boolean;
   branchMap: Record<number, string>;
+  rootBranchId: number | null;
+  /** ISO check-in time when this staff member is on shift right now. */
+  liveSince?: string | null;
   onEdit: (staff: Staff) => void;
   onDelete: (id: number) => void;
   onReassign: (staff: Staff) => void;
@@ -54,11 +60,20 @@ function StaffMobileCard({
   branches: Branch[];
 }) {
   const hasRole = staff.roles && staff.roles.length > 0;
-  // User is "unassigned" if they have no restaurant OR if their restaurant
-  // is the brand itself (not a specific branch) — these users came from a
-  // deleted branch and need to be reassigned to a branch or removed.
-  const isUnassigned = staff.restaurant === null ||
-    (branchesEnabled && staff.restaurant !== null && !branchMap[staff.restaurant!]);
+  // A user is only truly "unassigned" when they have no restaurant row at all
+  // (e.g. it was hard-deleted). A staff member on the brand's own row is the
+  // normal case for a single-location restaurant — previously that was wrongly
+  // labelled "Unassigned" on Enterprise (where branches are enabled but the
+  // child-branch list is empty), which also hid the Edit button.
+  const isDetached = staff.restaurant === null;
+  const branchName =
+    staff.restaurant !== null && branchMap[staff.restaurant]
+      ? branchMap[staff.restaurant]
+      : staff.restaurant !== null && rootBranchId !== null && staff.restaurant === rootBranchId
+        ? 'Main Branch'
+        : null;
+  const isMissingBranch = !isDetached && branchName === null;
+  const needsReassign = isDetached || isMissingBranch;
 
   return (
     <div className="bg-white rounded-xl border border-gray-200 p-4 mb-3 shadow-sm hover:shadow-md transition-shadow">
@@ -68,6 +83,12 @@ function StaffMobileCard({
             <User className="h-3.5 w-3.5 text-[#513012]" />
             {staff.first_name} {staff.last_name}
           </h3>
+          {liveSince ? (
+            <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
+              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" />
+              Working now · since {formatClock(liveSince)}
+            </span>
+          ) : null}
           <div className="flex items-center gap-1 text-xs text-gray-500 mt-0.5">
             <Mail className="h-3 w-3" />
             <span className="truncate">{staff.email}</span>
@@ -95,58 +116,49 @@ function StaffMobileCard({
       {branchesEnabled && (
         <div className="mb-2">
           <span className="text-xs text-gray-500">Branch:</span>
-          {isUnassigned ? (
+          {isDetached ? (
             <Badge variant="secondary" className="ml-1 bg-amber-50 text-amber-700 text-[10px]">
               Unassigned
             </Badge>
-          ) : branchMap[staff.restaurant!] ? (
-            <Badge variant="secondary" className="ml-1 bg-blue-50 text-blue-700 text-[10px]">
-              {branchMap[staff.restaurant!]}
-            </Badge>
           ) : (
-            <span className="ml-1 text-xs text-gray-400">Brand</span>
+            <Badge
+              variant="secondary"
+              className={`ml-1 text-[10px] ${
+                staff.restaurant === rootBranchId
+                  ? 'bg-[#513012]/10 text-[#513012]'
+                  : 'bg-blue-50 text-blue-700'
+              }`}
+            >
+              {branchName ?? 'Main Branch'}
+            </Badge>
           )}
         </div>
       )}
 
       <div className="flex flex-wrap gap-1.5 mt-2 pt-2 border-t border-gray-100">
-        {isUnassigned ? (
-          <>
-            {branchesEnabled && branches.length > 0 && (
-              <button
-                onClick={() => onReassign(staff)}
-                className="flex-1 flex items-center justify-center gap-1 px-3 py-1.5 text-xs font-medium text-green-600 bg-green-50 rounded-lg hover:bg-green-100 transition-colors"
-              >
-                <RefreshCw className="h-3 w-3" />
-                Reassign
-              </button>
-            )}
-            <button
-              onClick={() => onDeleteUnassigned(staff.id)}
-              className="flex-1 flex items-center justify-center gap-1 px-3 py-1.5 text-xs font-medium text-red-600 bg-red-50 rounded-lg hover:bg-red-100 transition-colors"
-            >
-              <Trash2 className="h-3 w-3" />
-              Delete
-            </button>
-          </>
-        ) : (
-          <>
-            <button
-              onClick={() => onEdit(staff)}
-              className="flex-1 flex items-center justify-center gap-1 px-3 py-1.5 text-xs font-medium text-[#513012] bg-[#513012]/5 rounded-lg hover:bg-[#513012]/10 transition-colors"
-            >
-              <Pencil className="h-3 w-3" />
-              Edit
-            </button>
-            <button
-              onClick={() => onDelete(staff.id)}
-              className="flex-1 flex items-center justify-center gap-1 px-3 py-1.5 text-xs font-medium text-red-600 bg-red-50 rounded-lg hover:bg-red-100 transition-colors"
-            >
-              <Trash2 className="h-3 w-3" />
-              Delete
-            </button>
-          </>
+        <button
+          onClick={() => onEdit(staff)}
+          className="flex-1 flex items-center justify-center gap-1 px-3 py-1.5 text-xs font-medium text-[#513012] bg-[#513012]/5 rounded-lg hover:bg-[#513012]/10 transition-colors"
+        >
+          <Pencil className="h-3 w-3" />
+          Edit
+        </button>
+        {needsReassign && branchesEnabled && branches.length > 0 && (
+          <button
+            onClick={() => onReassign(staff)}
+            className="flex-1 flex items-center justify-center gap-1 px-3 py-1.5 text-xs font-medium text-green-600 bg-green-50 rounded-lg hover:bg-green-100 transition-colors"
+          >
+            <RefreshCw className="h-3 w-3" />
+            Reassign
+          </button>
         )}
+        <button
+          onClick={() => (needsReassign ? onDeleteUnassigned(staff.id) : onDelete(staff.id))}
+          className="flex-1 flex items-center justify-center gap-1 px-3 py-1.5 text-xs font-medium text-red-600 bg-red-50 rounded-lg hover:bg-red-100 transition-colors"
+        >
+          <Trash2 className="h-3 w-3" />
+          Delete
+        </button>
       </div>
     </div>
   );
@@ -168,6 +180,8 @@ export default function StaffsPage() {
   const [reassignUser, setReassignUser] = useState<{ id: number; name: string; email: string } | null>(null);
   const [reassignModalOpen, setReassignModalOpen] = useState(false);
   const [staffLimit, setStaffLimit] = useState<{ limit: number | null; used: number } | null>(null);
+  /** user id → check-in time, for the "Working now" badges. */
+  const [liveSince, setLiveSince] = useState<Record<number, string>>({});
 
   useRequirePermission('manageStaff');
 
@@ -209,6 +223,8 @@ export default function StaffsPage() {
   }
 }, []);
   const branchMap = Object.fromEntries(branches.map(b => [b.id, b.name]));
+  // The brand's own row (is_root) is the "Main Branch" staff can be assigned to.
+  const rootBranchId = branches.find(b => b.is_root)?.id ?? profile?.restaurant ?? null;
 
   const fetchRoles = useCallback(async () => {
     try {
@@ -256,10 +272,30 @@ export default function StaffsPage() {
     planSupportsBranches().then(enabled => {
       setBranchesEnabled(enabled);
       if (enabled) {
-        fetchBranches().then(setBranches).catch(() => {});
+        // includeRoot → the brand's own (main) location is returned too, so a
+        // branch-less Enterprise restaurant can assign staff to "Main Branch"
+        // instead of showing everyone as unassigned.
+        fetchBranches({ includeRoot: true }).then(setBranches).catch(() => {});
       }
     }).catch(() => {});
   }, [fetchStaff, fetchRoles, fetchStaffLimit]);
+
+  // Live availability: who is clocked in right now (from the attendance app).
+  useEffect(() => {
+    let cancelled = false;
+    const load = async () => {
+      try {
+        const { results } = await fetchLiveAttendance();
+        if (cancelled) return;
+        setLiveSince(Object.fromEntries(
+          results.filter(r => r.check_in_at).map(r => [r.user, r.check_in_at as string]),
+        ));
+      } catch { /* badge is informational */ }
+    };
+    load();
+    const interval = window.setInterval(load, 60000);
+    return () => { cancelled = true; window.clearInterval(interval); };
+  }, []);
 
   useEffect(() => {
     setRoles(
@@ -599,12 +635,24 @@ const handleSubmitStaff = async (formData: any) => {
                       </TableRow>
                     ) : (
                       staffList.map((staff) => {
-                        const isUnassigned = staff.restaurant === null ||
-                          (branchesEnabled && staff.restaurant !== null && !branchMap[staff.restaurant!]);
+                        const isDetached = staff.restaurant === null;
+                        const branchName =
+                          staff.restaurant !== null && branchMap[staff.restaurant]
+                            ? branchMap[staff.restaurant]
+                            : staff.restaurant !== null && rootBranchId !== null && staff.restaurant === rootBranchId
+                              ? 'Main Branch'
+                              : null;
+                        const needsReassign = isDetached || (!isDetached && branchName === null);
                         return (
                           <TableRow key={staff.id} className="hover:bg-gray-50 transition">
                             <TableCell className="font-medium text-sm">
-                              {staff.first_name} {staff.last_name}
+                              <div>{staff.first_name} {staff.last_name}</div>
+                              {liveSince[staff.id] ? (
+                                <span className="mt-0.5 inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
+                                  <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" />
+                                  Working now · since {formatClock(liveSince[staff.id])}
+                                </span>
+                              ) : null}
                             </TableCell>
                             <TableCell className="text-gray-600 text-sm">{staff.email}</TableCell>
                             <TableCell className="text-gray-600 text-sm">{staff.contact_no || '—'}</TableCell>
@@ -623,51 +671,46 @@ const handleSubmitStaff = async (formData: any) => {
                             </TableCell>
                             {branchesEnabled && (
                               <TableCell>
-                                {isUnassigned ? (
+                                {isDetached ? (
                                   <Badge variant="secondary" className="bg-amber-50 text-amber-700 text-[10px]">
                                     Unassigned
                                   </Badge>
-                                ) : branchMap[staff.restaurant!] ? (
-                                  <Badge variant="secondary" className="bg-blue-50 text-blue-700 text-[10px]">
-                                    {branchMap[staff.restaurant!]}
-                                  </Badge>
                                 ) : (
-                                  <span className="text-xs text-gray-400">Brand</span>
+                                  <Badge
+                                    variant="secondary"
+                                    className={`text-[10px] ${
+                                      staff.restaurant === rootBranchId
+                                        ? 'bg-[#513012]/10 text-[#513012]'
+                                        : 'bg-blue-50 text-blue-700'
+                                    }`}
+                                  >
+                                    {branchName ?? 'Main Branch'}
+                                  </Badge>
                                 )}
                               </TableCell>
                             )}
                             <TableCell className="text-right">
                               <div className="flex justify-end gap-1.5">
-                                {isUnassigned ? (
-                                  <>
-                                    {branchesEnabled && branches.length > 0 && (
-                                      <Button variant="ghost" size="sm" className="h-7 w-7 sm:h-8 sm:w-8 p-0 text-green-600 hover:text-green-700 hover:bg-green-50"
-                                        onClick={() => {
-                                          setReassignUser({ id: staff.id, name: `${staff.first_name} ${staff.last_name}`.trim(), email: staff.email });
-                                          setReassignModalOpen(true);
-                                        }}
-                                        title="Reassign to branch">
-                                        <RefreshCw className="h-3.5 w-3.5" />
-                                      </Button>
-                                    )}
-                                    <Button variant="ghost" size="sm" className="h-7 w-7 sm:h-8 sm:w-8 p-0 text-red-600 hover:text-red-700 hover:bg-red-50"
-                                      onClick={() => handleDeleteUnassigned(staff.id)}
-                                      title="Delete unassigned user">
-                                      <Trash2 className="h-3.5 w-3.5" />
-                                    </Button>
-                                  </>
-                                ) : (
-                                  <>
-                                    <Button variant="ghost" size="sm" className="h-7 w-7 sm:h-8 sm:w-8 p-0 text-[#513012] hover:text-[#3f250e] hover:bg-[#513012]/10"
-                                      onClick={() => { setEditingStaff(staff); setIsModalOpen(true); }}>
-                                      <Pencil className="h-3.5 w-3.5" />
-                                    </Button>
-                                    <Button variant="ghost" size="sm" className="h-7 w-7 sm:h-8 sm:w-8 p-0 text-red-600 hover:text-red-700 hover:bg-red-50"
-                                      onClick={() => handleDelete(staff.id)}>
-                                      <Trash2 className="h-3.5 w-3.5" />
-                                    </Button>
-                                  </>
+                                <Button variant="ghost" size="sm" className="h-7 w-7 sm:h-8 sm:w-8 p-0 text-[#513012] hover:text-[#3f250e] hover:bg-[#513012]/10"
+                                  onClick={() => { setEditingStaff(staff); setIsModalOpen(true); }}
+                                  title="Edit staff">
+                                  <Pencil className="h-3.5 w-3.5" />
+                                </Button>
+                                {needsReassign && branchesEnabled && branches.length > 0 && (
+                                  <Button variant="ghost" size="sm" className="h-7 w-7 sm:h-8 sm:w-8 p-0 text-green-600 hover:text-green-700 hover:bg-green-50"
+                                    onClick={() => {
+                                      setReassignUser({ id: staff.id, name: `${staff.first_name} ${staff.last_name}`.trim(), email: staff.email });
+                                      setReassignModalOpen(true);
+                                    }}
+                                    title="Reassign to branch">
+                                    <RefreshCw className="h-3.5 w-3.5" />
+                                  </Button>
                                 )}
+                                <Button variant="ghost" size="sm" className="h-7 w-7 sm:h-8 sm:w-8 p-0 text-red-600 hover:text-red-700 hover:bg-red-50"
+                                  onClick={() => (needsReassign ? handleDeleteUnassigned(staff.id) : handleDelete(staff.id))}
+                                  title={needsReassign ? 'Delete unassigned user' : 'Delete staff'}>
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </Button>
                               </div>
                             </TableCell>
                           </TableRow>
@@ -691,6 +734,8 @@ const handleSubmitStaff = async (formData: any) => {
                       staff={staff}
                       branchesEnabled={branchesEnabled}
                       branchMap={branchMap}
+                      rootBranchId={rootBranchId}
+                      liveSince={liveSince[staff.id] ?? null}
                       onEdit={(s) => { setEditingStaff(s); setIsModalOpen(true); }}
                       onDelete={handleDelete}
                       onReassign={(s) => {

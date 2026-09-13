@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation';
 import { 
   LayoutDashboard, 
   Users, 
+  UserCheck,
   Store, 
   Settings, 
   LogOut, 
@@ -91,13 +92,19 @@ const menuItems: MenuItem[] = [
     permissionKey: 'globalSettings',
     brandOnly: true,
     featureKey: 'max_branches',
-  },
-  { 
+  },  { 
     title: 'Staff Management', 
     href: '/restaurant-admin/staffs', 
-    icon: Users,
+    icon: Users, 
     permissionKey: 'manageStaff',
     // Not brandOnly — branch managers can manage staff for their branch
+  },
+  { 
+    title: 'Attendance', 
+    href: '/restaurant-admin/attendance', 
+    icon: UserCheck, 
+    permissionKey: 'manageStaff',
+    // Same audience as Staff Management (branch managers included).
   },
   { 
     title: 'Gallery', 
@@ -308,7 +315,7 @@ export default function AdminSidebar({ isOpen, onClose, collapsed = false, onTog
       ['/restaurant-admin/menu', '/restaurant-admin/heroslider', '/restaurant-admin/gallery', '/restaurant-admin/review'].includes(item.href)
     ),
     location: visibleMenuItems.filter(item => 
-      ['/restaurant-admin/branches', '/restaurant-admin/staffs'].includes(item.href)
+      ['/restaurant-admin/branches', '/restaurant-admin/staffs', '/restaurant-admin/attendance'].includes(item.href)
     ),
     website: visibleMenuItems.filter(item => 
       ['/restaurant-admin/about', '/restaurant-admin/services', '/restaurant-admin/custom-domain'].includes(item.href)

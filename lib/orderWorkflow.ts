@@ -70,6 +70,8 @@ export interface WorkflowOrder {
   server_now?: string | null;
   can_cancel?: boolean;
   can_cancel_reason?: string;
+  can_call_waiter?: boolean;
+  can_call_waiter_reason?: string;
 
   // Present only for price-visible roles (admin/billing).
   total_price?: string;
@@ -103,6 +105,7 @@ export const ORDER_STATUS_META: Record<
   ready: { label: 'Ready', bg: '#d1fae5', color: '#065f46', border: 'rgba(6,95,70,0.3)' },
   delivered: { label: 'Served', bg: '#f0fdf4', color: '#16a34a', border: 'rgba(22,163,74,0.3)' },
   cancelled: { label: 'Cancelled', bg: '#fee2e2', color: '#991b1b', border: 'rgba(153,27,27,0.3)' },
+  abandoned: { label: 'Abandoned', bg: '#f3f4f6', color: '#6b7280', border: 'rgba(107,114,128,0.3)' },
 };
 
 export function statusMeta(status: string) {
@@ -167,10 +170,15 @@ export async function fetchAdminOrders(params: {
   status?: string;
   assignedToMe?: boolean;
   pageSize?: number;
+  /** Inclusive local date bounds (YYYY-MM-DD) so old orders never look current. */
+  dateFrom?: string;
+  dateTo?: string;
 } = {}): Promise<WorkflowOrder[]> {
   const query = new URLSearchParams();
   if (params.status) query.set('status', params.status);
   if (params.assignedToMe) query.set('assigned_to', 'me');
+  if (params.dateFrom) query.set('created_after', params.dateFrom);
+  if (params.dateTo) query.set('created_before', params.dateTo);
   query.set('page_size', String(params.pageSize ?? 50));
   query.set('ordering', '-created_on');
 
@@ -238,6 +246,41 @@ export async function callWaiterAsCustomer(
     method: 'POST',
   });
   return unwrap<{ detail: string; assigned_waiter: number }>(data);
+}
+
+export interface TableWaiterCallResult {
+  detail: string;
+  order_id?: number;
+  table_number?: string | null;
+  notified_waiters?: number;
+  assigned_waiter_name?: string;
+  cooldown_seconds?: number;
+}
+
+/**
+ * QR-menu "Call a Waiter" that works before any order exists.
+ *
+ * The backend geo-verifies the guest, so the coordinates are required. A
+ * wrong/absent location is rejected with `location_required` /
+ * `outside_geo_fence`, which we surface verbatim.
+ */
+export async function callWaiterForTable(params: {
+  token: string;
+  tableNumber: string;
+  isRoom?: boolean;
+  latitude?: number | null;
+  longitude?: number | null;
+}): Promise<TableWaiterCallResult> {
+  const body: Record<string, unknown> = { token: params.token };
+  if (params.isRoom) body.room_number = params.tableNumber;
+  else body.table_number = params.tableNumber;
+  if (params.latitude != null) body.customer_latitude = params.latitude;
+  if (params.longitude != null) body.customer_longitude = params.longitude;
+  const data = await requestJson('/api/v1/orders/call-waiter/', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+  return unwrap<TableWaiterCallResult>(data);
 }
 
 export async function cancelMyOrder(orderId: number, reason?: string): Promise<WorkflowOrder> {

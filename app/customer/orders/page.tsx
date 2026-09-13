@@ -68,6 +68,8 @@ interface Order {
   server_now?: string | null;
   can_cancel?: boolean;
   can_cancel_reason?: string;
+  can_call_waiter?: boolean;
+  can_call_waiter_reason?: string;
 }
 
 const STATUS_CONFIG: Record<string, { bg: string; color: string; icon: string; label: string }> = {
@@ -77,6 +79,7 @@ const STATUS_CONFIG: Record<string, { bg: string; color: string; icon: string; l
   ready:     { bg: '#f0fdf4', color: '#15803d', icon: '🎉', label: 'Ready' },
   delivered: { bg: '#f0faf4', color: '#16a34a', icon: '📦', label: 'Delivered' },
   cancelled: { bg: '#fef2f2', color: '#dc2626', icon: '❌', label: 'Cancelled' },
+  abandoned: { bg: '#f3f4f6', color: '#6b7280', icon: '🕒', label: 'Closed' },
 };
 
 const STATUS_FILTERS = [
@@ -177,6 +180,7 @@ function OrderCard({ order, onCancelled }: { order: Order; onCancelled?: () => v
 
   const s = STATUS_CONFIG[order.status?.toLowerCase()] ?? { bg: '#f3f4f6', color: '#6b7280', icon: '📋', label: order.status };
   const isDelivered = order.status?.toLowerCase() === 'delivered';
+  const isTerminal = ['delivered', 'cancelled', 'abandoned'].includes(order.status?.toLowerCase());
   const isTableOrder = !!order.table_number && order.venue_type !== 'hotel';
   const isRoomOrder = order.venue_type === 'hotel' && !!order.room_number;
   const isDelivery = !isTableOrder && !isRoomOrder;
@@ -302,7 +306,7 @@ function OrderCard({ order, onCancelled }: { order: Order; onCancelled?: () => v
               </div>
 
               {/* Order More button */}
-              {!isDelivered && order.status?.toLowerCase() !== 'cancelled' && menuUrl && (
+              {order.status?.toLowerCase() !== 'cancelled' && order.status?.toLowerCase() !== 'abandoned' && menuUrl && (
                 <a
                   href={menuUrl}
                   className="mt-3 w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all bg-black text-white hover:bg-black/80"
@@ -311,8 +315,9 @@ function OrderCard({ order, onCancelled }: { order: Order; onCancelled?: () => v
                 </a>
               )}
 
-              {/* Call a waiter — dine-in orders only, while the order is open */}
-              {isDineIn && !isDelivered && order.status?.toLowerCase() !== 'cancelled' && (
+              {/* Call a waiter — dine-in only, and still available after delivery
+                  until the table is billed (server decides via can_call_waiter). */}
+              {isDineIn && (order.can_call_waiter ?? false) && (
                 <>
                   <button
                     onClick={handleCallWaiter}
@@ -337,7 +342,7 @@ function OrderCard({ order, onCancelled }: { order: Order; onCancelled?: () => v
                   {cancelling ? 'Cancelling…' : '✕ Cancel Order'}
                 </button>
               )}
-              {!order.can_cancel && order.can_cancel_reason && !isDelivered &&
+              {!order.can_cancel && order.can_cancel_reason && !isTerminal &&
                 order.status?.toLowerCase() !== 'cancelled' && (
                 <p className="mt-3 text-[11px] text-black/40">{order.can_cancel_reason}</p>
               )}

@@ -20,6 +20,29 @@ function timeAgo(iso: string): string {
   return `${hours}h ago`;
 }
 
+const TERMINAL = new Set(['delivered', 'cancelled', 'abandoned']);
+
+/**
+ * How long this order has been sitting on the board.
+ *
+ * Nothing is highlighted for terminal orders, and the severity only exists to
+ * give the operator a chance to act *before* the stale-order sweep closes it.
+ */
+function orderAge(order: WorkflowOrder): { label: string; tone: 'warn' | 'danger' } | null {
+  if (TERMINAL.has(order.status)) return null;
+  const diff = Math.max(0, Date.now() - new Date(order.created_on).getTime());
+  const mins = Math.floor(diff / 60000);
+  if (mins < 1) return null;
+
+  const label = mins < 60 ? `${mins} min open` : `${Math.floor(mins / 60)}h ${mins % 60}m open`;
+  const isPending = order.status === 'pending';
+  const warnAfter = isPending ? 25 : 90;   // minutes
+  const dangerAfter = isPending ? 40 : 165;
+  if (mins >= dangerAfter) return { label, tone: 'danger' };
+  if (mins >= warnAfter) return { label, tone: 'warn' };
+  return null;
+}
+
 interface OrderCardProps {
   order: WorkflowOrder;
   /** Render per-order prices (admin/billing only). */
@@ -32,6 +55,7 @@ interface OrderCardProps {
 export default function OrderCard({ order, showPrice = false, highlight = false, children }: OrderCardProps) {
   const batches = order.batches ?? [];
   const useBatches = batches.length > 1;
+  const age = orderAge(order);
 
   return (
     <article
@@ -46,6 +70,17 @@ export default function OrderCard({ order, showPrice = false, highlight = false,
               #{order.id} · {locationLabel(order)}
             </h3>
             <StatusPill status={order.status} />
+            {age ? (
+              <span
+                className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                  age.tone === 'danger'
+                    ? 'bg-rose-100 text-rose-700'
+                    : 'bg-amber-100 text-amber-700'
+                }`}
+              >
+                {age.label}
+              </span>
+            ) : null}
           </div>
           <p className="mt-0.5 text-[11px] text-primary/50">
             {timeAgo(order.created_on)}

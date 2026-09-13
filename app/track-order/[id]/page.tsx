@@ -52,6 +52,8 @@ interface TrackOrder {
   server_now?: string | null;
   can_cancel?: boolean;
   can_cancel_reason?: string;
+  can_call_waiter?: boolean;
+  can_call_waiter_reason?: string;
 }
 
 const STATUS_STEPS: { key: string; label: string; emoji: string }[] = [
@@ -69,10 +71,23 @@ const STATUS_LABEL: Record<string, string> = {
   ready: 'Ready',
   delivered: 'Delivered',
   cancelled: 'Cancelled',
+  abandoned: 'Closed',
 };
 
 function getItemName(item: TrackOrderItem): string {
   return item.menu_name || item.name || `Item #${item.id}`;
+}
+
+/** A batch that is still being worked on (not terminal). */
+function isBatchActive(status: string): boolean {
+  return status !== 'delivered' && status !== 'cancelled' && status !== 'abandoned';
+}
+
+function batchStatusStyle(status: string): React.CSSProperties {
+  if (status === 'delivered') return { background: '#d1fae5', color: '#065f46' };
+  if (status === 'cancelled') return { background: '#fee2e2', color: '#991b1b' };
+  if (status === 'abandoned') return { background: '#e5e7eb', color: '#4b5563' };
+  return { background: '#fef3c7', color: '#92400e' };
 }
 
 export default function TrackOrderPage() {
@@ -341,6 +356,9 @@ export default function TrackOrderPage() {
   const status = order?.status ?? '';
   const currentStepIndex = STATUS_STEPS.findIndex((s) => s.key === status);
   const isCancelled = status === 'cancelled';
+  const isAbandoned = status === 'abandoned';
+  const isDelivered = status === 'delivered';
+  const isTerminal = isCancelled || isAbandoned;
 
   // Elapsed time counter
   useEffect(() => {
@@ -412,6 +430,123 @@ export default function TrackOrderPage() {
     }
   };
 
+  const showCallWaiter = Boolean(order?.can_call_waiter);
+  const showOrderMore = Boolean(order?.restaurant_name) && !isTerminal;
+  const showCancel = Boolean(order?.can_cancel);
+  const hasActions = showCallWaiter || showOrderMore || showCancel;
+
+  /**
+   * One action set rendered twice: a sticky bottom bar below `lg` (phone +
+   * tablet) and a sticky right-hand rail on `lg+`. Keeping both variants in a
+   * single function means the two layouts can never drift apart.
+   */
+  const renderActions = (variant: 'rail' | 'bar') => {
+    if (!hasActions) return null;
+    const compact = variant === 'bar';
+
+    const callButton = showCallWaiter && (
+      <button
+        type="button"
+        onClick={handleCallWaiter}
+        disabled={callingWaiter}
+        className={
+          compact
+            ? 'flex-1 flex items-center justify-center gap-1.5 px-3 py-3 rounded-xl text-xs font-bold transition disabled:opacity-50'
+            : 'w-full px-5 py-3 rounded-xl text-sm font-bold transition disabled:opacity-50'
+        }
+        style={{ background: '#513012', color: '#fff' }}
+      >
+        <span>{callingWaiter ? '⏳' : '🔔'}</span>
+        <span className="whitespace-nowrap">{callingWaiter ? 'Calling…' : 'Call a Waiter'}</span>
+      </button>
+    );
+
+    const orderMoreButton = showOrderMore && (menuUrl ? (
+      <a
+        href={menuUrl}
+        className={
+          compact
+            ? 'flex-1 flex items-center justify-center gap-1.5 px-3 py-3 rounded-xl text-xs font-bold transition hover:opacity-80'
+            : 'block w-full text-center px-5 py-3 rounded-xl text-sm font-bold transition hover:opacity-80'
+        }
+        style={{ background: '#f0e6d3', color: '#7a4820', textDecoration: 'none' }}
+      >
+        <span>🛒</span>
+        <span className="whitespace-nowrap">{compact ? 'Order More' : 'Order More Items'}</span>
+      </a>
+    ) : (
+      <Link
+        href="/"
+        className={
+          compact
+            ? 'flex-1 flex items-center justify-center gap-1.5 px-3 py-3 rounded-xl text-xs font-bold transition hover:opacity-80'
+            : 'block w-full text-center px-5 py-3 rounded-xl text-sm font-bold transition hover:opacity-80'
+        }
+        style={{ background: '#f0e6d3', color: '#7a4820', textDecoration: 'none' }}
+      >
+        <span>🛒</span>
+        <span className="whitespace-nowrap">{compact ? 'Order More' : 'Order More Items'}</span>
+      </Link>
+    ));
+
+    const cancelButton = showCancel && (
+      <button
+        type="button"
+        onClick={handleCancel}
+        disabled={cancelling}
+        className={
+          compact
+            ? 'px-3 py-3 rounded-xl text-xs font-bold transition disabled:opacity-50'
+            : 'w-full px-5 py-3 rounded-xl text-sm font-bold transition disabled:opacity-50'
+        }
+        style={{ background: '#fff5f5', color: '#b91c1c', border: '1px solid rgba(220,38,38,0.3)' }}
+      >
+        <span className="whitespace-nowrap">{cancelling ? 'Cancelling…' : '✕ Cancel'}</span>
+      </button>
+    );
+
+    if (compact) {
+      return (
+        <div className="flex items-stretch gap-2">
+          {callButton}
+          {orderMoreButton}
+          {cancelButton}
+        </div>
+      );
+    }
+
+    return (
+      <div
+        className="rounded-2xl p-4 sm:p-5 space-y-3"
+        style={{ background: '#fffdf8', border: '1px solid rgba(184,147,106,0.3)' }}
+      >
+        <p className="text-[10px] sm:text-xs font-bold uppercase tracking-widest" style={{ color: '#b8936a' }}>
+          Actions
+        </p>
+        {callButton && <div>{callButton}</div>}
+        {(waiterNotice || cancelError) && (
+          <p className="text-xs" style={{ color: cancelError ? '#b91c1c' : '#15803d' }}>
+            {cancelError || waiterNotice}
+          </p>
+        )}
+        {showCancel && (
+          <p className="text-[11px]" style={{ color: '#9a7458' }}>
+            You can cancel until the kitchen starts preparing your order.
+          </p>
+        )}
+        {orderMoreButton && <div>{orderMoreButton}</div>}
+        {cancelButton && <div>{cancelButton}</div>}
+        <Link
+          href="/"
+          className="block text-center px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition hover:opacity-80"
+          style={{ background: 'transparent', color: '#7a4820', border: '1px solid rgba(184,147,106,0.4)', textDecoration: 'none' }}
+        >
+          ← Back to Home
+        </Link>
+      </div>
+    );
+  };
+
   return (
     <>
     <style>{`
@@ -470,9 +605,10 @@ export default function TrackOrderPage() {
         )}
 
         {order && (
-          <div className="space-y-4 sm:space-y-6">
+          <div className="space-y-4 sm:space-y-6 pb-28 lg:pb-0 lg:grid lg:grid-cols-3 lg:gap-6 lg:space-y-0 lg:items-start">
+            <div className="lg:col-span-2 space-y-4 sm:space-y-6">
             {/* Two Column Layout on Desktop */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
               {/* Status Card - Left Column */}
               <div
                 className="rounded-2xl p-4 sm:p-6"
@@ -485,15 +621,15 @@ export default function TrackOrderPage() {
                   <span
                     className={`text-[10px] sm:text-xs font-bold px-2.5 sm:px-3 py-1 rounded-full ${pulseMain ? 'pulse-badge' : ''}`}
                     style={{
-                      background: isCancelled ? '#fee2e2' : '#d1fae5',
-                      color: isCancelled ? '#991b1b' : '#065f46',
+                      background: isCancelled ? '#fee2e2' : isAbandoned ? '#e5e7eb' : '#d1fae5',
+                      color: isCancelled ? '#991b1b' : isAbandoned ? '#4b5563' : '#065f46',
                     }}
                   >
                     {STATUS_LABEL[status] ?? status}
                   </span>
                 </div>
 
-                {!isCancelled && (order.estimated_ready_at || status === 'preparing') && (
+                {!isTerminal && (order.estimated_ready_at || status === 'preparing') && (
                   <div
                     className="mb-4 rounded-xl px-3 py-2.5 flex items-center justify-between gap-3"
                     style={{ background: '#f0e6d3', border: '1px solid rgba(184,147,106,0.35)' }}
@@ -511,10 +647,17 @@ export default function TrackOrderPage() {
                   </div>
                 )}
 
-                {isCancelled ? (
-                  <p className="text-xs sm:text-sm" style={{ color: '#991b1b' }}>
-                    This order was cancelled.
-                  </p>
+                {isTerminal ? (
+                  <div className="space-y-2">
+                    <p className="text-sm font-bold" style={{ color: isCancelled ? '#991b1b' : '#374151' }}>
+                      {isCancelled ? 'This order was cancelled.' : 'This order was closed automatically.'}
+                    </p>
+                    <p className="text-xs sm:text-sm" style={{ color: isCancelled ? '#7f1d1d' : '#6b7280' }}>
+                      {isCancelled
+                        ? 'No food was prepared for this order. You can place a fresh order any time.'
+                        : 'It stayed unused for too long, so the system closed it. If this is not right, please ask the staff at the counter.'}
+                    </p>
+                  </div>
                 ) : order.batches && order.batches.length > 1 ? (
                   /* ── Per-batch status display ── */
                   <>
@@ -522,7 +665,7 @@ export default function TrackOrderPage() {
                     <div className="sm:hidden">
                       <div className="flex gap-2 overflow-x-auto batch-chip-scroll pb-2">
                         {order.batches.map((batch) => {
-                          const isActive = batch.batch_status !== 'delivered' && batch.batch_status !== 'cancelled';
+                          const isActive = isBatchActive(batch.batch_status);
                           return (
                             <button
                               key={batch.batch_id}
@@ -533,10 +676,7 @@ export default function TrackOrderPage() {
                                 B{batch.batch_id}
                               </span>
                               <span className="text-[9px] px-1.5 py-0.5 rounded-full font-bold"
-                                style={{
-                                  background: batch.batch_status === 'delivered' ? '#d1fae5' : batch.batch_status === 'cancelled' ? '#fee2e2' : '#fef3c7',
-                                  color: batch.batch_status === 'delivered' ? '#065f46' : batch.batch_status === 'cancelled' ? '#991b1b' : '#92400e',
-                                }}
+                                style={batchStatusStyle(batch.batch_status)}
                               >
                                 {STATUS_LABEL[batch.batch_status] ?? batch.batch_status}
                               </span>
@@ -549,7 +689,7 @@ export default function TrackOrderPage() {
                       </div>
                       {/* Expanded details for the active batch */}
                       {order.batches.map((batch) => {
-                        const isActive = batch.batch_status !== 'delivered' && batch.batch_status !== 'cancelled';
+                        const isActive = isBatchActive(batch.batch_status);
                         if (!isActive) return null;
                         const batchStepIdx = STATUS_STEPS.findIndex((s) => s.key === batch.batch_status);
                         return (
@@ -586,17 +726,14 @@ export default function TrackOrderPage() {
                       {order.batches.map((batch) => {
                         const batchStepIdx = STATUS_STEPS.findIndex((s) => s.key === batch.batch_status);
                         return (
-                          <div key={batch.batch_id} className={`rounded-xl p-3 sm:p-4 ${batch.batch_status !== 'delivered' && batch.batch_status !== 'cancelled' ? 'batch-active-glow' : ''} ${pulseBatch === batch.batch_id ? 'pulse-badge' : ''}`} style={{ background: '#f9f5ef', border: '1px solid rgba(184,147,106,0.2)' }}>
+                          <div key={batch.batch_id} className={`rounded-xl p-3 sm:p-4 ${isBatchActive(batch.batch_status) ? 'batch-active-glow' : ''} ${pulseBatch === batch.batch_id ? 'pulse-badge' : ''}`} style={{ background: '#f9f5ef', border: '1px solid rgba(184,147,106,0.2)' }}>
                             <div className="flex items-center justify-between mb-2 sm:mb-3">
                               <p className="text-[10px] sm:text-xs font-bold" style={{ color: '#513012' }}>
                                 Batch {batch.batch_id} — {batch.items.length} item{batch.items.length !== 1 ? 's' : ''}
                               </p>
                               <span
                                 className="text-[9px] sm:text-[10px] font-bold px-2 py-0.5 rounded-full"
-                                style={{
-                                  background: batch.batch_status === 'delivered' ? '#d1fae5' : batch.batch_status === 'cancelled' ? '#fee2e2' : '#fef3c7',
-                                  color: batch.batch_status === 'delivered' ? '#065f46' : batch.batch_status === 'cancelled' ? '#991b1b' : '#92400e',
-                                }}
+                                style={batchStatusStyle(batch.batch_status)}
                               >
                                 {STATUS_LABEL[batch.batch_status] ?? batch.batch_status}
                               </span>
@@ -734,60 +871,8 @@ export default function TrackOrderPage() {
               </div>
             </div>
 
-            {/* Call a waiter (dine-in only) */}
-            {!isCancelled && status !== 'delivered' && (order.table_number || order.room_number) && (
-              <div
-                className="rounded-2xl p-4 sm:p-5"
-                style={{ background: '#fffdf8', border: '1px solid rgba(184,147,106,0.3)' }}
-              >
-                <p className="text-[10px] sm:text-xs font-bold uppercase tracking-widest mb-1" style={{ color: '#b8936a' }}>
-                  Need something?
-                </p>
-                <p className="text-xs sm:text-sm mb-3" style={{ color: '#513012' }}>
-                  Call a waiter to your {order.room_number && !order.table_number ? 'room' : 'table'} for anything you need.
-                </p>
-                {waiterNotice && (
-                  <p className="text-xs sm:text-sm mb-2" style={{ color: '#15803d' }}>{waiterNotice}</p>
-                )}
-                <button
-                  type="button"
-                  onClick={handleCallWaiter}
-                  disabled={callingWaiter}
-                  className="w-full sm:w-auto px-5 py-2.5 rounded-xl text-sm font-bold transition disabled:opacity-50"
-                  style={{ background: '#513012', color: '#fff' }}
-                >
-                  {callingWaiter ? 'Calling…' : '🔔 Call a Waiter'}
-                </button>
-              </div>
-            )}
-
-            {/* Customer cancellation */}
-            {order.can_cancel && (
-              <div
-                className="rounded-2xl p-4 sm:p-5"
-                style={{ background: '#fff5f5', border: '1px solid rgba(220,38,38,0.25)' }}
-              >
-                <p className="text-[10px] sm:text-xs font-bold uppercase tracking-widest mb-1" style={{ color: '#b91c1c' }}>
-                  Changed your mind?
-                </p>
-                <p className="text-xs sm:text-sm mb-3" style={{ color: '#7f1d1d' }}>
-                  You can cancel until the kitchen starts preparing your order.
-                </p>
-                {cancelError && (
-                  <p className="text-xs mb-2" style={{ color: '#b91c1c' }}>{cancelError}</p>
-                )}
-                <button
-                  type="button"
-                  onClick={handleCancel}
-                  disabled={cancelling}
-                  className="w-full sm:w-auto px-5 py-2.5 rounded-xl text-sm font-bold transition disabled:opacity-50"
-                  style={{ background: '#b91c1c', color: '#fff' }}
-                >
-                  {cancelling ? 'Cancelling…' : '✕ Cancel Order'}
-                </button>
-              </div>
-            )}
-            {!order.can_cancel && order.can_cancel_reason && status !== 'delivered' && !isCancelled && (
+            {/* Cancellation is no longer possible — show the reason quietly */}
+            {!isTerminal && !order.can_cancel && order.can_cancel_reason && !isDelivered && (
               <p className="text-[11px] px-1" style={{ color: '#9a7458' }}>{order.can_cancel_reason}</p>
             )}
 
@@ -877,48 +962,47 @@ export default function TrackOrderPage() {
               </div>
             )}
 
-            {/* Order More + Back */}
-            {order.restaurant_name && order.status !== 'cancelled' && (
-              <div className="flex gap-2">
-                {menuUrl ? (
-                  <a
-                    href={menuUrl}
-                    className="flex-1 text-center py-2.5 sm:py-3 rounded-xl text-xs sm:text-sm font-bold hover:opacity-80 transition"
-                    style={{ background: '#513012', color: '#fdf6ec', textDecoration: 'none' }}
-                  >
-                    🛒 Order More Items
-                  </a>
-                ) : (
-                  <Link
-                    href="/"
-                    className="flex-1 text-center py-2.5 sm:py-3 rounded-xl text-xs sm:text-sm font-bold hover:opacity-80 transition"
-                    style={{ background: '#513012', color: '#fdf6ec', textDecoration: 'none' }}
-                  >
-                    🛒 Order More Items
-                  </Link>
-                )}
-                <Link
-                  href="/"
-                  className="flex-1 text-center py-2.5 sm:py-3 rounded-xl text-xs sm:text-sm font-bold hover:opacity-80 transition"
-                  style={{ background: '#f0e6d3', color: '#7a4820', textDecoration: 'none' }}
-                >
-                  Back to Home
-                </Link>
-              </div>
-            )}
-            {order.restaurant_name && order.status === 'cancelled' && (
-              <Link
-                href="/"
-                className="block text-center py-2.5 sm:py-3 rounded-xl text-xs sm:text-sm font-bold hover:opacity-80 transition"
-                style={{ background: '#f0e6d3', color: '#7a4820', textDecoration: 'none' }}
-              >
-                Back to Yummy Nepal
-              </Link>
+            </div>
+
+            {/* ── Desktop action rail ────────────────────────────────── */}
+            {!isTerminal && (
+              <aside className="hidden lg:block lg:col-span-1">
+                <div className="sticky top-6 space-y-3">
+                  {renderActions('rail')}
+                  {showCallWaiter && (
+                    <p className="text-[11px] px-1" style={{ color: '#9a7458' }}>
+                      Need the bill or anything else? A waiter will come to your table.
+                    </p>
+                  )}
+                </div>
+              </aside>
             )}
           </div>
         )}
       </div>
     </div>
+
+    {/* ── Mobile / tablet sticky action bar ──────────────────────────── */}
+    {order && !isTerminal && hasActions && (
+      <div
+        className="lg:hidden fixed bottom-0 inset-x-0 z-40 px-3 pt-3"
+        style={{
+          background: 'rgba(253,246,236,0.96)',
+          borderTop: '1px solid rgba(184,147,106,0.3)',
+          backdropFilter: 'blur(6px)',
+          paddingBottom: 'calc(0.75rem + env(safe-area-inset-bottom))',
+        }}
+      >
+        <div className="max-w-2xl mx-auto">
+          {(waiterNotice || cancelError) && (
+            <p className="text-[11px] mb-2 text-center" style={{ color: cancelError ? '#b91c1c' : '#15803d' }}>
+              {cancelError || waiterNotice}
+            </p>
+          )}
+          {renderActions('bar')}
+        </div>
+      </div>
+    )}
     </>
   );
 }

@@ -16,6 +16,34 @@ const ORDER_EVENTS = [
   'order_served',
 ];
 
+export type DateScope = 'today' | 'yesterday' | '7d' | 'all';
+
+/**
+ * Convert a UI date scope into inclusive local `YYYY-MM-DD` bounds.
+ *
+ * Boards default to "today" so an order from last week can never sit in the
+ * kitchen queue looking like current work.
+ */
+export function dateScopeRange(scope: DateScope): { from?: string; to?: string } {
+  const iso = (d: Date) => {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  };
+  const today = new Date();
+  if (scope === 'all') return {};
+  if (scope === 'today') return { from: iso(today), to: iso(today) };
+  if (scope === 'yesterday') {
+    const y = new Date(today);
+    y.setDate(y.getDate() - 1);
+    return { from: iso(y), to: iso(y) };
+  }
+  const start = new Date(today);
+  start.setDate(start.getDate() - 6);
+  return { from: iso(start), to: iso(today) };
+}
+
 interface UseWorkspaceOrdersOptions {
   /** Comma-separated statuses to fetch (server-side filter). */
   status?: string;
@@ -24,6 +52,8 @@ interface UseWorkspaceOrdersOptions {
   /** Safety-net polling interval. SSE handles the real-time path. */
   pollMs?: number;
   pageSize?: number;
+  /** Initial date scope for the board (default: today). */
+  dateScope?: DateScope;
 }
 
 /**
@@ -36,10 +66,12 @@ export function useWorkspaceOrders({
   assignedToMe = false,
   pollMs = 15000,
   pageSize = 50,
+  dateScope: initialDateScope = 'today',
 }: UseWorkspaceOrdersOptions = {}) {
   const [orders, setOrders] = useState<WorkflowOrder[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [dateScope, setDateScope] = useState<DateScope>(initialDateScope);
   const inFlight = useRef(false);
 
   const realtime = useRealtimeStream();
@@ -50,7 +82,14 @@ export function useWorkspaceOrders({
       inFlight.current = true;
       if (!silent) setLoading(true);
       try {
-        const next = await fetchAdminOrders({ status, assignedToMe, pageSize });
+        const { from, to } = dateScopeRange(dateScope);
+        const next = await fetchAdminOrders({
+          status,
+          assignedToMe,
+          pageSize,
+          dateFrom: from,
+          dateTo: to,
+        });
         setOrders(next);
         setError('');
       } catch (err) {
@@ -62,7 +101,7 @@ export function useWorkspaceOrders({
         setLoading(false);
       }
     },
-    [status, assignedToMe, pageSize],
+    [status, assignedToMe, pageSize, dateScope],
   );
 
   useEffect(() => {
@@ -102,5 +141,5 @@ export function useWorkspaceOrders({
     };
   }, [load, pollMs]);
 
-  return { orders, setOrders, loading, error, reload: load };
+  return { orders, setOrders, loading, error, reload: load, dateScope, setDateScope };
 }

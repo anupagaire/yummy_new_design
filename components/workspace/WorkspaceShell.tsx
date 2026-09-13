@@ -1,7 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { LogOut, RefreshCw, Wifi, WifiOff, Users } from 'lucide-react';
+import Link from 'next/link';
+import { Clock, LogOut, RefreshCw, Wifi, WifiOff, Users, UserRound } from 'lucide-react';
 
 import { useAuth } from '@/context/AuthContext';
 import { useRealtimeStream } from '@/components/restaurant-admin/RealtimeProvider';
@@ -131,13 +132,32 @@ export default function WorkspaceShell({
               <RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} />
             </button>
 
+            <Link
+              href="/profile/attendance"
+              title="My attendance"
+              className="inline-flex h-9 items-center gap-1.5 rounded-full border border-primary/10 px-3 text-xs font-semibold text-primary/70 transition hover:bg-primary/5"
+            >
+              <Clock className="h-3.5 w-3.5" />
+              <span className="hidden md:inline">Attendance</span>
+            </Link>
+
+            <Link
+              href="/profile"
+              title="My profile"
+              className="inline-flex items-center gap-1.5 rounded-full border border-primary/10 px-3 py-1.5 text-xs font-semibold text-primary/70 transition hover:bg-primary/5"
+            >
+              <UserRound className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">{currentUser?.name?.split(' ')[0] || 'Profile'}</span>
+            </Link>
+
             <button
               type="button"
               onClick={() => logout()}
-              className="inline-flex items-center gap-1.5 rounded-full border border-primary/10 px-3 py-1.5 text-xs font-semibold text-primary/70 transition hover:bg-primary/5"
+              aria-label="Log out"
+              title="Log out"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-primary/10 text-primary/70 transition hover:bg-primary/5"
             >
-              <LogOut className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">{currentUser?.name?.split(' ')[0] || 'Logout'}</span>
+              <LogOut className="h-4 w-4" />
             </button>
           </div>
         </div>

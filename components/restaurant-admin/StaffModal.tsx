@@ -31,6 +31,7 @@ interface Branch {
   id: number;
   name: string;
   city: string;
+  is_root?: boolean;
 }
 
 interface StaffModalProps {
@@ -76,13 +77,16 @@ export default function StaffModal({
         branch_id:  editingStaff.restaurant ?? defaultBranchId ?? null,
       });
     } else {
+      // Default new staff to the Main Branch (root) when the caller did not
+      // pass one — a branch-less restaurant has no other valid target.
+      const rootId = branches?.find(b => b.is_root)?.id ?? null;
       setFormData({
         first_name: '', last_name: '', email: '',
         contact_no: '', password1: '', role_id: null,
-        branch_id: defaultBranchId ?? null,
+        branch_id: defaultBranchId ?? rootId ?? null,
       });
     }
-  }, [isOpen, editingStaff, defaultBranchId]);
+  }, [isOpen, editingStaff, defaultBranchId, branches]);
 
  const handleSubmit = (e: React.FormEvent) => {
   e.preventDefault();
@@ -237,12 +241,19 @@ export default function StaffModal({
                 onChange={e => setFormData({ ...formData, branch_id: e.target.value ? Number(e.target.value) : null })}
                 className="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-secondary/20 focus:border-secondary/40"
               >
-                <option value="">Brand (main restaurant)</option>
+                {!branches.some(b => b.is_root) && (
+                  <option value="">Main Branch</option>
+                )}
                 {branches.map(b => (
-                  <option key={b.id} value={b.id}>{b.name} — {b.city}</option>
+                  <option key={b.id} value={b.id}>
+                    {b.is_root ? `${b.name} (Main Branch)` : `${b.name} — ${b.city}`}
+                  </option>
                 ))}
               </select>
-              <p className="text-[11px] text-gray-400">Leave as Brand if this staff should manage all locations.</p>
+              <p className="text-[11px] text-gray-400">
+                Main Branch is the restaurant's original location. Assign a specific branch to scope this
+                staff member to one location.
+              </p>
             </div>
           )}
 

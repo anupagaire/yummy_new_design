@@ -18,6 +18,11 @@ export interface Branch {
   status: boolean;
   created_on: string;
   updated_on: string;
+  /**
+   * The brand's own (main) location. Only present when the list was fetched
+   * with `includeRoot` — the branch-management UI keeps it out of its list.
+   */
+  is_root?: boolean;
 }
 
 // ─── Plan support helpers ─────────────────────────────────────────────────────
@@ -79,9 +84,17 @@ export async function planSupportsBranches(): Promise<boolean> {
 
 // ─── Branches API ────────────────────────────────────────────────────────────
 
-/** Fetch branches for the current brand (or the single branch for a manager). */
-export async function fetchBranches(): Promise<Branch[]> {
-  const res = await apiFetch('/api/v1/restaurant/branches/');
+/** Fetch branches for the current brand (or the single branch for a manager).
+ *
+ * Pass `includeRoot` to also get the brand's own (main) location as the first
+ * entry (`is_root: true`). Used by the staff form/reassign picker so a
+ * single-location restaurant can still assign staff to "Main Branch".
+ */
+export async function fetchBranches(
+  opts: { includeRoot?: boolean } = {},
+): Promise<Branch[]> {
+  const qs = opts.includeRoot ? '?include_root=1' : '';
+  const res = await apiFetch(`/api/v1/restaurant/branches/${qs}`);
   if (!res.ok) throw new Error('Failed to fetch branches');
   const data = await res.json();
   return Array.isArray(data) ? data : data.results ?? [];

@@ -92,8 +92,8 @@ interface Order {
 const orderTimestamp = (o: Order) => new Date(o.updated_on ?? o.created_on).getTime();
 const sortOrdersDesc = (list: Order[]) =>
   [...list].sort((a, b) => orderTimestamp(b) - orderTimestamp(a));
-// Cancelled orders are not revenue.
-const countsAsRevenue = (o: Order) => o.status !== 'cancelled';
+// Cancelled / auto-closed orders are not revenue.
+const countsAsRevenue = (o: Order) => o.status !== 'cancelled' && o.status !== 'abandoned';
 
 // REFRESH_INTERVAL removed — Go SSE handles real-time order updates.
 type TabType = "all" | "online" | "table" | "pending";
@@ -105,6 +105,7 @@ const STATUS_CONFIG: Record<string, { label: string; bg: string; color: string; 
   ready:      { label: "Ready",       bg: "#d1fae5", color: "#065f46", border: "rgba(6,95,70,0.3)"   },
   delivered:  { label: "Delivered",   bg: "#f0fdf4", color: "#16a34a", border: "rgba(22,163,74,0.3)" },
   cancelled:  { label: "Cancelled",   bg: "#fee2e2", color: "#991b1b", border: "rgba(153,27,27,0.3)" },
+  abandoned:  { label: "Closed",      bg: "#f3f4f6", color: "#6b7280", border: "rgba(107,114,128,0.3)" },
 };
 
 // Next valid status transitions
@@ -115,6 +116,7 @@ const STATUS_FLOW: Record<string, string[]> = {
   ready:     ["delivered"],
   delivered: [],
   cancelled: [],
+  abandoned: [],
 };
 
 function formatTime(dateStr: string) {

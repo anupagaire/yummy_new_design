@@ -17,6 +17,7 @@ interface Branch {
   id: number;
   name: string;
   city: string;
+  is_root?: boolean;
 }
 
 interface ReassignModalProps {
@@ -105,7 +106,7 @@ export default function ReassignModal({ isOpen, onClose, user, branches, onReass
                   </div>
                   <div className="min-w-0">
                     <p className={`text-sm font-medium ${selectedBranch === branch.id ? 'text-green-900' : 'text-gray-900'}`}>
-                      {branch.name}
+                      {branch.is_root ? `${branch.name} (Main Branch)` : branch.name}
                     </p>
                     <p className="text-xs text-gray-400">{branch.city}</p>
                   </div>

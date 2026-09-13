@@ -6,6 +6,7 @@ import { AlarmClock, ChefHat, CheckCircle2, Bell } from 'lucide-react';
 import RoleGuard from '@/components/workspace/RoleGuard';
 import WorkspaceShell from '@/components/workspace/WorkspaceShell';
 import OrderCard from '@/components/workspace/OrderCard';
+import DateScopeFilter from '@/components/workspace/DateScopeFilter';
 import { useWorkspaceOrders } from '@/hooks/useWorkspaceOrders';
 import {
   acceptOrder,
@@ -77,7 +78,7 @@ function AcceptPanel({
 }
 
 export default function KitchenPage() {
-  const { orders, loading, error, reload } = useWorkspaceOrders({
+  const { orders, loading, error, reload, dateScope, setDateScope } = useWorkspaceOrders({
     status: 'pending,confirmed,preparing,ready',
   });
   const [actionError, setActionError] = useState('');
@@ -118,6 +119,13 @@ export default function KitchenPage() {
             {actionError || error}
           </div>
         )}
+
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <DateScopeFilter value={dateScope} onChange={setDateScope} />
+          <span className="text-[11px] font-semibold text-primary/40">
+            Showing {orders.length} order{orders.length === 1 ? '' : 's'}
+          </span>
+        </div>
 
         {loading ? (
           <div className="grid gap-3 lg:grid-cols-3">

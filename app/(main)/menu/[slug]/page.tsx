@@ -10,6 +10,7 @@ import {
   saveMenuUrl, getLastLocation, saveLastLocation,
 } from '@/lib/orderTracking';
 import { VegBadge } from '@/components/menu/menuOptions';
+import { callWaiterForTable } from '@/lib/orderWorkflow';
 interface MenuItem {
   id: number;
   name: string;
@@ -275,6 +276,63 @@ function CartBar({ cart, onOpen }: { cart: CartItem[]; onOpen: () => void }) {
         </span>
         <span className="font-bold tracking-wide text-sm sm:text-base" style={{ fontFamily: 'Lato, sans-serif' }}>View Order</span>
         <span className="font-bold text-sm sm:text-base">Rs. {totalPrice.toFixed(0)}</span>
+      </button>
+    </div>
+  );
+}
+
+/**
+ * Floating "Call a Waiter" action for the QR menu.
+ *
+ * Works *before* an order exists: the backend geo-verifies the guest and,
+ * when they already have a live order at the table, routes the call through
+ * the normal waiter flow. `lifted` pushes it above the cart bar when the cart
+ * is non-empty so the two never overlap.
+ */
+function WaiterCallFab({
+  tableLabel,
+  onCall,
+  calling,
+  notice,
+  error,
+  lifted,
+}: {
+  tableLabel: string | null;
+  onCall: () => void;
+  calling: boolean;
+  notice: string;
+  error: string;
+  lifted: boolean;
+}) {
+  return (
+    <div
+      className="fixed right-3 sm:right-5 z-40 flex flex-col items-end gap-2 pointer-events-none"
+      style={{ bottom: lifted ? 104 : 24 }}
+    >
+      {(notice || error) && (
+        <div
+          role={error ? 'alert' : 'status'}
+          className="pointer-events-auto max-w-[75vw] sm:max-w-xs px-3 py-2 rounded-xl text-[11px] sm:text-xs font-semibold shadow-lg"
+          style={{
+            background: error ? '#fee2e2' : '#065f46',
+            color: error ? '#991b1b' : '#ecfdf5',
+          }}
+        >
+          {error || notice}
+        </div>
+      )}
+      <button
+        type="button"
+        onClick={onCall}
+        disabled={calling}
+        aria-label={
+          tableLabel ? `Call a waiter to ${tableLabel}` : 'Call a waiter'
+        }
+        className="pointer-events-auto flex items-center gap-2 px-3.5 sm:px-4 py-2.5 sm:py-3 rounded-full font-bold text-xs sm:text-sm shadow-xl transition active:scale-95 disabled:opacity-60"
+        style={{ background: '#fffdf8', color: '#513012', border: '1.5px solid rgba(184,147,106,0.5)' }}
+      >
+        <span className="text-base leading-none">{calling ? '⏳' : '🔔'}</span>
+        <span className="whitespace-nowrap">{calling ? 'Calling…' : 'Call a Waiter'}</span>
       </button>
     </div>
   );
@@ -1273,6 +1331,11 @@ function PublicMenuPageContent() {
   const [visibleCount, setVisibleCount] = useState(50);
   const [searchQuery, setSearchQuery] = useState('');
 
+  // Table-level "Call a Waiter" — available even before the guest orders.
+  const [waiterCalling, setWaiterCalling] = useState(false);
+  const [waiterNotice, setWaiterNotice] = useState('');
+  const [waiterError, setWaiterError] = useState('');
+
   // The table/room this device ordered from last time. When the QR is
   // whole-restaurant (no table param) the order drawer pre-selects it so a
   // refresh — or a new scan — does not start with a blank location. Read from
@@ -1290,6 +1353,44 @@ function PublicMenuPageContent() {
   // Cache customer coordinates to avoid fetching GPS/IP twice (pre-check + submit).
   const cachedCoordsRef = useRef<CustomerCoords | null>(null);
   const API = process.env.NEXT_PUBLIC_API_URL;
+
+  // Where the waiter should come to. Prefer the QR's table/room, then the one
+  // this device last used.
+  const waiterLocation: string | null = locationFromQR
+    ?? (rememberedLocation !== null && rememberedLocation !== '' ? String(rememberedLocation) : null);
+  const waiterIsRoom = Boolean(roomFromUrl) && !tableFromUrl;
+
+  const handleCallWaiter = async () => {
+    if (!token) return;
+    if (!waiterLocation) {
+      setWaiterError('Pick your table first so the waiter knows where to come.');
+      return;
+    }
+    setWaiterCalling(true);
+    setWaiterError('');
+    setWaiterNotice('');
+    try {
+      // Reuse coordinates already fetched for the geo pre-check when possible.
+      let coords = cachedCoordsRef.current;
+      if (!coords || coords.latitude == null || coords.longitude == null) {
+        coords = await getCustomerCoords();
+        cachedCoordsRef.current = coords;
+      }
+      const res = await callWaiterForTable({
+        token,
+        tableNumber: waiterLocation,
+        isRoom: waiterIsRoom,
+        latitude: coords?.latitude ?? null,
+        longitude: coords?.longitude ?? null,
+      });
+      setWaiterNotice(res.detail || 'A waiter is on the way.');
+      window.setTimeout(() => setWaiterNotice(''), 8000);
+    } catch (e) {
+      setWaiterError(e instanceof Error ? e.message : 'Could not call a waiter.');
+    } finally {
+      setWaiterCalling(false);
+    }
+  };
 
   // QR location binding: pre-check on load for the "outside" banner.
   // The hard check still happens server-side at order placement.
@@ -1869,6 +1970,17 @@ function PublicMenuPageContent() {
       </div>
 
       <CartBar cart={cart} onOpen={() => setDrawerOpen(true)} />
+
+      {restaurant && token && !drawerOpen && !pickerItem && (
+        <WaiterCallFab
+          tableLabel={waiterLocation}
+          onCall={handleCallWaiter}
+          calling={waiterCalling}
+          notice={waiterNotice}
+          error={waiterError}
+          lifted={cart.some((c) => c.quantity > 0)}
+        />
+      )}
 
       {drawerOpen && (
         <OrderDrawer
