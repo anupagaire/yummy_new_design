@@ -1,0 +1,262 @@
+'use client';
+
+/**
+ * Client helpers + types for the kitchen → waiter → billing order workflow.
+ *
+ * All price fields are optional here because the backend strips them for
+ * Kitchen/Waiter accounts; the UI simply never renders what it does not get.
+ */
+
+import { apiFetch } from './api';
+
+export interface WorkflowMenuSummary {
+  id: number;
+  name: string;
+  is_veg?: boolean | null;
+  status?: boolean;
+  photos?: { id: number; photo_url: string }[];
+}
+
+export interface WorkflowOrderItem {
+  id: number;
+  menu?: WorkflowMenuSummary | null;
+  quantity: number;
+  notes?: string | null;
+  custom_name?: string | null;
+  display_name?: string | null;
+  options?: { option_name?: string }[];
+  /** Price is absent for Kitchen/Waiter payloads. */
+  price_at_order?: string;
+  subtotal?: string | number;
+  batch_id: number;
+  batch_status: string;
+  batch_status_display?: string;
+}
+
+export interface WorkflowBatch {
+  batch_id: number;
+  batch_status: string;
+  batch_status_display?: string;
+  items: { id: number; menu_name: string; quantity: number; subtotal?: string }[];
+  subtotal?: string;
+}
+
+export interface WorkflowOrder {
+  id: number;
+  restaurant: number;
+  table_number?: string | null;
+  room_number?: string | null;
+  venue_type?: string;
+  location_type?: 'table' | 'room';
+  status: string;
+  status_display?: string;
+  items: WorkflowOrderItem[];
+  batches?: WorkflowBatch[];
+  customer_name?: string | null;
+  notes?: string | null;
+  created_by_staff?: boolean;
+  created_on: string;
+  updated_on?: string;
+
+  // Workflow / countdown
+  prep_time_minutes?: number | null;
+  accepted_at?: string | null;
+  estimated_ready_at?: string | null;
+  ready_at?: string | null;
+  assigned_waiter?: number | null;
+  assigned_waiter_name?: string | null;
+  served_at?: string | null;
+  seconds_remaining?: number | null;
+  server_now?: string | null;
+  can_cancel?: boolean;
+  can_cancel_reason?: string;
+
+  // Present only for price-visible roles (admin/billing).
+  total_price?: string;
+  is_billed?: boolean;
+  billed_at?: string | null;
+  bill_number?: string | null;
+}
+
+export interface PresenceUser {
+  id: number;
+  name: string;
+  email: string;
+  roles: string[];
+  active_orders: number;
+  last_seen_at: string | null;
+}
+
+export interface PresenceResponse {
+  counts: Record<string, number>;
+  users?: PresenceUser[];
+  server_now?: string;
+}
+
+export const ORDER_STATUS_META: Record<
+  string,
+  { label: string; bg: string; color: string; border: string }
+> = {
+  pending: { label: 'New', bg: '#fef9c3', color: '#854d0e', border: 'rgba(133,77,14,0.3)' },
+  confirmed: { label: 'Confirmed', bg: '#dbeafe', color: '#1d4ed8', border: 'rgba(29,78,216,0.3)' },
+  preparing: { label: 'Preparing', bg: '#fef3c7', color: '#b45309', border: 'rgba(180,83,9,0.3)' },
+  ready: { label: 'Ready', bg: '#d1fae5', color: '#065f46', border: 'rgba(6,95,70,0.3)' },
+  delivered: { label: 'Served', bg: '#f0fdf4', color: '#16a34a', border: 'rgba(22,163,74,0.3)' },
+  cancelled: { label: 'Cancelled', bg: '#fee2e2', color: '#991b1b', border: 'rgba(153,27,27,0.3)' },
+};
+
+export function statusMeta(status: string) {
+  return (
+    ORDER_STATUS_META[status] ?? {
+      label: status,
+      bg: '#f3f4f6',
+      color: '#374151',
+      border: 'rgba(0,0,0,0.1)',
+    }
+  );
+}
+
+/** Pull a readable message out of the API's error envelope. */
+export function extractApiError(data: unknown, fallback = 'Request failed.'): string {
+  if (!data || typeof data !== 'object') return fallback;
+  const anyData = data as Record<string, any>;
+  if (typeof anyData.detail === 'string') return anyData.detail;
+  if (typeof anyData.error === 'string') return anyData.error;
+  const errors = anyData.errors;
+  if (errors && typeof errors === 'object') {
+    const first = Object.values(errors)[0];
+    if (typeof first === 'string') return first;
+    if (Array.isArray(first) && typeof first[0] === 'string') return first[0];
+    if (first && typeof first === 'object') return extractApiError(first, fallback);
+  }
+  if (typeof anyData.message === 'string') return anyData.message;
+  return fallback;
+}
+
+async function requestJson(url: string, options: RequestInit = {}) {
+  const res = await apiFetch(url, {
+    ...options,
+    headers: { 'Content-Type': 'application/json', ...(options.headers ?? {}) },
+  });
+  const text = await res.text();
+  let data: unknown = null;
+  if (text) {
+    try {
+      data = JSON.parse(text);
+    } catch {
+      data = text;
+    }
+  }
+  if (!res.ok) {
+    throw new Error(extractApiError(data, `Failed (${res.status})`));
+  }
+  return data;
+}
+
+function unwrap<T>(data: unknown): T {
+  if (data && typeof data === 'object' && 'data' in (data as Record<string, unknown>)) {
+    const inner = (data as Record<string, unknown>).data;
+    if (inner !== undefined && inner !== null) return inner as T;
+  }
+  return data as T;
+}
+
+// ── Order API ────────────────────────────────────────────────────────────
+
+export async function fetchAdminOrders(params: {
+  status?: string;
+  assignedToMe?: boolean;
+  pageSize?: number;
+} = {}): Promise<WorkflowOrder[]> {
+  const query = new URLSearchParams();
+  if (params.status) query.set('status', params.status);
+  if (params.assignedToMe) query.set('assigned_to', 'me');
+  query.set('page_size', String(params.pageSize ?? 50));
+  query.set('ordering', '-created_on');
+
+  const data = await requestJson(`/api/v1/admin/orders/?${query.toString()}`);
+  const payload = unwrap<any>(data);
+  return Array.isArray(payload) ? payload : (payload?.results ?? []);
+}
+
+export async function acceptOrder(orderId: number, prepTimeMinutes: number): Promise<WorkflowOrder> {
+  const data = await requestJson(`/api/v1/admin/orders/${orderId}/accept/`, {
+    method: 'POST',
+    body: JSON.stringify({ prep_time_minutes: prepTimeMinutes }),
+  });
+  return unwrap<WorkflowOrder>(data);
+}
+
+export async function setOrderStatus(
+  orderId: number,
+  status: string,
+  batchId?: number,
+): Promise<WorkflowOrder> {
+  const body: Record<string, unknown> = { status };
+  if (batchId != null) body.batch_id = batchId;
+  const data = await requestJson(`/api/v1/admin/orders/${orderId}/`, {
+    method: 'PATCH',
+    body: JSON.stringify(body),
+  });
+  return unwrap<WorkflowOrder>(data);
+}
+
+export async function callWaiter(orderId: number): Promise<{ assigned_waiter: number }> {
+  const data = await requestJson(`/api/v1/admin/orders/${orderId}/call-waiter/`, {
+    method: 'POST',
+  });
+  return unwrap<{ assigned_waiter: number }>(data);
+}
+
+export async function assignWaiter(orderId: number, waiterId?: number): Promise<WorkflowOrder> {
+  const data = await requestJson(`/api/v1/admin/orders/${orderId}/assign-waiter/`, {
+    method: 'POST',
+    body: JSON.stringify(waiterId ? { waiter_id: waiterId } : {}),
+  });
+  return unwrap<WorkflowOrder>(data);
+}
+
+/** Printable bill payload for the billing counter. */
+export async function fetchBill(orderId: number): Promise<Record<string, any>> {
+  const data = await requestJson(`/api/v1/admin/orders/${orderId}/bill/?width=80mm`);
+  return unwrap<Record<string, any>>(data);
+}
+
+export async function cancelOrderAsStaff(orderId: number, reason?: string): Promise<WorkflowOrder> {
+  const data = await requestJson(`/api/v1/admin/orders/${orderId}/cancel/`, {
+    method: 'POST',
+    body: JSON.stringify({ reason: reason ?? '' }),
+  });
+  return unwrap<WorkflowOrder>(data);
+}
+
+/** Signed-in customer asks a waiter to come to their table/room. */
+export async function callWaiterAsCustomer(
+  orderId: number,
+): Promise<{ detail: string; assigned_waiter: number }> {
+  const data = await requestJson(`/api/v1/my-orders/${orderId}/call-waiter/`, {
+    method: 'POST',
+  });
+  return unwrap<{ detail: string; assigned_waiter: number }>(data);
+}
+
+export async function cancelMyOrder(orderId: number, reason?: string): Promise<WorkflowOrder> {
+  const data = await requestJson(`/api/v1/my-orders/${orderId}/cancel/`, {
+    method: 'POST',
+    body: JSON.stringify({ reason: reason ?? '' }),
+  });
+  return unwrap<WorkflowOrder>(data);
+}
+
+// ── Presence API ─────────────────────────────────────────────────────────
+
+export async function sendPresenceHeartbeat(): Promise<PresenceResponse> {
+  const data = await requestJson('/api/v1/staff/presence/', { method: 'POST' });
+  return unwrap<PresenceResponse>(data);
+}
+
+export async function fetchPresence(role?: 'kitchen' | 'waiter' | 'billing'): Promise<PresenceResponse> {
+  const query = role ? `?role=${role}` : '';
+  const data = await requestJson(`/api/v1/staff/presence/${query}`);
+  return unwrap<PresenceResponse>(data);
+}

@@ -3,6 +3,12 @@
 import { createContext, useContext, useState, ReactNode, useEffect } from 'react';
 import { initPushNotifications, unsubscribePush } from '@/lib/pushNotifications';
 import { dispatchAuthTokensChanged } from '@/lib/authEvents';
+import {
+  resolvePrimaryRole,
+  canSeePrices as roleCanSeePrices,
+  canSeeRevenue as roleCanSeeRevenue,
+  isWorkspaceRole,
+} from '@/lib/roles';
 
 const devLog = (...args: unknown[]) => {
   if (process.env.NODE_ENV === 'development') console.log(...args);
@@ -16,6 +22,10 @@ interface UserPermissions {
   menuSettings: boolean;
   globalSettings: boolean;
   manageStaff: boolean;
+  /** Kitchen/Waiter are always false — the backend also strips prices. */
+  viewPrices: boolean;
+  /** Billing Counter is false (per-order prices only, no revenue totals). */
+  viewRevenue: boolean;
 }
 
 interface CurrentUser {
@@ -23,6 +33,8 @@ interface CurrentUser {
   name: string;
   email?: string;
   role: string;
+  /** Set when the account is a dedicated Kitchen/Waiter/Billing workspace. */
+  workspace?: 'kitchen' | 'waiter' | 'billing' | null;
   permissions: UserPermissions;
 }
 
@@ -55,31 +67,24 @@ interface AuthContextType {
   setBranchId: (id: number | null) => void;
   /** True when the user's restaurant IS the brand (no parent). */
   isBrandOwner: boolean;
+  /** Price/revenue visibility for the current role (backend-enforced). */
+  canSeePrices: boolean;
+  canSeeRevenue: boolean;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 function buildUserFromProfile(me: any): CurrentUser {
-  let role = me?.role || '';
+  const roleNames: string[] = (me?.roles ?? []).map((r: any) => r?.name ?? '');
+  const role = me?.role || resolvePrimaryRole(roleNames, !!me?.restaurant);
 
-  if (!role && me?.roles?.length) {
-    const roleNames: string[] = me.roles.map((r: any) =>
-      (r?.name ?? '').toLowerCase()
-    );
-    if (roleNames.some(r => r.includes('super')))         role = 'super_admin';
-    else if (roleNames.some(r => r.includes('admin')))    role = 'admin';
-    else if (roleNames.some(r => r.includes('branch') && r.includes('manager')))  role = 'branch_manager';
-    else if (roleNames.some(r => r.includes('staff')))    role = 'staff';
-    else if (roleNames.some(r => r.includes('customer'))) role = 'customer';
-    else role = 'staff';
-  }
-
-  if (!role) role = 'staff';
-
-  const r = role.toLowerCase();
+  const r = String(role).toLowerCase();
   const isOwnerOrAdmin = r === 'owner' || r === 'admin' || r === 'super_admin';
   const isBranchManager = r === 'branch_manager';
   const isStaff = r === 'staff';
+  const isKitchen = r === 'kitchen';
+  const isWaiter = r === 'waiter';
+  const isBilling = r === 'billing';
 
   const backendPerms: string[] = (me?.roles ?? []).flatMap((role: any) =>
     (role?.permissions ?? []).map((p: any) => p?.codename ?? '')
@@ -88,20 +93,28 @@ function buildUserFromProfile(me: any): CurrentUser {
   const hasPerm = (codename: string) =>
     isOwnerOrAdmin || isBranchManager || isStaff || backendPerms.includes(codename) || false;
 
+  // Price/revenue visibility mirrors the backend. An explicit permission wins
+  // so a custom role granted `view_order_prices` still sees prices.
+  const viewPrices = backendPerms.includes('view_order_prices') || roleCanSeePrices(role);
+  const viewRevenue = backendPerms.includes('view_revenue') || roleCanSeeRevenue(role);
+
   return {
     id: me.id,
     name: me.name || `${me.first_name || ''} ${me.last_name || ''}`.trim() || me.email || 'User',
     email: me.email,
     role,
+    workspace: isWorkspaceRole(role) ? (r as 'kitchen' | 'waiter' | 'billing') : null,
     permissions: {
-      viewOrders:     isOwnerOrAdmin || isBranchManager || isStaff || hasPerm('view_order'),
-      manageOrders:   isOwnerOrAdmin || isBranchManager || isStaff || hasPerm('change_order'),
+      viewOrders:     isOwnerOrAdmin || isBranchManager || isStaff || isKitchen || isWaiter || isBilling || hasPerm('view_order'),
+      manageOrders:   isOwnerOrAdmin || isBranchManager || isStaff || isKitchen || isWaiter || hasPerm('change_order'),
       addMenuItems:   isOwnerOrAdmin || isBranchManager || hasPerm('add_menuitem'),
       editMenuItems:  isOwnerOrAdmin || isBranchManager || hasPerm('change_menuitem'),
       menuSettings:   isOwnerOrAdmin || isBranchManager,
       globalSettings: isOwnerOrAdmin,
       // Branch managers can manage staff for their branch (scoped by backend)
       manageStaff:    isOwnerOrAdmin || isBranchManager,
+      viewPrices,
+      viewRevenue,
     },
   };
 }
@@ -397,6 +410,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const isProtected =
           path.startsWith('/restaurant-admin') ||
           path.startsWith('/super-admin') ||
+          path.startsWith('/kitchen') ||
+          path.startsWith('/waiter') ||
+          path.startsWith('/billing') ||
           path.startsWith('/customer');
         if (isProtected) {
           window.location.href = '/login';
@@ -419,6 +435,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       branchId,
       setBranchId,
       isBrandOwner,
+      canSeePrices: currentUser?.permissions.viewPrices ?? false,
+      canSeeRevenue: currentUser?.permissions.viewRevenue ?? false,
     }}>
       {children}
     </AuthContext.Provider>
@@ -442,6 +460,8 @@ export const useAuth = () => {
       branchId: null,
       setBranchId: () => {},
       isBrandOwner: false,
+      canSeePrices: false,
+      canSeeRevenue: false,
     };
   }
   return context;

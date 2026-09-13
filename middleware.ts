@@ -111,8 +111,18 @@ export async function middleware(request: NextRequest) {
 
   const isAdminRoute    = pathname.startsWith("/super-admin") || pathname.startsWith("/restaurant-admin");
   const isCustomerRoute = pathname.startsWith("/customer");
+  // Dedicated operational workspaces (each has its own role).
+  const workspaceByRoute: Record<string, string> = {
+    "/kitchen": "kitchen",
+    "/waiter":  "waiter",
+    "/billing": "billing",
+  };
+  const matchedWorkspace = Object.keys(workspaceByRoute).find(
+    (route) => pathname === route || pathname.startsWith(`${route}/`)
+  );
+  const isWorkspaceRoute = Boolean(matchedWorkspace);
 
-  if (!isAdminRoute && !isCustomerRoute) return NextResponse.next();
+  if (!isAdminRoute && !isCustomerRoute && !isWorkspaceRoute) return NextResponse.next();
 
   let token = request.cookies.get("access_token")?.value;
   if (!token) {
@@ -127,15 +137,43 @@ export async function middleware(request: NextRequest) {
 
   const role = request.cookies.get("role")?.value?.toLowerCase();
 
-  if (isCustomerRoute && role !== "customer") {
-    if (role === "super_admin") return NextResponse.redirect(new URL("/super-admin", request.url));
-    if (role === "admin" || role === "staff") return NextResponse.redirect(new URL("/restaurant-admin", request.url));
-    return NextResponse.redirect(new URL("/login", request.url));
+  // Where a role belongs when it lands on a route it cannot use.
+  const homeForRole = (r?: string): string => {
+    switch (r) {
+      case "super_admin": return "/super-admin";
+      case "customer":    return "/customer";
+      case "kitchen":     return "/kitchen";
+      case "waiter":      return "/waiter";
+      case "billing":     return "/billing";
+      case "staff":       return "/restaurant-admin/orders";
+      case "admin":
+      case "branch_manager": return "/restaurant-admin";
+      default:            return "/login";
+    }
+  };
+
+  // Operational roles only ever get their own workspace.
+  const isOperationalOnly = role === "kitchen" || role === "waiter" || role === "billing";
+
+  if (isCustomerRoute) {
+    if (role !== "customer") {
+      return NextResponse.redirect(new URL(homeForRole(role), request.url));
+    }
+  }
+
+  if (isWorkspaceRoute) {
+    const required = workspaceByRoute[matchedWorkspace as string];
+    if (role !== required) {
+      return NextResponse.redirect(new URL(homeForRole(role), request.url));
+    }
   }
 
   if (isAdminRoute) {
+    if (isOperationalOnly) {
+      return NextResponse.redirect(new URL(homeForRole(role), request.url));
+    }
     if (pathname.startsWith("/super-admin") && role !== "super_admin") {
-      return NextResponse.redirect(new URL("/restaurant-admin", request.url));
+      return NextResponse.redirect(new URL(homeForRole(role), request.url));
     }
     if (pathname.startsWith("/restaurant-admin") && role === "super_admin") {
       return NextResponse.redirect(new URL("/super-admin", request.url));
@@ -152,6 +190,9 @@ export const config = {
 matcher: [
   "/super-admin/:path*",
   "/restaurant-admin/:path*",
+  "/kitchen", "/kitchen/:path*",
+  "/waiter", "/waiter/:path*",
+  "/billing", "/billing/:path*",
   "/customer/:path*",
   "/((?!api|_next/static|_next/image|favicon.ico|.*\\..*).*)",
 ],

@@ -185,7 +185,11 @@ export default function StaffsPage() {
     const staffOnly = list.filter(u =>
       u.roles?.some(r => {
         const n = r.name.toLowerCase();
-        return n.includes('staff') || n.includes('manager') || n.includes('branch');
+        return (
+          n.includes('staff') || n.includes('manager') || n.includes('branch') ||
+          n.includes('kitchen') || n.includes('waiter') ||
+          n.includes('billing') || n.includes('cashier')
+        );
       }) &&
       !u.roles?.some(r =>
         r.name.toLowerCase().includes('admin') ||
@@ -216,11 +220,15 @@ export default function StaffsPage() {
       const cust = list.find(r => r.name.toLowerCase() === 'customer');
       if (cust) setCustomerRoleId(cust.id);
 
+      // Includes the operational roles (Kitchen / Waiter / Billing Counter) so
+      // admins can create those accounts from this page.
       const staffRoles = list.filter(r => {
         const n = r.name.toLowerCase();
-        return (
-          n.includes('staff') || n.includes('manager') || n.includes('branch')
-        ) && !n.includes('admin') && !n.includes('customer') && !n.includes('super');
+        const isOperational =
+          n.includes('staff') || n.includes('manager') || n.includes('branch') ||
+          n.includes('kitchen') || n.includes('waiter') ||
+          n.includes('billing') || n.includes('cashier');
+        return isOperational && !n.includes('admin') && !n.includes('customer') && !n.includes('super');
       });
       setAllRoles(staffRoles);
     } catch {

@@ -6,6 +6,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { getCaptchaToken, clearCaptchaSession } from '@/lib/captcha';
 import { getCustomerDetails, getMenuUrl } from '@/lib/orderTracking';
 import { resolveGoSSEBase } from '@/lib/sse';
+import OrderCountdown from '@/components/workspace/OrderCountdown';
 
 const API = process.env.NEXT_PUBLIC_API_URL;
 const BASE_URL = API || '';
@@ -43,6 +44,14 @@ interface TrackOrder {
   user_id?: number;
   created_on?: string;
   customer_name?: string;
+  // Prep-time countdown + customer cancellation
+  prep_time_minutes?: number | null;
+  estimated_ready_at?: string | null;
+  ready_at?: string | null;
+  seconds_remaining?: number | null;
+  server_now?: string | null;
+  can_cancel?: boolean;
+  can_cancel_reason?: string;
 }
 
 const STATUS_STEPS: { key: string; label: string; emoji: string }[] = [
@@ -86,6 +95,10 @@ export default function TrackOrderPage() {
   const [elapsed, setElapsed] = useState('');
   const [pulseBatch, setPulseBatch] = useState<number | null>(null);
   const [pulseMain, setPulseMain] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
+  const [cancelError, setCancelError] = useState('');
+  const [callingWaiter, setCallingWaiter] = useState(false);
+  const [waiterNotice, setWaiterNotice] = useState('');
   const prevStatusRef = useRef<string>('');
 
   const esRef = useRef<EventSource | null>(null);
@@ -115,6 +128,63 @@ export default function TrackOrderPage() {
       setLoading(false);
     }
   }, [orderId]);
+
+  // Customer cancellation for anonymous QR orders — the signed tracking token
+  // in the URL proves ownership.
+  const handleCancel = useCallback(async () => {
+    if (!trackingToken) {
+      setCancelError('Please use the tracking link from your order confirmation to cancel.');
+      return;
+    }
+    if (typeof window !== 'undefined' && !window.confirm('Cancel this order? This cannot be undone.')) {
+      return;
+    }
+    setCancelling(true);
+    setCancelError('');
+    try {
+      const res = await fetch(`${API}/api/v1/orders/${orderId}/cancel/`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token: trackingToken, reason: 'Cancelled by customer' }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        throw new Error(data?.error || data?.detail || 'Could not cancel this order.');
+      }
+      await fetchStatus(trackingToken);
+    } catch (err) {
+      setCancelError(err instanceof Error ? err.message : 'Could not cancel this order.');
+    } finally {
+      setCancelling(false);
+    }
+  }, [API, fetchStatus, orderId, trackingToken]);
+
+  // "Call a waiter" — dine-in guests can summon staff to their table/room.
+  const handleCallWaiter = useCallback(async () => {
+    if (!trackingToken) {
+      setWaiterNotice('Please use the tracking link from your order confirmation.');
+      return;
+    }
+    setCallingWaiter(true);
+    setWaiterNotice('');
+    try {
+      const res = await fetch(`${API}/api/v1/orders/${orderId}/call-waiter/`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token: trackingToken }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        throw new Error(data?.error || data?.detail || 'Could not call a waiter.');
+      }
+      setWaiterNotice(data?.detail || 'A waiter is on the way.');
+      window.setTimeout(() => setWaiterNotice(''), 10000);
+    } catch (err) {
+      setWaiterNotice(err instanceof Error ? err.message : 'Could not call a waiter.');
+    } finally {
+      setCallingWaiter(false);
+    }
+  }, [API, orderId, trackingToken]);
 
   // Initial fetch on mount — SSE handles real-time updates after that.
   useEffect(() => {
@@ -423,6 +493,24 @@ export default function TrackOrderPage() {
                   </span>
                 </div>
 
+                {!isCancelled && (order.estimated_ready_at || status === 'preparing') && (
+                  <div
+                    className="mb-4 rounded-xl px-3 py-2.5 flex items-center justify-between gap-3"
+                    style={{ background: '#f0e6d3', border: '1px solid rgba(184,147,106,0.35)' }}
+                  >
+                    <span className="text-[10px] sm:text-xs font-bold uppercase tracking-widest" style={{ color: '#b8936a' }}>
+                      Kitchen ETA
+                    </span>
+                    <OrderCountdown
+                      status={order.status}
+                      estimatedReadyAt={order.estimated_ready_at}
+                      secondsRemaining={order.seconds_remaining}
+                      serverNow={order.server_now}
+                      readyAt={order.ready_at}
+                    />
+                  </div>
+                )}
+
                 {isCancelled ? (
                   <p className="text-xs sm:text-sm" style={{ color: '#991b1b' }}>
                     This order was cancelled.
@@ -645,6 +733,63 @@ export default function TrackOrderPage() {
                 )}
               </div>
             </div>
+
+            {/* Call a waiter (dine-in only) */}
+            {!isCancelled && status !== 'delivered' && (order.table_number || order.room_number) && (
+              <div
+                className="rounded-2xl p-4 sm:p-5"
+                style={{ background: '#fffdf8', border: '1px solid rgba(184,147,106,0.3)' }}
+              >
+                <p className="text-[10px] sm:text-xs font-bold uppercase tracking-widest mb-1" style={{ color: '#b8936a' }}>
+                  Need something?
+                </p>
+                <p className="text-xs sm:text-sm mb-3" style={{ color: '#513012' }}>
+                  Call a waiter to your {order.room_number && !order.table_number ? 'room' : 'table'} for anything you need.
+                </p>
+                {waiterNotice && (
+                  <p className="text-xs sm:text-sm mb-2" style={{ color: '#15803d' }}>{waiterNotice}</p>
+                )}
+                <button
+                  type="button"
+                  onClick={handleCallWaiter}
+                  disabled={callingWaiter}
+                  className="w-full sm:w-auto px-5 py-2.5 rounded-xl text-sm font-bold transition disabled:opacity-50"
+                  style={{ background: '#513012', color: '#fff' }}
+                >
+                  {callingWaiter ? 'Calling…' : '🔔 Call a Waiter'}
+                </button>
+              </div>
+            )}
+
+            {/* Customer cancellation */}
+            {order.can_cancel && (
+              <div
+                className="rounded-2xl p-4 sm:p-5"
+                style={{ background: '#fff5f5', border: '1px solid rgba(220,38,38,0.25)' }}
+              >
+                <p className="text-[10px] sm:text-xs font-bold uppercase tracking-widest mb-1" style={{ color: '#b91c1c' }}>
+                  Changed your mind?
+                </p>
+                <p className="text-xs sm:text-sm mb-3" style={{ color: '#7f1d1d' }}>
+                  You can cancel until the kitchen starts preparing your order.
+                </p>
+                {cancelError && (
+                  <p className="text-xs mb-2" style={{ color: '#b91c1c' }}>{cancelError}</p>
+                )}
+                <button
+                  type="button"
+                  onClick={handleCancel}
+                  disabled={cancelling}
+                  className="w-full sm:w-auto px-5 py-2.5 rounded-xl text-sm font-bold transition disabled:opacity-50"
+                  style={{ background: '#b91c1c', color: '#fff' }}
+                >
+                  {cancelling ? 'Cancelling…' : '✕ Cancel Order'}
+                </button>
+              </div>
+            )}
+            {!order.can_cancel && order.can_cancel_reason && status !== 'delivered' && !isCancelled && (
+              <p className="text-[11px] px-1" style={{ color: '#9a7458' }}>{order.can_cancel_reason}</p>
+            )}
 
             {/* Review Section - Full Width */}
             {status === 'delivered' && !reviewSubmitted && (

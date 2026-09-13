@@ -3,6 +3,7 @@
 import { Suspense, useState, useEffect } from "react";
 import { apiFetch } from "@/lib/api";
 import { useAuth } from '@/context/AuthContext';
+import { resolvePrimaryRole, workspaceHome, canSeePrices, canSeeRevenue } from '@/lib/roles';
 import { Eye, EyeOff, CheckCircle } from 'lucide-react';
 import { useRouter, useSearchParams } from "next/navigation";
 
@@ -61,14 +62,8 @@ function LoginForm() {
     if (isLoading) return;
     if (!isAuthenticated) return;
 
-    const role = currentUser?.role?.toLowerCase();
-    if (role === 'super_admin') {
-      router.replace('/super-admin');
-    } else if (role === 'customer') {
-      router.replace('/customer');
-    } else {
-      router.replace('/restaurant-admin');
-    }
+    // Already signed in → go straight to this role's workspace.
+    router.replace(workspaceHome(currentUser?.role));
   }, [isAuthenticated, isLoading, currentUser, router]);
 
   if (initialLoading || isLoading || isAuthenticated) {
@@ -119,17 +114,18 @@ function LoginForm() {
 
       const hasRestaurant = !!me?.restaurant;
       const roleNames: string[] = (me?.roles ?? []).map((r: any) =>
-        (r?.name ?? r?.role ?? '').toLowerCase()
+        r?.name ?? r?.role ?? ''
       );
+      const lowerNames = roleNames.map(n => String(n).toLowerCase());
 
       let primaryRole: string;
 
       if (!hasRestaurant) {
-        const isSuperAdmin = roleNames.some(r => r.includes('super'));
-        const isCustomer = roleNames.some(r =>
+        const isSuperAdmin = lowerNames.some(r => r.includes('super'));
+        const isCustomer = lowerNames.some(r =>
           r.includes('customer') || r.includes('public') || r.includes('customergroup')
         );
-        
+
         if (isSuperAdmin) primaryRole = 'super_admin';
         else if (isCustomer) primaryRole = 'customer';
         else {
@@ -140,26 +136,8 @@ function LoginForm() {
           return;
         }
       } else {
-        const isAdmin = roleNames.some(r =>
-          r.includes('admin') && !r.includes('super')
-        );
-        const isBranchManager = roleNames.some(r => r.includes('branch') && r.includes('manager'));
-        const isStaff = roleNames.some(r => r.includes('staff'));
-        const isCustomer = roleNames.some(r =>
-          r.includes('customer') || r.includes('customergroup')
-        );
-
-        if (isAdmin) {
-          primaryRole = 'admin';
-        } else if (isBranchManager) {
-          primaryRole = 'branch_manager';
-        } else if (isStaff) {
-          primaryRole = 'staff';
-        } else if (isCustomer) {
-          primaryRole = 'customer';
-        } else {
-          primaryRole = 'staff';
-        }
+        // Handles admin / branch manager / staff / kitchen / waiter / billing.
+        primaryRole = resolvePrimaryRole(roleNames, true);
       }
       document.cookie = `role=${primaryRole}; path=/; max-age=86400; SameSite=Lax`;
 
@@ -172,36 +150,34 @@ function LoginForm() {
 
       const isAdmin = primaryRole === 'admin';
       const isBranchManager = primaryRole === 'branch_manager';
-      const isStaff = primaryRole === 'staff';
+      const isOperational = ['admin', 'branch_manager', 'staff', 'kitchen', 'waiter', 'billing']
+        .includes(primaryRole);
 
       login({
         id: me.id,
         name: `${me.first_name || ""} ${me.last_name || ""}`.trim() || me.email,
         email: me.email,
         role: primaryRole,
+        workspace: ['kitchen', 'waiter', 'billing'].includes(primaryRole)
+          ? (primaryRole as 'kitchen' | 'waiter' | 'billing')
+          : null,
         permissions: {
-          viewOrders: isAdmin || isBranchManager || isStaff,
-          manageOrders: isAdmin || isBranchManager || isStaff,
+          viewOrders: isOperational,
+          manageOrders: isOperational,
           addMenuItems: isAdmin || isBranchManager,
           editMenuItems: isAdmin || isBranchManager,
           menuSettings: isAdmin || isBranchManager,
           globalSettings: isAdmin,
           manageStaff: isAdmin || isBranchManager,
+          viewPrices: canSeePrices(primaryRole),
+          viewRevenue: canSeeRevenue(primaryRole),
         },
       });
 
       await new Promise(resolve => setTimeout(resolve, 100));
 
-      if (primaryRole === 'super_admin') {
-        window.location.href = "/super-admin";
-      } else if (primaryRole === 'customer') {
-        window.location.href = "/customer";
-      } else if (primaryRole === 'staff') {
-        // Staff can only access orders and notifications
-        window.location.href = "/restaurant-admin/orders";
-      } else {
-        window.location.href = "/restaurant-admin";
-      }
+      // Each role lands on its own workspace.
+      window.location.href = workspaceHome(primaryRole);
 
     } catch (err) {
       setError("Network error. Please try again.");

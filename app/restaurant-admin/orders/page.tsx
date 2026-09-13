@@ -18,6 +18,8 @@ import OrderReviewModal from '@/components/restaurant-admin/OrderReviewModal';
 import StaffOrderModal from '@/components/restaurant-admin/StaffOrderModal';
 import AddItemModal from '@/components/restaurant-admin/AddItemModal';
 import PrintBill from '@/components/restaurant-admin/PrintBill';
+import OrderCountdown from '@/components/workspace/OrderCountdown';
+import WaiterStatusPanel from '@/components/restaurant-admin/WaiterStatusPanel';
 import { Skeleton } from '@/components/ui/skeleton';
 import { VegBadge } from '@/components/menu/menuOptions';
 interface OrderItem {
@@ -73,6 +75,16 @@ interface Order {
   notes: string;
   created_on: string;
   updated_on?: string;
+  // Kitchen prep time / waiter assignment / billing
+  prep_time_minutes?: number | null;
+  estimated_ready_at?: string | null;
+  ready_at?: string | null;
+  seconds_remaining?: number | null;
+  server_now?: string | null;
+  assigned_waiter?: number | null;
+  assigned_waiter_name?: string | null;
+  is_billed?: boolean;
+  bill_number?: string | null;
 }
 
 // An order that gains items is updated, so it should jump to the top of the
@@ -548,6 +560,23 @@ function OrderRow({
 
         <td className="py-4 px-4">
           <StatusBadge status={order.status} />
+          {order.estimated_ready_at &&
+            !['ready', 'delivered', 'cancelled'].includes(order.status) && (
+              <div className="mt-1">
+                <OrderCountdown
+                  status={order.status}
+                  estimatedReadyAt={order.estimated_ready_at}
+                  secondsRemaining={order.seconds_remaining}
+                  serverNow={order.server_now}
+                  readyAt={order.ready_at}
+                />
+              </div>
+            )}
+          {order.assigned_waiter_name && (
+            <p className="mt-0.5 text-[11px] text-secondary">
+              Waiter: {order.assigned_waiter_name}
+            </p>
+          )}
         </td>
 
         <td className="py-4 px-4">
@@ -1340,6 +1369,9 @@ if (loading) return (
             </Button>
           </div>
         </div>
+
+        {/* Who is on the floor right now (drives waiter auto-assignment) */}
+        <WaiterStatusPanel />
 
         {/* Error */}
         {error && error !== "NO_TOKEN" && (
