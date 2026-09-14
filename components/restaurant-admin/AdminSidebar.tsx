@@ -48,6 +48,13 @@ interface MenuItem {
   badgeKey?: string;
 }
 
+/**
+ * Roles the admin sidebar belongs to. Anyone else must not be here at all —
+ * `middleware.ts` keeps the operational roles out, and the filter below fails
+ * closed for anything unexpected.
+ */
+const ADMIN_FAMILY_ROLES = ['owner', 'admin', 'super_admin', 'branch_manager'];
+
 const menuItems: MenuItem[] = [
   { 
     title: 'Dashboard', 
@@ -104,6 +111,7 @@ const menuItems: MenuItem[] = [
     href: '/restaurant-admin/attendance', 
     icon: UserCheck, 
     permissionKey: 'manageStaff',
+    badgeKey: 'attendance',
     // Same audience as Staff Management (branch managers included).
   },
   { 
@@ -136,7 +144,10 @@ const menuItems: MenuItem[] = [
     title: 'Plans and Subscription', 
     href: '/restaurant-admin/subscription', 
     icon: Sparkles,
+    // Billing is brand-level (no branch scope on the payments API), so it is
+    // brand-only — same audience as Subscription History below.
     permissionKey: null,
+    brandOnly: true,
     badgeKey: 'subscription',
   },
   { 
@@ -185,7 +196,7 @@ interface AdminSidebarProps {
 
 export default function AdminSidebar({ isOpen, onClose, collapsed = false, onToggleCollapse }: AdminSidebarProps) {
   const pathname = usePathname();
-  const { currentUser, logout, isBrandOwner, isLoading, profileLoading } = useAuth();
+  const { currentUser, logout, isBrandOwner, isLoading } = useAuth();
 
   // Subscription plan features
   const [planFeatures, setPlanFeatures] = useState<Record<string, any>>({});
@@ -227,17 +238,25 @@ export default function AdminSidebar({ isOpen, onClose, collapsed = false, onTog
       const branchSuffix = branchId && branchId !== 'null' ? `&branch=${branchId}` : '';
       const headers = { Authorization: `Bearer ${token}` };
 
-      const [ordersRes, paymentsRes] = await Promise.all([
+      const [ordersRes, paymentsRes, liveRes] = await Promise.all([
         fetch(`${base}/api/v1/admin/orders/?status=pending&page_size=1${branchSuffix}`, { headers }),
         fetch(`${base}/api/v1/subscription/payments/?status=pending&page_size=1`, { headers }),
+        // Live "on shift" count for the Workforce badge. Users without the
+        // manageStaff permission get a 403 here, which we treat as "no badge".
+        fetch(
+          `${base}/api/v1/attendance/live/${branchId && branchId !== 'null' ? `?branch=${branchId}` : ''}`,
+          { headers },
+        ),
       ]);
 
       const ordersData = ordersRes.ok ? await ordersRes.json() : { count: 0 };
       const paymentsData = paymentsRes.ok ? await paymentsRes.json() : { count: 0 };
+      const liveData = liveRes.ok ? await liveRes.json() : null;
 
       const newBadges: Record<string, number> = {};
       if (ordersData.count) newBadges.orders = ordersData.count;
       if (paymentsData.count) newBadges.subscription = paymentsData.count;
+      if (liveData?.summary?.on_shift) newBadges.attendance = liveData.summary.on_shift;
       setBadges(newBadges);
     } catch { /* ignore */ }
   }, []);
@@ -262,19 +281,23 @@ export default function AdminSidebar({ isOpen, onClose, collapsed = false, onTog
     const refresh = () => fetchBadges();
     const unCreated = realtime.subscribe('order_created', refresh);
     const unUpdated = realtime.subscribe('order_updated', refresh);
+    // A check-in/out elsewhere should move the on-shift badge immediately.
+    const unAttendance = realtime.subscribe('attendance_changed', refresh);
     return () => {
       unCreated();
       unUpdated();
+      unAttendance();
     };
   }, [realtime, fetchBadges]);
 
   const visibleMenuItems = isLoading ? [] : menuItems.filter((item) => {
-    // brandOnly items are hidden from branch managers and staff.
-    // Use both isBrandOwner AND role as fallback — the async restaurant
-    // fetch that sets isBrandOwner may fail or be slow, but the role
-    // (set synchronously from localStorage) is always available.
-    if (item.brandOnly && !profileLoading && !isBrandOwner) {
-      const userRole = currentUser?.role?.toLowerCase();
+    const userRole = currentUser?.role?.toLowerCase();
+
+    // brandOnly items are hidden from branch managers and staff. The role is a
+    // synchronous fallback for the async restaurant fetch that sets
+    // isBrandOwner; we deliberately no longer wait for `profileLoading`, because
+    // that showed every brand-only page to non-brand-owners while it loaded.
+    if (item.brandOnly && !isBrandOwner) {
       if (userRole !== 'owner' && userRole !== 'admin' && userRole !== 'super_admin') return false;
     }
     
@@ -288,14 +311,18 @@ export default function AdminSidebar({ isOpen, onClose, collapsed = false, onTog
     
     // Staff can ONLY see Orders, Notifications, and Support (they can raise
     // support tickets per product decision, but nothing else).
-    if (currentUser?.role === 'staff') {
+    if (userRole === 'staff') {
       return ['/restaurant-admin/orders', '/restaurant-admin/notifications', '/restaurant-admin/support'].includes(item.href);
     }
+
+    // Every other role must be admin family. Without this guard an unrecognised
+    // role fell through to the `permissionKey: null` items below and inherited
+    // the whole admin nav — content, website, plans and subscription included.
+    if (!userRole || !ADMIN_FAMILY_ROLES.includes(userRole)) return false;
     
     if (item.permissionKey === null) return true;
     if (!currentUser) return false;
-    const role = currentUser.role?.toLowerCase();
-    if (role === 'owner' || role === 'admin' || role === 'branch_manager') return true;
+    if (userRole === 'owner' || userRole === 'admin' || userRole === 'branch_manager') return true;
     return currentUser.permissions?.[item.permissionKey] === true;
   });
 
@@ -315,7 +342,10 @@ export default function AdminSidebar({ isOpen, onClose, collapsed = false, onTog
       ['/restaurant-admin/menu', '/restaurant-admin/heroslider', '/restaurant-admin/gallery', '/restaurant-admin/review'].includes(item.href)
     ),
     location: visibleMenuItems.filter(item => 
-      ['/restaurant-admin/branches', '/restaurant-admin/staffs', '/restaurant-admin/attendance'].includes(item.href)
+      ['/restaurant-admin/branches'].includes(item.href)
+    ),
+    workforce: visibleMenuItems.filter(item => 
+      ['/restaurant-admin/staffs', '/restaurant-admin/attendance'].includes(item.href)
     ),
     website: visibleMenuItems.filter(item => 
       ['/restaurant-admin/about', '/restaurant-admin/services', '/restaurant-admin/custom-domain'].includes(item.href)
@@ -392,21 +422,28 @@ export default function AdminSidebar({ isOpen, onClose, collapsed = false, onTog
           
           {!collapsed && item.badgeKey && (() => {
             const count = item.badgeKey === 'notifications' ? unreadCount : (badges[item.badgeKey] ?? 0);
-            if (count > 0 && !needsUpgrade) {
+            if (count <= 0 || needsUpgrade) return null;
+            // The attendance badge is informational (who is working right now),
+            // not a call to action, so it reads green instead of alarm-red.
+            if (item.badgeKey === 'attendance') {
               return (
-                <span className="bg-red-500 text-white text-[10px] font-bold rounded-full min-w-[18px] h-[18px] flex items-center justify-center px-1 shrink-0">
-                  {count > 99 ? '99+' : count}
+                <span className="shrink-0 rounded-full bg-emerald-100 px-1.5 py-0.5 text-[9px] font-bold text-emerald-700">
+                  {count} on shift
                 </span>
               );
             }
-            return null;
+            return (
+              <span className="bg-red-500 text-white text-[10px] font-bold rounded-full min-w-[18px] h-[18px] flex items-center justify-center px-1 shrink-0">
+                {count > 99 ? '99+' : count}
+              </span>
+            );
           })()}
           
           {collapsed && item.badgeKey && (() => {
             const count = item.badgeKey === 'notifications' ? unreadCount : (badges[item.badgeKey] ?? 0);
             if (count > 0) {
               return (
-                <span className="absolute -top-1 -right-1 bg-red-500 text-white text-[9px] font-bold rounded-full min-w-[14px] h-[14px] flex items-center justify-center px-0.5">
+                <span className={`absolute -top-1 -right-1 text-white text-[9px] font-bold rounded-full min-w-[14px] h-[14px] flex items-center justify-center px-0.5 ${item.badgeKey === 'attendance' ? 'bg-emerald-500' : 'bg-red-500'}`}>
                   {count > 9 ? '9+' : count}
                 </span>
               );
@@ -511,6 +548,7 @@ export default function AdminSidebar({ isOpen, onClose, collapsed = false, onTog
             {renderSection('Orders & QR', groupedItems.orders, <Store className="w-3 h-3" />)}
             {renderSection('Content', groupedItems.content, <Utensils className="w-3 h-3" />)}
             {renderSection('Locations', groupedItems.location, <Building2 className="w-3 h-3" />)}
+            {renderSection('Workforce', groupedItems.workforce, <UserCheck className="w-3 h-3" />)}
             {renderSection('Website', groupedItems.website, <Globe className="w-3 h-3" />)}
             {renderSection('Help & Support', groupedItems.support, <LifeBuoy className="w-3 h-3" />)}
             {renderSection('Account', groupedItems.account, <Settings className="w-3 h-3" />)}

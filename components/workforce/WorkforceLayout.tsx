@@ -1,0 +1,172 @@
+'use client';
+
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { Menu as MenuIcon, RefreshCw, Users, Wifi, WifiOff } from 'lucide-react';
+
+import { useRealtimeStream } from '@/components/restaurant-admin/RealtimeProvider';
+import WorkforceSidebar, { type WorkforceRole } from '@/components/workforce/WorkforceSidebar';
+import { fetchPresence, sendPresenceHeartbeat, type PresenceResponse } from '@/lib/orderWorkflow';
+import { ROLE_LABEL, WORKSPACE_GROUP } from '@/lib/roles';
+
+const HEARTBEAT_MS = 30000;
+
+interface WorkforceLayoutProps {
+  role: WorkforceRole;
+  title: string;
+  subtitle?: string;
+  /** Show the online-staff counters in the header. */
+  showPresence?: boolean;
+  onRefresh?: () => void;
+  children: ReactNode;
+}
+
+/**
+ * App shell for Kitchen / Waiter / Billing — sidebar plus top bar.
+ *
+ * This used to be header-only, which is why My profile and My attendance fell
+ * back to the public site's chrome. The presence heartbeat lives here too: it is
+ * what makes "how many waiters are online?" and the auto-assignment balancer
+ * work, so it must run from every workspace screen.
+ *
+ * Roles: kitchen / waiter / billing / staff. Admin-family roles never render
+ * this shell — they keep the real admin chrome.
+ */
+export default function WorkforceLayout({
+  role,
+  title,
+  subtitle,
+  showPresence = true,
+  onRefresh,
+  children,
+}: WorkforceLayoutProps) {
+  const realtime = useRealtimeStream();
+  const [presence, setPresence] = useState<PresenceResponse | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
+
+  // Heartbeat: keeps this user "online" for the balancer and the admin board.
+  useEffect(() => {
+    const beat = () => {
+      sendPresenceHeartbeat().catch(() => {
+        /* presence is best-effort — never block the workspace */
+      });
+    };
+    beat();
+    const interval = window.setInterval(beat, HEARTBEAT_MS);
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') beat();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, []);
+
+  // Poll the counters less often than the heartbeat.
+  const loadPresence = useCallback(async () => {
+    if (!showPresence) return;
+    try {
+      setPresence(await fetchPresence());
+    } catch {
+      /* ignore — header counters are informational */
+    }
+  }, [showPresence]);
+
+  useEffect(() => {
+    loadPresence();
+    const interval = window.setInterval(loadPresence, HEARTBEAT_MS * 2);
+    return () => window.clearInterval(interval);
+  }, [loadPresence]);
+
+  const handleRefresh = async () => {
+    setRefreshing(true);
+    try {
+      await Promise.all([onRefresh?.(), loadPresence()]);
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
+  const counts = presence?.counts ?? {};
+  const connected = realtime?.connected ?? false;
+
+  return (
+    <div className="flex h-dvh overflow-hidden bg-gray-50">
+      <WorkforceSidebar
+        role={role}
+        isOpen={sidebarOpen}
+        onClose={() => setSidebarOpen(false)}
+        collapsed={collapsed}
+        onToggleCollapse={() => setCollapsed((value) => !value)}
+      />
+
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+        <header className="sticky top-0 z-20 border-b border-primary/10 bg-white/95 backdrop-blur">
+          <div className="flex w-full flex-wrap items-center gap-x-4 gap-y-2 px-3 py-3 sm:px-6">
+            <button
+              type="button"
+              onClick={() => setSidebarOpen(true)}
+              aria-label="Open menu"
+              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-primary/10 text-primary/70 transition hover:bg-primary/5 lg:hidden"
+            >
+              <MenuIcon className="h-4 w-4" />
+            </button>
+
+            <div className="min-w-0 flex-1">
+              <h1 className="truncate text-base font-bold text-primary sm:text-lg">{title}</h1>
+              {subtitle ? (
+                <p className="truncate text-[11px] text-primary/50 sm:text-xs">{subtitle}</p>
+              ) : null}
+            </div>
+
+            {showPresence && (
+              <div className="flex items-center gap-2">
+                <span className="hidden items-center gap-1.5 rounded-full bg-primary/5 px-3 py-1.5 text-xs font-semibold text-primary/70 sm:inline-flex">
+                  <Users className="h-3.5 w-3.5" />
+                  {ROLE_LABEL.waiter}: {counts[WORKSPACE_GROUP.waiter] ?? 0} online
+                </span>
+                {role === 'kitchen' && (
+                  <span className="hidden items-center gap-1.5 rounded-full bg-primary/5 px-3 py-1.5 text-xs font-semibold text-primary/70 md:inline-flex">
+                    {ROLE_LABEL.kitchen}: {counts[WORKSPACE_GROUP.kitchen] ?? 0}
+                  </span>
+                )}
+              </div>
+            )}
+
+            <div className="flex items-center gap-2">
+              <span
+                title={connected ? 'Live updates connected' : 'Reconnecting… (auto-refresh active)'}
+                className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[11px] font-semibold ${
+                  connected ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'
+                }`}
+              >
+                {connected ? <Wifi className="h-3.5 w-3.5" /> : <WifiOff className="h-3.5 w-3.5" />}
+                <span className="hidden sm:inline">{connected ? 'Live' : 'Polling'}</span>
+              </span>
+
+              {/* Only shown when the page has something to reload — a refresh
+                  button that does nothing reads as broken. */}
+              {onRefresh && (
+                <button
+                  type="button"
+                  onClick={handleRefresh}
+                  disabled={refreshing}
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-primary/10 text-primary/70 transition hover:bg-primary/5 disabled:opacity-50"
+                  aria-label="Refresh"
+                >
+                  <RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} />
+                </button>
+              )}
+            </div>
+          </div>
+        </header>
+
+        <main className="flex-1 overflow-y-auto px-3 py-4 sm:px-6 sm:py-6">
+          <div className="mx-auto w-full max-w-7xl">{children}</div>
+        </main>
+      </div>
+    </div>
+  );
+}

@@ -103,6 +103,19 @@ interface LocationSettingsProps {
   initialAddress?: string;
   restaurantName?: string;
   onUpdate?: () => void;
+  /** Heading — the attendance policy tab reuses this card, where "SEO" copy is
+   *  off-topic and the coordinates mean the check-in radius. */
+  title?: string;
+  /** Intro block, replacing the public-page wording when supplied. */
+  intro?: React.ReactNode;
+  /**
+   * Save somewhere other than `PATCH /api/v1/restaurant/<id>/`.
+   *
+   * A branch row must go through `PATCH /api/v1/restaurant/<id>/branches/`: the
+   * main restaurant endpoint only exposes brand rows to an owner, so a branch id
+   * 404s there. The attendance policy tab uses this to reuse one picker per row.
+   */
+  onSave?: (coords: { latitude: number; longitude: number }) => Promise<void>;
 }
 
 export default function LocationSettings({
@@ -112,6 +125,9 @@ export default function LocationSettings({
   initialAddress,
   restaurantName,
   onUpdate,
+  title,
+  intro,
+  onSave,
 }: LocationSettingsProps) {
   const { currentUser, profile } = useAuth();
   const [latitude, setLatitude] = useState(initialLatitude || '');
@@ -165,24 +181,28 @@ export default function LocationSettings({
     setSuccess(false);
 
     try {
-      const response = await apiFetch(
-        `/api/v1/restaurant/${restaurantId}/`,
-        {
-          method: 'PATCH',
-          body: JSON.stringify({
-            latitude: latNum,
-            longitude: lngNum,
-          }),
+      if (onSave) {
+        await onSave({ latitude: latNum, longitude: lngNum });
+      } else {
+        const response = await apiFetch(
+          `/api/v1/restaurant/${restaurantId}/`,
+          {
+            method: 'PATCH',
+            body: JSON.stringify({
+              latitude: latNum,
+              longitude: lngNum,
+            }),
+          }
+        );
+
+        if (!response.ok) {
+          const errorData = await response.json().catch(() => ({}));
+          console.error('❌ Error response:', errorData);
+          throw new Error(errorData.message || 'Failed to update location');
         }
-      );
 
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
-        console.error('❌ Error response:', errorData);
-        throw new Error(errorData.message || 'Failed to update location');
+        await response.json();
       }
-
-      await response.json();
 
       setSuccess(true);
       if (onUpdate) onUpdate();
@@ -222,17 +242,21 @@ export default function LocationSettings({
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-xl">
           <MapPin className="w-5 h-5 text-secondary" />
-          Restaurant Location
+          {title ?? 'Restaurant Location'}
         </CardTitle>
-        <p className="text-sm text-gray-500 mt-1">
-          Click on the map or drag the pin to set your restaurant&apos;s exact location.
-          This will be used for:
-        </p>
-        <ul className="text-xs text-gray-500 mt-2 space-y-1 list-disc pl-5">
-          <li>Showing accurate location on your restaurant page</li>
-          <li>SEO optimization (Google will know your exact location)</li>
-          <li>Better search results for customers</li>
-        </ul>
+        {intro ?? (
+          <>
+            <p className="text-sm text-gray-500 mt-1">
+              Click on the map or drag the pin to set your restaurant&apos;s exact location.
+              This will be used for:
+            </p>
+            <ul className="text-xs text-gray-500 mt-2 space-y-1 list-disc pl-5">
+              <li>Showing accurate location on your restaurant page</li>
+              <li>SEO optimization (Google will know your exact location)</li>
+              <li>Better search results for customers</li>
+            </ul>
+          </>
+        )}
       </CardHeader>
 
       <CardContent className="space-y-4">

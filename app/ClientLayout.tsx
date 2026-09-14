@@ -48,6 +48,9 @@ export default function ClientLayout({
     pathname.startsWith('/waiter') ||
     pathname.startsWith('/billing') ||
     pathname.startsWith('/customer') ||
+    // Auth-gated account area: it renders its own sidebar (app/profile/layout.tsx).
+    pathname === '/profile' ||
+    pathname.startsWith('/profile/') ||
     isPublicMenuPage ||
     // Hide only on individual restaurant pages (slug), but show on /restaurants list
     /^\/restaurants\/[^/]+$/.test(pathname) ||
@@ -60,6 +63,9 @@ export default function ClientLayout({
     pathname.startsWith('/waiter') ||
     pathname.startsWith('/billing') ||
     pathname.startsWith('/customer')||
+    // Account area is full-height app chrome — no site footer below it.
+    pathname === '/profile' ||
+    pathname.startsWith('/profile/') ||
     isPublicMenuPage;
 
   const isHomePage = pathname === '/';

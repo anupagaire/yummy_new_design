@@ -41,7 +41,93 @@ export interface AttendanceRecord {
   check_in_lat?: string | null;
   check_in_lng?: string | null;
   check_in_selfie?: string | null;
+  /** `upload` marks a saved photo — only reachable when the camera is unusable. */
+  selfie_capture?: 'camera' | 'upload';
   device?: number | null;
+  face_verified?: boolean;
+  liveness_passed?: boolean;
+  face_match_score?: number | null;
+  verification_state?: FaceVerificationState;
+}
+
+export type FaceLockMode = 'off' | 'enroll' | 'required';
+
+export type FaceVerificationState =
+  | 'none'
+  | 'face'
+  | 'liveness_only'
+  | 'failed'
+  | 'pending_enrolment'
+  | 'exempt'
+  | 'unavailable';
+
+/** A staff member's own face-lock state. Never carries biometric data. */
+export interface FaceStatus {
+  mode: FaceLockMode;
+  required: boolean;
+  liveness_required: boolean;
+  allow_self_reset: boolean;
+  /** When false, the check-in camera never offers the saved-photo fallback. */
+  allow_upload_fallback: boolean;
+  enforcement_starts_at: string | null;
+  threshold: number;
+  /** False when the server has no models/OpenCV — check-ins then fail open. */
+  available: boolean;
+  enrolled: boolean;
+  profile: {
+    enrolled_at: string | null;
+    model: string;
+    version: number;
+    quality_score: number | null;
+    last_verified_at: string | null;
+    is_locked: boolean;
+    is_exempt: boolean;
+    is_exempt_now: boolean;
+    template_count: number;
+  } | null;
+}
+
+export interface FaceChallenge {
+  challenge_id: string;
+  challenge: string;
+  label: string;
+  frames: number;
+  interval_ms: number;
+  expires_in: number;
+  notice?: string;
+}
+
+/** Manager view of an enrolment. No vectors, only metadata and audit frames. */
+export interface FaceProfileRecord {
+  id: number;
+  user: number;
+  user_name: string;
+  user_email: string;
+  enrolled_at: string | null;
+  model: string;
+  version: number;
+  quality_score: number | null;
+  last_verified_at: string | null;
+  failed_attempts: number;
+  locked_until: string | null;
+  is_active: boolean;
+  is_locked: boolean;
+  is_exempt: boolean;
+  is_exempt_now: boolean;
+  exempt_reason: string;
+  exempt_until: string | null;
+  templates: { id: number; angle: string; quality_score: number | null; frame_url: string | null }[];
+}
+
+export interface FaceAttemptRecord {
+  id: number;
+  user: number;
+  kind: 'verify' | 'enroll' | 'reset';
+  outcome: string;
+  score: number | null;
+  ip: string | null;
+  detail: string;
+  created_on: string;
 }
 
 export interface AttendanceSummary {
@@ -60,21 +146,61 @@ export interface MyAttendanceResponse {
   results: AttendanceRecord[];
 }
 
+export interface BranchGeofence {
+  latitude: number | null;
+  longitude: number | null;
+  /** False when the branch has no coordinates, which silently disables the fence. */
+  configured: boolean;
+}
+
+/**
+ * The check-in policy the server will actually enforce, plus the branch
+ * coordinates so the UI can show the distance *before* submitting.
+ */
+export interface AttendancePolicy {
+  require_geo_fence: boolean;
+  geo_radius_m: number;
+  require_selfie: boolean;
+  bind_device: boolean;
+  require_pin: boolean;
+  branch: BranchGeofence;
+}
+
 export interface TodayAttendanceResponse {
   date: string;
   record: AttendanceRecord | null;
   on_shift: boolean;
+  policy?: AttendancePolicy;
+}
+
+export interface LiveAttendanceSummary {
+  on_shift: number;
+  late: number;
+  absent: number;
+  not_checked_in: number;
+  /** Staff who have used attendance at this brand before. */
+  expected: number;
 }
 
 export interface LiveAttendanceResponse {
   count: number;
   results: AttendanceRecord[];
+  summary?: LiveAttendanceSummary;
 }
 
 export interface AttendanceSettings {
   id?: number;
   restaurant?: number;
   shift_start: string | null;
+  // Face lock policy
+  face_lock_mode?: FaceLockMode;
+  enforcement_starts_at?: string | null;
+  face_match_threshold?: number;
+  liveness_required?: boolean;
+  allow_self_reset?: boolean;
+  allow_upload_fallback?: boolean;
+  /** False when the branch has no coordinates, which silently disables the fence. */
+  geofence_configured?: boolean;
   shift_end: string | null;
   grace_minutes: number;
   working_days: number[];
@@ -105,9 +231,12 @@ export interface StaffDeviceRecord {
 
 export class AttendanceRequestError extends Error {
   code: string;
-  constructor(message: string, code = 'attendance_error') {
+  /** HTTP status when the error came from the API; 0 for client-side failures. */
+  status: number;
+  constructor(message: string, code = 'attendance_error', status = 0) {
     super(message);
     this.code = code;
+    this.status = status;
   }
 }
 
@@ -156,36 +285,240 @@ export interface Coords {
   accuracy: number | null;
 }
 
-/** Ask for a high-accuracy GPS fix; rejects with a friendly message. */
-export function getPosition(timeoutMs = 12000): Promise<Coords> {
-  return new Promise((resolve, reject) => {
-    if (typeof navigator === 'undefined' || !navigator.geolocation) {
-      reject(new AttendanceRequestError(
-        'This device cannot provide a location. Check-in needs location access.',
+/** Which acquisition tier produced the fix (surfaced in the diagnostics sheet). */
+export type PositionTier = 'high' | 'low' | 'cached';
+
+export interface PositionResult extends Coords {
+  tier: PositionTier;
+  capturedAt: number;
+}
+
+/**
+ * What the browser will actually allow, checked *before* asking for a fix.
+ *
+ * This exists because the previous implementation mapped every geolocation
+ * failure onto "permission denied", which is wrong and sent users chasing a
+ * permission they had already granted.
+ */
+export interface LocationReadiness {
+  /** `navigator.geolocation` exists at all. */
+  supported: boolean;
+  /** Geolocation is only available in a secure context (https:// or localhost). */
+  secureContext: boolean;
+  /** `unknown` = the Permissions API is unavailable, so we must just try. */
+  permission: 'granted' | 'prompt' | 'denied' | 'unknown';
+  origin: string;
+}
+
+/** Browser `GeolocationPositionError` codes. */
+const GEO_PERMISSION_DENIED = 1;
+const GEO_POSITION_UNAVAILABLE = 2;
+const GEO_TIMEOUT = 3;
+
+function geoError(err: GeolocationPositionError | null, secureContext: boolean): AttendanceRequestError {
+  // In an insecure context Chrome reports this as a generic denial. The origin
+  // restriction is the real cause, so name it explicitly.
+  if (!secureContext) {
+    return new AttendanceRequestError(
+      'Location needs a secure connection. Open this site over https:// (or on localhost) and try again.',
+      'insecure_context',
+    );
+  }
+  switch (err?.code) {
+    case GEO_PERMISSION_DENIED:
+      return new AttendanceRequestError(
+        'Your browser is blocking location for this site. Open the site settings (lock icon in the address bar), set Location to Allow, then try again.',
+        'location_permission_denied',
+      );
+    case GEO_POSITION_UNAVAILABLE:
+      return new AttendanceRequestError(
+        'Your device could not get a location fix. Turn on Location Services for this device, step near a window or outdoors, and try again.',
+        'location_unavailable',
+      );
+    case GEO_TIMEOUT:
+      return new AttendanceRequestError(
+        'Getting your location took too long. Step near a window or outdoors and try again.',
+        'location_timeout',
+      );
+    default:
+      return new AttendanceRequestError(
+        'Location is required to check in, but this browser would not provide it. Allow location access and try again.',
         'location_required',
-      ));
-      return;
+      );
+  }
+}
+
+/** Preflight: secure context + current permission state. Never prompts. */
+export async function describeLocationReadiness(): Promise<LocationReadiness> {
+  if (typeof navigator === 'undefined' || !navigator.geolocation) {
+    return {
+      supported: false,
+      secureContext: typeof window !== 'undefined' ? window.isSecureContext !== false : false,
+      permission: 'unknown',
+      origin: typeof window !== 'undefined' ? window.location.origin : '',
+    };
+  }
+
+  const secureContext = typeof window === 'undefined' ? true : window.isSecureContext !== false;
+
+  let permission: LocationReadiness['permission'] = 'unknown';
+  try {
+    // Older Safari has no permissions.query({name:'geolocation'}) and throws.
+    const status = await navigator.permissions?.query({ name: 'geolocation' as PermissionName });
+    if (status?.state === 'granted' || status?.state === 'prompt' || status?.state === 'denied') {
+      permission = status.state;
     }
+  } catch {
+    permission = 'unknown';
+  }
+
+  return {
+    supported: true,
+    secureContext,
+    permission,
+    origin: typeof window !== 'undefined' ? window.location.origin : '',
+  };
+}
+
+function toCoords(pos: GeolocationPosition): Coords {
+  return {
+    latitude: parseFloat(pos.coords.latitude.toFixed(6)),
+    longitude: parseFloat(pos.coords.longitude.toFixed(6)),
+    accuracy: Number.isFinite(pos.coords.accuracy) ? pos.coords.accuracy : null,
+  };
+}
+
+interface GeoOptions {
+  enableHighAccuracy: boolean;
+  timeout: number;
+  maximumAge: number;
+}
+
+function getCurrentPositionOnce(
+  options: GeoOptions,
+  secureContext: boolean,
+): Promise<Coords> {
+  return new Promise((resolve, reject) => {
     navigator.geolocation.getCurrentPosition(
-      (pos) => resolve({
-        latitude: parseFloat(pos.coords.latitude.toFixed(6)),
-        longitude: parseFloat(pos.coords.longitude.toFixed(6)),
-        accuracy: pos.coords.accuracy ?? null,
-      }),
-      () => reject(new AttendanceRequestError(
-        'Location permission is required to check in. Allow location access and try again.',
-        'location_required',
-      )),
-      { enableHighAccuracy: true, timeout: timeoutMs, maximumAge: 0 },
+      (pos) => resolve(toCoords(pos)),
+      (err) => reject(geoError(err, secureContext)),
+      options,
     );
   });
+}
+
+/**
+ * Last-known fix. `watchPosition` usually delivers a cached position
+ * immediately, which rescues desktops and indoor devices that cannot produce a
+ * fresh high-accuracy fix within the timeout.
+ */
+function getCachedPosition(settleMs: number, secureContext: boolean): Promise<Coords> {
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const finish = (fn: () => void) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timer);
+      navigator.geolocation.clearWatch(watchId);
+      fn();
+    };
+
+    const timer = window.setTimeout(
+      () => finish(() => reject(new AttendanceRequestError(
+        'Getting your location took too long. Step near a window or outdoors and try again.',
+        'location_timeout',
+      ))),
+      settleMs,
+    );
+
+    const watchId = navigator.geolocation.watchPosition(
+      (pos) => finish(() => resolve(toCoords(pos))),
+      (err) => finish(() => reject(geoError(err, secureContext))),
+      { enableHighAccuracy: false, timeout: settleMs, maximumAge: Infinity },
+    );
+  });
+}
+
+/**
+ * Ask for a location fix, degrading gracefully.
+ *
+ * A single `enableHighAccuracy` attempt was the old behaviour and it failed
+ * indoors and on desktops. We now try high accuracy, then a cheaper
+ * network-based fix, then any cached position — and we only give up after all
+ * three. A hard permission denial is not retried, because a cheaper fix cannot
+ * fix a block.
+ */
+export async function getPosition(): Promise<PositionResult> {
+  const readiness = await describeLocationReadiness();
+
+  if (!readiness.supported) {
+    throw new AttendanceRequestError(
+      'This device cannot provide a location. Check-in needs location access.',
+      'location_unsupported',
+    );
+  }
+  if (!readiness.secureContext) {
+    throw new AttendanceRequestError(
+      'Location needs a secure connection. Open this site over https:// (or on localhost) and try again.',
+      'insecure_context',
+    );
+  }
+  if (readiness.permission === 'denied') {
+    throw geoError(null, true);
+  }
+
+  const tiers: { tier: PositionTier; options: GeoOptions }[] = [
+    { tier: 'high', options: { enableHighAccuracy: true, timeout: 8000, maximumAge: 0 } },
+    { tier: 'low', options: { enableHighAccuracy: false, timeout: 15000, maximumAge: 60000 } },
+  ];
+
+  let lastError: AttendanceRequestError | null = null;
+  for (const { tier, options } of tiers) {
+    try {
+      const coords = await getCurrentPositionOnce(options, readiness.secureContext);
+      return { ...coords, tier, capturedAt: Date.now() };
+    } catch (err) {
+      lastError = err as AttendanceRequestError;
+      // Retrying at lower accuracy cannot undo a block.
+      if (lastError.code === 'location_permission_denied') throw lastError;
+    }
+  }
+
+  try {
+    const coords = await getCachedPosition(6000, readiness.secureContext);
+    return { ...coords, tier: 'cached', capturedAt: Date.now() };
+  } catch (err) {
+    if ((err as AttendanceRequestError)?.code === 'location_permission_denied') throw err;
+  }
+
+  throw lastError ?? new AttendanceRequestError(
+    'Your device could not get a location fix. Turn on Location Services and try again.',
+    'location_unavailable',
+  );
+}
+
+/** Great-circle distance in metres, for the "how far am I?" readout. */
+export function distanceMetres(
+  a: { latitude: number; longitude: number },
+  b: { latitude: number; longitude: number },
+): number {
+  const R = 6371000;
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const dLat = toRad(b.latitude - a.latitude);
+  const dLng = toRad(b.longitude - a.longitude);
+  const lat1 = toRad(a.latitude);
+  const lat2 = toRad(b.latitude);
+  const h =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLng / 2) ** 2;
+  return Math.round(2 * R * Math.asin(Math.sqrt(h)));
 }
 
 /**
  * Downscale a selfie to a small JPEG so a check-in works on a slow
  * connection. Falls back to the original file when a canvas is unavailable.
  */
-export async function compressSelfie(file: File, maxSize = 720): Promise<Blob> {
+export async function compressSelfie(file: Blob, maxSize = 720): Promise<Blob> {
   if (typeof document === 'undefined') return file;
   try {
     const bitmap = await createImageBitmap(file);
@@ -224,7 +557,7 @@ async function request(path: string, options: RequestInit = {}) {
       body?.detail ||
       (body?.errors ? Object.values(body.errors).flat()[0] : null) ||
       'Something went wrong. Please try again.';
-    throw new AttendanceRequestError(String(message), body?.code || 'attendance_error');
+    throw new AttendanceRequestError(String(message), body?.code || 'attendance_error', res.status);
   }
   return body;
 }
@@ -243,11 +576,30 @@ export function fetchTodayAttendance(): Promise<TodayAttendanceResponse> {
   return request('/api/v1/attendance/today/');
 }
 
+export interface CheckInResult {
+  detail: string;
+  created: boolean;
+  attendance: AttendanceRecord;
+  /** Verdict only — `{ verified, score }` and non-biometric metadata. */
+  face?: {
+    verified: boolean;
+    score: number | null;
+    liveness_passed: boolean;
+    state: FaceVerificationState;
+  };
+}
+
 export function checkInAttendance(payload: {
   coords: Coords | null;
-  selfie: Blob | File | null;
+  selfie?: Blob | File | null;
+  /** The liveness burst. The server derives liveness from these frames. */
+  frames?: Blob[];
+  /** Single-use token from `fetchFaceChallenge()`. */
+  challengeId?: string;
   pin?: string;
-}): Promise<{ detail: string; created: boolean; attendance: AttendanceRecord }> {
+  /** `upload` only when the device had no usable camera — admins can see it. */
+  selfieCapture?: 'camera' | 'upload';
+}): Promise<CheckInResult> {
   const form = new FormData();
   if (payload.coords) {
     form.append('latitude', String(payload.coords.latitude));
@@ -259,7 +611,15 @@ export function checkInAttendance(payload: {
   form.append('fingerprint', getDeviceFingerprint());
   form.append('device_label', getDeviceLabel());
   if (payload.pin) form.append('pin', payload.pin);
-  if (payload.selfie) form.append('selfie', payload.selfie, 'selfie.jpg');
+  if (payload.challengeId) form.append('challenge_id', payload.challengeId);
+  if (payload.selfieCapture) form.append('selfie_capture', payload.selfieCapture);
+  if (payload.frames?.length) {
+    payload.frames.forEach((frame, index) => {
+      form.append('frames', frame, `frame-${index}.jpg`);
+    });
+  } else if (payload.selfie) {
+    form.append('selfie', payload.selfie, 'selfie.jpg');
+  }
   return request('/api/v1/attendance/check-in/', { method: 'POST', body: form });
 }
 
@@ -321,6 +681,71 @@ export function updateAttendanceSettings(
     method: 'PATCH',
     body: JSON.stringify(patch),
   });
+}
+
+// ── Face lock: staff ─────────────────────────────────────────────────────
+
+export function fetchFaceStatus(): Promise<FaceStatus> {
+  return request('/api/v1/attendance/face/me/');
+}
+
+/** Ask for a single-use liveness challenge. Needed only when liveness is on. */
+export function fetchFaceChallenge(): Promise<FaceChallenge> {
+  return request('/api/v1/attendance/face/challenge/', { method: 'POST' });
+}
+
+/** Enrol from 2–3 live frames. The server extracts the embeddings. */
+export function enrollFace(payload: {
+  frames: Blob[];
+  angles: string[];
+  consent: boolean;
+}): Promise<{ detail: string; templates: number; quality_score: number | null; duplicate_warning: boolean }> {
+  const form = new FormData();
+  payload.frames.forEach((frame, index) => {
+    form.append('frames', frame, `face-${index}.jpg`);
+  });
+  payload.angles.forEach((angle) => form.append('angles', angle));
+  form.append('consent', payload.consent ? 'true' : 'false');
+  return request('/api/v1/attendance/face/enroll/', { method: 'POST', body: form });
+}
+
+export function resetMyFace(): Promise<{ detail: string }> {
+  return request('/api/v1/attendance/face/me/', { method: 'DELETE' });
+}
+
+// ── Face lock: admin ─────────────────────────────────────────────────────
+
+export function fetchFaceProfiles(): Promise<{
+  results: FaceProfileRecord[];
+  available: boolean;
+  unavailable_reason: string | null;
+}> {
+  return request('/api/v1/attendance-faces/');
+}
+
+export function resetFaceProfile(id: number, reason = ''): Promise<{ detail: string }> {
+  return request(`/api/v1/attendance-faces/${id}/reset/`, {
+    method: 'POST',
+    body: JSON.stringify({ reason }),
+  });
+}
+
+export function unlockFaceProfile(id: number): Promise<{ detail: string }> {
+  return request(`/api/v1/attendance-faces/${id}/unlock/`, { method: 'POST' });
+}
+
+export function exemptFaceProfile(
+  id: number,
+  payload: { exempt: boolean; reason?: string; days?: number },
+): Promise<{ detail: string }> {
+  return request(`/api/v1/attendance-faces/${id}/exempt/`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function fetchFaceAttempts(id: number): Promise<{ results: FaceAttemptRecord[] }> {
+  return request(`/api/v1/attendance-faces/${id}/attempts/`);
 }
 
 export function fetchStaffDevices(): Promise<{ results: StaffDeviceRecord[] }> {

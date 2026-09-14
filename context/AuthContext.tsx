@@ -8,6 +8,7 @@ import {
   canSeePrices as roleCanSeePrices,
   canSeeRevenue as roleCanSeeRevenue,
   isWorkspaceRole,
+  persistRoleCookie,
 } from '@/lib/roles';
 
 const devLog = (...args: unknown[]) => {
@@ -238,6 +239,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const raw = await res.json();
     const data = raw.data ?? raw;
 
+    // Keep the middleware's role cookie in step with the live session — it is
+    // what every role rule on protected routes reads.
+    persistRoleCookie(data);
+
     setProfile({
       id:         data.id,
       email:      data.email      ?? '',
@@ -359,6 +364,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           localStorage.setItem('refresh_token', payload.refresh);
         }
         dispatchAuthTokensChanged();
+        // The access cookie is refreshed here but the role cookie is not —
+        // re-issue it from the cached profile so it cannot lapse under a
+        // long-lived tab open for days.
+        try {
+          persistRoleCookie(
+            JSON.parse(localStorage.getItem('currentUser') ?? localStorage.getItem('user') ?? 'null'),
+          );
+        } catch {
+          /* malformed cache — the next profile fetch re-issues it */
+        }
         devLog('✅ Token proactively refreshed!');
       }
     } catch (e) {

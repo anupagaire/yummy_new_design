@@ -7,8 +7,9 @@ import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
-import { Plus, Pencil, Trash2, Users, Mail, Phone, User, RefreshCw} from 'lucide-react';
+import { Plus, Pencil, Trash2, Users, Mail, Phone, User, RefreshCw, UserCheck} from 'lucide-react';
 import { apiFetch } from '@/lib/api';
+import AdminAttendanceBoard from '@/components/attendance/AdminAttendanceBoard';
 import { fetchLiveAttendance, formatClock } from '@/lib/attendance';
 import { useRequirePermission } from '@/hooks/usePermission';
 import StaffModal from '@/components/restaurant-admin/StaffModal';
@@ -184,6 +185,28 @@ export default function StaffsPage() {
   const [liveSince, setLiveSince] = useState<Record<number, string>>({});
 
   useRequirePermission('manageStaff');
+
+  /** Which workforce screen is showing. Attendance lives beside the staff list
+   *  so managers reach it without hunting through the sidebar. */
+  const [tab, setTab] = useState<'staff' | 'attendance'>('staff');
+
+  // Deep-link support (`?tab=attendance`) read in an effect rather than with
+  // `useSearchParams`, which would force a Suspense boundary on this page.
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    if (new URLSearchParams(window.location.search).get('tab') === 'attendance') {
+      setTab('attendance');
+    }
+  }, []);
+
+  const selectTab = (next: 'staff' | 'attendance') => {
+    setTab(next);
+    if (typeof window === 'undefined') return;
+    const url = new URL(window.location.href);
+    if (next === 'staff') url.searchParams.delete('tab');
+    else url.searchParams.set('tab', next);
+    window.history.replaceState(null, '', url.toString());
+  };
 
  const fetchStaff = useCallback(async () => {
   setLoading(true);
@@ -549,7 +572,28 @@ const handleSubmitStaff = async (formData: any) => {
         </Button>
       </div>
 
-     {error && (
+      {/* Workforce tabs */}
+      <div className="flex gap-1 overflow-x-auto rounded-xl border border-[#513012]/10 bg-white p-1">
+        {([
+          { key: 'staff' as const, label: 'Staff', icon: Users },
+          { key: 'attendance' as const, label: 'Attendance', icon: UserCheck },
+        ]).map(({ key, label, icon: Icon }) => (
+          <button
+            key={key}
+            type="button"
+            onClick={() => selectTab(key)}
+            className={`inline-flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-2 text-xs font-semibold transition ${
+              tab === key
+                ? 'bg-[#513012] text-white shadow-sm'
+                : 'text-[#513012]/60 hover:bg-[#513012]/5'
+            }`}
+          >
+            <Icon className="h-3.5 w-3.5" /> {label}
+          </button>
+        ))}
+      </div>
+
+     {tab === 'staff' && error && (
   <div className="p-3 sm:p-4 bg-red-50 border border-red-200 rounded-xl text-red-700 text-xs sm:text-sm flex items-center justify-between">
     <span>{error}</span>
     <button onClick={() => { setError(''); fetchStaff(); }} className="text-red-600 underline font-medium hover:text-red-800">
@@ -558,6 +602,10 @@ const handleSubmitStaff = async (formData: any) => {
   </div>
 )}
 
+      {tab === 'attendance' && <AdminAttendanceBoard />}
+
+      {tab === 'staff' && (
+        <>
       {/* Table / Cards */}
       <Card className="shadow-sm hover:shadow-md transition-shadow">
         <CardHeader className="px-4 sm:px-6 pt-4 sm:pt-6 pb-2">
@@ -772,6 +820,8 @@ const handleSubmitStaff = async (formData: any) => {
         branches={branches}
         onReassign={handleReassignSubmit}
       />
+        </>
+      )}
     </div>
   );
 }

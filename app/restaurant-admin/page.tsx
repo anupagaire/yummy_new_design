@@ -14,6 +14,7 @@ import MenuModal from '@/components/restaurant-admin/MenuModal';
 import { apiFetch } from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
 import SubscriptionBanner from '@/components/restaurant-admin/SubscriptionBanner';
+import AttendanceSummaryCard from '@/components/attendance/AttendanceSummaryCard';
 const RestaurantAnalytics = dynamic(
   () => import('@/components/restaurant-admin/RestaurantAnalytics'),
   {
@@ -317,6 +318,8 @@ useEffect(() => {
 
       {error && <p className="text-red-500 mb-4 sm:mb-6 text-sm">{error}</p>}
       <SubscriptionBanner />
+
+      <AttendanceSummaryCard />
 
       {pendingRequests.length > 0 && (
   <div className="rounded-2xl p-4 mb-6 flex items-start gap-3"

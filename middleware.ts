@@ -118,6 +118,7 @@ export async function middleware(request: NextRequest) {
     "/kitchen": "kitchen",
     "/waiter":  "waiter",
     "/billing": "billing",
+    "/staff":   "staff",
   };
   const matchedWorkspace = Object.keys(workspaceByRoute).find(
     (route) => pathname === route || pathname.startsWith(`${route}/`)
@@ -139,6 +140,18 @@ export async function middleware(request: NextRequest) {
 
   const role = request.cookies.get("role")?.value?.toLowerCase();
 
+  // Fail closed when the cookie is gone. The role cookie lives as long as the
+  // session now (see `persistRoleCookie`), but a session established before that
+  // fix can still be holding a valid token with no role: every rule below would
+  // read `role` as undefined and let a kitchen/waiter/billing user open the
+  // admin panel. Send them back to login instead — signing in re-issues both
+  // cookies.
+  if (!role) {
+    const loginUrl = new URL("/login", request.url);
+    loginUrl.searchParams.set("redirect", pathname);
+    return NextResponse.redirect(loginUrl);
+  }
+
   // Where a role belongs when it lands on a route it cannot use.
   const homeForRole = (r?: string): string => {
     switch (r) {
@@ -147,7 +160,7 @@ export async function middleware(request: NextRequest) {
       case "kitchen":     return "/kitchen";
       case "waiter":      return "/waiter";
       case "billing":     return "/billing";
-      case "staff":       return "/restaurant-admin/orders";
+      case "staff":       return "/staff";
       case "admin":
       case "branch_manager": return "/restaurant-admin";
       default:            return "/login";
@@ -185,6 +198,14 @@ export async function middleware(request: NextRequest) {
     if (pathname.startsWith("/restaurant-admin") && role === "super_admin") {
       return NextResponse.redirect(new URL("/super-admin", request.url));
     }
+    // Staff have their own workspace; the admin panel is not one of them.
+    // Keep the query string so notification deep links (?highlight=<order>)
+    // still open the order they point at.
+    if (pathname.startsWith("/restaurant-admin") && role === "staff") {
+      const staffHome = new URL("/staff", request.url);
+      staffHome.search = request.nextUrl.search;
+      return NextResponse.redirect(staffHome);
+    }
     if (role === "customer") {
       return NextResponse.redirect(new URL("/customer", request.url));
     }
@@ -193,12 +214,12 @@ export async function middleware(request: NextRequest) {
   return NextResponse.next();
 }
 
-export const config = {
-matcher: [
+export const config = {  matcher: [
   "/super-admin/:path*",
   "/restaurant-admin/:path*",    "/kitchen", "/kitchen/:path*",
     "/waiter", "/waiter/:path*",
     "/billing", "/billing/:path*",
+    "/staff", "/staff/:path*",
     "/profile", "/profile/:path*",
     "/customer/:path*",
   "/((?!api|_next/static|_next/image|favicon.ico|.*\\..*).*)",

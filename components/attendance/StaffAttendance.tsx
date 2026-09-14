@@ -1,19 +1,48 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle, CalendarDays, Camera, CheckCircle2, Clock3, Loader2,
-  LogIn, LogOut, MapPin, RefreshCw, ShieldCheck, Smartphone, Timer,
+  LogIn, LogOut, RefreshCw, ShieldCheck, Smartphone, Timer,
 } from 'lucide-react';
 
 import { useAuth } from '@/context/AuthContext';
 import { Button } from '@/components/ui/button';
+import CameraCapture, { type CapturedFrame } from '@/components/attendance/CameraCapture';
+import FaceEnrollModal from '@/components/attendance/FaceEnrollModal';
+import FaceLockRow from '@/components/attendance/FaceLockRow';
+import LocationStatus from '@/components/attendance/LocationStatus';
 import {
-  AttendanceRecord, AttendanceRequestError, MyAttendanceResponse,
-  checkInAttendance, checkOutAttendance, compressSelfie, fetchMyAttendance,
-  fetchTodayAttendance, formatClock, formatMinutes, getDeviceLabel,
-  getPosition, getDeviceFingerprint, attendanceStatusStyle,
+  AttendancePolicy, AttendanceRecord, AttendanceRequestError, FaceStatus,
+  LocationReadiness, MyAttendanceResponse, PositionResult,
+  checkInAttendance, checkOutAttendance, compressSelfie, describeLocationReadiness,
+  fetchFaceChallenge, fetchFaceStatus, fetchMyAttendance, fetchTodayAttendance,
+  formatClock, formatMinutes, getDeviceLabel, getPosition, getDeviceFingerprint,
+  attendanceStatusStyle,
 } from '@/lib/attendance';
+
+/** How the capture sheet should collect frames for the current action. */
+interface CapturePlan {
+  title: string;
+  hint?: string;
+  prompts?: string[];
+  burst?: { count: number; intervalMs: number };
+  /**
+   * Present (possibly empty when liveness is off) for a capture that submits a
+   * check-in directly. Absent for the plain "take a photo first" path.
+   */
+  challengeId?: string;
+}
+
+/** Client-side location error codes (see `geoError` in lib/attendance). */
+const LOCATION_ERROR_CODES = [
+  'insecure_context',
+  'location_permission_denied',
+  'location_unavailable',
+  'location_timeout',
+  'location_unsupported',
+  'location_required',
+];
 
 const MONTH_NAMES = [
   'January', 'February', 'March', 'April', 'May', 'June',
@@ -45,23 +74,55 @@ function elapsedLabel(fromIso: string, now: number): string {
   return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
 }
 
-/** Guidance shown when the server rejects a check-in, keyed by error code. */
+/**
+ * The *fix* for a rejected check-in, keyed by error code.
+ *
+ * This is appended to the error message, so it must only ever add something the
+ * message does not already say: the message states what went wrong, this states
+ * what to do about it. One sentence of each, never the same one twice.
+ *
+ * Two families are deliberately absent:
+ *
+ *  - **Location** (`location_timeout`, `location_permission_denied`, …) — those
+ *    messages are authored in `lib/attendance.ts` and already carry the full
+ *    instruction. Appending one made the banner stutter: "Getting your location
+ *    took too long. Step near a window or outdoors and try again. Step near a
+ *    window or outdoors so the device can get a fix…"
+ *  - **Face lock-out and rate limits** (`face_locked`, `face_rate_limited`) —
+ *    every server message for these already ends with the action ("Ask your
+ *    manager to unlock it", "Wait a few minutes and try again"), so any hint was
+ *    a second copy of it.
+ */
 function rejectionHint(code: string): string | null {
   switch (code) {
-    case 'location_required':
-      return 'Location is switched off. Allow location access for this site, then tap Clock in again.';
     case 'outside_geo_fence':
       return 'Move closer to the restaurant (or ask your manager to widen the check-in radius) and try again.';
     case 'selfie_required':
-      return 'A selfie is required. Allow camera access and take a fresh photo.';
+      // The server sends two variants here; "take a photo" is only in one of
+      // them, so the hint names the step that is always the blocker.
+      return 'Allow camera access for this site.';
     case 'untrusted_device':
-      return 'This device is not approved for your account. Ask your manager to approve it in the attendance board.';
+      return 'The approval happens in the attendance board.';
     case 'bad_pin':
-      return 'The attendance PIN is incorrect. Try again or ask your manager to reset it.';
+      return 'Try again, or ask your manager to reset it.';
     case 'not_a_working_day':
-      return 'Today is not a working day for this restaurant. Ask your manager to add it in attendance settings.';
-    case 'already_checked_out':
-      return 'You already completed a shift today. Ask your manager to correct the record if that is wrong.';
+      return 'Ask your manager to add it in attendance settings.';
+    // ── Face lock ──────────────────────────────────────────────────────
+    case 'face_enrollment_required':
+      return 'The setup below takes three quick photos.';
+    case 'face_mismatch':
+      return 'If it keeps failing, ask your manager to reset your face profile.';
+    case 'liveness_failed':
+      return 'Follow the on-screen instruction (for example, nod or lean in) and keep your face in the oval.';
+    case 'frame_quality_rejected':
+      return 'Hold the phone steady.';
+    case 'challenge_required':
+    case 'challenge_expired':
+      return 'Tap Clock in to start a fresh one.';
+    case 'consent_required':
+      return 'Tick the box below to continue.';
+    case 'face_unavailable':
+      return 'Your manager can switch it on.';
     default:
       return null;
   }
@@ -75,10 +136,20 @@ export default function StaffAttendance() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<{ msg: string; hint: string | null } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [selfie, setSelfie] = useState<File | null>(null);
+  const [selfie, setSelfie] = useState<Blob | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
+  const [selfieSource, setSelfieSource] = useState<'camera' | 'upload' | null>(null);
+  const [cameraOpen, setCameraOpen] = useState(false);
+  const [capture, setCapture] = useState<CapturePlan | null>(null);
+  const [face, setFace] = useState<FaceStatus | null>(null);
+  const [enrollOpen, setEnrollOpen] = useState(false);
+  const [faceNotice, setFaceNotice] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
-  const fileInput = useRef<HTMLInputElement | null>(null);
+  const [readiness, setReadiness] = useState<LocationReadiness | null>(null);
+  const [fix, setFix] = useState<PositionResult | null>(null);
+  const [policy, setPolicy] = useState<AttendancePolicy | undefined>(undefined);
+  const [locationTesting, setLocationTesting] = useState(false);
+  const [locationError, setLocationError] = useState<{ code: string; message: string } | null>(null);
 
   const monthKey = useMemo(() => {
     const d = new Date();
@@ -88,12 +159,16 @@ export default function StaffAttendance() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [todayRes, historyRes] = await Promise.all([
+      const [todayRes, historyRes, faceRes] = await Promise.all([
         fetchTodayAttendance(),
         fetchMyAttendance(),
+        // Face status is informational — a failure here must not blank the page.
+        fetchFaceStatus().catch(() => null),
       ]);
       setToday(todayRes.record);
       setHistory(historyRes);
+      setPolicy(todayRes.policy);
+      setFace(faceRes);
     } catch (err: any) {
       setError({ msg: err?.message || 'Could not load your attendance.', hint: null });
     } finally {
@@ -103,6 +178,32 @@ export default function StaffAttendance() {
 
   useEffect(() => { load(); }, [load]);
 
+  // Preflight the browser's location state so the status chip is accurate
+  // before the user taps Clock in. `permissions.query` never prompts.
+  useEffect(() => {
+    let cancelled = false;
+    describeLocationReadiness()
+      .then((result) => { if (!cancelled) setReadiness(result); })
+      .catch(() => { /* chip falls back to its neutral state */ });
+    return () => { cancelled = true; };
+  }, []);
+
+  const testLocation = async () => {
+    setLocationTesting(true);
+    setLocationError(null);
+    try {
+      const result = await getPosition();
+      setFix(result);
+      setReadiness(await describeLocationReadiness().catch(() => readiness));
+    } catch (err: any) {
+      const code = err instanceof AttendanceRequestError ? err.code : 'location_unavailable';
+      setLocationError({ code, message: err?.message || 'Could not read your location.' });
+      setReadiness(await describeLocationReadiness().catch(() => readiness));
+    } finally {
+      setLocationTesting(false);
+    }
+  };
+
   // Live shift timer.
   useEffect(() => {
     if (!today?.check_in_at || today?.check_out_at) return;
@@ -110,27 +211,154 @@ export default function StaffAttendance() {
     return () => window.clearInterval(interval);
   }, [today?.check_in_at, today?.check_out_at]);
 
-  const pickSelfie = (file: File | null) => {
-    setSelfie(file);
-    if (preview) URL.revokeObjectURL(preview);
-    setPreview(file ? URL.createObjectURL(file) : null);
+  const clearSelfie = () => {
+    setSelfie(null);
+    setPreview(null);
+    setSelfieSource(null);
+  };
+
+  /** Face lock is active for this user, so Clock in drives the camera directly. */
+  const faceEnforced = Boolean(face && face.mode !== 'off' && face.enrolled);
+
+  const submitFaceCheckIn = async (
+    frameBlobs: Blob[],
+    challengeId: string,
+    source: 'camera' | 'upload' = 'camera',
+  ) => {
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    setFaceNotice(null);
+    setLocationError(null);
+    try {
+      const coords = await getPosition();
+      setFix(coords);
+      const res = await checkInAttendance({
+        coords,
+        frames: frameBlobs,
+        challengeId: challengeId || undefined,
+        // The fallback photo is labelled honestly, so the manager can see it in
+        // the audit trail rather than it passing as a live capture.
+        selfieCapture: source,
+      });
+      setToday(res.attendance);
+      setNotice(res.created ? `Checked in at ${formatClock(res.attendance.check_in_at)}. Have a good shift!` : res.detail);
+      if (res.face?.verified) {
+        const score = typeof res.face.score === 'number' ? ` (match ${res.face.score.toFixed(2)})` : '';
+        setFaceNotice(`Face verified${score}.`);
+      }
+      setReadiness(await describeLocationReadiness().catch(() => readiness));
+      await load();
+    } catch (err: any) {
+      const code = err instanceof AttendanceRequestError ? err.code : 'attendance_error';
+      setError({ msg: err?.message || 'Check-in failed.', hint: rejectionHint(code) });
+      if (LOCATION_ERROR_CODES.includes(code)) {
+        setLocationError({ code, message: err?.message || 'Location could not be read.' });
+        setReadiness(await describeLocationReadiness().catch(() => readiness));
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  /** A freshly captured frame. Uploads are compressed; camera frames are
+   *  already downscaled by the capture sheet. */
+  const applyCapture = async (frames: CapturedFrame[]) => {
+    const first = frames[0];
+    if (!first) return;
+    setCameraOpen(false);
+
+    // A capture started from Clock in carries a challengeId (empty when
+    // liveness is off) and submits immediately.
+    if (capture && capture.challengeId !== undefined) {
+      const plan = capture;
+      setCapture(null);
+      setPreview(frames[frames.length - 1]?.preview ?? null);
+      await submitFaceCheckIn(
+        frames.map((frame) => frame.blob),
+        plan.challengeId ?? '',
+        frames.some((frame) => frame.source === 'upload') ? 'upload' : 'camera',
+      );
+      return;
+    }
+
+    setCapture(null);
+    const blob = first.source === 'upload' ? await compressSelfie(first.blob) : first.blob;
+    setSelfie(blob);
+    setPreview(first.preview);
+    setSelfieSource(first.source);
+  };
+
+  /**
+   * Clock in. With face lock on, the camera becomes the entry point: the
+   * liveness challenge is requested here because the token is single-use and
+   * expires in about a minute.
+   */
+  const handleClockInClick = async () => {
+    if (!faceEnforced) {
+      await handleCheckIn();
+      return;
+    }
+    setError(null);
+    setNotice(null);
+    setFaceNotice(null);
+
+    if (face?.liveness_required) {
+      setBusy(true);
+      try {
+        const challenge = await fetchFaceChallenge();
+        setCapture({
+          title: 'Liveness check',
+          hint: challenge.label,
+          burst: { count: challenge.frames, intervalMs: challenge.interval_ms },
+          challengeId: challenge.challenge_id,
+        });
+        setCameraOpen(true);
+      } catch (err: any) {
+        const code = err instanceof AttendanceRequestError ? err.code : 'attendance_error';
+        setError({ msg: err?.message || 'Could not start the liveness check.', hint: rejectionHint(code) });
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
+
+    setCapture({
+      title: 'Check-in photo',
+      hint: 'Look straight at the camera',
+      prompts: ['Look at the camera'],
+      challengeId: '',
+    });
+    setCameraOpen(true);
   };
 
   const handleCheckIn = async () => {
     setBusy(true);
     setError(null);
     setNotice(null);
+    setLocationError(null);
     try {
       const coords = await getPosition();
-      const blob = selfie ? await compressSelfie(selfie) : null;
-      const res = await checkInAttendance({ coords, selfie: blob });
+      setFix(coords);
+      const res = await checkInAttendance({
+        coords,
+        selfie,
+        selfieCapture: selfieSource ?? undefined,
+      });
       setToday(res.attendance);
-      pickSelfie(null);
+      clearSelfie();
       setNotice(res.created ? `Checked in at ${formatClock(res.attendance.check_in_at)}. Have a good shift!` : res.detail);
+      setReadiness(await describeLocationReadiness().catch(() => readiness));
       await load();
     } catch (err: any) {
       const code = err instanceof AttendanceRequestError ? err.code : 'attendance_error';
       setError({ msg: err?.message || 'Check-in failed.', hint: rejectionHint(code) });
+      // Surface location failures on the status chip too, so the diagnostics
+      // sheet explains them without the user re-reading the banner.
+      if (LOCATION_ERROR_CODES.includes(code)) {
+        setLocationError({ code, message: err?.message || 'Location could not be read.' });
+        setReadiness(await describeLocationReadiness().catch(() => readiness));
+      }
     } finally {
       setBusy(false);
     }
@@ -189,8 +417,32 @@ export default function StaffAttendance() {
 
   return (
     <div className="space-y-4 pb-8 sm:space-y-5">
+      <CameraCapture
+        open={cameraOpen}
+        onClose={() => { setCameraOpen(false); setCapture(null); }}
+        onCapture={applyCapture}
+        title={capture?.title ?? 'Check-in photo'}
+        hint={capture?.hint ?? 'Hold still and look at the camera'}
+        prompts={capture?.prompts}
+        burst={capture?.burst}
+        // Only offer the saved-photo fallback when the restaurant allows it —
+        // otherwise it is a way around the live-capture requirement.
+        allowUploadFallback={face?.allow_upload_fallback ?? false}
+      />
+
+      <FaceEnrollModal
+        open={enrollOpen}
+        onClose={() => setEnrollOpen(false)}
+        onEnrolled={async () => {
+          setEnrollOpen(false);
+          setFaceNotice('Face lock is set up. You are all set for future check-ins.');
+          await load();
+        }}
+      />
+
       {error && <Alert type="error" msg={error.hint ? `${error.msg} ${error.hint}` : error.msg} />}
       {notice && <Alert type="success" msg={notice} />}
+      {faceNotice && <Alert type="info" msg={faceNotice} />}
 
       {/* ── Clock card ─────────────────────────────────────────────── */}
       <section
@@ -237,8 +489,8 @@ export default function StaffAttendance() {
               </Button>
             ) : (
               <Button
-                onClick={handleCheckIn}
-                disabled={busy || !selfie}
+                onClick={handleClockInClick}
+                disabled={busy || (!selfie && !faceEnforced)}
                 size="lg"
                 className="h-12 w-full rounded-xl bg-emerald-600 text-sm font-bold hover:bg-emerald-700 sm:w-44"
               >
@@ -246,28 +498,28 @@ export default function StaffAttendance() {
                 Clock in
               </Button>
             )}
+            <LocationStatus
+              readiness={readiness}
+              policy={policy}
+              fix={fix}
+              errorCode={locationError?.code ?? null}
+              errorMessage={locationError?.message ?? null}
+              testing={locationTesting}
+              onTest={testLocation}
+            />
             <span className="flex items-center gap-1.5 text-[11px] text-primary/45">
-              <MapPin className="h-3.5 w-3.5" /> Location verified
-              <span className="text-primary/20">·</span>
               <Smartphone className="h-3.5 w-3.5" /> {getDeviceLabel()}
             </span>
           </div>
         </div>
 
-        {/* Selfie capture (required before a check-in) */}
-        {!onShift && (
+        {/* Photo capture. With face lock on, Clock in opens the camera itself,
+            so this strip would only be a confusing second entry point. */}
+        {!onShift && !faceEnforced && (
           <div className="flex items-center gap-3 border-t border-primary/10 bg-white/70 px-4 py-3 sm:px-6">
-            <input
-              ref={fileInput}
-              type="file"
-              accept="image/*"
-              capture="user"
-              className="hidden"
-              onChange={(e) => pickSelfie(e.target.files?.[0] ?? null)}
-            />
             {preview ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={preview} alt="Check-in selfie preview" className="h-14 w-14 rounded-xl object-cover ring-2 ring-emerald-300" />
+              <img src={preview} alt="Check-in photo preview" className="h-14 w-14 rounded-xl object-cover ring-2 ring-emerald-300" />
             ) : (
               <div className="flex h-14 w-14 items-center justify-center rounded-xl border-2 border-dashed border-primary/20 text-primary/30">
                 <Camera className="h-5 w-5" />
@@ -275,17 +527,36 @@ export default function StaffAttendance() {
             )}
             <div className="min-w-0 flex-1">
               <p className="text-xs font-semibold text-primary">
-                {selfie ? 'Selfie ready' : 'Take a selfie to check in'}
+                {!selfie
+                  ? 'Take a live photo to check in'
+                  : selfieSource === 'upload'
+                    ? 'Saved photo attached'
+                    : 'Photo ready'}
               </p>
               <p className="text-[11px] text-primary/50">
-                {selfie ? 'Tap Clock in — your location is captured automatically.' : 'Front camera · used only to verify attendance.'}
+                {!selfie
+                  ? 'Opens the camera · used only to verify attendance.'
+                  : selfieSource === 'upload'
+                    ? 'Uploaded photos are marked unverified for your manager.'
+                    : 'Tap Clock in — your location is captured automatically.'}
               </p>
             </div>
-            <Button variant="outline" size="sm" onClick={() => fileInput.current?.click()} className="shrink-0 rounded-lg text-xs">
-              {selfie ? 'Retake' : 'Open camera'}
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setCapture({ title: 'Check-in photo', hint: 'Hold still and look at the camera', prompts: ['Look at the camera'] });
+                setCameraOpen(true);
+              }}
+              className="shrink-0 rounded-lg text-xs"
+            >
+              {selfie ? 'Retake' : 'Take photo'}
             </Button>
           </div>
         )}
+
+        {/* Face lock status / setup */}
+        {!onShift && <FaceLockRow face={face} onSetup={() => setEnrollOpen(true)} />}
       </section>
 
       {/* ── Month summary ──────────────────────────────────────────── */}

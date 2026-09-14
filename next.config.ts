@@ -66,6 +66,7 @@ const nextConfig = {
       },
     ];
   },
+  allowedDevOrigins: ['192.168.0.99'],
 };
 
 module.exports = nextConfig;

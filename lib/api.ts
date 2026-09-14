@@ -1,4 +1,5 @@
 import { dispatchAuthTokensChanged } from './authEvents';
+import { persistRoleCookie } from './roles';
 
 const API = process.env.NEXT_PUBLIC_API_URL;
 
@@ -55,6 +56,17 @@ async function doRefresh(): Promise<string | null> {
     // the next refresh uses the now-invalidated old token and force-logs-out.
     if (payload.refresh) {
       localStorage.setItem('refresh_token', payload.refresh);
+    }
+
+    // `middleware.ts` derives the caller's role from a cookie, so it has to be
+    // re-issued whenever the session is renewed — otherwise it expires under a
+    // live session and the middleware stops enforcing every role rule.
+    try {
+      persistRoleCookie(
+        JSON.parse(localStorage.getItem('currentUser') ?? localStorage.getItem('user') ?? 'null'),
+      );
+    } catch {
+      /* malformed cache — AuthContext re-issues it on the next profile fetch */
     }
 
     // A new token invalidates anything cached under the old one.

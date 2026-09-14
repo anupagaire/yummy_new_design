@@ -17,6 +17,53 @@ export type AppRole =
   | 'staff'
   | 'customer';
 
+/**
+ * Roles that get the lightweight workforce sidebar instead of the admin one.
+ * Keep this in sync with `WORKFORCE_ITEM` in `WorkforceSidebar` and with
+ * `middleware.ts` (which pins each route to its role).
+ */
+export type WorkforceRole = 'kitchen' | 'waiter' | 'billing' | 'staff';
+
+export const WORKFORCE_ROLES: WorkforceRole[] = ['kitchen', 'waiter', 'billing', 'staff'];
+
+/** True when the role renders the workforce shell. */
+export function isWorkforceRole(role: string | undefined | null): role is WorkforceRole {
+  return WORKFORCE_ROLES.includes((role ?? '').toLowerCase() as WorkforceRole);
+}
+
+/**
+ * Lifetime of the `role` cookie, in seconds.
+ *
+ * It must never be shorter than the session it describes: `middleware.ts`
+ * derives the caller's role from this cookie, and when it is missing every
+ * role rule is silently skipped. It used to be written only at login while the
+ * access token kept refreshing, so a kitchen/waiter/billing user was handed the
+ * admin panel a day later (`role` read as `undefined`).
+ */
+export const ROLE_COOKIE_MAX_AGE = 86400;
+
+/**
+ * Re-assert the `role` cookie from a `/api/v1/user/me/` payload (or the cached
+ * profile in localStorage). Call it anywhere the session is refreshed, so the
+ * cookie can never expire under a live session.
+ */
+export function persistRoleCookie(me: unknown): void {
+  if (typeof document === 'undefined') return;
+  const profile = me as
+    | { role?: string; roles?: { name?: string | null }[]; restaurant?: unknown }
+    | null
+    | undefined;
+  if (!profile) return;
+
+  const names = (profile.roles ?? []).map((r) => r?.name ?? '');
+  // `role` is not part of the API payload today (roles[] is), but honour it if
+  // a future serializer starts sending it.
+  const role = profile.role || resolvePrimaryRole(names, Boolean(profile.restaurant));
+  if (!role) return;
+
+  document.cookie = `role=${role}; path=/; max-age=${ROLE_COOKIE_MAX_AGE}; SameSite=Lax`;
+}
+
 export const ROLE_LABEL: Record<AppRole, string> = {
   super_admin: 'Super Admin',
   admin: 'Admin',
@@ -69,7 +116,7 @@ export function workspaceHome(role: string | undefined | null): string {
     case 'billing':
       return '/billing';
     case 'staff':
-      return '/restaurant-admin/orders';
+      return '/staff';
     default:
       return '/restaurant-admin';
   }
@@ -80,6 +127,7 @@ export const WORKSPACE_ROUTES: Record<string, AppRole[]> = {
   '/kitchen': ['kitchen'],
   '/waiter': ['waiter'],
   '/billing': ['billing'],
+  '/staff': ['staff'],
 };
 
 /** True when the role belongs to one of the operational workspaces. */

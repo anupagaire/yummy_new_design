@@ -969,7 +969,12 @@ function MobileOrderCard({
   );
 }
 
-export default function OrdersPage() {
+/**
+ * The order board, shared by the admin panel (`/restaurant-admin/orders`) and the
+ * staff workspace (`/staff`). It lives outside `app/` so both routes can render
+ * the exact same table — the chrome around it is what differs.
+ */
+export default function OrdersBoard() {
   return (
     <Suspense fallback={<div className="min-h-screen" />}>
       <OrdersPageContent />
