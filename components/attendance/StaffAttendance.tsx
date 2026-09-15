@@ -17,7 +17,8 @@ import {
   LocationReadiness, MyAttendanceResponse, PositionResult,
   checkInAttendance, checkOutAttendance, compressSelfie, describeLocationReadiness,
   fetchFaceChallenge, fetchFaceStatus, fetchMyAttendance, fetchTodayAttendance,
-  formatClock, formatMinutes, getDeviceLabel, getPosition, getDeviceFingerprint,
+  formatClock, formatMinutes, getDeviceLabel, getPosition, getPositionBestEffort,
+  getDeviceFingerprint,
   attendanceStatusStyle,
 } from '@/lib/attendance';
 
@@ -220,6 +221,20 @@ export default function StaffAttendance() {
   /** Face lock is active for this user, so Clock in drives the camera directly. */
   const faceEnforced = Boolean(face && face.mode !== 'off' && face.enrolled);
 
+  /**
+   * Whether the server will actually measure a distance.
+   *
+   * Mirrors `_check_geo`: the radius only applies when the fence is on *and* the
+   * branch has coordinates saved. A branch with none is common while a venue is
+   * being set up, and there the fence is inert — so demanding a fix would block
+   * a check-in over a location that is never used. Waiting on a fix that cannot
+   * arrive is what produced "Getting your location took too long" on devices
+   * with no GPS fix available.
+   */
+  const locationEnforced = Boolean(
+    policy?.require_geo_fence && policy?.branch?.configured,
+  );
+
   const submitFaceCheckIn = async (
     frameBlobs: Blob[],
     challengeId: string,
@@ -231,8 +246,10 @@ export default function StaffAttendance() {
     setFaceNotice(null);
     setLocationError(null);
     try {
-      const coords = await getPosition();
-      setFix(coords);
+      const coords = locationEnforced
+        ? await getPosition()
+        : await getPositionBestEffort();
+      if (coords) setFix(coords);
       const res = await checkInAttendance({
         coords,
         frames: frameBlobs,
@@ -338,8 +355,10 @@ export default function StaffAttendance() {
     setNotice(null);
     setLocationError(null);
     try {
-      const coords = await getPosition();
-      setFix(coords);
+      const coords = locationEnforced
+        ? await getPosition()
+        : await getPositionBestEffort();
+      if (coords) setFix(coords);
       const res = await checkInAttendance({
         coords,
         selfie,
@@ -369,7 +388,12 @@ export default function StaffAttendance() {
     setError(null);
     setNotice(null);
     try {
-      const coords = await getPosition().catch(() => null);
+      // Check-out never enforces the radius, so a device that cannot produce a
+      // fix must not sit through the full ~29s of retry tiers before closing
+      // the shift.
+      const coords = locationEnforced
+        ? await getPosition().catch(() => null)
+        : await getPositionBestEffort();
       const res = await checkOutAttendance({ coords });
       setToday(res.attendance);
       setNotice(`Checked out. Worked ${formatMinutes(res.attendance.worked_minutes)} today.`);

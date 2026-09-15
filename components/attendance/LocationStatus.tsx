@@ -67,12 +67,18 @@ export default function LocationStatus({
 
   const status: Status = (() => {
     if (errorCode) {
+      // Every code in `LOCATION_ERROR_CODES` needs a label here: the fallback
+      // below is the meaningless "Location problem", which is what
+      // `location_required` used to render as. That code arrives from the server
+      // when the radius applies and the request carried no coordinates, and
+      // from `getPosition()` when the browser fails for an unknown reason.
       const friendly: Record<string, string> = {
         insecure_context: 'Needs a secure (https) connection',
         location_permission_denied: 'Blocked in browser settings',
         location_unavailable: 'No location fix available',
         location_timeout: 'Location timed out',
         location_unsupported: 'Not supported on this device',
+        location_required: 'Location is required',
       };
       return {
         tone: 'bad',

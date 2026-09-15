@@ -33,9 +33,31 @@ function pruneCache() {
 
 let isRefreshing = false;
 let refreshPromise: Promise<string | null> | null = null;
+/**
+ * Name the reason a refresh failed, in the dev console only.
+ *
+ * `doRefresh` returns `null` for several unrelated causes, and the call site
+ * logs one generic "Refresh failed, redirecting to login" for all of them, so
+ * the reader cannot tell "no refresh token was ever stored" from "the server
+ * rejected the token" and goes hunting in the wrong place.
+ */
+let lastRefreshFailure: string | null = null;
+
+function devWarnRefreshFailed(message: string) {
+  lastRefreshFailure = message;
+  if (process.env.NODE_ENV === 'development') console.warn(`[auth] ${message}`);
+}
+
 async function doRefresh(): Promise<string | null> {
   const refresh = localStorage.getItem('refresh_token');
-  if (!refresh) return null;
+  // `localStorage.setItem(key, undefined)` persists the literal string
+  // "undefined", and that string is truthy — so a token poisoned that way slips
+  // past this guard and every 401 POSTs {refresh: "undefined"}. Treat the
+  // sentinel strings as absent so an already-affected browser recovers.
+  if (!refresh || refresh === 'undefined' || refresh === 'null') {
+    devWarnRefreshFailed('no usable refresh_token in localStorage');
+    return null;
+  }
 
   try {
     const res = await fetch(buildUrl('/api/v1/token/refresh/'), {
@@ -43,11 +65,19 @@ async function doRefresh(): Promise<string | null> {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ refresh }),
     });
-    if (!res.ok) return null;
+    if (!res.ok) {
+      devWarnRefreshFailed(
+        `token/refresh/ rejected the stored refresh token (HTTP ${res.status})`,
+      );
+      return null;
+    }
     const data = await res.json();
     // Some endpoints wrap responses in { data: ... }; accept both shapes.
     const payload = data.data ?? data;
-    if (!payload.access) return null;
+    if (!payload.access) {
+      devWarnRefreshFailed('token/refresh/ returned no access token');
+      return null;
+    }
 
     localStorage.setItem('access_token', payload.access);
     document.cookie = `access_token=${payload.access}; path=/; max-age=86400; SameSite=Lax`;
@@ -158,7 +188,9 @@ async function rawFetch(url: string, options: RequestInit = {}): Promise<Respons
       refreshPromise = null;
 
       if (!newToken) {
-        if (process.env.NODE_ENV === 'development') console.error('Refresh failed, redirecting to login');
+        if (process.env.NODE_ENV === 'development') console.error(
+          `Refresh failed, redirecting to login — ${lastRefreshFailure ?? 'reason unknown'}`,
+        );
         localStorage.clear();
         document.cookie = 'access_token=; path=/; max-age=0';
         document.cookie = 'role=; path=/; max-age=0';

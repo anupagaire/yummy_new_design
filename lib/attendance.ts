@@ -315,7 +315,11 @@ const GEO_PERMISSION_DENIED = 1;
 const GEO_POSITION_UNAVAILABLE = 2;
 const GEO_TIMEOUT = 3;
 
-function geoError(err: GeolocationPositionError | null, secureContext: boolean): AttendanceRequestError {
+/**
+ * Only `code` is read, so a caller that knows the reason but has no
+ * `GeolocationPositionError` (a Permissions API denial, say) can still name it.
+ */
+function geoError(err: { code?: number } | null, secureContext: boolean): AttendanceRequestError {
   // In an insecure context Chrome reports this as a generic denial. The origin
   // restriction is the real cause, so name it explicitly.
   if (!secureContext) {
@@ -464,7 +468,11 @@ export async function getPosition(): Promise<PositionResult> {
     );
   }
   if (readiness.permission === 'denied') {
-    throw geoError(null, true);
+    // Name the denial explicitly. Passing `null` matched no `case` (they all
+    // test `err?.code`), so a blocked user fell through to the generic branch
+    // and was told this browser "would not provide" a location instead of
+    // being told to unblock it in settings.
+    throw geoError({ code: GEO_PERMISSION_DENIED }, true);
   }
 
   const tiers: { tier: PositionTier; options: GeoOptions }[] = [
@@ -495,6 +503,33 @@ export async function getPosition(): Promise<PositionResult> {
     'Your device could not get a location fix. Turn on Location Services and try again.',
     'location_unavailable',
   );
+}
+
+/**
+ * A location fix for a check-in that does not require one.
+ *
+ * The server only applies the radius when the fence is on *and* the branch has
+ * coordinates saved (see `_check_geo`); in every other case it accepts a
+ * check-in carrying no coordinates at all. So when the policy does not need a
+ * fix, a desktop or indoor device that cannot produce one must not be blocked —
+ * we still ask, because a record with coordinates is more useful, but we cap
+ * how long the user waits for the answer.
+ *
+ * Returns `null` instead of throwing, so callers can submit without coords.
+ */
+export async function getPositionBestEffort(
+  maxWaitMs = 4000,
+): Promise<PositionResult | null> {
+  try {
+    // `Promise.race` attaches a handler to every input, so a rejection that
+    // arrives after the timer wins is ignored rather than going unhandled.
+    return await Promise.race([
+      getPosition(),
+      new Promise<null>((resolve) => window.setTimeout(() => resolve(null), maxWaitMs)),
+    ]);
+  } catch {
+    return null;
+  }
 }
 
 /** Great-circle distance in metres, for the "how far am I?" readout. */

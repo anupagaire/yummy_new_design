@@ -96,7 +96,13 @@ function LoginForm() {
       }
 
       localStorage.setItem("access_token", access);
-      localStorage.setItem("refresh_token", refresh);
+      // Only ever store a real refresh token. `setItem(key, undefined)` writes
+      // the literal string "undefined", which is truthy, so `doRefresh()`'s
+      // missing-token guard would never fire again and the session would be
+      // logged out every time the 15-minute access token lapsed. Store nothing
+      // rather than poison the key, and clear any stale value.
+      if (refresh) localStorage.setItem("refresh_token", refresh);
+      else localStorage.removeItem("refresh_token");
       document.cookie = `access_token=${access}; path=/; max-age=86400; SameSite=Lax`;
 
       const meRes = await apiFetch("/api/v1/user/me/");
