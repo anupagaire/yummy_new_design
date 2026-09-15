@@ -1374,10 +1374,10 @@ if (enterpriseSubmittedPlan) {
           )}
 
           <div className="mb-5">
-            <h2 className="font-bold text-lg text-secondary">
+            <h2 className="font-bold text-lg text-secondary dark:text-white">
               {currentSub?.current_subscription ? 'Upgrade or Change Plan' : 'Choose a Plan'}
             </h2>
-            <p className="text-sm text-secondary mt-0.5">
+            <p className="text-sm text-secondary dark:text-white mt-0.5">
               {currentSub?.current_subscription
                 ? `You're currently on ${currentSub.current_subscription.plan.name}. Select a different plan to switch.`
                 : 'Select a plan to get started.'}

@@ -91,7 +91,7 @@ function GenerateConfirmDialog({
             <AlertTriangle size={28} style={{ color: '#b8860b' }} />
           </div>
         </div>
-        <h2 className="text-center font-bold text-xl mb-2" style={{ color: '#513012', fontFamily: 'Georgia, serif' }}>
+        <h2 className="text-center font-bold text-xl mb-2 text-[#513012] dark:text-white" >
           {tableLabel ? `Generate QR for ${tableLabel}?` : 'Generate New QR Code?'}
         </h2>
         <div className="flex items-center gap-2 my-3">
@@ -394,8 +394,6 @@ const fetchUsage = async () => {
       if (t.table_number != null || t.room_number != null) return t;
       if (!t.menu_url) return t;
       try {
-        // menu_url may be relative (e.g. "/menu/123?token=abc&table_number=5").
-        // Use a base to avoid URL constructor throwing on relative paths.
         const base = typeof window !== 'undefined' ? window.location.origin : 'http://localhost';
         const url = new URL(t.menu_url, base);
         const tn = url.searchParams.get('table_number');
@@ -1639,7 +1637,7 @@ const renderTableQRCard = (location: DineLocation) => {
             {locationLabelCap} {label}
           </span>
           <div className="flex items-center gap-1.5 shrink-0">
-            <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-medium ${location.is_active ? 'bg-green-400 text-green-900' : 'bg-red-300 text-red-900'}`}>
+            <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-medium ${location.is_active ? 'bg-green-400 text-black' : 'bg-red-300 text-red-900'}`}>
               {location.is_active ? 'Active' : 'Inactive'}
             </span>
             <button
@@ -1671,14 +1669,13 @@ const renderTableQRCard = (location: DineLocation) => {
                 </p>
               </div>
             )}
-            {/* Hidden high-res copy used for the local download fallback. */}
             {menuUrl && (
               <QRCode id={svgId} value={menuUrl} size={400} bgColor="#ffffff" fgColor="secondary" style={{ display: 'none' }} />
             )}
           </div>
         </div>
         <div className="px-3 pb-1">
-          <p className="text-[10px] text-center text-secondary italic">
+          <p className="text-[10px] text-center text-black dark:text-white italic">
             {location.is_active
               ? `Scan for ${locationLabelCap} ${label}`
               : `Deactivated — orders blocked`}
@@ -1738,16 +1735,16 @@ const renderTableQRCard = (location: DineLocation) => {
 
       <div className="px-4 sm:px-2 py-1 space-y-8 max-w-7xl mx-auto">
         <div>
-          <h1 className="text-3xl font-bold" style={{ color: '#513012', fontFamily: 'Georgia, serif' }}>QR Menu Codes</h1>
-          <p className="text-sm text-secondary mt-1">
+         <h1 className="text-3xl font-bold dark:text-white" style={{ fontFamily: 'Georgia, serif' }}>QR Menu Codes</h1>
+          <p className="text-sm text-secondary dark:text-white mt-1">
             First add your tables/rooms, then print one QR for the whole restaurant or a different QR for each table.
           </p>
           <ol className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-secondary/80">
             <li className="flex items-center gap-1.5">
-              <span className="inline-flex h-5 w-5 items-center justify-center rounded-full text-white text-[10px] font-bold" style={{ background: '#b8936a' }}>1</span>
+              <span className="inline-flex h-5 w-5 items-center justify-center rounded-full text-white dark:text-white text-[10px] font-bold" style={{ background: '#b8936a' }}>1</span>
               Add your {locationLabelPlural}
             </li>
-            <li aria-hidden className="text-secondary/40">→</li>
+            <li aria-hidden className="text-secondary/40 dark:text-white">→</li>
             <li className="flex items-center gap-1.5">
               <span className="inline-flex h-5 w-5 items-center justify-center rounded-full text-white text-[10px] font-bold" style={{ background: '#b8936a' }}>2</span>
               Choose a QR type, generate &amp; print
@@ -1760,11 +1757,11 @@ const renderTableQRCard = (location: DineLocation) => {
       <AlertTriangle size={20} className="text-yellow-600" />
     </div>
     <div className="space-y-2">
-      <p className="font-bold text-yellow-800 text-sm sm:text-base">
+      <p className="font-bold text-yellow-800 dark:text-white text-sm sm:text-base">
         ⚠️ Please read this carefully before generating QR codes:
       </p>
       
-      <div className="space-y-1.5 text-sm text-yellow-900/90">
+      <div className="space-y-1.5 text-sm text-yellow-900/90 dark:text-white">
         <p>
           <strong className="font-semibold">Restaurant QR</strong> is your main menu QR code. You can <strong>print it and place it on any table</strong> — the same QR code will work everywhere.
         </p>
@@ -1797,14 +1794,11 @@ const renderTableQRCard = (location: DineLocation) => {
     </div>
 
     <div>
-      <h2
-        className="text-xl font-bold"
-        style={{ color: '#513012', fontFamily: 'Georgia, serif' }}
-      >
-        Manage Your {locationLabelCap}s
-      </h2>
+      <h2 className="text-xl font-bold text-[#513012] dark:text-white" style={{ fontFamily: 'Georgia, serif' }}>
+  Manage Your {locationLabelCap}s
+</h2>
 
-      <p className="text-sm text-secondary">
+      <p className="text-sm text-secondary dark:text-white">
         Create your {locationLabelPlural} first. You can generate QR codes after your{' '}
         {locationLabelPlural} are ready.
       </p>
@@ -1817,7 +1811,7 @@ const renderTableQRCard = (location: DineLocation) => {
     {/* LEFT: Add Locations */}
     <Card className="border-accent h-full">
       <CardHeader>
-        <CardTitle className="text-lg" style={{ color: '#513012' }}>
+        <CardTitle className="text-lgtext-[#513012] dark:text-white">
           Add {locationLabelCap}s
         </CardTitle>
 
@@ -1838,22 +1832,20 @@ const renderTableQRCard = (location: DineLocation) => {
               Add one {locationLabel} at a time
             </label>
 
-            <input
-              type="text"
-              maxLength={30}
-              value={tableNumberInput}
-              onChange={(e) => setTableNumberInput(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') handleTableGenerateClick();
-              }}
-              placeholder={isHotel ? 'e.g. 100A, 1001' : 'e.g. 1, 5, VIP, T99'}
-              className="mt-1 w-full rounded-lg px-3 py-2 text-sm"
-              style={{
-                border: '1px solid rgba(184,147,106,0.4)',
-                color: '#513012'
-              }}
-            />
-          </div>
+           <input
+  type="text"
+  maxLength={30}
+  value={tableNumberInput}
+  onChange={(e) => setTableNumberInput(e.target.value)}
+  onKeyDown={(e) => {
+    if (e.key === 'Enter') handleTableGenerateClick();
+  }}
+  placeholder={isHotel ? 'e.g. 100A, 1001' : 'e.g. 1, 5, VIP, T99'}
+  className="mt-1 w-full rounded-lg px-3 py-2 text-sm text-[#513012] dark:text-white"
+  style={{
+    border: '1px solid rgba(184,147,106,0.4)',
+  }}
+/></div>
 
           <Button
             onClick={handleTableGenerateClick}
@@ -1876,41 +1868,37 @@ const renderTableQRCard = (location: DineLocation) => {
           </Button>
         </div>
 
-        {/* Bulk add */}
         <div className="pt-3 border-t border-gray-100">
           <label className="text-sm text-gray-600 mb-1 block">
             Or add multiple at once (comma or newline separated)
           </label>
 
-          <textarea
-            value={bulkInput}
-            onChange={(e) => setBulkInput(e.target.value)}
-            placeholder={isHotel ? '100A, 100B, 200A, VIP-1' : '1, 2, 5, VIP, T99'}
-            rows={2}
-            className="mt-1 w-full rounded-lg px-3 py-2 text-sm"
-            style={{
-              border: '1px solid rgba(184,147,106,0.4)',
-              color: '#513012'
-            }}
-          />
-
-          <Button
-            onClick={handleBulkAddLocations}
-            disabled={generatingTable || !restaurantId || !bulkInput.trim()}
-            size="sm"
-            variant="outline"
-            className="mt-2"
-            style={{ borderColor: '#513012', color: '#513012' }}
-          >
-            {generatingTable ? (
-              <>
-                <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
-                Adding…
-              </>
-            ) : (
-              `Bulk Add ${locationLabelCap}s`
-            )}
-          </Button>
+        <textarea
+  value={bulkInput}
+  onChange={(e) => setBulkInput(e.target.value)}
+  placeholder={isHotel ? '100A, 100B, 200A, VIP-1' : '1, 2, 5, VIP, T99'}
+  rows={2}
+  className="mt-1 w-full rounded-lg px-3 py-2 text-sm text-[#513012] dark:text-white"
+  style={{
+    border: '1px solid rgba(184,147,106,0.4)',
+  }}
+/>
+<Button
+  onClick={handleBulkAddLocations}
+  disabled={generatingTable || !restaurantId || !bulkInput.trim()}
+  size="sm"
+  variant="outline"
+  className="mt-2 text-[#513012] dark:text-white border-[#513012] dark:border-white"
+>
+  {generatingTable ? (
+    <>
+      <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
+      Adding…
+    </>
+  ) : (
+    `Bulk Add ${locationLabelCap}s`
+  )}
+</Button>
         </div>
 
         <p className="text-xs text-gray-500">
@@ -1929,7 +1917,7 @@ const renderTableQRCard = (location: DineLocation) => {
     {/* RIGHT: Your Locations */}
     <Card className="h-full">
       <CardHeader>
-        <CardTitle style={{ color: '#513012' }}>
+        <CardTitle className="text-[#513012] dark:text-white">
           Your {locationLabelCap}s {!locationsLoading && `(${dineLocations.length})`}
         </CardTitle>
       </CardHeader>
@@ -1984,12 +1972,13 @@ const renderTableQRCard = (location: DineLocation) => {
                 )}
               </div>
 
-              <span
-                className={`text-xs px-2 py-0.5 rounded-full font-medium ${
-                  location.is_active
-                    ? 'bg-green-100 text-green-800'
-                    : 'bg-red-100 text-red-800'
-                }`}
+            <span
+  className={`text-xs px-2 py-0.5 rounded-full font-medium ${
+    location.is_active
+      ? 'bg-green-100 dark:bg-green-900/40 text-green-800 dark:text-white'
+      : 'bg-red-100 dark:bg-red-900/40 text-red-800 dark:text-red-300'
+  }`}
+
               >
                 {location.is_active ? 'Active' : 'Inactive'}
               </span>
@@ -2062,7 +2051,7 @@ const renderTableQRCard = (location: DineLocation) => {
           <div className="flex items-start gap-3">
             <div className="w-8 h-8 shrink-0 rounded-full flex items-center justify-center text-white text-sm font-bold" style={{ background: '#513012' }}>2</div>
             <div>
-              <h2 className="text-xl font-bold" style={{ color: '#513012', fontFamily: 'Georgia, serif' }}>Your QR Codes</h2>
+              <h2 className="text-xl font-bold text-[#513012] dark:text-white" style={{ fontFamily: 'Georgia, serif' }}>Your QR Codes</h2>
               <p className="text-sm text-secondary">Generate, download and print your QR codes.</p>
             </div>
           </div>
@@ -2121,7 +2110,7 @@ const renderTableQRCard = (location: DineLocation) => {
               <div className="w-8 h-8 rounded-full flex items-center justify-center" style={{ background: '#513012' }}>
                 <QrCode className="h-4 w-4 text-white" />
               </div>
-              <h2 className="text-xl font-bold" style={{ color: '#513012', fontFamily: 'Georgia, serif' }}>Restaurant QR</h2>
+              <h2 className="text-xl font-bold text-[#513012] dark:text-white" style={{  fontFamily: 'Georgia, serif' }}>Restaurant QR</h2>
             </div>
 
             <Card className="border-accent">
@@ -2146,7 +2135,7 @@ const renderTableQRCard = (location: DineLocation) => {
 
             <Card>
               <CardHeader>
-                <CardTitle style={{ color: '#513012' }}>Your QR Codes {!loading && `(${restaurantTokens.length})`}</CardTitle>
+                <CardTitle className="text-[#513012] dark:text-white">Your QR Codes {!loading && `(${restaurantTokens.length})`}</CardTitle>
               </CardHeader>
               <CardContent>
                 {loading && <TokenGridSkeleton />}
@@ -2170,7 +2159,7 @@ const renderTableQRCard = (location: DineLocation) => {
               <div className="w-8 h-8 rounded-full flex items-center justify-center" style={{ background: '#513012' }}>
                 <Table2 className="h-4 w-4 text-white" />
               </div>
-              <h2 className="text-xl font-bold" style={{ color: '#513012', fontFamily: 'Georgia, serif' }}>{locationLabelCap} QR Codes</h2>
+              <h2 className="text-xl font-bold text-[#513012] dark:text-white" style={{ fontFamily: 'Georgia, serif' }}>{locationLabelCap} QR Codes</h2>
             </div>
 
             {/* Step 2 — pick which tables/rooms get a QR (explicit generation). */}
@@ -2205,7 +2194,7 @@ const renderTableQRCard = (location: DineLocation) => {
                           onChange={(e) => setTableSearch(e.target.value)}
                           placeholder={`Search ${locationLabelPlural}…`}
                           className="w-full rounded-lg pl-9 pr-3 py-2 text-sm"
-                          style={{ border: '1px solid rgba(184,147,106,0.4)', color: '#513012' }}
+  style={{ border: '1px solid rgba(184,147,106,0.4)' }}
                         />
                       </div>
                       <div className="flex items-center gap-2 text-xs">
@@ -2272,22 +2261,25 @@ const renderTableQRCard = (location: DineLocation) => {
                     )}
 
                     <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-                      <Button
-                        onClick={generateSelectedTableQrs}
-                        disabled={generatingTableQrs || selectedTableIds.length === 0}
-                        size="lg"
-                        className="w-full sm:w-auto"
-                        style={{ background: '#513012', color: 'white' }}
-                      >
-                        {generatingTableQrs ? (
-                          <>
-                            <RefreshCw className="mr-2 h-4 w-4 animate-spin" /> Generating…
-                            {genProgress ? ` (${genProgress.done}/${genProgress.total})` : ''}
-                          </>
-                        ) : (
-                          <><QrCode className="mr-2 h-5 w-5" /> Generate QR for Selected ({selectedTableIds.length})</>
-                        )}
-                      </Button>
+    <Button
+  onClick={generateSelectedTableQrs}
+  disabled={generatingTableQrs || selectedTableIds.length === 0}
+  size="lg"
+  className="w-full sm:w-auto disabled:opacity-100"
+  style={{
+    background: '#513012',
+    color: (generatingTableQrs || selectedTableIds.length === 0) ? '#cbb89a' : 'white',
+  }}
+>
+  {generatingTableQrs ? (
+    <>
+      <RefreshCw className="mr-2 h-4 w-4 animate-spin" /> Generating…
+      {genProgress ? ` (${genProgress.done}/${genProgress.total})` : ''}
+    </>
+  ) : (
+    <><QrCode className="mr-2 h-5 w-5" /> Generate QR for Selected ({selectedTableIds.length})</>
+  )}
+</Button>
                       <p className="text-xs text-gray-500">
                         <span className="inline-block h-2 w-2 rounded-full bg-green-500 align-middle mr-1" /> QR already generated{' '}
                         <span className="inline-block h-2 w-2 rounded-full bg-red-500 align-middle mx-1" /> {locationLabelCap} inactive

@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
+import HelpCard from '@/components/HelpCard'
+
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -282,7 +284,7 @@ useEffect(() => {
       {/* Welcome Header */}
       <div className="flex flex-col sm:flex-row justify-between sm:items-start gap-4 mb-6 sm:mb-8">
         <div>
-          <h1 className="text-xl sm:text-2xl md:text-3xl lg:text-4xl font-bold text-[#513012] flex items-center gap-2">
+          <h1 className="text-xl sm:text-2xl md:text-3xl lg:text-4xl font-bold text-[#513012] dark:text-white flex items-center gap-2">
             👋 Welcome back, {profile?.first_name || "Admin"}!
           </h1>
           <p className="text-gray-500 text-sm sm:text-base mt-0.5">
@@ -298,14 +300,13 @@ useEffect(() => {
     </Button>
   )}
 
-  {canManageMenu && (
-    <Button asChild className="bg-[#513012] hover:bg-[#3f250e] text-xs sm:text-sm" size="sm">
-      <Link href="/restaurant-admin/menu/qr">
-        <QrCode className="mr-1.5 h-3.5 w-3.5 sm:h-4 sm:w-4" /> QR Generator
-      </Link>
-    </Button>
-  )}
-
+ {canManageMenu && (
+  <Button asChild className="bg-[#513012] hover:bg-[#3f250e] text-white dark:text-white text-xs sm:text-sm" size="sm">
+    <Link href="/restaurant-admin/menu/qr">
+      <QrCode className="mr-1.5 h-3.5 w-3.5 sm:h-4 sm:w-4" /> QR Generator
+    </Link>
+  </Button>
+)}
   {canManageMenu && (
     <Button asChild variant="outline" size="sm" className="text-xs sm:text-sm">
       <Link href="/restaurant-admin/subscription">
@@ -474,7 +475,18 @@ useEffect(() => {
           <p className="text-gray-500 text-xs sm:text-sm py-3 sm:py-4">No quick actions available for your role.</p>
         )}
       </div>
-
+{isBrandOwner || !profile?.onboarding_completed ? (
+  <div className="mb-6 sm:mb-8">
+    <HelpCard
+      variant="compact"
+      videoId="x9RMbKLDQfM"
+      title="New to the dashboard?"
+      subtitle="Watch how to manage menu, QR codes, and orders"
+      href="/help"
+      helpLabel="Read Guide"
+    />
+  </div>
+) : null}
       {/* Branch Overview for Brand Owners */}
       {isBrandOwner && branches.length > 0 && (
         <div className="mb-6 sm:mb-8">
@@ -506,13 +518,25 @@ useEffect(() => {
         </div>
       )}
 
-      {/* Analytics */}
-      <div className="mb-6 sm:mb-8">
-        <h2 className="text-base sm:text-lg md:text-xl font-semibold text-gray-800 mb-3 sm:mb-4 flex items-center gap-2">
-          <TrendingUp className="h-4 w-4 sm:h-5 sm:w-5 text-[#513012]" /> Analytics
-        </h2>
-        <RestaurantAnalytics />
+    {/* Analytics preview */}
+<div className="mb-6 sm:mb-8">
+  <h2 className="text-base sm:text-lg md:text-xl font-semibold text-gray-800 mb-3 sm:mb-4 flex items-center gap-2">
+    <TrendingUp className="h-4 w-4 sm:h-5 sm:w-5 text-[#513012]" /> Analytics
+  </h2>
+  <Card className="shadow-sm hover:shadow-md transition-shadow">
+    <CardContent className="px-4 sm:px-6 py-6 sm:py-8 flex flex-col items-center justify-center text-center">
+      <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-[#513012]/10 flex items-center justify-center mb-3 sm:mb-4">
+        <TrendingUp className="w-8 h-8 sm:w-10 sm:h-10 text-[#513012]" />
       </div>
+      <p className="text-gray-600 text-xs sm:text-sm mb-4 sm:mb-6">
+        Rs. {monthlyRevenue.toFixed(0)} revenue this month · {monthlyPaidCount} orders
+      </p>
+      <Button asChild className="w-full max-w-xs bg-[#513012] hover:bg-[#3f250e] text-white dark:text-white">
+        <Link href="/restaurant-admin/analytics">View Full Analytics</Link>
+      </Button>
+    </CardContent>
+  </Card>
+</div>
 
       {/* Bottom Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6 md:gap-8">
@@ -575,9 +599,9 @@ useEffect(() => {
               <p className="text-gray-600 text-xs sm:text-sm mb-4 sm:mb-6">
                 Generate QR code for your {restaurant?.venue_type === 'hotel' ? 'rooms' : 'tables'} so customers can easily view the menu.
               </p>
-              <Button asChild className="w-full max-w-xs bg-[#513012] hover:bg-[#3f250e]">
-                <Link href="/restaurant-admin/menu/qr">Open QR Generator</Link>
-              </Button>
+              <Button asChild className="w-full max-w-xs bg-[#513012] hover:bg-[#3f250e] text-white dark:text-white">
+  <Link href="/restaurant-admin/menu/qr">Open QR Generator</Link>
+</Button>
             </CardContent>
           </Card>
         )}

@@ -12,6 +12,7 @@ import { Sparkles, Search, QrCode, ShoppingBag, Heart, Store,
 import Link from "next/link";
 import PromoMarquee from '@/components/PromoMarquee'; 
 import type { PromoData, AdBannerData } from '@/lib/homeData';
+import HelpCard from '@/components/HelpCard'
 
 const fadeUp: Variants = {
   hidden: {
@@ -694,7 +695,13 @@ export default function About({ promos, ads }: { promos: PromoData[]; ads: AdBan
             </div>
           </section>
         )}
-
+<HelpCard
+  variant="compact"
+  videoId="x9RMbKLDQfM"
+  title="Want your restaurant here?"
+  subtitle="Watch demo or read guide"
+  helpLabel="Learn More"
+/>
         {/* Features Section */}
         {features && features.length > 0 && (
           <section aria-labelledby="features-heading" className="relative py-4 sm:py-6 md:py-8 bg-[#faf7f0] overflow-hidden">
@@ -712,7 +719,6 @@ export default function About({ promos, ads }: { promos: PromoData[]; ads: AdBan
                   </h2>
                 </div>
               </div>
-
               <motion.div
                 variants={stagger}
                 initial="hidden"

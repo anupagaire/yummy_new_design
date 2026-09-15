@@ -7,6 +7,7 @@ import {
   ChevronLeft, ChevronRight, Copy, Eye, EyeOff,
 } from 'lucide-react';
 import { promosApi, plansApi, PromoCode, Plan } from '@/lib/subscription-api';
+import Swal from 'sweetalert2';
 
 function fmtDate(d: string) {
   return new Date(d).toLocaleDateString('en-NP', { year: 'numeric', month: 'short', day: 'numeric' });
@@ -477,16 +478,41 @@ export default function SuperAdminPromosPage() {
 
   useEffect(() => { load(); }, [load]);
 
-  const handleDelete = async (promo: PromoCode) => {
-    if (!confirm(`Delete promo "${promo.code}"?`)) return;
-    try {
-      await promosApi.delete(promo.id);
-      setPromos(prev => prev.filter(p => p.id !== promo.id));
-    } catch (e: any) {
-      alert(e.message || 'Delete failed.');
-    }
-  };
 
+const Toast = Swal.mixin({
+  toast: true,
+  position: 'top-end',
+  showConfirmButton: false,
+  timer: 2500,
+  timerProgressBar: true,
+  didOpen: (t) => {
+    t.addEventListener('mouseenter', Swal.stopTimer);
+    t.addEventListener('mouseleave', Swal.resumeTimer);
+  },
+});
+
+const handleDelete = async (promo: PromoCode) => {
+  const result = await Swal.fire({
+    title: `Delete promo "${promo.code}"?`,
+    text: 'This action cannot be undone.',
+    icon: 'warning',
+    showCancelButton: true,
+    confirmButtonText: 'Yes, delete',
+    cancelButtonText: 'Cancel',
+    confirmButtonColor: '#dc2626',
+    cancelButtonColor: '#6b7280',
+  });
+
+  if (!result.isConfirmed) return;
+
+  try {
+    await promosApi.delete(promo.id);
+    setPromos(prev => prev.filter(p => p.id !== promo.id));
+    Toast.fire({ icon: 'success', title: `Promo "${promo.code}" deleted` });
+  } catch (e: any) {
+    Toast.fire({ icon: 'error', title: e.message || 'Delete failed' });
+  }
+};
   const handleToggleActive = async (promo: PromoCode) => {
     try {
       const updated = await promosApi.patch(promo.id, { active: !promo.active });

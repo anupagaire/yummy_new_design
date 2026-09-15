@@ -12,6 +12,18 @@ import { Plus, Search, Trash2, RefreshCw, Pencil, ChevronLeft, ChevronRight, Map
 import AddUserModal from '@/components/super-admin/AddUserModal';
 import EditUserModal from '@/components/super-admin/EditUserModal';
 import { apiFetch } from '@/lib/api';
+import Swal from 'sweetalert2';
+const Toast = Swal.mixin({
+  toast: true,
+  position: 'top-end',
+  showConfirmButton: false,
+  timer: 2500,
+  timerProgressBar: true,
+  didOpen: (t) => {
+    t.addEventListener('mouseenter', Swal.stopTimer);
+    t.addEventListener('mouseleave', Swal.resumeTimer);
+  },
+});
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL;
 import { Skeleton } from '@/components/ui/skeleton'
 export interface RestaurantAdmin {
@@ -131,8 +143,20 @@ longitude: restaurant?.longitude ?? '',
     fetchUsers();
   };
 
-  const handleDelete = async (id: number) => {
-  if (!confirm('Are you sure you want to delete this admin?')) return;
+ const handleDelete = async (id: number) => {
+  const result = await Swal.fire({
+    title: 'Delete this admin?',
+    text: 'Are you sure you want to delete this admin?',
+    icon: 'warning',
+    showCancelButton: true,
+    confirmButtonText: 'Yes, delete',
+    cancelButtonText: 'Cancel',
+    confirmButtonColor: '#dc2626',
+    cancelButtonColor: '#6b7280',
+  });
+
+  if (!result.isConfirmed) return;
+
   try {
     const res = await apiFetch(`/api/v1/user/${id}/`, {
       method: 'DELETE',
@@ -140,13 +164,15 @@ longitude: restaurant?.longitude ?? '',
 
     if (res.status === 204 || res.status === 200) {
       setUsers(prev => prev.filter(u => u.id !== id));
+      Toast.fire({ icon: 'success', title: 'Admin deleted' });
     } else {
       const err = await res.json().catch(() => ({}));
-      alert(`Failed to delete: ${JSON.stringify(err)}`);
+      const errorMessage = err.message || err.errors?.detail || 'Failed to delete admin.';
+      Toast.fire({ icon: 'error', title: errorMessage });
     }
   } catch (err) {
     console.error(err);
-    alert('Network error while deleting');
+    Toast.fire({ icon: 'error', title: 'Network error while deleting' });
   }
 };
 

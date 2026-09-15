@@ -50,6 +50,7 @@ interface UserProfile {
   contact_no?: string;
   address?: string;
   restaurant?: number;
+  onboarding_completed?: boolean ;
 }
 
 interface AuthContextType {

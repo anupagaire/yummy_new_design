@@ -64,6 +64,14 @@ const menuItems: MenuItem[] = [
     permissionKey: null,
     exact: true,
   },
+   { 
+    title: 'Analytics', 
+    href: '/restaurant-admin/analytics', 
+    icon: Award,
+      permissionKey: null,
+
+    
+  },
   { 
     title: 'Orders', 
     href: '/restaurant-admin/orders', 
@@ -274,17 +282,14 @@ export default function AdminSidebar({ isOpen, onClose, collapsed = false, onTog
   // Fetch on mount, re-fetch on navigation
   useEffect(() => { fetchBadges(); }, [fetchBadges, pathname]);
 
-  // Re-fetch badges when the window regains focus (e.g. user returns from
-  // subscription page after cancelling a payment)
+
   useEffect(() => {
     const onFocus = () => fetchBadges();
     window.addEventListener('focus', onFocus);
     return () => window.removeEventListener('focus', onFocus);
   }, [fetchBadges]);
 
-  // Live badge updates: a new order (or items added to an existing one) should
-  // bump the pending-orders badge immediately, without waiting for a focus or
-  // navigation event.
+  
   const realtime = useRealtimeStream();
   useEffect(() => {
     if (!realtime) return;
@@ -311,12 +316,6 @@ export default function AdminSidebar({ isOpen, onClose, collapsed = false, onTog
       if (userRole !== 'owner' && userRole !== 'admin' && userRole !== 'super_admin') return false;
     }
     
-    // NOTE: We no longer hide Branches when hasBranches=false.
-    // Enterprise plan admins need this link to CREATE their first branch.
-    // The featureKey check below already hides it for plans that don't support branches.
-    
-    // Feature-gated items: if the plan doesn't support the feature, hide it.
-    // Only apply when planFeatures has been loaded (non-empty).
     if (item.featureKey && Object.keys(planFeatures).length > 0 && !planHasFeature(item.featureKey)) return false;
     
     // Staff can ONLY see Orders, Notifications, and Support (they can raise
@@ -342,9 +341,9 @@ export default function AdminSidebar({ isOpen, onClose, collapsed = false, onTog
 
   // Group menu items into logical sections
   const groupedItems = {
-    overview: visibleMenuItems.filter(item => 
-      ['/restaurant-admin'].includes(item.href)
-    ),
+ overview: visibleMenuItems.filter(item => 
+  ['/restaurant-admin', '/restaurant-admin/analytics'].includes(item.href)
+),
     orders: visibleMenuItems.filter(item => 
       ['/restaurant-admin/orders', '/restaurant-admin/menu/qr', '/restaurant-admin/notifications'].includes(item.href)
     ),
