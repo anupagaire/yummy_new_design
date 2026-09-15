@@ -152,8 +152,46 @@ async function cachedFetch(
   return res.clone();
 }
 
+/**
+ * Remove every key that makes up a signed-in session.
+ *
+ * Deliberately NOT `localStorage.clear()`: the same origin also holds the
+ * anonymous guest state public pages depend on — the QR cart (`qr_menu_cart`),
+ * saved name/phone (`qr_customer_details`), recent orders (`my_orders_*`) and
+ * the remembered menu URL / table (`qr_menu_*`). A failed refresh on a public
+ * page (which still fires apiFetch for optional chrome while an old staff
+ * token sits in storage) used to wipe all of that.
+ */
+const SESSION_STORAGE_KEYS = [
+  'access_token',
+  'refresh_token',
+  'user',
+  'currentUser',
+  'restaurant_id',
+  'branch_id',
+] as const;
+
+function clearSessionStorage() {
+  for (const key of SESSION_STORAGE_KEYS) {
+    try {
+      localStorage.removeItem(key);
+    } catch {
+      /* storage unavailable — nothing to clear */
+    }
+  }
+  document.cookie = 'access_token=; path=/; max-age=0';
+  document.cookie = 'role=; path=/; max-age=0';
+  // Same-tab consumers (SSE stream, notification resync) must re-evaluate now.
+  dispatchAuthTokensChanged();
+}
+
 async function rawFetch(url: string, options: RequestInit = {}): Promise<Response> {
   let token = localStorage.getItem("access_token");
+  // `localStorage.setItem(key, undefined)` persists the literal string
+  // "undefined". Treat those sentinels as "no session" so we neither send
+  // `Authorization: Bearer undefined` nor mistake an anonymous call for an
+  // expired session.
+  if (token === 'undefined' || token === 'null') token = null;
 
   const isFormData = options.body instanceof FormData;
 
@@ -170,6 +208,12 @@ async function rawFetch(url: string, options: RequestInit = {}): Promise<Respons
 
   // Token expired -> refresh and retry
   if (res.status === 401 && !url.includes('/auth/refresh/') && !url.includes('/token/refresh/')) {
+    // A 401 on a request sent with no credentials is not an expired session —
+    // the endpoint just requires auth. Public pages (QR menu, track-order) fire
+    // these for optional chrome, so hand the 401 back untouched: there is
+    // nothing to refresh and nothing to clear.
+    if (!token) return res;
+
     if (process.env.NODE_ENV === 'development') console.log('401 detected, refreshing token...');
 
     // Prevent multiple simultaneous refresh attempts
@@ -188,18 +232,16 @@ async function rawFetch(url: string, options: RequestInit = {}): Promise<Respons
       refreshPromise = null;
 
       if (!newToken) {
-        if (process.env.NODE_ENV === 'development') console.error(
-          `Refresh failed, redirecting to login — ${lastRefreshFailure ?? 'reason unknown'}`,
+        if (process.env.NODE_ENV === 'development') console.warn(
+          `[auth] session refresh failed — ${lastRefreshFailure ?? 'reason unknown'}`,
         );
-        localStorage.clear();
-        document.cookie = 'access_token=; path=/; max-age=0';
-        document.cookie = 'role=; path=/; max-age=0';
-        dispatchAuthTokensChanged();
+        clearSessionStorage();
 
         if (typeof window !== 'undefined') {
           const p = window.location.pathname;
           const isProtected = p.startsWith('/restaurant-admin') || p.startsWith('/super-admin') || p.startsWith('/customer');
           if (isProtected) {
+            if (process.env.NODE_ENV === 'development') console.warn('[auth] session expired — redirecting to login');
             window.location.href = '/login';
           }
         }
