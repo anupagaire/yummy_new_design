@@ -12,6 +12,7 @@ import StaffOnDutyPanel from '@/components/workspace/StaffOnDutyPanel';
 import { useCoverage } from '@/hooks/useCoverage';
 import { useWorkspaceOrders } from '@/hooks/useWorkspaceOrders';
 import type { DutyKey } from '@/lib/coverage';
+import { WORKSPACE_BOARD_LABEL } from '@/lib/roles';
 
 type Tab = DutyKey | 'duty';
 
@@ -23,7 +24,7 @@ const TAB_META: Record<Tab, { label: string; icon: typeof ReceiptText }> = {
 };
 
 /**
- * Billing Counter — the outlet's operations console.
+ * Billing Dashboard — the outlet's operations console.
  *
  * Besides billing it carries the kitchen and waiter boards, because several
  * outlets have no device for those roles at all. The boards are the *same*
@@ -37,7 +38,7 @@ const TAB_META: Record<Tab, { label: string; icon: typeof ReceiptText }> = {
  */
 export default function BillingPage() {
   const [tab, setTab] = useState<Tab>('billing');
-  const { coverage, duty, coverageEnabled } = useCoverage();
+  const { duty, coverageEnabled } = useCoverage();
 
   // Shared open-order queue for the duty panel counters.
   const { orders } = useWorkspaceOrders({
@@ -61,7 +62,7 @@ export default function BillingPage() {
     <RoleGuard allow={['billing', 'admin', 'branch_manager', 'staff']}>
       <WorkspaceShell
         role="billing"
-        title="Billing Counter"
+        title={WORKSPACE_BOARD_LABEL.billing.own}
         subtitle={
           coverageEnabled
             ? 'Bills, plus kitchen and waiter work when nobody else is on the floor.'

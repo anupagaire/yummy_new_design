@@ -3,14 +3,17 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { BellRing, HandPlatter, UserPlus, Utensils } from 'lucide-react';
 
+import AddItemModal from '@/components/restaurant-admin/AddItemModal';
 import { useRealtimeStream } from '@/components/restaurant-admin/RealtimeProvider';
 import CoverageBanner from '@/components/workspace/CoverageBanner';
 import DispatchBar from '@/components/workspace/DispatchBar';
+import NewOrderButton from '@/components/workspace/NewOrderButton';
 import OrderCard from '@/components/workspace/OrderCard';
 import OrderTimeline from '@/components/workspace/OrderTimeline';
 import StatusPill from '@/components/workspace/StatusPill';
 import { useHighlightedOrder } from '@/components/workspace/useHighlightedOrder';
 import { useWorkspaceRefresh } from '@/components/workforce/WorkforceLayout';
+import { useAuth } from '@/context/AuthContext';
 import { useCoverage } from '@/hooks/useCoverage';
 import { useWorkspaceOrders } from '@/hooks/useWorkspaceOrders';
 
@@ -25,11 +28,11 @@ function EmptyColumn({ label }: { label: string }) {
 /**
  * The serving board.
  *
- * ``covering`` switches it from "my orders" (a waiter's own queue, with a
- * claimable list of unassigned orders) to "everything that needs serving" — the
- * shape the billing counter or the owner needs when no waiter is on the floor.
- * Without that switch a counter user would open an empty board, because the
- * waiter view filters on `assigned_to=me` and nothing is assigned to them.
+ * A dedicated Waiter gets *their* queue (only orders assigned to them, plus a
+ * claimable list of unassigned ones). Every other role — the billing counter,
+ * the kitchen, an owner — opens the same board as cover: everything that needs
+ * serving, because nothing is assigned to them and their own filtered view would
+ * simply be empty.
  */
 export default function WaiterBoard({
   covering = false,
@@ -38,9 +41,15 @@ export default function WaiterBoard({
   covering?: boolean;
   showBill?: boolean;
 }) {
+  const { currentUser, canSeePrices } = useAuth();
+  // Covered mode: explicit prop, or simply "the viewer is not a waiter".
+  const showsAll = covering || (currentUser?.role ?? '').toLowerCase() !== 'waiter';
+  // Only a dedicated waiter may claim (the API hard-gates `claim` on the role).
+  const canClaimOrders = !showsAll;
+
   const { orders, loading, error, reload } = useWorkspaceOrders({
     status: 'pending,confirmed,preparing,ready',
-    assignedToMe: !covering,
+    assignedToMe: !showsAll,
     active: true,
   });
   const {
@@ -57,6 +66,8 @@ export default function WaiterBoard({
   const waiterState = duty('waiter');
   const [actionError, setActionError] = useState('');
   const [calledMessage, setCalledMessage] = useState('');
+  // Order whose "Add item" dialog is open (null = closed).
+  const [addItemOrderId, setAddItemOrderId] = useState<number | null>(null);
   const realtime = useRealtimeStream();
   const highlightId = useHighlightedOrder(!loading && !unassignedLoading);
 
@@ -64,12 +75,12 @@ export default function WaiterBoard({
   useEffect(() => {
     if (!realtime) return;
     const unsubscribe = realtime.subscribe<{ message?: string }>('waiter_called', (data) => {
-      if (covering) return; // the counter sees the alert in its own notification list
+      if (showsAll) return; // the counter sees the alert in its own notification list
       setCalledMessage(data?.message || 'An order is ready to be served.');
       window.setTimeout(() => setCalledMessage(''), 12000);
     });
     return () => unsubscribe();
-  }, [realtime, covering]);
+  }, [realtime, showsAll]);
 
   const columns = useMemo(
     () => ({
@@ -105,12 +116,17 @@ export default function WaiterBoard({
       )}
 
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <span className="text-[11px] font-semibold text-primary/40">
-          {covering ? 'Live queue · every open order' : 'Live queue · my orders'}
-        </span>
-        <span className="text-[11px] font-semibold text-primary/40">
-          Showing {orders.length} order{orders.length === 1 ? '' : 's'}
-        </span>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span className="text-[11px] font-semibold text-primary/40">
+            {showsAll ? 'Live queue · every open order' : 'Live queue · my orders'}
+          </span>
+          <span className="text-[11px] font-semibold text-primary/40">
+            Showing {orders.length} order{orders.length === 1 ? '' : 's'}
+          </span>
+        </div>
+        {/* A waiter takes the guest's order at the table, so "new order" and
+            "add item" live here too — without prices, see NewOrderButton. */}
+        <NewOrderButton onCreated={refreshAll} />
       </div>
 
       {loading ? (
@@ -144,6 +160,8 @@ export default function WaiterBoard({
                   <DispatchBar
                     order={order}
                     showBill={showBill}
+                    canClaim={canClaimOrders}
+                    onAddItem={setAddItemOrderId}
                     onDone={refreshAll}
                     onError={setActionError}
                   />
@@ -174,6 +192,7 @@ export default function WaiterBoard({
                   <DispatchBar
                     order={order}
                     showBill={showBill}
+                    onAddItem={setAddItemOrderId}
                     onDone={refreshAll}
                     onError={setActionError}
                   />
@@ -203,6 +222,7 @@ export default function WaiterBoard({
                   <DispatchBar
                     order={order}
                     showBill={showBill}
+                    onAddItem={setAddItemOrderId}
                     onDone={refreshAll}
                     onError={setActionError}
                   />
@@ -232,6 +252,7 @@ export default function WaiterBoard({
                   <DispatchBar
                     order={order}
                     showBill={showBill}
+                    onAddItem={setAddItemOrderId}
                     onDone={refreshAll}
                     onError={setActionError}
                   />
@@ -243,6 +264,16 @@ export default function WaiterBoard({
           </section>
         </div>
       )}
+
+      {/* Prices follow the caller: a waiter may add a *menu* item (the server
+          prices it) but must never see a price. */}
+      <AddItemModal
+        isOpen={addItemOrderId !== null}
+        orderId={addItemOrderId ?? 0}
+        onClose={() => setAddItemOrderId(null)}
+        onItemAdded={refreshAll}
+        showPrices={canSeePrices}
+      />
     </>
   );
 }

@@ -4,6 +4,7 @@ import RoleGuard from '@/components/workspace/RoleGuard';
 import WorkspaceShell from '@/components/workspace/WorkspaceShell';
 import KitchenBoard from '@/components/workspace/KitchenBoard';
 import { useAuth } from '@/context/AuthContext';
+import { WORKSPACE_BOARD_LABEL } from '@/lib/roles';
 
 /**
  * Kitchen Display.
@@ -19,7 +20,7 @@ export default function KitchenPage() {
     <RoleGuard allow={['kitchen', 'billing', 'admin', 'branch_manager', 'staff']}>
       <WorkspaceShell
         role="kitchen"
-        title="Kitchen Display"
+        title={WORKSPACE_BOARD_LABEL.kitchen.board}
         subtitle="Accept orders with a prep time, then mark them ready."
       >
         <KitchenBoard showBill={canSeePrices} canAssign />

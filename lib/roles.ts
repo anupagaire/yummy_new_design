@@ -19,8 +19,8 @@ export type AppRole =
 
 /**
  * Roles that get the lightweight workforce sidebar instead of the admin one.
- * Keep this in sync with `WORKFORCE_ITEM` in `WorkforceSidebar` and with
- * `middleware.ts` (which pins each route to its role).
+ * The route each one owns lives in `WORKSPACE_ROUTE_ROLES`, and
+ * `middleware.ts` reads both that and the `role` cookie.
  */
 export type WorkforceRole = 'kitchen' | 'waiter' | 'billing' | 'staff';
 
@@ -30,6 +30,22 @@ export const WORKFORCE_ROLES: WorkforceRole[] = ['kitchen', 'waiter', 'billing',
 export function isWorkforceRole(role: string | undefined | null): role is WorkforceRole {
   return WORKFORCE_ROLES.includes((role ?? '').toLowerCase() as WorkforceRole);
 }
+
+/**
+ * Board names for the four workspaces.
+ *
+ * `own` is what a role reads for *its own* board — a waiter's queue is "Orders",
+ * not a board name. `board` is the neutral name used when somebody else covers
+ * it, so the counter reads "Waiter Display" instead of a personal "My Orders"
+ * that would always be empty for them. Shared by `WorkforceSidebar` and the
+ * workspace page headers so the two can never label one board differently.
+ */
+export const WORKSPACE_BOARD_LABEL: Record<WorkforceRole, { own: string; board: string }> = {
+  kitchen: { own: 'Kitchen Display', board: 'Kitchen Display' },
+  waiter: { own: 'Orders', board: 'Waiter Display' },
+  billing: { own: 'Billing Dashboard', board: 'Billing Dashboard' },
+  staff: { own: 'Orders', board: 'Orders' },
+};
 
 /**
  * Lifetime of the `role` cookie, in seconds.

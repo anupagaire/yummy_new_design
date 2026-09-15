@@ -8,6 +8,7 @@ import Link from 'next/link';
 import { Bell, Menu as MenuIcon, RefreshCw, Users, Wifi, WifiOff } from 'lucide-react';
 
 import { useRealtimeStream } from '@/components/restaurant-admin/RealtimeProvider';
+import ThemeToggle from '@/components/ThemeToggle';
 import { useNotifications } from '@/context/NotificationContext';
 import WorkforceSidebar, { type WorkforceRole } from '@/components/workforce/WorkforceSidebar';
 import { fetchPresence, sendPresenceHeartbeat, type PresenceResponse } from '@/lib/orderWorkflow';
@@ -145,7 +146,9 @@ export default function WorkforceLayout({
       />
 
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-        <header className="sticky top-0 z-20 border-b border-primary/10 bg-white/95 backdrop-blur">
+        {/* `bg-white/95` is a static white — it needs an explicit dark surface,
+            the theme override layer only re-points the plain `bg-white`. */}
+        <header className="sticky top-0 z-20 border-b border-primary/10 bg-white/95 backdrop-blur dark:bg-card/95">
           <div className="flex w-full flex-wrap items-center gap-x-4 gap-y-2 px-3 py-3 sm:px-6">
             <button
               type="button"
@@ -178,6 +181,8 @@ export default function WorkforceLayout({
             )}
 
             <div className="flex items-center gap-2">
+              <ThemeToggle />
+
               <Link
                 href="/notifications"
                 aria-label={

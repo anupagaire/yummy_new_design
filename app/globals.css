@@ -129,6 +129,14 @@
   --color-cyan-100: var(--cyan-100);
   --color-cyan-200: var(--cyan-200);
   --color-cyan-300: var(--cyan-300);
+  --color-rose-50: var(--rose-50);
+  --color-rose-100: var(--rose-100);
+  --color-rose-200: var(--rose-200);
+  --color-rose-300: var(--rose-300);
+  --color-sky-50: var(--sky-50);
+  --color-sky-100: var(--sky-100);
+  --color-sky-200: var(--sky-200);
+  --color-sky-300: var(--sky-300);
 }
 
 :root {
@@ -241,6 +249,14 @@
   --cyan-100: oklch(95.6% 0.045 203.388);
   --cyan-200: oklch(91.7% 0.08 205.041);
   --cyan-300: oklch(86.5% 0.127 207.078);
+  --rose-50: oklch(96.9% 0.015 12.422);
+  --rose-100: oklch(94.1% 0.03 12.58);
+  --rose-200: oklch(89.2% 0.058 10.001);
+  --rose-300: oklch(81% 0.117 11.638);
+  --sky-50: oklch(97.7% 0.013 236.62);
+  --sky-100: oklch(95.1% 0.026 236.824);
+  --sky-200: oklch(90.1% 0.058 230.902);
+  --sky-300: oklch(82.8% 0.111 230.318);
 }
 
 /*
@@ -358,6 +374,14 @@
   --cyan-100: #15333A;
   --cyan-200: #214F5A;
   --cyan-300: #317686;
+  --rose-50: #2A141A;
+  --rose-100: #3A1C24;
+  --rose-200: #5A2A36;
+  --rose-300: #86404F;
+  --sky-50: #101E2A;
+  --sky-100: #16293A;
+  --sky-200: #23405A;
+  --sky-300: #356186;
 }
 
 @layer base {
@@ -529,6 +553,23 @@
   .dark :where(.text-cyan-600) { color: #22D3EE; }
   .dark :where(.text-cyan-700) { color: #67E8F9; }
 
+  /* Rose and sky are used all over the order boards (error banners, "offline"
+     chips, the coverage banner) and, like the other status scales, their tint
+     shades are theme-aware — these are the matching text shades. */
+  .dark :where(.text-rose-400) { color: #FDA4AF; }
+  .dark :where(.text-rose-500) { color: #FB7185; }
+  .dark :where(.text-rose-600) { color: #FB7185; }
+  .dark :where(.text-rose-700) { color: #FDA4AF; }
+  .dark :where(.text-rose-800) { color: #FECDD3; }
+  .dark :where(.text-rose-900) { color: #FECDD3; }
+
+  .dark :where(.text-sky-400) { color: #38BDF8; }
+  .dark :where(.text-sky-500) { color: #38BDF8; }
+  .dark :where(.text-sky-600) { color: #38BDF8; }
+  .dark :where(.text-sky-700) { color: #7DD3FC; }
+  .dark :where(.text-sky-800) { color: #BAE6FD; }
+  .dark :where(.text-sky-900) { color: #BAE6FD; }
+
   /* Icon-only semantic colors */
   .dark :where(.fill-amber-400) { fill: #FBBF24; }
 
@@ -643,6 +684,10 @@
 .dark [style*="background: rgb(255, 250, 240)"] { background-color: #221A12 !important; }
 .dark [style*="background: rgb(255, 244, 237)"] { background-color: #2A1C10 !important; }
 .dark [style*="background: rgb(250, 248, 245)"] { background-color: #221A12 !important; }
+/* Order-line rows in the add-item / new-order dialogs (menu / custom / empty). */
+.dark [style*="background: rgb(248, 255, 250)"] { background-color: #0F2A18 !important; }
+.dark [style*="background: rgb(255, 252, 245)"] { background-color: #221A12 !important; }
+.dark [style*="background: rgb(250, 250, 250)"] { background-color: #1A1F29 !important; }
 
 /* Status tints */
 .dark [style*="background: rgb(254, 242, 242)"] { background-color: #2A1417 !important; }
@@ -651,6 +696,11 @@
 .dark [style*="background: rgb(254, 243, 226)"] { background-color: #2A2110 !important; }
 .dark [style*="background: rgb(254, 243, 199)"] { background-color: #3A2E15 !important; }
 .dark [style*="background: rgb(255, 243, 205)"] { background-color: #3A2E15 !important; }
+/* Order status pills carry their tint inline (see ORDER_STATUS_META in
+   lib/orderWorkflow.ts): new = #fef9c3, confirmed = #dbeafe, ready = #d1fae5. */
+.dark [style*="background: rgb(254, 249, 195)"] { background-color: #3A2E15 !important; }
+.dark [style*="background: rgb(219, 234, 254)"] { background-color: #1A283A !important; }
+.dark [style*="background: rgb(209, 250, 229)"] { background-color: #153A30 !important; }
 .dark [style*="background: rgb(254, 249, 236)"] { background-color: #2A2110 !important; }
 .dark [style*="background: rgb(240, 250, 244)"] { background-color: #0F2A18 !important; }
 .dark [style*="background: rgb(240, 253, 244)"] { background-color: #0F2A18 !important; }

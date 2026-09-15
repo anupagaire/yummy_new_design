@@ -2,17 +2,27 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import {
-  AlarmClock, Bell, BellRing, CheckCircle2, HandPlatter, Printer, ReceiptText,
-  Send, Utensils,
+  AlarmClock, Bell, BellRing, CheckCircle2, HandPlatter, Plus, Printer, ReceiptText,
+  Send, UserPlus, Utensils,
 } from 'lucide-react';
 
+import { useAuth } from '@/context/AuthContext';
 import {
-  acceptOrder, assignWaiter, callWaiter, dispatchOrder, fetchBill, fetchPresence,
-  nudgeOrder, settleBill, setOrderStatus, type PresenceUser,
+  acceptOrder, assignWaiter, callWaiter, claimOrder, dispatchOrder, fetchBill,
+  fetchPresence, nudgeOrder, settleBill, setOrderStatus, type PresenceUser,
 } from '@/lib/orderWorkflow';
-import { printBill } from '@/lib/printBill';
+import { printBill, type BillPayload } from '@/lib/printBill';
 
 const QUICK_MINUTES = [5, 10, 15, 20, 30];
+const DEFAULT_PREP_MINUTES = 15;
+const MAX_PREP_MINUTES = 240;
+
+/** Keep a typed prep time inside sane bounds (the API rejects nonsense anyway). */
+function normaliseMinutes(raw: string): number {
+  const value = Number(raw);
+  if (!Number.isFinite(value) || value < 1) return DEFAULT_PREP_MINUTES;
+  return Math.min(MAX_PREP_MINUTES, Math.round(value));
+}
 
 /**
  * The subset of an order this bar needs.
@@ -40,6 +50,14 @@ interface DispatchBarProps {
   onError: (message: string) => void;
   /** Waiter assignment needs `assign_waiter`; hide it where it is not allowed. */
   canAssign?: boolean;
+  /** Waiter-only: show "Claim order" for an unassigned order (the API is waiter-only). */
+  canClaim?: boolean;
+  /**
+   * Adds an "Add item" button. Omit it where the caller may not modify the
+   * order's items (the kitchen, a price-blind board) — passing it *is* the
+   * permission, and the board owns the dialog.
+   */
+  onAddItem?: (orderId: number) => void;
   /** Hide the price suffix on the bill button label. */
   compact?: boolean;
 }
@@ -62,13 +80,28 @@ export default function DispatchBar({
   onDone,
   onError,
   canAssign = true,
+  canClaim = false,
+  onAddItem,
   compact = false,
 }: DispatchBarProps) {
+  const { currentUser } = useAuth();
   const [busy, setBusy] = useState<string | null>(null);
-  const [minutes, setMinutes] = useState<number | null>(null);
+  const [minutes, setMinutes] = useState(String(DEFAULT_PREP_MINUTES));
   const [waiters, setWaiters] = useState<PresenceUser[]>([]);
   const [waiterMenuOpen, setWaiterMenuOpen] = useState(false);
   const [notice, setNotice] = useState('');
+
+  // Role-aware action gating. Kitchen work — accept, prep time, mark ready — is
+  // `user_can_work_kitchen` on the server: Kitchen owns it, the Billing Counter
+  // and the admin family cover it, and a Waiter may run the line when the kitchen
+  // is stuck. Every role that reaches a board may do that part, so it is not
+  // gated here; only the two actions where a role would be acting on itself are.
+  const viewerRole = (currentUser?.role ?? '').toLowerCase();
+  /** Dispatching to the kitchen line is pointless when this *is* the kitchen. */
+  const canAskKitchen = viewerRole !== 'kitchen';
+  /** Calling a waiter is a kitchen → floor action; a waiter would call themselves. */
+  const canCallWaiter = viewerRole !== 'waiter';
+  const prepMinutes = normaliseMinutes(minutes);
 
   const terminal = ['delivered', 'cancelled', 'abandoned'].includes(order.status);
   const isBilled = Boolean(order.is_billed);
@@ -115,7 +148,7 @@ export default function DispatchBar({
     });
 
   const doAccept = () =>
-    run('accept', () => acceptOrder(order.id, minutes ?? 15));
+    run('accept', () => acceptOrder(order.id, prepMinutes));
 
   const doAssign = (waiterId?: number) =>
     run('assign', async () => {
@@ -136,7 +169,7 @@ export default function DispatchBar({
     setNotice('');
     try {
       const bill = await fetchBill(order.id);
-      printBill({ ...(bill as any), order_id: order.id });
+      printBill({ ...bill, order_id: order.id } as BillPayload);
       if (!isBilled) await settleBill(order.id);
       await onDone();
     } catch (err) {
@@ -178,9 +211,9 @@ export default function DispatchBar({
                 <button
                   key={m}
                   type="button"
-                  onClick={() => setMinutes(m)}
+                  onClick={() => setMinutes(String(m))}
                   className={`rounded-lg px-2.5 py-1.5 text-xs font-bold transition ${
-                    minutes === m
+                    minutes === String(m)
                       ? 'bg-accent text-white'
                       : 'bg-primary/5 text-primary/70 hover:bg-primary/10'
                   }`}
@@ -188,6 +221,22 @@ export default function DispatchBar({
                   {m}m
                 </button>
               ))}
+              <label
+                className="flex items-center gap-1 rounded-lg border border-primary/15 bg-white px-2 py-1 text-xs font-bold text-primary/70"
+                title={`Or type a custom prep time (1–${MAX_PREP_MINUTES} minutes)`}
+              >
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  min={1}
+                  max={MAX_PREP_MINUTES}
+                  value={minutes}
+                  onChange={(event) => setMinutes(event.target.value)}
+                  aria-label="Custom preparation time in minutes"
+                  className="w-12 border-0 bg-transparent text-center text-xs font-bold text-primary outline-none"
+                />
+                <span>min</span>
+              </label>
             </div>
             <button
               type="button"
@@ -198,25 +247,29 @@ export default function DispatchBar({
               <AlarmClock className="h-3.5 w-3.5" />
               {busy === 'accept' ? 'Accepting…' : 'Accept & start'}
             </button>
-            <button
-              type="button"
-              disabled={busy === 'dispatch'}
-              onClick={() => doDispatch('kitchen')}
-              className={btnGhost}
-              title="Push this order to every kitchen account (works when they are offline)"
-            >
-              <Send className="h-3.5 w-3.5" />
-              Dispatch to kitchen
-            </button>
-            <button
-              type="button"
-              disabled={busy === 'nudge'}
-              onClick={() => doNudge('kitchen')}
-              className={btnGhost}
-            >
-              <Bell className="h-3.5 w-3.5" />
-              Nudge kitchen
-            </button>
+            {canAskKitchen && (
+              <button
+                type="button"
+                disabled={busy === 'dispatch'}
+                onClick={() => doDispatch('kitchen')}
+                className={btnGhost}
+                title="Push this order to every kitchen account (works when they are offline)"
+              >
+                <Send className="h-3.5 w-3.5" />
+                Dispatch to kitchen
+              </button>
+            )}
+            {canAskKitchen && (
+              <button
+                type="button"
+                disabled={busy === 'nudge'}
+                onClick={() => doNudge('kitchen')}
+                className={btnGhost}
+              >
+                <Bell className="h-3.5 w-3.5" />
+                Nudge kitchen
+              </button>
+            )}
           </>
         )}
 
@@ -244,7 +297,32 @@ export default function DispatchBar({
           </button>
         )}
 
-        {!terminal && (
+        {onAddItem && order.status !== 'cancelled' && (
+          <button
+            type="button"
+            onClick={() => onAddItem(order.id)}
+            className={btnGhost}
+            title="Add another item to this order"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            Add item
+          </button>
+        )}
+
+        {canClaim && !terminal && (
+          <button
+            type="button"
+            disabled={busy === 'claim'}
+            onClick={() => run('claim', () => claimOrder(order.id))}
+            className={`${btn} bg-primary text-white hover:bg-primary/90`}
+            title="Take this order as yours"
+          >
+            <UserPlus className="h-3.5 w-3.5" />
+            {busy === 'claim' ? 'Claiming…' : 'Claim order'}
+          </button>
+        )}
+
+        {canCallWaiter && !terminal && (
           <button
             type="button"
             disabled={busy === 'call'}

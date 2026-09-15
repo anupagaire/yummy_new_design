@@ -540,7 +540,7 @@ export default function StaffAttendance() {
         {/* Photo capture. With face lock on, Clock in opens the camera itself,
             so this strip would only be a confusing second entry point. */}
         {!onShift && !faceEnforced && (
-          <div className="flex items-center gap-3 border-t border-primary/10 bg-white/70 px-4 py-3 sm:px-6">
+          <div className="flex items-center gap-3 border-t border-primary/10 bg-white/70 px-4 py-3 dark:bg-card/70 sm:px-6">
             {preview ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={preview} alt="Check-in photo preview" className="h-14 w-14 rounded-xl object-cover ring-2 ring-emerald-300" />

@@ -3,9 +3,11 @@
 import { useMemo, useState } from 'react';
 import { ReceiptText } from 'lucide-react';
 
+import AddItemModal from '@/components/restaurant-admin/AddItemModal';
 import CoverageBanner from '@/components/workspace/CoverageBanner';
 import DateScopeFilter from '@/components/workspace/DateScopeFilter';
 import DispatchBar from '@/components/workspace/DispatchBar';
+import NewOrderButton from '@/components/workspace/NewOrderButton';
 import OrderCard from '@/components/workspace/OrderCard';
 import OrderTimeline from '@/components/workspace/OrderTimeline';
 import { useHighlightedOrder } from '@/components/workspace/useHighlightedOrder';
@@ -37,6 +39,8 @@ export default function BillingBoard() {
   const { coverage, duty } = useCoverage();
   const billingState = duty('billing');
   const [actionError, setActionError] = useState('');
+  // Order whose "Add item" dialog is open (null = closed).
+  const [addItemOrderId, setAddItemOrderId] = useState<number | null>(null);
   const highlightId = useHighlightedOrder(!loading);
   // Wire the shared header refresh button to this board's data.
   useWorkspaceRefresh(() => reload(true));
@@ -58,15 +62,18 @@ export default function BillingBoard() {
         </div>
       )}
 
-      {isToBill ? (
-        <p className="mb-3 text-[11px] font-semibold text-primary/40">
-          Live queue · all open tables (never date-filtered)
-        </p>
-      ) : (
-        <div className="mb-3">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        {isToBill ? (
+          <p className="text-[11px] font-semibold text-primary/40">
+            Live queue · all open tables (never date-filtered)
+          </p>
+        ) : (
           <DateScopeFilter value={dateScope} onChange={setDateScope} />
-        </div>
-      )}
+        )}
+        {/* Walk-in / phone orders are taken at the counter, not in the admin
+            panel — the counter is often the only screen that is open. */}
+        <NewOrderButton onCreated={() => reload(true)} />
+      </div>
 
       <div className="mb-4 flex flex-wrap gap-2">
         {TABS.map((t) => (
@@ -109,6 +116,7 @@ export default function BillingBoard() {
                 order={order}
                 showBill
                 compact
+                onAddItem={setAddItemOrderId}
                 onDone={() => reload(true)}
                 onError={setActionError}
               />
@@ -117,6 +125,13 @@ export default function BillingBoard() {
           ))}
         </div>
       )}
+
+      <AddItemModal
+        isOpen={addItemOrderId !== null}
+        orderId={addItemOrderId ?? 0}
+        onClose={() => setAddItemOrderId(null)}
+        onItemAdded={() => reload(true)}
+      />
     </>
   );
 }

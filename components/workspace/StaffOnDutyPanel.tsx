@@ -94,14 +94,18 @@ export default function StaffOnDutyPanel({ orders }: { orders?: WorkflowOrder[] 
     }
   };
 
+  // `coverage.roles` is keyed by *role name* ("Kitchen", "Billing Counter"), not
+  // by duty key — reading `counts['kitchen']` returned `undefined` for every
+  // role, which is why this panel always showed "offline" and "no device" next
+  // to a banner saying the role was on duty.
   const counts = coverage?.roles ?? {};
 
   return (
-    <section className="space-y-4">
+    <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
       {(['kitchen', 'waiter', 'billing'] as const).map((key) => {
         const Icon = ROLE_ICON[key];
         const state = duty(key);
-        const role = counts[key];
+        const role = counts[WORKSPACE_GROUP[key]];
         const online = role?.online ?? 0;
         const members = users.filter((user) =>
           user.roles.includes(WORKSPACE_GROUP[key]),
@@ -196,7 +200,9 @@ export default function StaffOnDutyPanel({ orders }: { orders?: WorkflowOrder[] 
 
       {(notice || error) && (
         <p
-          className={`text-xs font-semibold ${error ? 'text-rose-700' : 'text-emerald-700'}`}
+          className={`text-xs font-semibold sm:col-span-2 lg:col-span-3 ${
+            error ? 'text-rose-700' : 'text-emerald-700'
+          }`}
         >
           {error || notice}
         </p>

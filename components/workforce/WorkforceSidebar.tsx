@@ -12,15 +12,27 @@ import { useAuth } from '@/context/AuthContext';
 import { useNotifications } from '@/context/NotificationContext';
 import { useCoverage } from '@/hooks/useCoverage';
 import type { DutyKey } from '@/lib/coverage';
-import { workspaceHome, type WorkforceRole } from '@/lib/roles';
+import {
+  canOpenWorkspaceRoute, isWorkforceRole, workspaceHome, WORKSPACE_BOARD_LABEL,
+  type WorkforceRole,
+} from '@/lib/roles';
 
-/** The one and only entry per role — the sidebar shows nothing else. */
-const WORKSPACE_ITEM: Record<WorkforceRole, { href: string; label: string; icon: typeof ChefHat }> = {
-  kitchen: { href: '/kitchen', label: 'Kitchen Display', icon: ChefHat },
-  waiter: { href: '/waiter', label: 'My Orders', icon: HandPlatter },
-  billing: { href: '/billing', label: 'Billing Counter', icon: ReceiptText },
-  staff: { href: '/staff', label: 'Orders', icon: ClipboardList },
+/** One route + icon per board; the names come from `WORKSPACE_BOARD_LABEL`. */
+const WORKSPACE_ITEM: Record<WorkforceRole, { href: string; icon: typeof ChefHat }> = {
+  kitchen: { href: '/kitchen', icon: ChefHat },
+  waiter: { href: '/waiter', icon: HandPlatter },
+  billing: { href: '/billing', icon: ReceiptText },
+  staff: { href: '/staff', icon: ClipboardList },
 };
+
+/**
+ * Fixed order of the covered boards.
+ *
+ * It must not depend on the path: a billing user clicking "Waiter" used to see
+ * that board jump to the top, because the workspace pages hand the sidebar the
+ * board they render instead of the signed-in role.
+ */
+const BOARD_ORDER: DutyKey[] = ['kitchen', 'waiter', 'billing'];
 
 interface WorkforceSidebarProps {
   role: WorkforceRole;
@@ -50,24 +62,37 @@ export default function WorkforceSidebar({
   const { currentUser, logout } = useAuth();
   const { unreadCount } = useNotifications();
 
-  const workspace = WORKSPACE_ITEM[role];
+  // The *account's* own role, never the board currently on screen. Workspace
+  // pages pass the board they render (the billing console passes "kitchen" for
+  // its kitchen tab), which made this sidebar re-sort itself on every click.
+  const ownRole: WorkforceRole = isWorkforceRole(currentUser?.role) ? currentUser.role : role;
+  const workspaceLabel = WORKSPACE_BOARD_LABEL[ownRole].own;
   const { duty } = useCoverage();
 
-  // The boards this account may actually work: its own, plus the ones it covers
-  // (the billing counter can run kitchen/serving; the kitchen can serve). The
-  // backend enforces the same rules — this only decides what is on screen.
-  const boards = [workspace];
-  (['kitchen', 'waiter', 'billing'] as DutyKey[]).forEach((key) => {
-    if (key === role) return;
-    const state = duty(key);
-    if (!state?.i_can_act) return;
-    boards.push(WORKSPACE_ITEM[key as WorkforceRole]);
-  });
+  // The boards this account may actually work: its own first, then the ones it
+  // covers *and* is allowed to open — a kitchen account has no `/waiter` route,
+  // so listing it would only bounce them back to their own board. `i_can_act` is
+  // permission-based on the server, so this only decides what is on screen; the
+  // backend enforces the same rules when a button is pressed.
+  const boards = [
+    ownRole,
+    ...BOARD_ORDER.filter(
+      (key) =>
+        key !== ownRole &&
+        Boolean(duty(key)?.i_can_act) &&
+        canOpenWorkspaceRoute(ownRole, WORKSPACE_ITEM[key].href),
+    ),
+  ];
 
   const items = [
-    ...boards.map((board) => ({
-      ...board,
-      covering: boards.length > 1 && board.href !== workspace.href,
+    ...boards.map((key, index) => ({
+      ...WORKSPACE_ITEM[key],
+      // Only the first entry is the user's own board; the rest are cover, and
+      // they are labelled by board instead of as a personal queue.
+      label: index === 0
+        ? WORKSPACE_BOARD_LABEL[key].own
+        : WORKSPACE_BOARD_LABEL[key].board,
+      covering: index > 0,
     })),
     { href: '/notifications', label: 'Notifications', icon: Bell, covering: false },
     { href: '/profile/attendance', label: 'My attendance', icon: Clock, covering: false },
@@ -104,7 +129,7 @@ export default function WorkforceSidebar({
         {/* Brand — links back to this role's own workspace, which is the only
             place they can reach. */}
         <div className="flex shrink-0 items-center justify-between border-b border-primary/10 p-3">
-          <Link href={workspaceHome(role)} className="flex items-center gap-2" title={workspace.label}>
+          <Link href={workspaceHome(ownRole)} className="flex items-center gap-2" title={workspaceLabel}>
             {collapsed ? (
               <div className="mx-auto flex h-10 w-10 items-center justify-center">
                 <Image src="/logo.png" alt="YN" width={567} height={208} loading="eager" className="h-full w-full object-contain" />

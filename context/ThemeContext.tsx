@@ -16,17 +16,32 @@ export type Theme = 'light' | 'dark';
 export const THEME_STORAGE_KEY = 'yn-theme';
 
 /**
- * Dark mode is an admin-dashboard feature. The `.dark` class is only ever
- * applied to <html> on these route prefixes so the public marketing site keeps
- * its light-only design. Applying it on <html> (rather than the admin layout)
- * is what lets Tailwind's `dark:` variant reach portals such as dialogs,
- * dropdowns and selects, which render into document.body.
+ * Dashboard routes that support the dark theme. The `.dark` class is only ever
+ * applied to <html> on these prefixes so the public marketing site keeps its
+ * light-only design. Applying it on <html> (rather than a layout) is what lets
+ * Tailwind's `dark:` variant reach portals such as dialogs, dropdowns and
+ * selects, which render into document.body.
+ *
+ * The operational workspaces (kitchen / waiter / billing / staff) share the same
+ * shell styling as the admin panel, so they are themed too — otherwise those
+ * dashboards stayed light while the toggle in their own header did nothing. The
+ * shared pages they can reach (`/profile`, `/notifications`) are included for the
+ * same reason; every other role is redirected away from them.
  */
-const ADMIN_ROUTE_PREFIXES = ['/restaurant-admin', '/super-admin'];
+const THEMED_ROUTE_PREFIXES = [
+  '/restaurant-admin',
+  '/super-admin',
+  '/kitchen',
+  '/waiter',
+  '/billing',
+  '/staff',
+  '/profile',
+  '/notifications',
+];
 
-export function isAdminRoute(pathname: string | null | undefined): boolean {
+export function isThemedRoute(pathname: string | null | undefined): boolean {
   if (!pathname) return false;
-  return ADMIN_ROUTE_PREFIXES.some(
+  return THEMED_ROUTE_PREFIXES.some(
     (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
   );
 }
@@ -75,25 +90,25 @@ interface ThemeContextValue {
   setTheme: (theme: Theme) => void;
   toggleTheme: () => void;
   /** Whether the current route supports theming at all. */
-  isAdmin: boolean;
+  isThemed: boolean;
 }
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const isAdmin = isAdminRoute(pathname);
+  const isThemed = isThemedRoute(pathname);
   const theme = useSyncExternalStore(
     subscribe,
     readStoredTheme,
     () => 'light' as Theme
   );
 
-  // Only admins get a dark UI; everywhere else is forced back to light.
-  // The boot script in app/layout.tsx has already handled the first paint.
+  // Only the themed dashboards get a dark UI; everywhere else is forced back to
+  // light. The boot script in app/layout.tsx has already handled the first paint.
   useEffect(() => {
-    document.documentElement.classList.toggle('dark', isAdmin && theme === 'dark');
-  }, [isAdmin, theme]);
+    document.documentElement.classList.toggle('dark', isThemed && theme === 'dark');
+  }, [isThemed, theme]);
 
   const setTheme = useCallback((next: Theme) => persistTheme(next), []);
 
@@ -102,8 +117,8 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const value = useMemo(
-    () => ({ theme, setTheme, toggleTheme, isAdmin }),
-    [theme, setTheme, toggleTheme, isAdmin]
+    () => ({ theme, setTheme, toggleTheme, isThemed }),
+    [theme, setTheme, toggleTheme, isThemed]
   );
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
