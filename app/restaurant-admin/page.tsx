@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
+import HelpCard from '@/components/HelpCard'
+
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -453,7 +455,18 @@ useEffect(() => {
           <p className="text-gray-500 text-xs sm:text-sm py-3 sm:py-4">No quick actions available for your role.</p>
         )}
       </div>
-
+{isBrandOwner || !profile?.onboarding_completed ? (
+  <div className="mb-6 sm:mb-8">
+    <HelpCard
+      variant="compact"
+      videoId="x9RMbKLDQfM"
+      title="New to the dashboard?"
+      subtitle="Watch how to manage menu, QR codes, and orders"
+      href="/help"
+      helpLabel="Read Guide"
+    />
+  </div>
+) : null}
       {/* Branch Overview for Brand Owners */}
       {isBrandOwner && branches.length > 0 && (
         <div className="mb-6 sm:mb-8">

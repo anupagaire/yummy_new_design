@@ -7,7 +7,7 @@ import {
   QrCode, LayoutDashboard, Globe, Image as ImageIcon,
   Star, Menu, MessageCircle, CheckCircle2, ArrowRight,
 } from 'lucide-react';
-
+import VideoEmbed from '@/components/VideoEmbed'
 const display = Fraunces({ subsets: ['latin'], weight: ['400', '600'], style: ['normal', 'italic'], variable: '--font-display' });
 const body = Inter({ subsets: ['latin'], weight: ['400', '500', '600'], variable: '--font-body' });
 
@@ -150,7 +150,32 @@ const sectionRefs = useRef<Record<number, HTMLElement | null>>({});
   <div className="absolute bottom-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-accent/40 to-transparent" />
 </div>
 
-     
+     {/* ============ VIDEO TOUR ============ */}
+<section className="bg-[#FAF9F6] border-b border-[#241C15]/10">
+  <div className="max-w-4xl mx-auto px-6 sm:px-8 py-14 sm:py-16 text-center">
+    <p className="text-[#C98A2E] text-xs font-semibold uppercase tracking-widest mb-3">
+      Watch the tour
+    </p>
+    <h2 className="font-[family-name:var(--font-display)] text-2xl sm:text-3xl text-[#241C15] mb-3 leading-tight">
+      See YummyNepal in action
+    </h2>
+    <p className="text-[#241C15]/60 text-sm max-w-xl mx-auto mb-8">
+      A 2-minute walkthrough of the dashboard, QR ordering, and everything else
+      your restaurant gets.
+    </p>
+
+    <VideoEmbed videoId="x9RMbKLDQfM" />
+
+    <div className="mt-8">
+      <Link
+        href="/register"
+        className="inline-flex items-center gap-2 bg-[#241C15] hover:bg-[#171009] text-[#FBF4E4] px-6 py-3 rounded-md font-semibold transition-colors"
+      >
+        Get started <ArrowRight size={18} />
+      </Link>
+    </div>
+  </div>
+</section>
 
       <div className="max-w-6xl mx-auto px-6 sm:px-8 py-14 sm:py-16">
         <div className="grid grid-cols-1 lg:grid-cols-[200px_1fr] gap-10 lg:gap-14">

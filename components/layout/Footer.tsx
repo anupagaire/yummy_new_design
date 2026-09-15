@@ -1,6 +1,6 @@
 import { sanitizeHTML } from "@/lib/sanitize";
 import Link from 'next/link';
-import { Phone, Mail, MapPin, Facebook, Instagram, Twitter, Linkedin } from 'lucide-react';
+import { Phone, Mail, MapPin, Facebook, Instagram, Twitter, Linkedin,Youtube } from 'lucide-react';
 import Image from 'next/image';
 
 interface Brand {
@@ -53,6 +53,8 @@ function SocialIcon({ icon }: { icon: string }) {
     case 'instagram': return <Instagram className={cls} />;
     case 'twitter':   return <Twitter className={cls} />;
     case 'linkedin':  return <Linkedin className={cls} />;
+        case 'youtube':   return <Youtube className={cls} />;  
+
     default:          return null;
   }
 }
