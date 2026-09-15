@@ -78,6 +78,41 @@ export interface WorkflowOrder {
   is_billed?: boolean;
   billed_at?: string | null;
   bill_number?: string | null;
+
+  // ── Coverage / audit (see OPS_ORDER_FIELDS on the backend) ──
+  /** Who settled the bill, when somebody did. */
+  billed_by?: number | null;
+  billed_by_name?: string | null;
+  /** Last manual dispatch of this order to a role queue. */
+  dispatched_at?: string | null;
+  dispatched_for?: 'kitchen' | 'waiter' | 'billing' | '';
+  /** Duty the last covered action stood in for ('kitchen' | 'waiter' | 'billing' | ''). */
+  covered_for?: 'kitchen' | 'waiter' | 'billing' | '';
+}
+
+/** One row of an order's audit timeline. */
+export interface OrderOperation {
+  id: number;
+  action:
+    | 'dispatched'
+    | 'nudged'
+    | 'assigned'
+    | 'claimed'
+    | 'accepted'
+    | 'ready'
+    | 'served'
+    | 'billed'
+    | 'cancelled'
+    | 'escalated';
+  label: string;
+  actor_id: number | null;
+  actor_name: string;
+  actor_role: string;
+  covered_for: string;
+  covered_label: string;
+  note: string;
+  metadata: Record<string, any>;
+  created_on: string;
 }
 
 export interface PresenceUser {
@@ -136,7 +171,7 @@ export function extractApiError(data: unknown, fallback = 'Request failed.'): st
   return fallback;
 }
 
-async function requestJson(url: string, options: RequestInit = {}) {
+export async function requestJson(url: string, options: RequestInit = {}) {
   const res = await apiFetch(url, {
     ...options,
     headers: { 'Content-Type': 'application/json', ...(options.headers ?? {}) },
@@ -156,7 +191,7 @@ async function requestJson(url: string, options: RequestInit = {}) {
   return data;
 }
 
-function unwrap<T>(data: unknown): T {
+export function unwrap<T>(data: unknown): T {
   if (data && typeof data === 'object' && 'data' in (data as Record<string, unknown>)) {
     const inner = (data as Record<string, unknown>).data;
     if (inner !== undefined && inner !== null) return inner as T;
@@ -247,10 +282,84 @@ export async function claimOrder(orderId: number): Promise<WorkflowOrder> {
   return unwrap<WorkflowOrder>(data);
 }
 
-/** Printable bill payload for the billing counter. */
+/** Printable bill payload for the billing counter.
+ *
+ * Read-only: printing a bill must never settle the order by itself (the API
+ * used to do exactly that on this GET). Call `settleBill` after a successful
+ * print, or `settleBill` alone for "mark as paid" without a reprint.
+ */
 export async function fetchBill(orderId: number): Promise<Record<string, any>> {
   const data = await requestJson(`/api/v1/admin/orders/${orderId}/bill/?width=80mm`);
   return unwrap<Record<string, any>>(data);
+}
+
+/** Settle an order: marks it billed and records who did it (idempotent). */
+export async function settleBill(orderId: number): Promise<WorkflowOrder> {
+  const data = await requestJson(`/api/v1/admin/orders/${orderId}/bill/`, {
+    method: 'POST',
+  });
+  return unwrap<WorkflowOrder>(data);
+}
+
+/**
+ * Manually hand an order to a role's queue (kitchen or waiter).
+ *
+ * The notification is persisted per staff member, so somebody who is offline or
+ * has no device logged in still sees it when they next sign in.
+ */
+export async function dispatchOrder(
+  orderId: number,
+  params: {
+    target: 'kitchen' | 'waiter' | 'billing';
+    userId?: number;
+    message?: string;
+  },
+): Promise<{ detail: string; notified: number; dispatched_for: string }> {
+  const body: Record<string, unknown> = { target: params.target };
+  if (params.userId) body.user_id = params.userId;
+  if (params.message) body.message = params.message;
+  const data = await requestJson(`/api/v1/admin/orders/${orderId}/dispatch/`, {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+  return unwrap<{ detail: string; notified: number; dispatched_for: string }>(data);
+}
+
+/** Remind a role about an order (server-side 60s cooldown per order + role). */
+export async function nudgeOrder(
+  orderId: number,
+  params: { target: 'kitchen' | 'waiter' | 'billing'; message?: string },
+): Promise<{ detail: string; notified: number }> {
+  const body: Record<string, unknown> = { target: params.target };
+  if (params.message) body.message = params.message;
+  const data = await requestJson(`/api/v1/admin/orders/${orderId}/nudge/`, {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+  return unwrap<{ detail: string; notified: number }>(data);
+}
+
+/** Dispatch several orders to one role in a single call (server caps at 50). */
+export async function dispatchOrdersBulk(params: {
+  ids: number[];
+  target: 'kitchen' | 'waiter' | 'billing';
+}): Promise<{ dispatched: number; notified: number; errors: { order_id: number; error: string }[] }> {
+  const data = await requestJson('/api/v1/admin/orders/dispatch-bulk/', {
+    method: 'POST',
+    body: JSON.stringify({ ids: params.ids, target: params.target }),
+  });
+  return unwrap<{
+    dispatched: number;
+    notified: number;
+    errors: { order_id: number; error: string }[];
+  }>(data);
+}
+
+/** Audit timeline for an order (who did what, and who covered which duty). */
+export async function fetchOrderOperations(orderId: number): Promise<OrderOperation[]> {
+  const data = await requestJson(`/api/v1/admin/orders/${orderId}/operations/`);
+  const payload = unwrap<OrderOperation[]>(data);
+  return Array.isArray(payload) ? payload : [];
 }
 
 export async function cancelOrderAsStaff(orderId: number, reason?: string): Promise<WorkflowOrder> {

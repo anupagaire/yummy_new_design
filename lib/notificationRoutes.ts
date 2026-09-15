@@ -11,6 +11,12 @@ const ORDER_NOTIFICATION_TYPES = new Set([
   'waiter_called',
   'order_cancelled',
   'order_status_changed',
+  // Coverage / hand-off types. `order_dispatched` is a deliberate push of an
+  // order into a role's queue (possibly that of an offline or device-less role),
+  // `order_nudged` re-sends it, and `order_escalated` fires when nobody acted.
+  'order_dispatched',
+  'order_nudged',
+  'order_escalated',
 ]);
 
 const WORKSPACE_HOME: Record<string, string> = {
@@ -28,18 +34,39 @@ const WORKSPACE_HOME: Record<string, string> = {
  * The first entries are the "priority" types that also play a sound.
  */
 export const WORKSPACE_NOTIFICATION_TYPES: Record<string, string[]> = {
-  kitchen: ['new_order', 'order_item_added', 'waiter_called', 'order_cancelled'],
-  waiter: ['waiter_called', 'order_assigned', 'order_ready', 'new_order', 'order_cancelled'],
-  billing: ['new_order', 'order_ready', 'waiter_called', 'order_cancelled'],
-  staff: ['new_order', 'order_item_added', 'order_cancelled', 'order_status_changed'],
+  kitchen: [
+    'new_order', 'order_item_added', 'waiter_called', 'order_dispatched',
+    'order_nudged', 'order_escalated', 'order_cancelled',
+  ],
+  waiter: [
+    'waiter_called', 'order_assigned', 'order_ready', 'new_order',
+    'order_dispatched', 'order_nudged', 'order_escalated', 'order_cancelled',
+  ],
+  billing: [
+    'new_order', 'order_ready', 'waiter_called', 'order_dispatched',
+    'order_nudged', 'order_escalated', 'order_cancelled',
+  ],
+  staff: [
+    'new_order', 'order_item_added', 'order_cancelled', 'order_status_changed',
+    'order_dispatched', 'order_escalated',
+  ],
 };
 
 /** The subset that should ring when it arrives. */
 export const WORKSPACE_PRIORITY_TYPES: Record<string, string[]> = {
-  kitchen: ['new_order', 'order_item_added', 'waiter_called'],
-  waiter: ['waiter_called', 'order_assigned', 'order_ready'],
-  billing: ['new_order', 'waiter_called', 'order_ready'],
-  staff: ['new_order'],
+  kitchen: [
+    'new_order', 'order_item_added', 'waiter_called', 'order_dispatched',
+    'order_escalated',
+  ],
+  waiter: [
+    'waiter_called', 'order_assigned', 'order_ready', 'order_dispatched',
+    'order_escalated',
+  ],
+  billing: [
+    'new_order', 'waiter_called', 'order_ready', 'order_dispatched',
+    'order_escalated',
+  ],
+  staff: ['new_order', 'order_escalated'],
 };
 
 /**
@@ -72,6 +99,16 @@ export function getNotificationPath(n: Notification, role?: string | null): stri
     // order, so the admin lands on the order the bell is about.
     case 'order_item_added':
       return `/restaurant-admin/orders?highlight=${d.order_id}`;
+
+    // Manual hand-off / reminders / "nobody acted" alerts. Operational roles
+    // were routed to their own workspace above; these cases cover the owner and
+    // branch manager, who land on the order itself.
+    case 'order_dispatched':
+    case 'order_nudged':
+    case 'order_escalated':
+      return d.order_id
+        ? `/restaurant-admin/orders?highlight=${d.order_id}`
+        : `/restaurant-admin/orders`;
 
     case 'new_review':
       return `/restaurant-admin/review?highlight=${d.review_id}`;

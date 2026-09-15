@@ -25,6 +25,7 @@ import {
   Building2,
   Bell,
   LifeBuoy,
+  ShieldCheck,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useNotifications } from '@/context/NotificationContext';
@@ -35,7 +36,7 @@ interface MenuItem {
   title: string;
   href: string;
   icon: React.ComponentType<{ className?: string }>;
-  permissionKey: null | 'viewOrders' | 'manageStaff' | 'menuSettings' | 'globalSettings';
+  permissionKey: null | 'viewOrders' | 'manageStaff' | 'menuSettings' | 'globalSettings' | 'operationsSettings';
   exact?: boolean;
   premium?: boolean;
   /** When true, only the brand owner (user on the brand row) sees this item.
@@ -113,6 +114,15 @@ const menuItems: MenuItem[] = [
     permissionKey: 'manageStaff',
     badgeKey: 'attendance',
     // Same audience as Staff Management (branch managers included).
+  },
+  { 
+    title: 'Operations', 
+    href: '/restaurant-admin/operations', 
+    icon: ShieldCheck,
+    // Outlet policy (coverage fallbacks, escalation, sweep). Owner/admin/branch
+    // manager territory — `operationsSettings` keeps it off every other role's
+    // nav, and the API enforces the same audience.
+    permissionKey: 'operationsSettings',
   },
   { 
     title: 'Gallery', 
@@ -345,7 +355,7 @@ export default function AdminSidebar({ isOpen, onClose, collapsed = false, onTog
       ['/restaurant-admin/branches'].includes(item.href)
     ),
     workforce: visibleMenuItems.filter(item => 
-      ['/restaurant-admin/staffs', '/restaurant-admin/attendance'].includes(item.href)
+      ['/restaurant-admin/staffs', '/restaurant-admin/attendance', '/restaurant-admin/operations'].includes(item.href)
     ),
     website: visibleMenuItems.filter(item => 
       ['/restaurant-admin/about', '/restaurant-admin/services', '/restaurant-admin/custom-domain'].includes(item.href)

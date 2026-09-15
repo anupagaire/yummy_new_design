@@ -10,6 +10,8 @@ import {
 
 import { useAuth } from '@/context/AuthContext';
 import { useNotifications } from '@/context/NotificationContext';
+import { useCoverage } from '@/hooks/useCoverage';
+import type { DutyKey } from '@/lib/coverage';
 import { workspaceHome, type WorkforceRole } from '@/lib/roles';
 
 /** The one and only entry per role — the sidebar shows nothing else. */
@@ -49,12 +51,27 @@ export default function WorkforceSidebar({
   const { unreadCount } = useNotifications();
 
   const workspace = WORKSPACE_ITEM[role];
+  const { duty } = useCoverage();
+
+  // The boards this account may actually work: its own, plus the ones it covers
+  // (the billing counter can run kitchen/serving; the kitchen can serve). The
+  // backend enforces the same rules — this only decides what is on screen.
+  const boards = [workspace];
+  (['kitchen', 'waiter', 'billing'] as DutyKey[]).forEach((key) => {
+    if (key === role) return;
+    const state = duty(key);
+    if (!state?.i_can_act) return;
+    boards.push(WORKSPACE_ITEM[key as WorkforceRole]);
+  });
 
   const items = [
-    { href: workspace.href, label: workspace.label, icon: workspace.icon },
-    { href: '/notifications', label: 'Notifications', icon: Bell },
-    { href: '/profile/attendance', label: 'My attendance', icon: Clock },
-    { href: '/profile', label: 'My profile', icon: UserRound },
+    ...boards.map((board) => ({
+      ...board,
+      covering: boards.length > 1 && board.href !== workspace.href,
+    })),
+    { href: '/notifications', label: 'Notifications', icon: Bell, covering: false },
+    { href: '/profile/attendance', label: 'My attendance', icon: Clock, covering: false },
+    { href: '/profile', label: 'My profile', icon: UserRound, covering: false },
   ];
 
   // `/profile` must match exactly, otherwise it would also light up while the
@@ -135,6 +152,14 @@ export default function WorkforceSidebar({
                   >
                     <item.icon className={`h-4 w-4 shrink-0 transition-all ${active ? 'text-primary' : 'text-gray-400 group-hover:text-primary'}`} />
                     {!collapsed && <span className="flex-1 truncate">{item.label}</span>}
+                    {item.covering && !collapsed ? (
+                      <span
+                        className="shrink-0 rounded-full bg-amber-100 px-1.5 py-0.5 text-[9px] font-bold text-amber-800"
+                        title="Available to you as cover"
+                      >
+                        cover
+                      </span>
+                    ) : null}
                     {item.href === '/notifications' && unreadCount > 0 ? (
                       collapsed ? (
                         <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-accent" aria-hidden="true" />

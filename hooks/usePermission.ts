@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
 
 type PermissionKey = 'viewOrders' | 'manageOrders' | 'addMenuItems' | 
-  'editMenuItems' | 'menuSettings' | 'globalSettings' | 'manageStaff';
+  'editMenuItems' | 'menuSettings' | 'globalSettings' | 'operationsSettings' | 'manageStaff';
 
 export function useRequirePermission(permissionKey: PermissionKey | null) {
   const { currentUser, isLoading } = useAuth();   

@@ -130,6 +130,43 @@ export const WORKSPACE_ROUTES: Record<string, AppRole[]> = {
   '/staff': ['staff'],
 };
 
+/**
+ * Which roles may open each workspace route, including *coverage* access.
+ *
+ * Operational outlets are not always staffed the way the role model assumes:
+ * the kitchen staff may have no device at all, so the billing counter (and the
+ * owner, and legacy Staff) must be able to open the kitchen and waiter boards.
+ * The backend enforces the same rules with permissions and audits every covered
+ * action, so this only decides what a user can *see*.
+ *
+ * `middleware.ts` and `RoleGuard` both read this map — they used to duplicate
+ * the rule, which is how the two drifted apart.
+ */
+export const WORKSPACE_ROUTE_ROLES: Record<string, AppRole[]> = {
+  '/kitchen': ['kitchen', 'billing', 'admin', 'branch_manager', 'staff'],
+  '/waiter': ['waiter', 'billing', 'admin', 'branch_manager', 'staff'],
+  '/billing': ['billing', 'admin', 'branch_manager', 'staff'],
+  '/staff': ['staff'],
+};
+
+/** Roles allowed on a workspace route (empty array when it is not one). */
+export function rolesForPath(pathname: string): AppRole[] {
+  const match = Object.keys(WORKSPACE_ROUTE_ROLES).find(
+    (route) => pathname === route || pathname.startsWith(`${route}/`),
+  );
+  return match ? WORKSPACE_ROUTE_ROLES[match] : [];
+}
+
+/** True when this role may open the given workspace route. */
+export function canOpenWorkspaceRoute(
+  role: string | undefined | null,
+  pathname: string,
+): boolean {
+  const allowed = rolesForPath(pathname);
+  if (allowed.length === 0) return true;
+  return allowed.includes((role ?? '').toLowerCase() as AppRole);
+}
+
 /** True when the role belongs to one of the operational workspaces. */
 export function isWorkspaceRole(role: string | undefined | null): boolean {
   return ['kitchen', 'waiter', 'billing'].includes((role ?? '').toLowerCase());

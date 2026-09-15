@@ -20,6 +20,8 @@ import AddItemModal from '@/components/restaurant-admin/AddItemModal';
 import PrintBill from '@/components/restaurant-admin/PrintBill';
 import OrderCountdown from '@/components/workspace/OrderCountdown';
 import WaiterStatusPanel from '@/components/restaurant-admin/WaiterStatusPanel';
+import DispatchBar from '@/components/workspace/DispatchBar';
+import OrderTimeline from '@/components/workspace/OrderTimeline';
 import { Skeleton } from '@/components/ui/skeleton';
 import { VegBadge } from '@/components/menu/menuOptions';
 interface OrderItem {
@@ -475,6 +477,8 @@ function OrderRow({
   onPrintBill,
   onSendBill,
   billAlreadySent,
+  onWorkflowAction,
+  onWorkflowError,
 }: {
   order: Order;
   expanded: boolean;
@@ -486,6 +490,8 @@ function OrderRow({
   onPrintBill?: (orderId: number) => void;
   onSendBill?: (orderId: number) => void;
   billAlreadySent?: boolean;
+  onWorkflowAction?: () => void;
+  onWorkflowError?: (message: string) => void;
 }) {
   const online = isOnlineOrder(order);
   const firstItem = order.items[0];
@@ -641,6 +647,8 @@ function OrderRow({
               onPrintBill={onPrintBill}
               onSendBill={onSendBill}
               billAlreadySent={billAlreadySent}
+              onWorkflowAction={onWorkflowAction}
+              onWorkflowError={onWorkflowError}
             />
           </td>
         </tr>
@@ -662,6 +670,8 @@ function OrderDetails({
   onPrintBill,
   onSendBill,
   billAlreadySent,
+  onWorkflowAction,
+  onWorkflowError,
 }: {
   order: Order;
   online: boolean;
@@ -673,6 +683,8 @@ function OrderDetails({
   onPrintBill?: (orderId: number) => void;
   onSendBill?: (orderId: number) => void;
   billAlreadySent?: boolean;
+  onWorkflowAction?: () => void;
+  onWorkflowError?: (message: string) => void;
 }) {
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
@@ -731,6 +743,21 @@ function OrderDetails({
         </div>
 
         <StatusChanger order={order} onOrderUpdated={onOrderUpdated} />
+
+        {/* Hand-off actions shared with the kitchen / waiter / billing boards.
+            When the kitchen or the floor is offline, the counter (or the owner)
+            accepts with a prep time, dispatches, nudges and assigns waiters from
+            here — and every action is written to the order's history below. */}
+        {onWorkflowAction && (
+          <div className="mt-3">
+            <DispatchBar
+              order={order as any}
+              onDone={onWorkflowAction}
+              onError={onWorkflowError ?? (() => {})}
+            />
+            <OrderTimeline orderId={order.id} />
+          </div>
+        )}
 
         {/* Add Item & Print Bill Buttons */}
         <div className="flex gap-2 mt-3">
@@ -872,6 +899,8 @@ function MobileOrderCard({
   onPrintBill,
   onSendBill,
   billAlreadySent,
+  onWorkflowAction,
+  onWorkflowError,
 }: {
   order: Order;
   expanded: boolean;
@@ -883,9 +912,12 @@ function MobileOrderCard({
   onPrintBill?: (orderId: number) => void;
   onSendBill?: (orderId: number) => void;
   billAlreadySent?: boolean;
+  onWorkflowAction?: () => void;
+  onWorkflowError?: (message: string) => void;
 }) {
   const online = isOnlineOrder(order);
   const firstImg = order.items.length > 0 ? getItemImage(order.items[0]) : null;
+
 
   const lines = (order.notes || "").split("\n");
   const addressLine = lines.find((l) => l.toLowerCase().startsWith("delivery address:"));
@@ -962,6 +994,8 @@ function MobileOrderCard({
             onPrintBill={onPrintBill}
             onSendBill={onSendBill}
             billAlreadySent={billAlreadySent}
+            onWorkflowAction={onWorkflowAction}
+            onWorkflowError={onWorkflowError}
           />
         </div>
       )}
@@ -1013,6 +1047,11 @@ function OrdersPageContent() {
     'new_order',
     'order_item_added',
     'order_status_changed',
+    // Hand-off / coverage alerts all point at this board, so opening it is the
+    // moment they are handled — leaving them unread would make the bell lie.
+    'order_dispatched',
+    'order_nudged',
+    'order_escalated',
   ]);
   const [reviewOrder, setReviewOrder] = useState<Order | null>(null);
 
@@ -1143,6 +1182,24 @@ function OrdersPageContent() {
       setRefreshing(false);
     }
   }, [selectedBranch]);
+
+  /**
+   * The board refetches after a coverage/hand-off action (accept, dispatch,
+   * nudge, assign waiter, mark ready/served). Those endpoints return the single
+   * updated order, but a dispatch also changes notifications and coverage, so
+   * pulling the list keeps the stats cards honest.
+   *
+   * Declared after `fetchOrders` on purpose: a `useCallback` dependency array is
+   * evaluated during render, so referencing `fetchOrders` above its declaration
+   * would throw a temporal-dead-zone error.
+   */
+  const handleWorkflowAction = useCallback(() => {
+    fetchOrders(token, true);
+  }, [fetchOrders, token]);
+
+  const handleWorkflowError = useCallback((message: string) => {
+    setError(message);
+  }, []);
 
   useEffect(() => {
     fetchQRToken().then((t) => {
@@ -1552,6 +1609,8 @@ if (loading) return (
                           onPrintBill={setPrintBillOrderId}
                           onSendBill={handleSendBill}
                           billAlreadySent={sentBillIds.has(order.id)}
+                          onWorkflowAction={handleWorkflowAction}
+                          onWorkflowError={handleWorkflowError}
                         />
                       ))}
                     </tbody>
@@ -1573,6 +1632,8 @@ if (loading) return (
                       onPrintBill={setPrintBillOrderId}
                       onSendBill={handleSendBill}
                       billAlreadySent={sentBillIds.has(order.id)}
+                      onWorkflowAction={handleWorkflowAction}
+                      onWorkflowError={handleWorkflowError}
                     />
                   ))}
                 </div>

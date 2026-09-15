@@ -7,6 +7,11 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 
+// Route → allowed roles, shared with `RoleGuard` so the edge rule and the client
+// rule can never drift (they used to disagree, which is how a covering role ended
+// up bounced out of the board that exists for them).
+import { WORKSPACE_ROUTE_ROLES, rolesForPath } from "./lib/roles";
+
 // The main domain is normally derived from NEXT_PUBLIC_SITE_URL (which already
 // contains it, e.g. https://yummynepal.com → yummynepal.com), so
 // NEXT_PUBLIC_DOMAIN is optional — it only exists to override the derived value
@@ -115,14 +120,10 @@ export async function middleware(request: NextRequest) {
   const isProfileRoute  = pathname === "/profile" || pathname.startsWith("/profile/");
   // Shared notification center — any signed-in role may open it.
   const isNotificationsRoute = pathname === "/notifications" || pathname.startsWith("/notifications/");
-  // Dedicated operational workspaces (each has its own role).
-  const workspaceByRoute: Record<string, string> = {
-    "/kitchen": "kitchen",
-    "/waiter":  "waiter",
-    "/billing": "billing",
-    "/staff":   "staff",
-  };
-  const matchedWorkspace = Object.keys(workspaceByRoute).find(
+  // Dedicated operational workspaces. Each route lists every role that may open
+  // it: the role that owns it, plus the roles that cover for it when it is
+  // offline or has no device (see `WORKSPACE_ROUTE_ROLES`).
+  const matchedWorkspace = Object.keys(WORKSPACE_ROUTE_ROLES).find(
     (route) => pathname === route || pathname.startsWith(`${route}/`)
   );
   const isWorkspaceRoute = Boolean(matchedWorkspace);
@@ -179,8 +180,8 @@ export async function middleware(request: NextRequest) {
   }
 
   if (isWorkspaceRoute) {
-    const required = workspaceByRoute[matchedWorkspace as string];
-    if (role !== required) {
+    const allowed = rolesForPath(pathname);
+    if (allowed.length > 0 && !allowed.includes(role as any)) {
       return NextResponse.redirect(new URL(homeForRole(role), request.url));
     }
   }
@@ -192,6 +193,8 @@ export async function middleware(request: NextRequest) {
 
   if (isAdminRoute) {
     if (isOperationalOnly) {
+      // Kitchen/Waiter/Billing work from their own boards. They can now reach the
+      // boards they cover, so nothing is hidden behind the admin panel for them.
       return NextResponse.redirect(new URL(homeForRole(role), request.url));
     }
     if (pathname.startsWith("/super-admin") && role !== "super_admin") {

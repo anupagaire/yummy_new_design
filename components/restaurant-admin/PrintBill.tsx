@@ -345,6 +345,22 @@ export default function PrintBill({ isOpen, orderId, onClose }: PrintBillProps) 
       if (!res.ok) throw new Error(`Failed to fetch bill (${res.status})`);
       const bill: BillData = await res.json();
 
+      // Printing the bill settles the order, but fetching it must not: the GET is
+      // read-only now (a preview or an accidental prefetch used to settle the
+      // order). The explicit POST records the settle and *who* billed it. A
+      // failure here must not block the receipt — the counter can re-settle from
+      // the order row ("Mark settled") — so it is reported, not thrown.
+      try {
+        const settleRes = await apiFetch(`/api/v1/admin/orders/${orderId}/bill/`, {
+          method: 'POST',
+        });
+        if (!settleRes.ok) {
+          setError('Receipt printed, but the order could not be marked as billed. Use "Mark settled".');
+        }
+      } catch {
+        setError('Receipt printed, but the order could not be marked as billed. Use "Mark settled".');
+      }
+
       // Render in hidden iframe for clean printing
       if (iframeRef.current) {
         const html = generateReceiptHTML(bill);

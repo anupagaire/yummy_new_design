@@ -36,6 +36,10 @@ const TYPE_LABELS: Record<string, string> = {
   waiter_called: 'Waiter called',
   order_cancelled: 'Cancelled',
   order_status_changed: 'Order update',
+  // Coverage / hand-off types
+  order_dispatched: 'Sent to your queue',
+  order_nudged: 'Reminder',
+  order_escalated: 'Waiting too long',
 };
 
 function SoundSettings() {

@@ -174,6 +174,7 @@ function LoginForm() {
           editMenuItems: isAdmin || isBranchManager,
           menuSettings: isAdmin || isBranchManager,
           globalSettings: isAdmin,
+          operationsSettings: isAdmin || isBranchManager,
           manageStaff: isAdmin || isBranchManager,
           viewPrices: canSeePrices(primaryRole),
           viewRevenue: canSeeRevenue(primaryRole),

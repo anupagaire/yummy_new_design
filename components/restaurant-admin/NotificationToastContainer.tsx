@@ -20,6 +20,11 @@ const TOAST_STYLES: Record<string, { bg: string; text: string; icon: React.React
   // Priority / action — these are the sticky, clickable ones.
   waiter_called:            { bg: 'bg-accent', text: 'text-white', icon: <BellRing className="w-5 h-5 mt-0.5 shrink-0 animate-bounce" /> },
   order_assigned:           { bg: 'bg-blue-700', text: 'text-blue-50', icon: <BellRing className="w-5 h-5 mt-0.5 shrink-0" /> },
+  order_dispatched:         { bg: 'bg-blue-700', text: 'text-blue-50', icon: <BellRing className="w-5 h-5 mt-0.5 shrink-0" /> },
+
+  // Coverage escalations — sticky, and the loudest treatment we have.
+  order_escalated:          { bg: 'bg-red-700', text: 'text-red-50', icon: <AlertCircle className="w-5 h-5 mt-0.5 shrink-0 animate-pulse" /> },
+  order_nudged:             { bg: 'bg-amber-600', text: 'text-amber-50', icon: <BellRing className="w-5 h-5 mt-0.5 shrink-0" /> },
 
   // Warning / amber
   order_status_changed:     { bg: 'bg-amber-600', text: 'text-amber-50', icon: <AlertCircle className="w-5 h-5 mt-0.5 shrink-0" /> },

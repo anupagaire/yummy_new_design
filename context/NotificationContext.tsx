@@ -64,7 +64,15 @@ const TOAST_LIFETIME_MS = 6_000;
 // Toasts for these types never auto-dismiss: a missed waiter call is exactly
 // what the notification center exists to prevent. They are also clickable in
 // `NotificationToastContainer` (navigate + mark read).
-const STICKY_TOAST_TYPES = new Set(['waiter_called', 'order_assigned', 'order_ready']);
+// `order_escalated` joins them: it is the "nobody has acted on this order"
+// alarm, i.e. exactly the one that must not scroll away. Dispatch/nudge stay
+// non-sticky because a bulk hand-off can raise many at once.
+const STICKY_TOAST_TYPES = new Set([
+  'waiter_called',
+  'order_assigned',
+  'order_ready',
+  'order_escalated',
+]);
 
 export function NotificationProvider({ children }: { children: ReactNode }) {
   const [unreadCount, setUnreadCount] = useState(0);

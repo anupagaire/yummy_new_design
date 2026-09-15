@@ -1,6 +1,9 @@
 'use client';
 
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import {
+  createContext, useCallback, useContext, useEffect, useMemo, useRef, useState,
+  type ReactNode,
+} from 'react';
 import Link from 'next/link';
 import { Bell, Menu as MenuIcon, RefreshCw, Users, Wifi, WifiOff } from 'lucide-react';
 
@@ -11,6 +14,28 @@ import { fetchPresence, sendPresenceHeartbeat, type PresenceResponse } from '@/l
 import { ROLE_LABEL, WORKSPACE_GROUP } from '@/lib/roles';
 
 const HEARTBEAT_MS = 30000;
+
+type RefreshHandler = () => void | Promise<void>;
+
+/**
+ * Lets a board plug its own "reload" into the shared header button.
+ *
+ * The header has to work for three different boards, and every board owns its
+ * own data now (it is no longer rendered by the page). A tiny registry keeps the
+ * refresh button honest instead of leaving it as a no-op.
+ */
+const WorkspaceRefreshContext = createContext<{
+  register: (fn: RefreshHandler | null) => void;
+} | null>(null);
+
+export function useWorkspaceRefresh(fn: RefreshHandler) {
+  const ctx = useContext(WorkspaceRefreshContext);
+  useEffect(() => {
+    if (!ctx) return;
+    ctx.register(fn);
+    return () => ctx.register(null);
+  }, [ctx, fn]);
+}
 
 interface WorkforceLayoutProps {
   role: WorkforceRole;
@@ -47,6 +72,18 @@ export default function WorkforceLayout({
   const [refreshing, setRefreshing] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
+  const refreshHandlerRef = useRef<RefreshHandler | null>(null);
+  const [hasBoardRefresh, setHasBoardRefresh] = useState(false);
+
+  const registerRefresh = useCallback((fn: RefreshHandler | null) => {
+    refreshHandlerRef.current = fn;
+    // Same value on every render → React bails out, so no update loop.
+    setHasBoardRefresh(Boolean(fn));
+  }, []);
+  const refreshContextValue = useMemo(
+    () => ({ register: registerRefresh }),
+    [registerRefresh],
+  );
 
   // Heartbeat: keeps this user "online" for the balancer and the admin board.
   useEffect(() => {
@@ -86,11 +123,13 @@ export default function WorkforceLayout({
   const handleRefresh = async () => {
     setRefreshing(true);
     try {
-      await Promise.all([onRefresh?.(), loadPresence()]);
+      await Promise.all([onRefresh?.(), refreshHandlerRef.current?.(), loadPresence()]);
     } finally {
       setRefreshing(false);
     }
   };
+
+  const showRefresh = Boolean(onRefresh) || hasBoardRefresh;
 
   const counts = presence?.counts ?? {};
   const connected = realtime?.connected ?? false;
@@ -166,9 +205,9 @@ export default function WorkforceLayout({
                 <span className="hidden sm:inline">{connected ? 'Live' : 'Polling'}</span>
               </span>
 
-              {/* Only shown when the page has something to reload — a refresh
-                  button that does nothing reads as broken. */}
-              {onRefresh && (
+              {/* Only shown when the page (or its board) has something to reload
+                  — a refresh button that does nothing reads as broken. */}
+              {showRefresh && (
                 <button
                   type="button"
                   onClick={handleRefresh}
@@ -184,7 +223,11 @@ export default function WorkforceLayout({
         </header>
 
         <main className="flex-1 overflow-y-auto px-3 py-4 sm:px-6 sm:py-6">
-          <div className="mx-auto w-full max-w-7xl">{children}</div>
+          <div className="mx-auto w-full max-w-7xl">
+            <WorkspaceRefreshContext.Provider value={refreshContextValue}>
+              {children}
+            </WorkspaceRefreshContext.Provider>
+          </div>
         </main>
       </div>
     </div>

@@ -22,6 +22,9 @@ interface UserPermissions {
   editMenuItems: boolean;
   menuSettings: boolean;
   globalSettings: boolean;
+  /** Outlet operations policy (coverage fallbacks, escalation, sweep).
+   *  Wider than `globalSettings`: branch managers tune their own branch. */
+  operationsSettings: boolean;
   manageStaff: boolean;
   /** Kitchen/Waiter are always false — the backend also strips prices. */
   viewPrices: boolean;
@@ -112,6 +115,9 @@ function buildUserFromProfile(me: any): CurrentUser {
       editMenuItems:  isOwnerOrAdmin || isBranchManager || hasPerm('change_menuitem'),
       menuSettings:   isOwnerOrAdmin || isBranchManager,
       globalSettings: isOwnerOrAdmin,
+      // The backend lets the owner, an admin *or* a branch manager change the
+      // outlet's operational policy, so the nav/guard must match.
+      operationsSettings: isOwnerOrAdmin || isBranchManager,
       // Branch managers can manage staff for their branch (scoped by backend)
       manageStaff:    isOwnerOrAdmin || isBranchManager,
       viewPrices,
