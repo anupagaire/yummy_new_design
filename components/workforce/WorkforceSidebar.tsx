@@ -4,11 +4,12 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname } from 'next/navigation';
 import {
-  ChefHat, ClipboardList, Clock, HandPlatter, LogOut, PanelLeftClose, PanelLeftOpen,
+  Bell, ChefHat, ClipboardList, Clock, HandPlatter, LogOut, PanelLeftClose, PanelLeftOpen,
   ReceiptText, UserRound, X,
 } from 'lucide-react';
 
 import { useAuth } from '@/context/AuthContext';
+import { useNotifications } from '@/context/NotificationContext';
 import { workspaceHome, type WorkforceRole } from '@/lib/roles';
 
 /** The one and only entry per role — the sidebar shows nothing else. */
@@ -45,11 +46,13 @@ export default function WorkforceSidebar({
 }: WorkforceSidebarProps) {
   const pathname = usePathname();
   const { currentUser, logout } = useAuth();
+  const { unreadCount } = useNotifications();
 
   const workspace = WORKSPACE_ITEM[role];
 
   const items = [
     { href: workspace.href, label: workspace.label, icon: workspace.icon },
+    { href: '/notifications', label: 'Notifications', icon: Bell },
     { href: '/profile/attendance', label: 'My attendance', icon: Clock },
     { href: '/profile', label: 'My profile', icon: UserRound },
   ];
@@ -132,6 +135,15 @@ export default function WorkforceSidebar({
                   >
                     <item.icon className={`h-4 w-4 shrink-0 transition-all ${active ? 'text-primary' : 'text-gray-400 group-hover:text-primary'}`} />
                     {!collapsed && <span className="flex-1 truncate">{item.label}</span>}
+                    {item.href === '/notifications' && unreadCount > 0 ? (
+                      collapsed ? (
+                        <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-accent" aria-hidden="true" />
+                      ) : (
+                        <span className="shrink-0 rounded-full bg-accent px-1.5 py-0.5 text-[10px] font-bold text-white">
+                          {unreadCount > 99 ? '99+' : unreadCount}
+                        </span>
+                      )
+                    ) : null}
                     {active && (
                       <span className={`absolute h-6 w-1 rounded-full bg-primary ${collapsed ? 'right-0' : 'right-2'}`} />
                     )}

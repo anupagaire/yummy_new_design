@@ -169,14 +169,29 @@ function unwrap<T>(data: unknown): T {
 export async function fetchAdminOrders(params: {
   status?: string;
   assignedToMe?: boolean;
+  /** Waiter "Unassigned / New" queue. */
+  unassigned?: boolean;
+  /** Live work queue: open + unbilled, never date-bounded (server-side). */
+  active?: boolean;
+  /** Explicit billed flag (billing history tabs). */
+  isBilled?: boolean;
   pageSize?: number;
-  /** Inclusive local date bounds (YYYY-MM-DD) so old orders never look current. */
+  /**
+   * Server-resolved date window. The server applies this with the app timezone,
+   * so a device clock in another timezone cannot hide (or invent) a day.
+   */
+  dateScope?: 'today' | 'yesterday' | '7d' | 'month' | 'all';
+  /** Legacy explicit bounds (YYYY-MM-DD, interpreted server-local). */
   dateFrom?: string;
   dateTo?: string;
 } = {}): Promise<WorkflowOrder[]> {
   const query = new URLSearchParams();
   if (params.status) query.set('status', params.status);
   if (params.assignedToMe) query.set('assigned_to', 'me');
+  if (params.unassigned) query.set('unassigned', '1');
+  if (params.active) query.set('active', '1');
+  if (params.isBilled !== undefined) query.set('is_billed', params.isBilled ? '1' : '0');
+  if (params.dateScope && params.dateScope !== 'all') query.set('date_scope', params.dateScope);
   if (params.dateFrom) query.set('created_after', params.dateFrom);
   if (params.dateTo) query.set('created_before', params.dateTo);
   query.set('page_size', String(params.pageSize ?? 50));
@@ -220,6 +235,14 @@ export async function assignWaiter(orderId: number, waiterId?: number): Promise<
   const data = await requestJson(`/api/v1/admin/orders/${orderId}/assign-waiter/`, {
     method: 'POST',
     body: JSON.stringify(waiterId ? { waiter_id: waiterId } : {}),
+  });
+  return unwrap<WorkflowOrder>(data);
+}
+
+/** Waiter claims an unassigned order (fails if somebody else just took it). */
+export async function claimOrder(orderId: number): Promise<WorkflowOrder> {
+  const data = await requestJson(`/api/v1/admin/orders/${orderId}/claim/`, {
+    method: 'POST',
   });
   return unwrap<WorkflowOrder>(data);
 }

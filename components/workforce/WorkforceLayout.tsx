@@ -1,9 +1,11 @@
 'use client';
 
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { Menu as MenuIcon, RefreshCw, Users, Wifi, WifiOff } from 'lucide-react';
+import Link from 'next/link';
+import { Bell, Menu as MenuIcon, RefreshCw, Users, Wifi, WifiOff } from 'lucide-react';
 
 import { useRealtimeStream } from '@/components/restaurant-admin/RealtimeProvider';
+import { useNotifications } from '@/context/NotificationContext';
 import WorkforceSidebar, { type WorkforceRole } from '@/components/workforce/WorkforceSidebar';
 import { fetchPresence, sendPresenceHeartbeat, type PresenceResponse } from '@/lib/orderWorkflow';
 import { ROLE_LABEL, WORKSPACE_GROUP } from '@/lib/roles';
@@ -40,6 +42,7 @@ export default function WorkforceLayout({
   children,
 }: WorkforceLayoutProps) {
   const realtime = useRealtimeStream();
+  const { unreadCount } = useNotifications();
   const [presence, setPresence] = useState<PresenceResponse | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -136,6 +139,23 @@ export default function WorkforceLayout({
             )}
 
             <div className="flex items-center gap-2">
+              <Link
+                href="/notifications"
+                aria-label={
+                  unreadCount > 0
+                    ? `Notifications: ${unreadCount} unread`
+                    : 'Notifications'
+                }
+                className="relative inline-flex h-9 w-9 items-center justify-center rounded-full border border-primary/10 text-primary/70 transition hover:bg-primary/5"
+              >
+                <Bell className="h-4 w-4" />
+                {unreadCount > 0 ? (
+                  <span className="absolute -right-1 -top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-accent px-1 text-[10px] font-bold text-white">
+                    {unreadCount > 99 ? '99+' : unreadCount}
+                  </span>
+                ) : null}
+              </Link>
+
               <span
                 title={connected ? 'Live updates connected' : 'Reconnecting… (auto-refresh active)'}
                 className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[11px] font-semibold ${

@@ -1,16 +1,16 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { BellRing, CheckCircle2, HandPlatter, Utensils } from 'lucide-react';
+import { BellRing, CheckCircle2, HandPlatter, UserPlus, Utensils } from 'lucide-react';
 
 import { useRealtimeStream } from '@/components/restaurant-admin/RealtimeProvider';
 import RoleGuard from '@/components/workspace/RoleGuard';
 import WorkspaceShell from '@/components/workspace/WorkspaceShell';
 import OrderCard from '@/components/workspace/OrderCard';
-import DateScopeFilter from '@/components/workspace/DateScopeFilter';
 import StatusPill from '@/components/workspace/StatusPill';
+import { useHighlightedOrder } from '@/components/workspace/useHighlightedOrder';
 import { useWorkspaceOrders } from '@/hooks/useWorkspaceOrders';
-import { setOrderStatus, type WorkflowOrder } from '@/lib/orderWorkflow';
+import { claimOrder, setOrderStatus, type WorkflowOrder } from '@/lib/orderWorkflow';
 
 function EmptyColumn({ label }: { label: string }) {
   return (
@@ -21,14 +21,29 @@ function EmptyColumn({ label }: { label: string }) {
 }
 
 export default function WaiterPage() {
-  const { orders, loading, error, reload, dateScope, setDateScope } = useWorkspaceOrders({
+  // Live queue for this waiter: open orders assigned to them, with no date
+  // filter so a fresh order can never be date-hidden.
+  const { orders, loading, error, reload } = useWorkspaceOrders({
     status: 'pending,confirmed,preparing,ready',
     assignedToMe: true,
+    active: true,
+  });
+  // Orders nobody owns yet — visible so a waiter can claim one instead of the
+  // order being invisible when auto-assignment found no online waiter.
+  const {
+    orders: unassignedOrders,
+    loading: unassignedLoading,
+    reload: reloadUnassigned,
+  } = useWorkspaceOrders({
+    status: 'pending,confirmed,preparing,ready',
+    unassigned: true,
+    active: true,
   });
   const [actionError, setActionError] = useState('');
   const [busyId, setBusyId] = useState<number | null>(null);
   const [calledMessage, setCalledMessage] = useState('');
   const realtime = useRealtimeStream();
+  const highlightId = useHighlightedOrder(!loading && !unassignedLoading);
 
   // The kitchen can call the assigned waiter directly — surface it clearly.
   useEffect(() => {
@@ -62,6 +77,20 @@ export default function WaiterPage() {
     }
   };
 
+  const claim = async (order: WorkflowOrder) => {
+    setBusyId(order.id);
+    setActionError('');
+    try {
+      await claimOrder(order.id);
+      await Promise.all([reload(true), reloadUnassigned(true)]);
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Could not claim the order.');
+      await reloadUnassigned(true);
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   return (
     <RoleGuard allow={['waiter']}>
       <WorkspaceShell
@@ -84,20 +113,55 @@ export default function WaiterPage() {
         )}
 
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-          <DateScopeFilter value={dateScope} onChange={setDateScope} />
+          <span className="text-[11px] font-semibold text-primary/40">
+            Live queue · all open orders
+          </span>
           <span className="text-[11px] font-semibold text-primary/40">
             Showing {orders.length} order{orders.length === 1 ? '' : 's'}
           </span>
         </div>
 
         {loading ? (
-          <div className="grid gap-3 lg:grid-cols-3">
-            {[0, 1, 2].map((i) => (
+          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+            {[0, 1, 2, 3].map((i) => (
               <div key={i} className="h-40 animate-pulse rounded-2xl bg-white" />
             ))}
           </div>
         ) : (
-          <div className="grid gap-4 lg:grid-cols-3">
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+            <section className="space-y-3">
+              <h2 className="flex items-center gap-2 text-sm font-bold uppercase tracking-wide text-amber-700">
+                <UserPlus className="h-4 w-4" /> Unassigned / New
+                <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] text-amber-800">
+                  {unassignedOrders.length}
+                </span>
+              </h2>
+              {unassignedLoading ? (
+                <div className="h-24 animate-pulse rounded-2xl bg-white" />
+              ) : unassignedOrders.length === 0 ? (
+                <EmptyColumn label="Nothing waiting to be claimed" />
+              ) : (
+                unassignedOrders.map((order) => (
+                  <OrderCard
+                    key={order.id}
+                    order={order}
+                    highlight
+                    pulse={order.id === highlightId}
+                  >
+                    <button
+                      type="button"
+                      disabled={busyId === order.id}
+                      onClick={() => claim(order)}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-amber-600 px-3 py-2 text-xs font-bold text-white transition hover:bg-amber-700 disabled:opacity-50"
+                    >
+                      <UserPlus className="h-3.5 w-3.5" />
+                      {busyId === order.id ? 'Claiming…' : 'Claim order'}
+                    </button>
+                  </OrderCard>
+                ))
+              )}
+            </section>
+
             <section className="space-y-3">
               <h2 className="flex items-center gap-2 text-sm font-bold uppercase tracking-wide text-emerald-700">
                 <BellRing className="h-4 w-4" /> Ready to serve
@@ -109,7 +173,12 @@ export default function WaiterPage() {
                 <EmptyColumn label="Nothing ready yet" />
               ) : (
                 columns.ready.map((order) => (
-                  <OrderCard key={order.id} order={order} highlight>
+                  <OrderCard
+                    key={order.id}
+                    order={order}
+                    highlight
+                    pulse={order.id === highlightId}
+                  >
                     <button
                       type="button"
                       disabled={busyId === order.id}
@@ -135,7 +204,7 @@ export default function WaiterPage() {
                 <EmptyColumn label="No orders in the kitchen" />
               ) : (
                 columns.preparing.map((order) => (
-                  <OrderCard key={order.id} order={order}>
+                  <OrderCard key={order.id} order={order} pulse={order.id === highlightId}>
                     <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-primary/50">
                       <HandPlatter className="h-3.5 w-3.5" /> Waiting for the kitchen
                     </span>
@@ -155,7 +224,7 @@ export default function WaiterPage() {
                 <EmptyColumn label="No new assignments" />
               ) : (
                 columns.assigned.map((order) => (
-                  <OrderCard key={order.id} order={order}>
+                  <OrderCard key={order.id} order={order} pulse={order.id === highlightId}>
                     <StatusPill status={order.status} label="Waiting for kitchen" />
                   </OrderCard>
                 ))

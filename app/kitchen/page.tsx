@@ -6,7 +6,7 @@ import { AlarmClock, ChefHat, CheckCircle2, Bell } from 'lucide-react';
 import RoleGuard from '@/components/workspace/RoleGuard';
 import WorkspaceShell from '@/components/workspace/WorkspaceShell';
 import OrderCard from '@/components/workspace/OrderCard';
-import DateScopeFilter from '@/components/workspace/DateScopeFilter';
+import { useHighlightedOrder } from '@/components/workspace/useHighlightedOrder';
 import { useWorkspaceOrders } from '@/hooks/useWorkspaceOrders';
 import {
   acceptOrder,
@@ -78,11 +78,15 @@ function AcceptPanel({
 }
 
 export default function KitchenPage() {
-  const { orders, loading, error, reload, dateScope, setDateScope } = useWorkspaceOrders({
+  // Live work queue — open orders only, with **no date filter** so an order that
+  // is still pending can never be hidden from the kitchen at midnight.
+  const { orders, loading, error, reload } = useWorkspaceOrders({
     status: 'pending,confirmed,preparing,ready',
+    active: true,
   });
   const [actionError, setActionError] = useState('');
   const [busyId, setBusyId] = useState<number | null>(null);
+  const highlightId = useHighlightedOrder(!loading);
 
   const columns = useMemo(
     () => ({
@@ -121,7 +125,9 @@ export default function KitchenPage() {
         )}
 
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-          <DateScopeFilter value={dateScope} onChange={setDateScope} />
+          <span className="text-[11px] font-semibold text-primary/40">
+            Live queue · all open orders
+          </span>
           <span className="text-[11px] font-semibold text-primary/40">
             Showing {orders.length} order{orders.length === 1 ? '' : 's'}
           </span>
@@ -146,7 +152,12 @@ export default function KitchenPage() {
                 <EmptyColumn label="No new orders" />
               ) : (
                 columns.incoming.map((order) => (
-                  <OrderCard key={order.id} order={order} highlight>
+                  <OrderCard
+                    key={order.id}
+                    order={order}
+                    highlight
+                    pulse={order.id === highlightId}
+                  >
                     <AcceptPanel
                       order={order}
                       busy={busyId === order.id}
@@ -170,7 +181,7 @@ export default function KitchenPage() {
                 <EmptyColumn label="Nothing cooking" />
               ) : (
                 columns.preparing.map((order) => (
-                  <OrderCard key={order.id} order={order}>
+                  <OrderCard key={order.id} order={order} pulse={order.id === highlightId}>
                     <button
                       type="button"
                       disabled={busyId === order.id}
@@ -205,7 +216,7 @@ export default function KitchenPage() {
                 <EmptyColumn label="No orders waiting" />
               ) : (
                 columns.ready.map((order) => (
-                  <OrderCard key={order.id} order={order}>
+                  <OrderCard key={order.id} order={order} pulse={order.id === highlightId}>
                     <button
                       type="button"
                       disabled={busyId === order.id}

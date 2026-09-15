@@ -1219,17 +1219,28 @@ function OrdersPageContent() {
 
   const todayOrders = useMemo(() => {
     if (!showTodayOnly) return orders;
-    const today = new Date().toISOString().split("T")[0];
+    // Compare **local** calendar days. The old `toISOString()` comparison used
+    // the UTC day, so an order placed in the local morning counted as
+    // "yesterday" and was hidden from this default view (while still showing on
+    // the workspace boards) — the exact admin-vs-board mismatch we hit.
+    const localDay = (value: string | Date) => {
+      const d = typeof value === 'string' ? new Date(value) : value;
+      const month = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${d.getFullYear()}-${month}-${day}`;
+    };
+    const today = localDay(new Date());
     // Use the last-change time so an existing order that receives new items
     // today still appears (and sorts to the top).
-    return orders.filter(
-      (o) => new Date(o.updated_on ?? o.created_on).toISOString().split("T")[0] === today,
-    );
+    return orders.filter((o) => localDay(o.updated_on ?? o.created_on) === today);
   }, [orders, showTodayOnly]);
 
   const pendingOrders = useMemo(() => {
-    return todayOrders.filter(o => ['pending', 'confirmed', 'preparing'].includes(o.status));
-  }, [todayOrders]);
+    // Open work is never date-hidden — the same rule the kitchen/waiter/billing
+    // boards follow. A pending order from a previous day must still surface
+    // here instead of only on the dashboard's wide-window counter.
+    return orders.filter(o => ['pending', 'confirmed', 'preparing'].includes(o.status));
+  }, [orders]);
 
   const filteredOrders = useMemo(() => {
     if (activeTab === "online") return todayOrders.filter(isOnlineOrder);

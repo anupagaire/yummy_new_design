@@ -7,6 +7,7 @@ import RoleGuard from '@/components/workspace/RoleGuard';
 import WorkspaceShell from '@/components/workspace/WorkspaceShell';
 import OrderCard from '@/components/workspace/OrderCard';
 import DateScopeFilter from '@/components/workspace/DateScopeFilter';
+import { useHighlightedOrder } from '@/components/workspace/useHighlightedOrder';
 import { useWorkspaceOrders } from '@/hooks/useWorkspaceOrders';
 import { fetchBill, type WorkflowOrder } from '@/lib/orderWorkflow';
 import { printBill } from '@/lib/printBill';
@@ -19,22 +20,27 @@ const TABS: { key: Tab; label: string }[] = [
   { key: 'all', label: 'All orders' },
 ];
 
-const CLOSED_STATUSES = new Set(['cancelled', 'abandoned']);
-
 export default function BillingPage() {
-  const { orders, loading, error, reload, dateScope, setDateScope } = useWorkspaceOrders({
-    pageSize: 50,
-  });
   const [tab, setTab] = useState<Tab>('to_bill');
+  const isToBill = tab === 'to_bill';
+
+  // "To bill" is the live work queue: every open, unbilled order with **no date
+  // filter**, so a table that is still open can never fall off the counter at
+  // midnight. "Billed" / "All orders" are history and stay date-scoped.
+  const { orders, loading, error, reload, dateScope, setDateScope } = useWorkspaceOrders({
+    pageSize: 100,
+    active: isToBill,
+    isBilled: tab === 'billed' ? true : undefined,
+  });
   const [actionError, setActionError] = useState('');
   const [printingId, setPrintingId] = useState<number | null>(null);
+  const highlightId = useHighlightedOrder(!loading);
 
   const visible = useMemo(() => {
     if (tab === 'billed') return orders.filter((o) => o.is_billed);
-    if (tab === 'all') return orders;
-    // "To bill" = still open at the table: not billed yet and not cancelled /
-    // auto-closed. Delivered orders stay here until the bill is raised.
-    return orders.filter((o) => !o.is_billed && !CLOSED_STATUSES.has(o.status));
+    // "To bill" already excludes cancelled / auto-closed / billed server-side;
+    // "All orders" shows the selected window as-is.
+    return orders;
   }, [orders, tab]);
 
   const handlePrint = async (order: WorkflowOrder) => {
@@ -65,9 +71,15 @@ export default function BillingPage() {
           </div>
         )}
 
-        <div className="mb-3">
-          <DateScopeFilter value={dateScope} onChange={setDateScope} />
-        </div>
+        {isToBill ? (
+          <p className="mb-3 text-[11px] font-semibold text-primary/40">
+            Live queue · all open tables (never date-filtered)
+          </p>
+        ) : (
+          <div className="mb-3">
+            <DateScopeFilter value={dateScope} onChange={setDateScope} />
+          </div>
+        )}
 
         <div className="mb-4 flex flex-wrap gap-2">
           {TABS.map((t) => (
@@ -100,7 +112,12 @@ export default function BillingPage() {
         ) : (
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
             {visible.map((order) => (
-              <OrderCard key={order.id} order={order} showPrice>
+              <OrderCard
+                key={order.id}
+                order={order}
+                showPrice
+                pulse={order.id === highlightId}
+              >
                 <button
                   type="button"
                   disabled={printingId === order.id}

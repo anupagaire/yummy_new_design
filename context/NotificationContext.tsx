@@ -61,6 +61,10 @@ const NOTIFICATION_LIST_PAGE_SIZE = 50;
 // matters when SSE is down. Kept long to avoid a REST request every minute.
 const UNREAD_RESYNC_MS = 300_000;
 const TOAST_LIFETIME_MS = 6_000;
+// Toasts for these types never auto-dismiss: a missed waiter call is exactly
+// what the notification center exists to prevent. They are also clickable in
+// `NotificationToastContainer` (navigate + mark read).
+const STICKY_TOAST_TYPES = new Set(['waiter_called', 'order_assigned', 'order_ready']);
 
 export function NotificationProvider({ children }: { children: ReactNode }) {
   const [unreadCount, setUnreadCount] = useState(0);
@@ -195,7 +199,9 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
       const toastId = `${n.id}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
       setToasts(prev => {
         if (prev.some(t => t.id === n.id)) return prev;
-        window.setTimeout(() => dismissToast(toastId), TOAST_LIFETIME_MS);
+        if (!STICKY_TOAST_TYPES.has(n.notification_type)) {
+          window.setTimeout(() => dismissToast(toastId), TOAST_LIFETIME_MS);
+        }
         return [...prev, { ...n, toastId }];
       });
     },

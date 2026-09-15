@@ -7,6 +7,7 @@ import { AuthProvider } from "@/context/AuthContext";
 import { ThemeProvider } from "@/context/ThemeContext";
 import { RealtimeProvider } from '@/components/restaurant-admin/RealtimeProvider';
 import { NotificationProvider } from '@/context/NotificationContext';
+import { NotificationSoundProvider } from '@/context/NotificationSoundContext';
 import NotificationToastContainer from '@/components/restaurant-admin/NotificationToastContainer';
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://yummynepal.com';
@@ -51,6 +52,8 @@ export default function ClientLayout({
     // Auth-gated account area: it renders its own sidebar (app/profile/layout.tsx).
     pathname === '/profile' ||
     pathname.startsWith('/profile/') ||
+    // Shared notification center — renders the workspace chrome itself.
+    pathname === '/notifications' ||
     isPublicMenuPage ||
     // Hide only on individual restaurant pages (slug), but show on /restaurants list
     /^\/restaurants\/[^/]+$/.test(pathname) ||
@@ -66,6 +69,7 @@ export default function ClientLayout({
     // Account area is full-height app chrome — no site footer below it.
     pathname === '/profile' ||
     pathname.startsWith('/profile/') ||
+    pathname === '/notifications' ||
     isPublicMenuPage;
 
   const isHomePage = pathname === '/';
@@ -75,14 +79,16 @@ export default function ClientLayout({
       <AuthProvider>
         <RealtimeProvider>
           <NotificationProvider>
-            <script
-              type="application/ld+json"
-              dangerouslySetInnerHTML={{ __html: JSON.stringify(schemaData) }}
-            />
-            {!shouldHideNavbar && <Navbar {...navbarProps} darkBg={isHomePage} />}
-            {children}
-            {!shouldHideFooter && <Footer data={footerData} />}
-            <NotificationToastContainer />
+            <NotificationSoundProvider>
+              <script
+                type="application/ld+json"
+                dangerouslySetInnerHTML={{ __html: JSON.stringify(schemaData) }}
+              />
+              {!shouldHideNavbar && <Navbar {...navbarProps} darkBg={isHomePage} />}
+              {children}
+              {!shouldHideFooter && <Footer data={footerData} />}
+              <NotificationToastContainer />
+            </NotificationSoundProvider>
           </NotificationProvider>
         </RealtimeProvider>
       </AuthProvider>

@@ -49,18 +49,28 @@ interface OrderCardProps {
   showPrice?: boolean;
   /** Highlight the card (e.g. kitchen call or new assignment). */
   highlight?: boolean;
+  /** Highlight + scroll target for a notification deep link (?highlight=<id>). */
+  pulse?: boolean;
   children?: ReactNode;
 }
 
-export default function OrderCard({ order, showPrice = false, highlight = false, children }: OrderCardProps) {
+export default function OrderCard({
+  order,
+  showPrice = false,
+  highlight = false,
+  pulse = false,
+  children,
+}: OrderCardProps) {
   const batches = order.batches ?? [];
   const useBatches = batches.length > 1;
   const age = orderAge(order);
+  const ringed = highlight || pulse;
 
   return (
     <article
+      id={`order-${order.id}`}
       className={`rounded-2xl border bg-white p-3 sm:p-4 shadow-sm transition ${
-        highlight ? 'border-accent ring-2 ring-accent/25' : 'border-primary/10'
+        ringed ? 'border-accent ring-2 ring-accent/25' : 'border-primary/10'
       }`}
     >
       <header className="flex flex-wrap items-start justify-between gap-2">

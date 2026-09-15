@@ -18,41 +18,30 @@ const ORDER_EVENTS = [
 
 export type DateScope = 'today' | 'yesterday' | '7d' | 'all';
 
-/**
- * Convert a UI date scope into inclusive local `YYYY-MM-DD` bounds.
- *
- * Boards default to "today" so an order from last week can never sit in the
- * kitchen queue looking like current work.
- */
-export function dateScopeRange(scope: DateScope): { from?: string; to?: string } {
-  const iso = (d: Date) => {
-    const y = d.getFullYear();
-    const m = String(d.getMonth() + 1).padStart(2, '0');
-    const day = String(d.getDate()).padStart(2, '0');
-    return `${y}-${m}-${day}`;
-  };
-  const today = new Date();
-  if (scope === 'all') return {};
-  if (scope === 'today') return { from: iso(today), to: iso(today) };
-  if (scope === 'yesterday') {
-    const y = new Date(today);
-    y.setDate(y.getDate() - 1);
-    return { from: iso(y), to: iso(y) };
-  }
-  const start = new Date(today);
-  start.setDate(start.getDate() - 6);
-  return { from: iso(start), to: iso(today) };
-}
-
 interface UseWorkspaceOrdersOptions {
   /** Comma-separated statuses to fetch (server-side filter). */
   status?: string;
   /** Waiter board: only fetch orders assigned to the current user. */
   assignedToMe?: boolean;
+  /** Waiter board: only fetch orders with no waiter yet (claimable queue). */
+  unassigned?: boolean;
+  /**
+   * Live work queue: open + unbilled orders, **never date-bounded**.
+   *
+   * A work item that still needs action must not be hidden by a calendar filter
+   * — that was the reported "admin shows a pending order, boards show none"
+   * bug. The stale-order sweep bounds this list instead.
+   */
+  active?: boolean;
+  /** Only billed orders (billing history tab). */
+  isBilled?: boolean;
   /** Safety-net polling interval. SSE handles the real-time path. */
   pollMs?: number;
   pageSize?: number;
-  /** Initial date scope for the board (default: today). */
+  /**
+   * Initial date scope for history views (default: today). Ignored when
+   * `active` is set, because the live queue is never date-bounded.
+   */
   dateScope?: DateScope;
 }
 
@@ -64,8 +53,11 @@ interface UseWorkspaceOrdersOptions {
 export function useWorkspaceOrders({
   status,
   assignedToMe = false,
+  unassigned = false,
+  active = false,
+  isBilled,
   pollMs = 15000,
-  pageSize = 50,
+  pageSize = 100,
   dateScope: initialDateScope = 'today',
 }: UseWorkspaceOrdersOptions = {}) {
   const [orders, setOrders] = useState<WorkflowOrder[]>([]);
@@ -82,13 +74,16 @@ export function useWorkspaceOrders({
       inFlight.current = true;
       if (!silent) setLoading(true);
       try {
-        const { from, to } = dateScopeRange(dateScope);
         const next = await fetchAdminOrders({
           status,
           assignedToMe,
+          unassigned,
+          active,
+          isBilled,
           pageSize,
-          dateFrom: from,
-          dateTo: to,
+          // The live queue ignores the date scope entirely; only history views
+          // pass a window (and the server resolves it with the app timezone).
+          dateScope: active ? undefined : dateScope,
         });
         setOrders(next);
         setError('');
@@ -101,7 +96,7 @@ export function useWorkspaceOrders({
         setLoading(false);
       }
     },
-    [status, assignedToMe, pageSize, dateScope],
+    [status, assignedToMe, unassigned, active, isBilled, pageSize, dateScope],
   );
 
   useEffect(() => {
