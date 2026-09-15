@@ -15,13 +15,7 @@ export type Theme = 'light' | 'dark';
 /** localStorage key shared with the inline boot script in app/layout.tsx. */
 export const THEME_STORAGE_KEY = 'yn-theme';
 
-/**
- * Dark mode is an admin-dashboard feature. The `.dark` class is only ever
- * applied to <html> on these route prefixes so the public marketing site keeps
- * its light-only design. Applying it on <html> (rather than the admin layout)
- * is what lets Tailwind's `dark:` variant reach portals such as dialogs,
- * dropdowns and selects, which render into document.body.
- */
+
 const ADMIN_ROUTE_PREFIXES = ['/restaurant-admin', '/super-admin'];
 
 export function isAdminRoute(pathname: string | null | undefined): boolean {

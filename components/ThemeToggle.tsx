@@ -3,11 +3,7 @@
 import { Moon, Sun } from 'lucide-react';
 import { useTheme } from '@/context/ThemeContext';
 
-/**
- * Compact sun/moon switch used in the admin headers. It follows the existing
- * header button styling (`text-primary`, `hover:bg-primary/5`) so light mode
- * looks unchanged.
- */
+
 export default function ThemeToggle({ className = '' }: { className?: string }) {
   const { theme, toggleTheme, isAdmin } = useTheme();
 

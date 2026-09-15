@@ -452,6 +452,7 @@ function StatCard({ label, value, sub, accent }: {
 
 function OrderRow({
   order,
+  serialNumber,
   expanded,
   highlighted,
   onToggle,
@@ -463,6 +464,7 @@ function OrderRow({
   billAlreadySent,
 }: {
   order: Order;
+  serialNumber: number;
   expanded: boolean;
   highlighted: boolean;
   onToggle: (orderId: number) => void;
@@ -496,8 +498,9 @@ function OrderRow({
       >
         <td className="py-4 px-4">
           <div className="flex flex-col gap-1.5">
-            <span className="font-mono text-sm text-secondary">#{order.id}</span>
-            <OrderTypeBadge order={order} />
+<span className="font-mono text-sm text-secondary">
+  #{serialNumber} <span className="text-[10px] opacity-50">(ID {order.id})</span>
+</span>         <OrderTypeBadge order={order} />
           </div>
         </td>
 
@@ -675,14 +678,14 @@ function OrderDetails({
                     </div>
                   )}
                   <div className="min-w-0">
-                    <p className="text-sm text-gray-700 font-medium truncate">
-                      <VegBadge isVeg={getItemIsVeg(item)} />
-                      {getItemName(item)}
-                    </p>
+                    <p className="text-sm text-gray-700 dark:text-gray-200 font-medium truncate">
+  <VegBadge isVeg={getItemIsVeg(item)} />
+  {getItemName(item)}
+</p>
                     <p className="text-xs text-gray-400">Qty: {item.quantity}</p>
                   </div>
                 </div>
-                <span className="text-sm font-semibold shrink-0" style={{ color: "#513012" }}>
+                <span className="text-sm font-semibold shrink-0" style={{ color: "black" }}>
                   Rs. {parseFloat(item.subtotal || "0").toFixed(0)}
                 </span>
               </div>
@@ -690,14 +693,14 @@ function OrderDetails({
           })}
         </div>
         <div
-          className="flex justify-between items-center mt-4 pt-3"
-          style={{ borderTop: "1px dashed rgba(184,147,106,0.35)" }}
-        >
-          <span className="text-sm font-bold text-gray-800">Total</span>
-          <span className="font-bold text-base" style={{ color: "#513012" }}>
-            Rs. {parseFloat(order.total_price || "0").toFixed(0)}
-          </span>
-        </div>
+  className="flex justify-between items-center mt-4 pt-3"
+  style={{ borderTop: "1px dashed rgba(184,147,106,0.35)" }}
+>
+  <span className="text-sm font-bold text-gray-800 dark:text-gray-100">Total</span>
+  <span className="font-bold text-base" style={{ color: "black" }}>
+    Rs. {parseFloat(order.total_price || "0").toFixed(0)}
+  </span>
+</div>
 
         <StatusChanger order={order} onOrderUpdated={onOrderUpdated} />
 
@@ -768,46 +771,46 @@ function OrderDetails({
         )}
       </div>
 
-      <div className="space-y-3">
-        <p className="text-xs font-bold uppercase tracking-widest mb-1" style={{ color: "#b8936a" }}>
-          {online ? "Delivery Info" : order.venue_type === 'hotel' ? "Room Info" : "Table Info"}
-        </p>
+     <div className="space-y-3">
+  <p className="text-xs font-bold uppercase tracking-widest mb-1" style={{ color: "#b8936a" }}>
+    {online ? "Delivery Info" : order.venue_type === 'hotel' ? "Room Info" : "Table Info"}
+  </p>
 
-        {order.customer_name && (
-          <div className="flex items-center gap-2 text-sm text-gray-600">
-            <User size={13} className="shrink-0 text-secondary" />
-            {order.customer_name}
-          </div>
-        )}
-        {order.customer_phone && (
-          <div className="flex items-center gap-2 text-sm text-gray-600">
-            <Phone size={13} className="shrink-0 text-secondary" />
-            {order.customer_phone}
-          </div>
-        )}
-        {order.customer_email && (
-          <div className="flex items-center gap-2 text-sm text-gray-600">
-            <Mail size={13} className="shrink-0 text-secondary" />
-            {order.customer_email}
-          </div>
-        )}
-        {online && deliveryAddress && (
-          <div
-            className="flex items-start gap-2 text-sm px-3 py-2 rounded-xl"
-            style={{ background: "#f0faf4", color: "#16a34a" }}
-          >
-            <Truck size={13} className="shrink-0 mt-0.5" />
-            <span>{deliveryAddress}</span>
-          </div>
-        )}
-        {!online && order.venue_type === 'hotel' && order.room_number && (
-          <div
-            className="flex items-center gap-2 text-sm px-3 py-2 rounded-xl font-bold"
-            style={{ background: "#ede9fe", color: "#7c3aed" }}
-          >
-            🏨 Room {order.room_number}
-          </div>
-        )}
+  {order.customer_name && (
+    <div className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-300">
+      <User size={13} className="shrink-0 text-secondary" />
+      {order.customer_name}
+    </div>
+  )}
+  {order.customer_phone && (
+    <div className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-300">
+      <Phone size={13} className="shrink-0 text-secondary" />
+      {order.customer_phone}
+    </div>
+  )}
+  {order.customer_email && (
+    <div className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-300">
+      <Mail size={13} className="shrink-0 text-secondary" />
+      {order.customer_email}
+    </div>
+  )}
+  {online && deliveryAddress && (
+    <div
+      className="flex items-start gap-2 text-sm px-3 py-2 rounded-xl"
+      style={{ background: "#f0faf4", color: "#16a34a" }}
+    >
+      <Truck size={13} className="shrink-0 mt-0.5" />
+      <span>{deliveryAddress}</span>
+    </div>
+  )}
+  {!online && order.venue_type === 'hotel' && order.room_number && (
+    <div
+      className="flex items-center gap-2 text-sm px-3 py-2 rounded-xl font-bold"
+      style={{ background: "#ede9fe", color: "#7c3aed" }}
+    >
+      🏨 Room {order.room_number}
+    </div>
+  )}
 
         {!online && order.venue_type !== 'hotel' && (
           <div
@@ -833,6 +836,7 @@ function OrderDetails({
 function MobileOrderCard({
   order,
   expanded,
+  serialNumber,
   highlighted,
   onToggle,
   onOrderUpdated,
@@ -844,6 +848,7 @@ function MobileOrderCard({
 }: {
   order: Order;
   expanded: boolean;
+  serialNumber: number;
   highlighted: boolean;
   onToggle: (orderId: number) => void;
   onOrderUpdated: (updatedOrder: Order) => void;
@@ -881,8 +886,8 @@ function MobileOrderCard({
             {online ? <Truck size={14} /> : <UtensilsCrossed size={14} />}
           </div>
           <div className="min-w-0">
-            <p className="font-mono text-sm text-secondary">#{order.id}</p>
-            <p className="text-sm font-semibold text-gray-800 truncate">{order.customer_name || "Guest"}</p>
+<p className="font-mono text-sm text-secondary">#{serialNumber}</p>      
+      <p className="text-sm font-semibold text-gray-800 truncate">{order.customer_name || "Guest"}</p>
           </div>
         </div>
         <div className="flex items-center gap-2 shrink-0">
@@ -1161,7 +1166,6 @@ function OrdersPageContent() {
         sortOrdersDesc(
           prev.map(o => {
             if (o.id !== updated.id) return o;
-            // Optimistically update status immediately for instant UI feedback
             return { ...o, ...updated };
           }),
         ),
@@ -1314,21 +1318,21 @@ if (loading) return (
               </div>
             )}
             <Button
-              variant={showTodayOnly ? "default" : "outline"}
-              onClick={() => setShowTodayOnly(true)}
-              className="flex items-center gap-2 text-sm"
-              style={showTodayOnly ? { background: "#513012" } : {}}
-            >
-              <Calendar className="w-4 h-4" /> Today
-            </Button>
+  variant={showTodayOnly ? "default" : "outline"}
+  onClick={() => setShowTodayOnly(true)}
+  className="flex items-center gap-2 text-sm"
+  style={showTodayOnly ? { background: "#513012", color: "#fff" } : {}}
+>
+  <Calendar className="w-4 h-4" /> Today
+</Button>
             <Button
-              variant={!showTodayOnly ? "default" : "outline"}
-              onClick={() => setShowTodayOnly(false)}
-              className="text-sm"
-              style={!showTodayOnly ? { background: "#513012" } : {}}
-            >
-              All Orders
-            </Button>
+  variant={!showTodayOnly ? "default" : "outline"}
+  onClick={() => setShowTodayOnly(false)}
+  className="text-sm"
+  style={!showTodayOnly ? { background: "#513012", color: "#fff" } : {}}
+>
+  All Orders
+</Button>
             <Button
               onClick={() => fetchOrders(token, true)}
               disabled={refreshing}
@@ -1429,14 +1433,14 @@ if (loading) return (
             >
               {icon} {label}
               <span
-                className="ml-1 px-1.5 py-0.5 rounded-full text-xs font-bold"
-                style={{
-                  background: activeTab === key ? "rgba(255,255,255,0.2)" : "secondary",
-                  color: activeTab === key ? "#fff" : "#374151",
-                }}
-              >
-                {key === "all" ? todayOrders.length : key === "pending" ? pendingCount : key === "online" ? onlineCount : tableCount}
-              </span>
+  className="ml-1 px-1.5 py-0.5 rounded-full text-xs font-bold"
+  style={{
+    background: activeTab === key ? "rgba(255,255,255,0.2)" : "rgba(107,114,128,0.15)",
+    color: activeTab === key ? "#fff" : "#6b7280",
+  }}
+>
+  {key === "all" ? todayOrders.length : key === "pending" ? pendingCount : key === "online" ? onlineCount : tableCount}
+</span>
             </button>
           ))}
 
@@ -1489,42 +1493,44 @@ if (loading) return (
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-gray-50">
-                      {filteredOrders.map((order) => (
-                        <OrderRow
-                          key={order.id}
-                          order={order}
-                          expanded={expandedIds.has(order.id)}
-                          highlighted={highlightId === String(order.id)}
-                          onToggle={toggleExpanded}
-                          onOrderUpdated={handleOrderUpdated}
-                          onReviewClick={handleReviewClick}
-                          onAddItem={setAddItemOrderId}
-                          onPrintBill={setPrintBillOrderId}
-                          onSendBill={handleSendBill}
-                          billAlreadySent={sentBillIds.has(order.id)}
-                        />
-                      ))}
+                     {filteredOrders.map((order, index) => (
+  <OrderRow
+    key={order.id}
+    order={order}
+    serialNumber={index + 1}
+    expanded={expandedIds.has(order.id)}
+    highlighted={highlightId === String(order.id)}
+    onToggle={toggleExpanded}
+    onOrderUpdated={handleOrderUpdated}
+    onReviewClick={handleReviewClick}
+    onAddItem={setAddItemOrderId}
+    onPrintBill={setPrintBillOrderId}
+    onSendBill={handleSendBill}
+    billAlreadySent={sentBillIds.has(order.id)}
+  />
+))}
                     </tbody>
                   </table>
                 </div>
 
                 {/* Mobile: stacked order cards */}
                 <div className="md:hidden space-y-3 p-3">
-                  {filteredOrders.map((order) => (
-                    <MobileOrderCard
-                      key={order.id}
-                      order={order}
-                      expanded={expandedIds.has(order.id)}
-                      highlighted={highlightId === String(order.id)}
-                      onToggle={toggleExpanded}
-                      onOrderUpdated={handleOrderUpdated}
-                      onReviewClick={handleReviewClick}
-                      onAddItem={setAddItemOrderId}
-                      onPrintBill={setPrintBillOrderId}
-                      onSendBill={handleSendBill}
-                      billAlreadySent={sentBillIds.has(order.id)}
-                    />
-                  ))}
+                 {filteredOrders.map((order, index) => (
+  <MobileOrderCard
+    key={order.id}
+    order={order}
+    serialNumber={index + 1}
+    expanded={expandedIds.has(order.id)}
+    highlighted={highlightId === String(order.id)}
+    onToggle={toggleExpanded}
+    onOrderUpdated={handleOrderUpdated}
+    onReviewClick={handleReviewClick}
+    onAddItem={setAddItemOrderId}
+    onPrintBill={setPrintBillOrderId}
+    onSendBill={handleSendBill}
+    billAlreadySent={sentBillIds.has(order.id)}
+  />
+))}
                 </div>
               </>
             )}

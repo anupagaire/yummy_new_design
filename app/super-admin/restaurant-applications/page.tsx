@@ -4,7 +4,19 @@ import { useState, useEffect, useCallback } from "react";
 import { apiFetch } from "@/lib/api";
 import { useMarkNotificationsRead } from '@/hooks/useMarkNotificationsRead';
 import { Skeleton } from '@/components/ui/skeleton'
+import Swal from 'sweetalert2';
 
+const Toast = Swal.mixin({
+  toast: true,
+  position: 'top-end',
+  showConfirmButton: false,
+  timer: 2500,
+  timerProgressBar: true,
+  didOpen: (t) => {
+    t.addEventListener('mouseenter', Swal.stopTimer);
+    t.addEventListener('mouseleave', Swal.resumeTimer);
+  },
+});
 type Status = "pending" | "approved" | "rejected";
 
 interface Application {
@@ -305,14 +317,30 @@ const RestaurantApplications = () => {
     return [1, "…", current - 1, current, current + 1, "…", total];
   }
 
-  const handleDelete = async (id: number) => {
-    if (!confirm("Delete this application? This cannot be undone.")) return;
+ const handleDelete = async (id: number) => {
+  const result = await Swal.fire({
+    title: 'Delete this application?',
+    text: 'This action cannot be undone.',
+    icon: 'warning',
+    showCancelButton: true,
+    confirmButtonText: 'Yes, delete',
+    cancelButtonText: 'Cancel',
+    confirmButtonColor: '#dc2626',
+    cancelButtonColor: '#6b7280',
+  });
+
+  if (!result.isConfirmed) return;
+
+  try {
     await apiFetch(`/api/v1/admin/register-restaurant/${id}/`, { method: "DELETE" });
     setApplications((prev) => prev.filter((a) => a.id !== id));
     setCount((c) => c - 1);
     if (selectedApp?.id === id) setSelectedApp(null);
-  };
-
+    Toast.fire({ icon: 'success', title: 'Application deleted' });
+  } catch (e: any) {
+    Toast.fire({ icon: 'error', title: e.message || 'Delete failed' });
+  }
+};
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
     setSearch(searchInput);
