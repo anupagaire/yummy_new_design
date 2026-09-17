@@ -117,10 +117,23 @@ export default function WorkforceLayout({
     }
   }, [showPresence]);
 
+  // The heartbeat above must keep running on a backgrounded floor tablet (that
+  // is what keeps the role "on duty"), but the header counters are cosmetic:
+  // they do not poll a hidden tab and refresh as soon as it is shown again.
   useEffect(() => {
     loadPresence();
-    const interval = window.setInterval(loadPresence, HEARTBEAT_MS * 2);
-    return () => window.clearInterval(interval);
+    const interval = window.setInterval(() => {
+      if (document.visibilityState !== 'visible') return;
+      loadPresence();
+    }, HEARTBEAT_MS * 2);
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') loadPresence();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
   }, [loadPresence]);
 
   const handleRefresh = async () => {

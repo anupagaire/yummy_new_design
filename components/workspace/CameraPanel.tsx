@@ -58,6 +58,10 @@ export function CameraTile({ camera }: { camera: Camera }) {
       // tick started another request, responses landed out of order and the
       // tile could settle on an older frame than the one already shown.
       if (cancelled || inFlight.current) return;
+      // Frames nobody can see are pure waste: a backgrounded tab used to keep
+      // pulling a snapshot per camera every few seconds, through the server-side
+      // proxy, all night. Becoming visible again fetches one immediately below.
+      if (document.visibilityState !== 'visible') return;
       inFlight.current = true;
       loadFrame().finally(() => {
         inFlight.current = false;
@@ -73,12 +77,17 @@ export function CameraTile({ camera }: { camera: Camera }) {
     // synchronously in the effect body, which would cascade a render before
     // paint; subsequent frames ride the poll interval.
     const intervalMs = Math.max(1000, camera.snapshot_interval_ms || POLL_MS);
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') tick();
+    };
     const first = window.setTimeout(tick, 0);
     const interval = window.setInterval(tick, intervalMs);
+    document.addEventListener('visibilitychange', onVisibility);
     return () => {
       cancelled = true;
       window.clearTimeout(first);
       window.clearInterval(interval);
+      document.removeEventListener('visibilitychange', onVisibility);
       if (objectUrl.current) URL.revokeObjectURL(objectUrl.current);
       objectUrl.current = null;
     };
@@ -171,9 +180,20 @@ export default function CameraPanel({ surface, title = 'Cameras', className = ''
 
   useEffect(() => {
     load();
-    // A camera added mid-shift should appear without a page reload.
-    const interval = window.setInterval(load, 60000);
-    return () => window.clearInterval(interval);
+    // A camera added mid-shift should appear without a page reload. No polling
+    // on a hidden tab; returning to the board refreshes immediately.
+    const interval = window.setInterval(() => {
+      if (document.visibilityState !== 'visible') return;
+      load();
+    }, 60000);
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') load();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
   }, [load]);
 
   if (loading || cameras.length === 0) return null;

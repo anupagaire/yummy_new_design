@@ -44,12 +44,26 @@ export default function AttendanceSummaryCard() {
 
   useEffect(() => { load(); }, [load]);
 
-  // A check-in/out anywhere refreshes the card immediately.
+  // A check-in/out anywhere refreshes the card immediately (SSE is the fast
+  // path), so the poll only has to catch a missed event: slower while the
+  // stream is live, and never on a hidden tab.
   useEffect(() => {
     if (!realtime) return;
     const unsubscribe = realtime.subscribe('attendance_changed', load);
-    const interval = window.setInterval(load, 60000);
-    return () => { unsubscribe(); window.clearInterval(interval); };
+    const intervalMs = realtime.connected ? 300_000 : 60_000;
+    const interval = window.setInterval(() => {
+      if (document.visibilityState !== 'visible') return;
+      load();
+    }, intervalMs);
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') load();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      unsubscribe();
+      window.clearInterval(interval);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
   }, [realtime, load]);
 
   if (!allowed) return null;

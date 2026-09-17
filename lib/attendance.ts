@@ -16,8 +16,7 @@
  */
 
 import { apiFetch } from './api';
-
-const API = process.env.NEXT_PUBLIC_API_URL;
+import { downloadFile } from './download';
 
 // ── Types ────────────────────────────────────────────────────────────────
 
@@ -800,11 +799,18 @@ export function revokeStaffDevice(id: number): Promise<StaffDeviceRecord> {
   return request(`/api/v1/attendance-devices/${id}/revoke/`, { method: 'POST' });
 }
 
-/** Absolute URL for the payroll CSV (opened in a new tab so auth headers apply). */
-export function attendanceExportUrl(month?: string): string {
-  const base = (API || '').replace(/\/+$/, '');
+/**
+ * Download the payroll CSV for a month (`YYYY-MM`, current month by default).
+ *
+ * Fetched through `apiFetch` rather than `window.open`: the API reads the JWT
+ * from the `Authorization` header, which a new tab cannot send, so the old
+ * popup approach just showed a 401 page. `downloadFile` also picks up the
+ * server's `attendance-<from>-<to>.csv` filename.
+ */
+export async function downloadAttendanceCsv(month?: string): Promise<void> {
   const query = month ? `?month=${month}` : '';
-  return `${base}/api/v1/attendance/export/${query}`;
+  const today = new Date().toISOString().slice(0, 10);
+  await downloadFile(`/api/v1/attendance/export/${query}`, `attendance-${today}.csv`);
 }
 
 // ── Formatting helpers ───────────────────────────────────────────────────

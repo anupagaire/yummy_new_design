@@ -318,8 +318,21 @@ export default function StaffsPage() {
       } catch { /* badge is informational */ }
     };
     load();
-    const interval = window.setInterval(load, 60000);
-    return () => { cancelled = true; window.clearInterval(interval); };
+    // The presence badge is informational — no polling while the tab is hidden,
+    // and a refresh as soon as it is shown again.
+    const interval = window.setInterval(() => {
+      if (document.visibilityState !== 'visible') return;
+      load();
+    }, 60000);
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') load();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      cancelled = true;
+      window.clearInterval(interval);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
   }, []);
 
   useEffect(() => {

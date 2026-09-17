@@ -329,6 +329,11 @@ export interface SettleOptions {
   payment_reference?: string;
   discount_percent?: number | string;
   discount_reason?: string;
+  /** Existing credit (pay later) tab the total is added to. */
+  credit_account?: number;
+  /** Or open/reuse a tab for this customer (used when no account id is picked). */
+  credit_customer_name?: string;
+  credit_customer_phone?: string;
 }
 
 /** Settle an order: marks it billed and records who did it (idempotent). */
@@ -346,6 +351,11 @@ export async function settleBill(
     body.discount_percent = options.discount_percent;
   }
   if (options.discount_reason) body.discount_reason = options.discount_reason;
+  // A credit sale must name who pays later — the server adds the total to that
+  // customer's tab and refuses the settlement without one.
+  if (options.credit_account) body.credit_account = options.credit_account;
+  if (options.credit_customer_name) body.credit_customer_name = options.credit_customer_name;
+  if (options.credit_customer_phone) body.credit_customer_phone = options.credit_customer_phone;
 
   const data = await requestJson(`/api/v1/admin/orders/${orderId}/bill/`, {
     method: 'POST',

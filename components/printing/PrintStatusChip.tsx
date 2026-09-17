@@ -29,11 +29,27 @@ export default function PrintStatusChip() {
     }
   }, []);
 
+  const connected = realtime?.connected ?? false;
+
   useEffect(() => {
     load();
-    const interval = window.setInterval(load, POLL_MS);
-    return () => window.clearInterval(interval);
-  }, [load]);
+    // Informational chip mounted in every workspace header: back off while SSE
+    // is live (a `print_failed` notification refreshes immediately below) and
+    // skip it entirely while the tab is hidden.
+    const intervalMs = connected ? 180_000 : POLL_MS;
+    const interval = window.setInterval(() => {
+      if (document.visibilityState !== 'visible') return;
+      load();
+    }, intervalMs);
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') load();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [load, connected]);
 
   // A ticket failing to print is pushed as a notification; refresh right away.
   useEffect(() => {

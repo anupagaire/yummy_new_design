@@ -39,6 +39,12 @@ interface UseWorkspaceOrdersOptions {
   pollMs?: number;
   pageSize?: number;
   /**
+   * Set to false when the caller supplies its own order list (e.g. a parent
+   * board passes `orders` into the duty panel). The hook then fetches nothing,
+   * so the same queue is not pulled twice from the API.
+   */
+  enabled?: boolean;
+  /**
    * Initial date scope for history views (default: today). Ignored when
    * `active` is set, because the live queue is never date-bounded.
    */
@@ -58,19 +64,22 @@ export function useWorkspaceOrders({
   isBilled,
   pollMs = 15000,
   pageSize = 100,
+  enabled = true,
   dateScope: initialDateScope = 'today',
 }: UseWorkspaceOrdersOptions = {}) {
   const [orders, setOrders] = useState<WorkflowOrder[]>([]);
-  const [loading, setLoading] = useState(true);
+  // A disabled hook is never "loading" — its consumer already has the data.
+  const [loading, setLoading] = useState(enabled);
   const [error, setError] = useState('');
   const [dateScope, setDateScope] = useState<DateScope>(initialDateScope);
   const inFlight = useRef(false);
 
   const realtime = useRealtimeStream();
+  const connected = realtime?.connected ?? false;
 
   const load = useCallback(
     async (silent = false) => {
-      if (inFlight.current) return;
+      if (!enabled || inFlight.current) return;
       inFlight.current = true;
       if (!silent) setLoading(true);
       try {
@@ -96,16 +105,17 @@ export function useWorkspaceOrders({
         setLoading(false);
       }
     },
-    [status, assignedToMe, unassigned, active, isBilled, pageSize, dateScope],
+    [enabled, status, assignedToMe, unassigned, active, isBilled, pageSize, dateScope],
   );
 
   useEffect(() => {
+    if (!enabled) return;
     load(false);
-  }, [load]);
+  }, [enabled, load]);
 
   // Real-time: any order event refetches this board immediately.
   useEffect(() => {
-    if (!realtime) return;
+    if (!enabled || !realtime) return;
     const unsubs = ORDER_EVENTS.map((event) =>
       realtime.subscribe(event, () => load(true)),
     );
@@ -118,11 +128,22 @@ export function useWorkspaceOrders({
         }
       });
     };
-  }, [realtime, load]);
+  }, [enabled, realtime, load]);
 
   // Fallback refresh: slow poll + focus/visibility.
+  //
+  // SSE is the fast path, so while the stream is live the poll only has to
+  // catch a *dropped* event — it backs off (a counter screen otherwise fired a
+  // full list fetch every 15 s all day long). A hidden tab is not polled at
+  // all, and the focus/visibility handlers refetch the moment somebody looks at
+  // the board again, so nothing is ever stale on screen.
   useEffect(() => {
-    const interval = window.setInterval(() => load(true), pollMs);
+    if (!enabled) return;
+    const intervalMs = connected ? Math.max(pollMs * 3, 45_000) : pollMs;
+    const interval = window.setInterval(() => {
+      if (document.visibilityState !== 'visible') return;
+      load(true);
+    }, intervalMs);
     const onFocus = () => load(true);
     const onVisibility = () => {
       if (document.visibilityState === 'visible') load(true);
@@ -134,7 +155,7 @@ export function useWorkspaceOrders({
       window.removeEventListener('focus', onFocus);
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [load, pollMs]);
+  }, [enabled, load, pollMs, connected]);
 
   return { orders, setOrders, loading, error, reload: load, dateScope, setDateScope };
 }

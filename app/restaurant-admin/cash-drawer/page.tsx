@@ -10,9 +10,12 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useRequirePermission } from '@/hooks/usePermission';
 import {
-  closeDrawer, fetchDrawerCurrent, fetchDrawerSessions, fetchDrawerSummary, formatMoney,
-  openDrawer, type CashDrawerSession, type DrawerCurrent, type DrawerSummary,
+  closeDrawer, fetchCreditAccounts, fetchCreditSummary, fetchDrawerCurrent,
+  fetchDrawerSessions, fetchDrawerSummary, formatMoney, openDrawer, recordCreditPayment,
+  type CashDrawerSession, type CreditAccountRow, type CreditSummary, type DrawerCurrent,
+  type DrawerSummary,
 } from '@/lib/billing';
+import CreditLedger from '@/components/restaurant-admin/CreditLedger';
 
 function today(): string {
   return new Date().toISOString().slice(0, 10);
@@ -137,7 +140,8 @@ export default function CashDrawerPage() {
             Starting cash and ending cash for each shift. When you open a drawer without entering a
             starting amount, yesterday&apos;s closing counted cash is used automatically — the notes
             left in the drawer overnight are what today starts with. Cash settlements are tracked
-            here; online, card and wallet payments are reported separately.
+            here; online, card and wallet payments are reported separately, and credit (pay later)
+            tabs have their own section below so you can see who still owes money.
           </p>
         </div>
         <Button variant="outline" onClick={load} className="text-sm">
@@ -319,7 +323,16 @@ export default function CashDrawerPage() {
             <Stat label="Online" value={`Rs. ${formatMoney(summary.online_total)}`} />
             <Stat label="Card" value={`Rs. ${formatMoney(summary.card_total)}`} />
             <Stat label="Wallet" value={`Rs. ${formatMoney(summary.wallet_total)}`} />
-            <Stat label="Credit" value={`Rs. ${formatMoney(summary.credit_total)}`} />
+            <Stat
+              label="Credit given"
+              value={`Rs. ${formatMoney(summary.credit_total)}`}
+              tone="text-amber-700"
+            />
+            <Stat
+              label="Credit collected"
+              value={`Rs. ${formatMoney(summary.credit_collected_total)}`}
+              tone="text-emerald-700"
+            />
             <Stat label="Discounts given" value={`Rs. ${formatMoney(summary.discount_total)}`} tone="text-amber-700" />
             <Stat
               label="Drawer variance"
@@ -394,14 +407,17 @@ export default function CashDrawerPage() {
                           </span>
                         </td>
                       </tr>
-                    );
-                  })}
+                    );                    })}
                 </tbody>
               </table>
             </div>
           )}
         </div>
       </section>
+
+      {/* Credit (pay later) tabs — settled slips that were never paid, and the
+          place a shift collects them. Shares the report window above. */}
+      <CreditLedger dateFrom={dateFrom} dateTo={dateTo} />
     </div>
   );
 }

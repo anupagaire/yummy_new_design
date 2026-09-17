@@ -21,6 +21,7 @@ export function useCoverage(enabled = true) {
   const [error, setError] = useState('');
   const inFlight = useRef(false);
   const realtime = useRealtimeStream();
+  const connected = realtime?.connected ?? false;
 
   const load = useCallback(
     async (silent = false) => {
@@ -59,9 +60,15 @@ export function useCoverage(enabled = true) {
     };
   }, [realtime, enabled, load]);
 
+  // `presence_changed` over SSE is the fast path; this poll is the safety net,
+  // so it backs off while the stream is live and pauses on a hidden tab.
   useEffect(() => {
     if (!enabled) return;
-    const interval = window.setInterval(() => load(true), POLL_MS);
+    const intervalMs = connected ? POLL_MS * 5 : POLL_MS;
+    const interval = window.setInterval(() => {
+      if (document.visibilityState !== 'visible') return;
+      load(true);
+    }, intervalMs);
     const onVisibility = () => {
       if (document.visibilityState === 'visible') load(true);
     };
@@ -70,7 +77,7 @@ export function useCoverage(enabled = true) {
       window.clearInterval(interval);
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [enabled, load]);
+  }, [enabled, load, connected]);
 
   const duty = useCallback(
     (key: DutyKey) => coverage?.duties?.[key],

@@ -9,7 +9,8 @@
  * 1. **Discount** — capped per account by the outlet (shown live, so nobody
  *    discovers the limit by being refused),
  * 2. **Payment method** — cash vs online/card/wallet/credit; cash needs an open
- *    drawer or the shift could not be reconciled,
+ *    drawer or the shift could not be reconciled, and credit (pay later) needs
+ *    the customer whose tab the total goes on,
  * 3. **Print** — the bill copy, then settle (or settle without printing).
  *
  * Opening the drawer is offered inline: a cashier should not have to leave the
@@ -17,16 +18,18 @@
  */
 
 import { useCallback, useEffect, useState } from 'react';
-import { Banknote, Loader2, Receipt, ShieldAlert } from 'lucide-react';
+import { Banknote, Loader2, Receipt, Search, ShieldAlert, UserPlus } from 'lucide-react';
 
 import { fetchBill, settleBill } from '@/lib/orderWorkflow';
 import { printBillSmart } from '@/lib/printing';
 import {
   PAYMENT_METHODS,
+  fetchCreditAccounts,
   fetchDrawerCurrent,
   fetchStaffDiscounts,
   formatMoney,
   openDrawer,
+  type CreditAccountRow,
   type DrawerCurrent,
 } from '@/lib/billing';
 
@@ -65,6 +68,16 @@ export default function SettlePanel({
   const [openingFloat, setOpeningFloat] = useState('');
   const [showOpenDrawer, setShowOpenDrawer] = useState(false);
 
+  // Credit (pay later): the slip closes now and the money is collected later, so
+  // the panel must record *whose* tab it goes on — an unattributed credit sale
+  // is money nobody can ever chase.
+  const [creditQuery, setCreditQuery] = useState('');
+  const [creditResults, setCreditResults] = useState<CreditAccountRow[]>([]);
+  const [creditSearching, setCreditSearching] = useState(false);
+  const [creditPicked, setCreditPicked] = useState<CreditAccountRow | null>(null);
+  const [creditName, setCreditName] = useState('');
+  const [creditPhone, setCreditPhone] = useState('');
+
   const loadContext = useCallback(async () => {
     // Both calls are best-effort: a role that cannot see the drawer still gets
     // to settle by card, so a failure here must not block the panel.
@@ -98,6 +111,41 @@ export default function SettlePanel({
   const overCap = capValue !== null && discountValue > capValue;
   const cashNeedsDrawer = method === 'cash' && !drawer?.session;
 
+  const creditPhoneDigits = creditPhone.replace(/\D/g, '');
+  // Either an account was picked from the search, or enough of a customer was
+  // typed for the server to open/reuse one by phone.
+  const creditReady =
+    creditPicked !== null || (creditPhoneDigits.length >= 7 && creditName.trim().length > 0);
+  const creditBlocked = method === 'credit' && !creditReady;
+
+  // Typeahead over existing tabs. Debounced: this fires while the cashier types
+  // a phone number, and it must not hammer the API on every keystroke.
+  useEffect(() => {
+    if (method !== 'credit') return;
+    const query = creditQuery.trim();
+    if (creditPicked || query.length < 2) {
+      setCreditResults([]);
+      return;
+    }
+    let cancelled = false;
+    setCreditSearching(true);
+    const timer = window.setTimeout(async () => {
+      try {
+        const rows = await fetchCreditAccounts({ query });
+        if (!cancelled) setCreditResults(rows);
+      } catch {
+        if (!cancelled) setCreditResults([]);
+      } finally {
+        if (!cancelled) setCreditSearching(false);
+      }
+    }, 300);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+      setCreditSearching(false);
+    };
+  }, [method, creditQuery, creditPicked]);
+
   const doOpenDrawer = async () => {
     setBusy('drawer');
     setNotice('');
@@ -123,6 +171,12 @@ export default function SettlePanel({
       onError('Open the cash drawer before taking a cash payment.');
       return;
     }
+    if (creditBlocked) {
+      onError(
+        'Credit (pay later) needs the customer: pick an existing tab or enter a name and phone.',
+      );
+      return;
+    }
 
     setBusy(withPrint ? 'print' : 'settle');
     setNotice('');
@@ -133,6 +187,13 @@ export default function SettlePanel({
         payment_reference: reference.trim() || undefined,
         discount_percent: discountValue > 0 ? discountValue : undefined,
         discount_reason: discountValue > 0 ? reason.trim() : undefined,
+        // Exactly one of the two identifies the tab; the server creates the
+        // account on first use when only a name + phone are supplied.
+        credit_account: method === 'credit' && creditPicked ? creditPicked.id : undefined,
+        credit_customer_name:
+          method === 'credit' && !creditPicked ? creditName.trim() : undefined,
+        credit_customer_phone:
+          method === 'credit' && !creditPicked ? creditPhone.trim() : undefined,
       };
 
       // Settle first, then render: the discount and payment method only appear
@@ -228,6 +289,125 @@ export default function SettlePanel({
             className={inputClass}
           />
         </label>
+      )}
+
+      {/* Credit (pay later) — whose tab is this order going on? */}
+      {method === 'credit' && (
+        <div className="space-y-2 rounded-lg border border-amber-300/70 bg-amber-50/60 p-2.5">
+          <p className="text-[11px] font-semibold text-amber-900">
+            Pay later — Rs. {formatMoney(total)} is added to a customer&apos;s credit
+            account. No money is collected now and the slip does not enter the drawer.
+          </p>
+
+          {creditPicked ? (
+            <div className="rounded-lg bg-white p-2.5">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <p className="text-xs font-bold text-primary">{creditPicked.name}</p>
+                  <p className="text-[11px] text-primary/60">{creditPicked.phone}</p>
+                  <p className="mt-1 text-[11px] text-primary/70">
+                    Owes now Rs. {formatMoney(creditPicked.outstanding)} → after this order{' '}
+                    <strong>
+                      Rs. {formatMoney(parseFloat(creditPicked.outstanding || '0') + total)}
+                    </strong>
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setCreditPicked(null)}
+                  className="text-[11px] font-bold text-primary/50 hover:text-primary"
+                >
+                  Change
+                </button>
+              </div>
+            </div>
+          ) : (
+            <>
+              <label className="block space-y-1">
+                <span className="text-[11px] font-semibold text-primary/60">
+                  Find an existing customer (name or phone)
+                </span>
+                <span className="relative block">
+                  <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-primary/40" />
+                  <input
+                    value={creditQuery}
+                    onChange={(event) => setCreditQuery(event.target.value)}
+                    placeholder="e.g. 9812345678 or Ram"
+                    className={`${inputClass} pl-8`}
+                  />
+                </span>
+              </label>
+
+              {creditSearching ? (
+                <p className="flex items-center gap-1.5 text-[11px] text-primary/50">
+                  <Loader2 className="h-3 w-3 animate-spin" /> Searching…
+                </p>
+              ) : creditResults.length > 0 ? (
+                <ul className="max-h-40 space-y-1 overflow-y-auto">
+                  {creditResults.map((account) => (
+                    <li key={account.id}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCreditPicked(account);
+                          setCreditResults([]);
+                        }}
+                        className="w-full rounded-lg bg-white px-2.5 py-1.5 text-left transition hover:bg-primary/5"
+                      >
+                        <span className="block text-xs font-bold text-primary">
+                          {account.name}
+                        </span>
+                        <span className="block text-[11px] text-primary/60">
+                          {account.phone} · owes Rs. {formatMoney(account.outstanding)}
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ) : creditQuery.trim().length >= 2 ? (
+                <p className="text-[11px] text-primary/50">
+                  No credit account matches — enter the details below to open one.
+                </p>
+              ) : null}
+
+              <div className="grid gap-2 sm:grid-cols-2">
+                <label className="space-y-1">
+                  <span className="flex items-center gap-1 text-[11px] font-semibold text-primary/60">
+                    <UserPlus className="h-3 w-3" /> New customer name
+                  </span>
+                  <input
+                    value={creditName}
+                    onChange={(event) => setCreditName(event.target.value)}
+                    placeholder="e.g. Ram Bahadur"
+                    className={inputClass}
+                  />
+                </label>
+                <label className="space-y-1">
+                  <span className="text-[11px] font-semibold text-primary/60">
+                    Phone (used to find them again)
+                  </span>
+                  <input
+                    value={creditPhone}
+                    onChange={(event) => setCreditPhone(event.target.value)}
+                    placeholder="98XXXXXXXX"
+                    inputMode="tel"
+                    className={inputClass}
+                  />
+                </label>
+              </div>
+              {creditPhoneDigits.length > 0 && creditPhoneDigits.length < 7 && (
+                <p className="text-[10px] font-semibold text-rose-600">
+                  Enter at least 7 digits so this tab can be traced back to them.
+                </p>
+              )}
+              {creditBlocked && creditPhoneDigits.length === 0 && creditName.trim() === '' && (
+                <p className="text-[10px] font-semibold text-amber-800">
+                  Pick a customer or fill in the name and phone to settle on credit.
+                </p>
+              )}
+            </>
+          )}
+        </div>
       )}
 
       {/* Cash drawer state */}
@@ -340,7 +520,7 @@ export default function SettlePanel({
       <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"
-          disabled={busy !== null || overCap || cashNeedsDrawer}
+          disabled={busy !== null || overCap || cashNeedsDrawer || creditBlocked}
           onClick={() => doSettle(true)}
           className={`${chipBase} bg-primary text-white hover:bg-primary/90`}
         >
@@ -349,7 +529,7 @@ export default function SettlePanel({
         </button>
         <button
           type="button"
-          disabled={busy !== null || overCap || cashNeedsDrawer}
+          disabled={busy !== null || overCap || cashNeedsDrawer || creditBlocked}
           onClick={() => doSettle(false)}
           className={`${chipBase} border border-primary/15 bg-white text-primary/70 hover:bg-primary/5`}
         >

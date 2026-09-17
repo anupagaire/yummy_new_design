@@ -89,6 +89,8 @@ export interface CashDrawerSession {
   status_label: string;
   cash_sales: string;
   non_cash_sales: string;
+  /** Cash collected against old credit (pay later) tabs during this shift. */
+  credit_cash_collected: string;
   order_count: number;
 }
 
@@ -118,6 +120,9 @@ export interface DrawerSummary {
   card_total: string;
   wallet_total: string;
   credit_total: string;
+  /** Repayments collected against credit tabs during the window. */
+  credit_collected_total: string;
+  credit_collected_cash_total: string;
   unset_total: string;
   by_method: Record<string, string>;
   discount_total: string;
@@ -194,8 +199,122 @@ export const PAYMENT_METHODS: { value: string; label: string; hint: string }[] =
   { value: 'online', label: 'Online', hint: 'eSewa / Khalti / bank transfer.' },
   { value: 'card', label: 'Card', hint: 'POS / card terminal.' },
   { value: 'wallet', label: 'Wallet', hint: 'Digital wallet payment.' },
-  { value: 'credit', label: 'Credit', hint: 'Pay later — settles the slip, not the cash.' },
+  {
+    value: 'credit',
+    label: 'Credit (pay later)',
+    hint:
+      'Closes the slip without collecting money. The total is added to the ' +
+      'customer\u2019s credit account so you can collect it later — it never ' +
+      'enters the cash drawer.',
+  },
 ];
+
+// ── Credit (pay later) ───────────────────────────────────────────────────
+
+export interface CreditAccountRow {
+  id: number;
+  restaurant: number;
+  name: string;
+  phone: string;
+  notes: string;
+  is_active: boolean;
+  charged: string;
+  paid: string;
+  /** What the customer still owes (negative when they overpaid). */
+  outstanding: string;
+  last_activity: string | null;
+  created_on: string;
+  updated_on: string;
+}
+
+export interface CreditEntryRow {
+  id: number;
+  kind: 'charge' | 'payment';
+  kind_label: string;
+  amount: string;
+  order: number | null;
+  payment_method: string;
+  payment_method_label: string;
+  drawer_session: number | null;
+  reference: string;
+  note: string;
+  recorded_by: number | null;
+  recorded_by_name: string;
+  created_on: string;
+}
+
+export interface CreditAccountDetail extends CreditAccountRow {
+  entries: CreditEntryRow[];
+}
+
+export interface CreditSummary {
+  restaurant: number;
+  date_from: string | null;
+  date_to: string | null;
+  credit_given_total: string;
+  collected_total: string;
+  collected_cash_total: string;
+  collected_by_method: Record<string, string>;
+  outstanding_total: string;
+  debtor_count: number;
+  top_debtors: { account_id: number; name: string; outstanding: string }[];
+}
+
+/** Search credit tabs by name or phone (also powers the settle picker). */
+export async function fetchCreditAccounts(params: {
+  query?: string;
+  outstandingOnly?: boolean;
+} = {}): Promise<CreditAccountRow[]> {
+  const query = new URLSearchParams();
+  if (params.query) query.set('q', params.query);
+  if (params.outstandingOnly) query.set('outstanding_only', '1');
+  const suffix = query.toString() ? `?${query.toString()}` : '';
+  const data = await requestJson(`/api/v1/credit-accounts/${suffix}`);
+  return unwrap<{ results: CreditAccountRow[] }>(data).results;
+}
+
+export async function fetchCreditAccount(id: number): Promise<CreditAccountDetail> {
+  const data = await requestJson(`/api/v1/credit-accounts/${id}/`);
+  return unwrap<CreditAccountDetail>(data);
+}
+
+/** Open a tab for a customer without settling anything yet. */
+export async function createCreditAccount(input: {
+  name: string;
+  phone: string;
+  notes?: string;
+}): Promise<CreditAccountRow> {
+  const data = await requestJson('/api/v1/credit-accounts/', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+  return unwrap<CreditAccountRow>(data);
+}
+
+/** Record money received against a tab. Cash needs an open drawer. */
+export async function recordCreditPayment(
+  accountId: number,
+  input: { amount: string | number; payment_method?: string; reference?: string; note?: string },
+): Promise<{ entry: CreditEntryRow; outstanding: string }> {
+  const data = await requestJson(`/api/v1/credit-accounts/${accountId}/payments/`, {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+  return unwrap(data);
+}
+
+/** Who owes how much, plus what was given/collected in a window. */
+export async function fetchCreditSummary(params: {
+  dateFrom?: string;
+  dateTo?: string;
+} = {}): Promise<CreditSummary> {
+  const query = new URLSearchParams();
+  if (params.dateFrom) query.set('date_from', params.dateFrom);
+  if (params.dateTo) query.set('date_to', params.dateTo);
+  const suffix = query.toString() ? `?${query.toString()}` : '';
+  const data = await requestJson(`/api/v1/credit-accounts/summary/${suffix}`);
+  return unwrap<CreditSummary>(data);
+}
 
 export function formatMoney(value: string | number | null | undefined): string {
   const amount = typeof value === 'number' ? value : parseFloat(String(value ?? '0'));

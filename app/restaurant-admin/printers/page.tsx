@@ -154,15 +154,27 @@ export default function PrintersPage() {
   }, [load]);
 
   // The unprinted queue is the "did it actually come out of the printer?" board.
+  // Polling pauses on a hidden tab and catches up the moment it is shown again.
   useEffect(() => {
-    const interval = window.setInterval(async () => {
+    const refreshJobs = async () => {
       try {
         setJobs(await fetchPrintJobs({ unprinted: true }));
       } catch {
         /* ignore — the next tick retries */
       }
+    };
+    const interval = window.setInterval(() => {
+      if (document.visibilityState !== 'visible') return;
+      refreshJobs();
     }, 15000);
-    return () => window.clearInterval(interval);
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') refreshJobs();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
   }, []);
 
   const flash = (message: string) => {

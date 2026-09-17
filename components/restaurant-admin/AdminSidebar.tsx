@@ -403,12 +403,25 @@ export default function AdminSidebar({ isOpen, onClose, collapsed = false, onTog
   const realtime = useRealtimeStream();
   useEffect(() => {
     if (!realtime) return;
-    const refresh = () => fetchBadges();
+    // One order usually produces a *burst* of events (a status change per
+    // batch, item edits, dispatch + coverage in the same second), and badges
+    // cost three requests. Firing them per event hammered the API during a rush
+    // for information nobody reads that precisely — coalesce each burst into a
+    // single refresh, which is still well within "the badge is right".
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const refresh = () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        timer = null;
+        fetchBadges();
+      }, 1500);
+    };
     const unCreated = realtime.subscribe('order_created', refresh);
     const unUpdated = realtime.subscribe('order_updated', refresh);
     // A check-in/out elsewhere should move the on-shift badge immediately.
     const unAttendance = realtime.subscribe('attendance_changed', refresh);
     return () => {
+      if (timer) clearTimeout(timer);
       unCreated();
       unUpdated();
       unAttendance();

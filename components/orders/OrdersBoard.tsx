@@ -1263,6 +1263,28 @@ function OrdersPageContent() {
     };
   }, [realtime]);
 
+  // Safety net. SSE is the real-time path, but a dropped event (a Redis blip,
+  // or a message published while this tab's 5-minute stream was recycling)
+  // used to leave this board stale until somebody pressed Refresh. This is a
+  // slow poll, never on a hidden tab, plus an immediate catch-up the moment the
+  // tab is shown again — far cheaper than the per-15-second polling it replaced.
+  useEffect(() => {
+    if (!token) return;
+    const intervalMs = realtime?.connected ? 90_000 : 30_000;
+    const interval = window.setInterval(() => {
+      if (document.visibilityState !== 'visible') return;
+      fetchOrders(token);
+    }, intervalMs);
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') fetchOrders(token);
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [token, realtime?.connected, fetchOrders]);
+
   const todayOrders = useMemo(() => {
     if (!showTodayOnly) return orders;
    

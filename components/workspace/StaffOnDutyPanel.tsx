@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Bell, ChefHat, HandPlatter, ReceiptText, Send, UserRound } from 'lucide-react';
 
 import CoverageBanner from '@/components/workspace/CoverageBanner';
+import { useRealtimeStream } from '@/components/restaurant-admin/RealtimeProvider';
 import { useCoverage } from '@/hooks/useCoverage';
 import { useWorkspaceOrders } from '@/hooks/useWorkspaceOrders';
 import { dispatchOrdersBulk, fetchPresence, type PresenceUser, type WorkflowOrder } from '@/lib/orderWorkflow';
@@ -34,12 +35,18 @@ function minutesAgo(iso?: string | null): string {
  */
 export default function StaffOnDutyPanel({ orders }: { orders?: WorkflowOrder[] }) {
   const { coverage, duty, reload } = useCoverage();
+  const realtime = useRealtimeStream();
+  const connected = realtime?.connected ?? false;
   // The panel can own its queue (any board can drop it in) or use the caller's
-  // for the bulk "send the waiting orders to this role" actions.
+  // for the bulk "send the waiting orders to this role" actions. When the
+  // caller passes one, this hook must not fetch it a second time — the billing
+  // console used to pull the exact same `/admin/orders/?active=1` list twice
+  // every few seconds.
   const { orders: fetchedOrders } = useWorkspaceOrders({
     status: 'pending,confirmed,preparing,ready,delivered',
     active: true,
     pageSize: 100,
+    enabled: !orders,
   });
   const openOrdersList = orders ?? fetchedOrders;
   const [users, setUsers] = useState<PresenceUser[]>([]);
@@ -56,11 +63,38 @@ export default function StaffOnDutyPanel({ orders }: { orders?: WorkflowOrder[] 
     }
   }, []);
 
+  // `presence_changed` arrives over SSE (who came on/off duty), so this list no
+  // longer depends on a fast poll. The interval is a safety net, backs off
+  // while the stream is live, and pauses entirely on a hidden tab.
   useEffect(() => {
     loadUsers();
-    const interval = window.setInterval(loadUsers, 60_000);
-    return () => window.clearInterval(interval);
-  }, [loadUsers]);
+    const intervalMs = connected ? 180_000 : 60_000;
+    const interval = window.setInterval(() => {
+      if (document.visibilityState !== 'visible') return;
+      loadUsers();
+    }, intervalMs);
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') loadUsers();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [loadUsers, connected]);
+
+  // Somebody coming on or off duty refreshes the member list immediately.
+  useEffect(() => {
+    if (!realtime) return;
+    const unsubscribe = realtime.subscribe('presence_changed', () => loadUsers());
+    return () => {
+      try {
+        unsubscribe();
+      } catch {
+        /* noop */
+      }
+    };
+  }, [realtime, loadUsers]);
 
   const openOrders = openOrdersList.filter(
     (order) => !['delivered', 'cancelled', 'abandoned'].includes(order.status),

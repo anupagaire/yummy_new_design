@@ -15,8 +15,8 @@ import { Label } from '@/components/ui/label';
 import {
   AttendanceRecord, AttendanceSettings, FaceAttemptRecord, FaceProfileRecord,
   StaffDeviceRecord,
-  approveStaffDevice, attendanceExportUrl, attendanceStatusStyle,
-  correctAttendance, exemptFaceProfile, fetchAttendanceList, fetchAttendanceSettings,
+  approveStaffDevice, attendanceStatusStyle,
+  correctAttendance, downloadAttendanceCsv, exemptFaceProfile, fetchAttendanceList, fetchAttendanceSettings,
   fetchFaceAttempts, fetchFaceProfiles, fetchLiveAttendance, fetchStaffDevices,
   formatClock, formatMinutes, resetFaceProfile, revokeStaffDevice,
   unlockFaceProfile, updateAttendanceSettings,
@@ -129,6 +129,7 @@ export default function AdminAttendanceBoard() {
   const [settingsDraft, setSettingsDraft] = useState<AttendanceSettings | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [editing, setEditing] = useState<number | null>(null);
@@ -163,13 +164,27 @@ export default function AdminAttendanceBoard() {
 
   useEffect(() => { load(); }, [load]);
 
-  // Live updates: a check-in/out on any device refreshes the board.
+  // Live updates: a check-in/out on any device refreshes the board over SSE.
+  // The interval is only a safety net for a dropped event — it backs off while
+  // the stream is live and pauses on a hidden tab (returning catches it up).
   useEffect(() => {
     if (!realtime) return;
     const refresh = () => load();
     const unsub = realtime.subscribe('attendance_changed', refresh);
-    const interval = window.setInterval(refresh, 60000);
-    return () => { unsub(); window.clearInterval(interval); };
+    const intervalMs = realtime.connected ? 300_000 : 60_000;
+    const interval = window.setInterval(() => {
+      if (document.visibilityState !== 'visible') return;
+      refresh();
+    }, intervalMs);
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') refresh();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      unsub();
+      window.clearInterval(interval);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
   }, [realtime, load]);
 
   const loadDevices = useCallback(async () => {
@@ -249,6 +264,21 @@ export default function AdminAttendanceBoard() {
       setAttempts((await fetchFaceAttempts(profileId)).results);
     } catch (err: any) {
       setError(err?.message || 'Could not load attempts.');
+    }
+  };
+
+  const doExport = async () => {
+    setExporting(true);
+    setError(null);
+    setNotice(null);
+    try {
+      // Month of the window currently on screen, so the CSV matches it.
+      await downloadAttendanceCsv(new Date().toISOString().slice(0, 7));
+      setNotice('Payroll CSV downloaded.');
+    } catch (err: any) {
+      setError(err?.message || 'Could not export attendance.');
+    } finally {
+      setExporting(false);
     }
   };
 
@@ -388,9 +418,15 @@ export default function AdminAttendanceBoard() {
         <div className="flex items-center gap-2">
           <Button
             variant="outline" size="sm" className="rounded-lg text-xs"
-            onClick={() => window.open(attendanceExportUrl(), '_blank')}
+            disabled={exporting}
+            onClick={doExport}
           >
-            <Download className="mr-1.5 h-3.5 w-3.5" /> Export CSV
+            {exporting ? (
+              <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Download className="mr-1.5 h-3.5 w-3.5" />
+            )}
+            {exporting ? 'Exporting…' : 'Export CSV'}
           </Button>
           <Button variant="outline" size="sm" className="rounded-lg text-xs" onClick={load} disabled={loading}>
             <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} /> Refresh
