@@ -380,11 +380,7 @@ export default function PrintersPage() {
             service — whichever account is signed in on the counter PC, printing behaves the same.
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          <Button variant="outline" onClick={load} className="text-sm">
-            <RefreshCw className="h-4 w-4" /> Refresh
-          </Button>
-        </div>
+       
       </header>
 
       {error && (
@@ -433,18 +429,18 @@ export default function PrintersPage() {
             ['queue', `Queue (${jobs.length})`],
           ] as [Tab, string][]
         ).map(([key, label]) => (
-          <button
-            key={key}
-            type="button"
-            onClick={() => setTab(key)}
-            className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
-              tab === key
-                ? 'bg-[#513012] text-white'
-                : 'border border-gray-200 bg-white text-[#513012]/70 hover:bg-gray-50'
-            }`}
-          >
-            {label}
-          </button>
+         <button
+  key={key}
+  type="button"
+  onClick={() => setTab(key)}
+  className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
+    tab === key
+      ? 'bg-[#513012] text-white dark:bg-[#8B5A2B] dark:text-white'
+      : 'border border-gray-200 bg-white text-[#513012]/70 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-amber-300/80 dark:hover:bg-gray-700'
+  }`}
+>
+  {label}
+</button>
         ))}
       </div>
 
@@ -859,9 +855,13 @@ export default function PrintersPage() {
             ))
           )}
 
-          <Button className="text-sm" style={{ background: '#513012' }} onClick={addAgent} disabled={busy}>
-            + Pair a new agent
-          </Button>
+        <Button
+  className="text-sm bg-[#513012] hover:bg-[#3f250e] text-white dark:text-white dark:bg-[#8B5A2B] dark:hover:bg-[#7a4d24] disabled:opacity-50 disabled:text-white/70 disabled:hover:bg-[#513012] dark:disabled:hover:bg-[#8B5A2B]"
+  onClick={addAgent}
+  disabled={busy}
+>
+  + Pair a new agent
+</Button>
         </section>
       )}
 

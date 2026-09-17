@@ -152,15 +152,14 @@ export default function DiscountsPage() {
                   className="h-9 w-32"
                 />
               </div>
-              <Button
-                onClick={saveDefault}
-                disabled={busy === 'outlet' || outletDefault === policy.default_max_discount_percent}
-                className="text-sm"
-                style={{ background: '#513012' }}
-              >
-                {busy === 'outlet' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-                Save default
-              </Button>
+             <Button
+  onClick={saveDefault}
+  disabled={busy === 'outlet' || outletDefault === policy.default_max_discount_percent}
+  className="text-sm gap-2 bg-[#513012] hover:bg-[#3f250e] text-white dark:text-white dark:bg-[#8B5A2B] dark:hover:bg-[#7a4d24] disabled:opacity-50 disabled:text-white/70 disabled:hover:bg-[#513012] dark:disabled:hover:bg-[#8B5A2B]"
+>
+  {busy === 'outlet' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+  Save default
+</Button>
             </div>
           </section>
 
@@ -191,9 +190,9 @@ export default function DiscountsPage() {
                         {row.email}
                         {row.roles.length > 0 ? ` · ${row.roles.join(', ')}` : ''}
                       </p>
-                      <p className="mt-0.5 text-[11px] font-semibold text-[#513012]/70">
-                        Applies: {capLabel(row)}
-                      </p>
+                    <p className="mt-0.5 text-[11px] font-semibold text-[#513012]/70 dark:text-white">
+  Applies: {capLabel(row)}
+</p>
                     </div>
                     <div className="flex items-center gap-2">
                       <Input

@@ -43,7 +43,6 @@ function VerifyForm() {
     const pasted = e.clipboardData.getData("text").replace(/\D/g, "").slice(0, 6);
     const newOtp = pasted.split("").concat(Array(6 - pasted.length).fill(""));
     setOtp(newOtp);
-    // Focus the next empty input or the last one
     const nextEmpty = newOtp.findIndex((v) => !v);
     inputRefs.current[nextEmpty === -1 ? 5 : nextEmpty]?.focus();
   };

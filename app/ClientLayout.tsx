@@ -49,10 +49,8 @@ export default function ClientLayout({
     pathname.startsWith('/waiter') ||
     pathname.startsWith('/billing') ||
     pathname.startsWith('/customer') ||
-    // Auth-gated account area: it renders its own sidebar (app/profile/layout.tsx).
     pathname === '/profile' ||
     pathname.startsWith('/profile/') ||
-    // Shared notification center — renders the workspace chrome itself.
     pathname === '/notifications' ||
     isPublicMenuPage ||
     // Hide only on individual restaurant pages (slug), but show on /restaurants list

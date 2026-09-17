@@ -485,15 +485,14 @@ export default function CamerasPage() {
           </div>
 
           <div className="mt-4 flex items-center gap-2">
-            <Button
-              className="text-sm"
-              style={{ background: '#513012' }}
-              onClick={submit}
-              disabled={busy || !draft.name.trim()}
-            >
-              {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-              {draft.id ? 'Save camera' : 'Add camera'}
-            </Button>
+          <Button
+  className="text-sm gap-2 bg-[#513012] hover:bg-[#3f250e] text-white dark:text-white dark:bg-[#8B5A2B] dark:hover:bg-[#7a4d24] disabled:opacity-50 disabled:text-white/70 disabled:hover:bg-[#513012] dark:disabled:hover:bg-[#8B5A2B]"
+  onClick={submit}
+  disabled={busy || !draft.name.trim()}
+>
+  {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+  {draft.id ? 'Save camera' : 'Add camera'}
+</Button>
             <Button variant="outline" className="text-sm" onClick={() => setDraft(null)}>
               Cancel
             </Button>

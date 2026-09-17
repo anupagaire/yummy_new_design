@@ -257,7 +257,7 @@ export default function CashDrawerPage() {
       ) : (
         <section className="rounded-2xl border border-amber-300 bg-amber-50/60 p-4">
           <h2 className="text-sm font-bold text-amber-900">No shift open</h2>
-          <p className="mt-1 max-w-2xl text-xs text-amber-900/80">
+          <p className="mt-1 max-w-2xl text-xs text-amber-900/80 dark:text-white">
             Open a drawer before taking cash so every cash sale lands in this shift&apos;s count.
             Leave the amount as suggested to carry forward the last closing count.
           </p>
@@ -281,15 +281,14 @@ export default function CashDrawerPage() {
                 className="h-9 w-64"
               />
             </div>
-            <Button
-              onClick={doOpen}
-              disabled={busy === 'open'}
-              className="text-sm"
-              style={{ background: '#513012' }}
-            >
-              {busy === 'open' ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-              Open drawer
-            </Button>
+           <Button
+  onClick={doOpen}
+  disabled={busy === 'open'}
+  className="text-sm gap-2 bg-[#513012] hover:bg-[#3f250e] text-white dark:text-white dark:bg-[#8B5A2B] dark:hover:bg-[#7a4d24] disabled:opacity-50 disabled:text-white/70 disabled:hover:bg-[#513012] dark:disabled:hover:bg-[#8B5A2B]"
+>
+  {busy === 'open' ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+  Open Drawer
+</Button>
           </div>
           {current?.suggested_source === 'previous_session' && current.previous_closing_cash && (
             <p className="mt-2 text-[11px] font-semibold text-amber-900/80">
@@ -314,7 +313,7 @@ export default function CashDrawerPage() {
         </div>
 
         {summary && (
-          <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
             <Stat label="Settled total" value={`Rs. ${formatMoney(summary.settled_total)}`} />
             <Stat label="Cash" value={`Rs. ${formatMoney(summary.cash_total)}`} tone="text-emerald-700" />
             <Stat label="Online" value={`Rs. ${formatMoney(summary.online_total)}`} />

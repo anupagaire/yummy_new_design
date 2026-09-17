@@ -49,11 +49,6 @@ export const metadata: Metadata = {
   robots: 'index,follow',
 };
 
-// Statically generate the homepage and revalidate every 5 minutes (ISR).
-// Previously the page was fully dynamic — every visit re-ran ~13 backend API
-// calls and re-rendered the whole page server-side (4-7s per request, worse
-// on cold starts). With revalidation the HTML is cached and served in
-// ~100ms; background revalidation keeps the data fresh.
 export const revalidate = 300;
 
 export default async function HomePage() {
