@@ -382,7 +382,11 @@ export async function cancelPrintJob(id: number): Promise<PrintJob> {
  */
 export async function printOrderTicket(
   orderId: number,
-  kind: 'kot' | 'bill' = 'kot',
+  /**
+   * `kot` reprints the whole order (escape hatch), `addon` prints only the
+   * batches the kitchen has not received (dedupe-safe), `bill` is a bill copy.
+   */
+  kind: 'kot' | 'addon' | 'bill' = 'kot',
   printerId?: number,
 ): Promise<PrintJob[]> {
   const res = await apiFetch(`/api/v1/printing/orders/${orderId}/ticket/`, {
@@ -429,14 +433,22 @@ export async function printBillSmart(
   try {
     const status = await fetchPrintStatus();
     if (status.printing_enabled) {
+      // Counter printers only. A kitchen (or bar) printer is not a billing
+      // printer, and routing to it would put a priced bill at the pass — the
+      // very thing `price_visible` exists to prevent.
       const counterPrinters = (status.printers ?? []).filter(
-        (printer) => printer.enabled && (printer.station === 'counter' || printer.station === 'kitchen'),
+        (printer) => printer.enabled && printer.station === 'counter',
       );
-      const reachable = counterPrinters.some(
-        (printer) => printer.status === 'online' || printer.status === 'browser',
-      );
-      if (reachable) {
-        await printOrderTicket(orderId, 'bill');
+      // Prefer a printer we know is reachable, but if one is configured at all
+      // we still queue to it rather than opening the OS print dialog — the
+      // ticket prints as soon as the printer is back. The operator should never
+      // have to pick a printer by hand at the counter.
+      const target =
+        counterPrinters.find(
+          (printer) => printer.status === 'online' || printer.status === 'browser',
+        ) ?? counterPrinters[0];
+      if (target) {
+        await printOrderTicket(orderId, 'bill', target.id);
         return 'printer';
       }
     }
@@ -455,9 +467,13 @@ export async function printBillSmart(
  * Same approach as the existing bill printing: no popup, so no popup blocker
  * and the app's own CSS is untouched. Used for the `browser_print` driver and
  * as the fallback when the Print Bridge is offline.
+ *
+ * @returns whether a print was actually started. A ticket with no rendered
+ * HTML prints nothing, and the caller must not treat that as done (see
+ * `BrowserPrintQueue`).
  */
-export function printTicketHtml(html: string): void {
-  if (typeof document === 'undefined' || !html) return;
+export function printTicketHtml(html: string): boolean {
+  if (typeof document === 'undefined' || !html) return false;
 
   const iframe = document.createElement('iframe');
   iframe.setAttribute('aria-hidden', 'true');
@@ -472,7 +488,7 @@ export function printTicketHtml(html: string): void {
   const doc = iframe.contentWindow?.document;
   if (!doc) {
     iframe.remove();
-    return;
+    return false;
   }
 
   let printed = false;
@@ -493,4 +509,5 @@ export function printTicketHtml(html: string): void {
 
   iframe.onload = doPrint;
   window.setTimeout(doPrint, 400);
+  return true;
 }

@@ -39,9 +39,17 @@ export default function BrowserPrintQueue({ enabled = true }: { enabled?: boolea
 
         const notPrinted: PrintJob[] = [];
         for (const job of jobs) {
+          let started = false;
           try {
-            printTicketHtml(job.payload?.html ?? '');
+            started = printTicketHtml(job.payload?.html ?? '');
           } catch {
+            started = false;
+          }
+          if (!started) {
+            // Nothing was handed to the printer — a payload with no rendered
+            // HTML, or a browser that refused the iframe. Acknowledging this as
+            // printed would lose the ticket silently, so it stays queued and is
+            // surfaced below instead.
             notPrinted.push(job);
             continue;
           }

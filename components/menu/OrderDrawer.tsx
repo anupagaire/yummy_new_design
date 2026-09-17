@@ -8,7 +8,7 @@ import {
   User, Phone, FileText, Loader2,
 } from 'lucide-react';
 import { getCaptchaToken } from '@/lib/captcha'; // Adjust path as needed
-import { SelectedOption, unitPriceWithVat, lineKeyOf, optionsLabel } from '@/components/menu/menuOptions';
+import { SelectedOption, lineTotalExVat, orderTotals, lineKeyOf, optionsLabel } from '@/components/menu/menuOptions';
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL || '';
 
@@ -95,7 +95,9 @@ export default function OrderDrawer({
   const [captchaLoading, setCaptchaLoading] = useState(false);
 
   const isLoggedIn = !!auth;
-  const totalPrice = cart.reduce((s, c) => s + unitPriceWithVat(c.item, c.options || []) * c.quantity, 0);
+  // Prices are VAT-excluded; the total is rounded up once, matching the bill.
+  const totals = orderTotals(cart);
+  const totalPrice = totals.total;
   const totalItems = cart.reduce((s, c) => s + c.quantity, 0);
   const deliveryReady = name.trim().length > 0 && phone.trim().length > 5 && address.trim().length > 0;
   const loginReady = email.trim().length > 0 && password.length >= 1;
@@ -346,7 +348,7 @@ export default function OrderDrawer({
                           {optsLabel && <p className="text-xs text-gray-500 truncate">{optsLabel}</p>}
                           {c.item.category && <p className="text-xs text-gray-400">{c.item.category}</p>}
                           <p className="text-sm font-bold mt-1" style={{ color: '#513012' }}>
-                            Rs. {(unitPriceWithVat(c.item, c.options || []) * c.quantity).toFixed(0)}
+                            Rs. {lineTotalExVat(c.item, c.options || [], c.quantity).toFixed(2)}
                           </p>
                         </div>
 
@@ -376,11 +378,23 @@ export default function OrderDrawer({
                 </div>
               )}
 
-              {/* Total */}
+              {/* Totals — VAT-excluded lines, VAT added once, total rounded once */}
               {cart.length > 0 && (
-                <div className="flex justify-between items-center py-3 px-1">
-                  <span className="text-sm font-semibold text-gray-500">Total ({totalItems} items)</span>
-                  <span className="text-lg font-bold" style={{ color: '#513012' }}>Rs. {totalPrice.toFixed(0)}</span>
+                <div className="py-3 px-1 space-y-1">
+                  <div className="flex justify-between items-center">
+                    <span className="text-sm text-gray-500">Subtotal (excl. VAT) · {totalItems} items</span>
+                    <span className="text-sm font-semibold text-gray-700">Rs. {totals.subtotal.toFixed(2)}</span>
+                  </div>
+                  {totals.vatPercent > 0 && (
+                    <div className="flex justify-between items-center">
+                      <span className="text-sm text-gray-500">VAT {totals.vatPercent}%</span>
+                      <span className="text-sm font-semibold text-gray-700">Rs. {totals.vat.toFixed(2)}</span>
+                    </div>
+                  )}
+                  <div className="flex justify-between items-center pt-1.5 border-t border-gray-100">
+                    <span className="text-sm font-semibold text-gray-500">Total</span>
+                    <span className="text-lg font-bold" style={{ color: '#513012' }}>Rs. {totalPrice.toFixed(0)}</span>
+                  </div>
                 </div>
               )}
 

@@ -164,9 +164,9 @@ function MenuCard({
 
       <div className="text-right shrink-0 flex flex-col items-end gap-2">
         <div>
-          <p className="text-sm font-bold text-primary">Rs. {r.priceWithVat.toLocaleString()}</p>
+          <p className="text-sm font-bold text-primary">Rs. {r.priceNum.toLocaleString()}</p>
           {r.vatPct > 0 && (
-            <p className="text-[9px] text-green-600 font-medium">VAT incl.</p>
+            <p className="text-[9px] text-primary/40 font-medium">+ {r.vatPct}% VAT</p>
           )}
         </div>
         {r.acceptsOnline && r.restaurantSlug && (
@@ -184,7 +184,7 @@ function MenuCard({
                       id: r.id,
                       name: r.name,
                       description: r.description || '',
-                      price: r.priceWithVat,
+                      price: r.priceNum,
                       price_with_vat: r.priceWithVat,
                       vat_percentage: r.vatPct,
                       image: r.restaurantPhoto,

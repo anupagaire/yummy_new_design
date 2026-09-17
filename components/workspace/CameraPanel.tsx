@@ -13,21 +13,29 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Cctv, RefreshCw } from 'lucide-react';
+import { Cctv, RefreshCw, WifiOff } from 'lucide-react';
 
 import { fetchCameraFrame, fetchWorkspaceCameras, type Camera } from '@/lib/cctv';
 
+/** Used when a camera arrives without the server's own interval. */
 const POLL_MS = 3000;
 
 export function CameraTile({ camera }: { camera: Camera }) {
   const [frame, setFrame] = useState<string | null>(null);
   const [error, setError] = useState('');
   const objectUrl = useRef<string | null>(null);
+  /** One frame in flight at a time — see the poll effect. */
+  const inFlight = useRef(false);
 
   const isProxied = camera.source_type === 'snapshot' || camera.source_type === 'rtsp';
 
   const loadFrame = useCallback(async () => {
     try {
+      // Guard rail: a snapshot camera with no proxy path used to reach the fetch
+      // helper as `undefined` and take the whole board down with a TypeError.
+      if (!camera.snapshot_path) {
+        throw new Error('This camera has no snapshot address — open Cameras and save it again.');
+      }
       const url = await fetchCameraFrame(camera.snapshot_path);
       // Revoke the previous frame only after the new one is in place, so the
       // tile never flickers to an empty box between polls.
@@ -45,13 +53,28 @@ export function CameraTile({ camera }: { camera: Camera }) {
     if (!isProxied) return;
     let cancelled = false;
     const tick = () => {
-      if (!cancelled) loadFrame();
+      // A camera that is slow or off holds its request until the proxy times
+      // out, which is longer than the poll interval. Without this guard every
+      // tick started another request, responses landed out of order and the
+      // tile could settle on an older frame than the one already shown.
+      if (cancelled || inFlight.current) return;
+      inFlight.current = true;
+      loadFrame().finally(() => {
+        inFlight.current = false;
+        if (cancelled && objectUrl.current) {
+          // The tile went away while this frame was on the wire — the cleanup
+          // already revoked the previous URL, so revoke the late one too.
+          URL.revokeObjectURL(objectUrl.current);
+          objectUrl.current = null;
+        }
+      });
     };
     // The first frame is fetched on the next macrotask rather than
     // synchronously in the effect body, which would cascade a render before
     // paint; subsequent frames ride the poll interval.
+    const intervalMs = Math.max(1000, camera.snapshot_interval_ms || POLL_MS);
     const first = window.setTimeout(tick, 0);
-    const interval = window.setInterval(tick, POLL_MS);
+    const interval = window.setInterval(tick, intervalMs);
     return () => {
       cancelled = true;
       window.clearTimeout(first);
@@ -59,7 +82,12 @@ export function CameraTile({ camera }: { camera: Camera }) {
       if (objectUrl.current) URL.revokeObjectURL(objectUrl.current);
       objectUrl.current = null;
     };
-  }, [isProxied, loadFrame]);
+  }, [isProxied, loadFrame, camera.snapshot_interval_ms]);
+
+  // A frame was shown at some point but the latest poll failed: the picture is
+  // frozen, not live. Rendering it as if it were live is the one thing a
+  // monitoring tile must never do.
+  const lostSignal = Boolean(error) && Boolean(frame);
 
   return (
     <figure className="overflow-hidden rounded-xl border border-primary/10 bg-black/90">
@@ -73,11 +101,21 @@ export function CameraTile({ camera }: { camera: Camera }) {
           />
         ) : isProxied ? (
           frame ? (
-            <img
-              src={frame}
-              alt={camera.name}
-              className="h-full w-full object-cover"
-            />
+            <>
+              <img
+                src={frame}
+                alt={camera.name}
+                className={`h-full w-full object-cover ${lostSignal ? 'opacity-60' : ''}`}
+              />
+              {lostSignal && (
+                <span
+                  title={error}
+                  className="absolute right-1.5 top-1.5 inline-flex items-center gap-1 rounded-full bg-black/70 px-2 py-0.5 text-[10px] font-bold text-amber-300"
+                >
+                  <WifiOff className="h-3 w-3" /> Frozen frame
+                </span>
+              )}
+            </>
           ) : (
             <div className="flex h-full w-full items-center justify-center text-[11px] font-semibold text-white/60">
               {error || 'Connecting…'}

@@ -235,7 +235,7 @@ export default function AddItemModal({
                     >
                       <span className="font-medium text-gray-800">{item.name}</span>
                       {showPrices && (
-                        <span className="text-xs font-bold" style={{ color: '#513012' }}>Rs. {item.price_with_vat || item.price}</span>
+                        <span className="text-xs font-bold" style={{ color: '#513012' }}>Rs. {item.price}</span>
                       )}
                     </button>
                   ))

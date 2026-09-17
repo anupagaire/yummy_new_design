@@ -41,18 +41,19 @@ export interface OptionableItem {
 
 /**
  * Round an amount UP to the nearest Rs. 5. Nepal has no notes below Rs. 5, so
- * every VAT-inclusive price a customer sees or pays is rounded up so it is
- * settleable with available notes. Must mirror the backend's
- * ``restaurant.pricing.round_up_to_5``.
+ * the payable total is rounded up once so it is settleable with available
+ * notes. Must mirror the backend's ``restaurant.pricing.round_up_to_5``.
  */
 export function roundUpTo5(value: number): number {
   if (!Number.isFinite(value) || value <= 0) return 0;
   return Math.ceil(value / 5) * 5;
 }
 
-export function vatMultiplier(item: { vat_percentage?: number }): number {
-  return 1 + (item.vat_percentage || 0) / 100;
-}
+/**
+ * Prices are quoted **VAT-excluded** everywhere a customer browses, so the
+ * printable bill reads ``Subtotal + VAT = Total`` and matches the menu exactly.
+ * The payable total is rounded up once (see {@link orderTotals}).
+ */
 
 export function optionByIds(
   item: OptionableItem,
@@ -79,24 +80,42 @@ export function unitPriceExVat(
   return selected.reduce((s, o) => s + parseFloat(o.price), 0);
 }
 
-export function unitPriceWithVat(
+/**
+ * Price shown on every public card: the item's normal price, **VAT excluded**.
+ *
+ * Items with options have their base price kept equal to the default selection
+ * (see restaurant.menu_defaults on the backend), so this single number is the
+ * price the customer sees and what the bill prints as the line's taxable value.
+ */
+export function displayPrice(item: OptionableItem): number {
+  return item.price;
+}
+
+/** Ex-VAT line total: unit price (ex-VAT) x quantity. */
+export function lineTotalExVat(
   item: OptionableItem,
   options: SelectedOption[],
+  quantity: number,
 ): number {
-  return roundUpTo5(unitPriceExVat(item, options) * vatMultiplier(item));
+  return unitPriceExVat(item, options) * quantity;
 }
 
 /**
- * Price shown on every public card: the item's base price, VAT included.
- *
- * Items with options have their base price kept equal to the default
- * selection (see restaurant.menu_defaults on the backend), so this single
- * number is also the price the customer pays when they change nothing.
+ * Payable breakdown for a cart: ex-VAT subtotal, VAT, and the total rounded up
+ * once to Rs. 5 — exactly what the backend computes, so the cart and the
+ * printed bill always agree.
  */
-export function displayPriceWithVat(item: OptionableItem): number {
-  return item.price_with_vat != null
-    ? roundUpTo5(item.price_with_vat)
-    : roundUpTo5(item.price * vatMultiplier(item));
+export function orderTotals(
+  lines: { item: OptionableItem; options?: SelectedOption[]; quantity: number }[],
+): { subtotal: number; vat: number; total: number; vatPercent: number } {
+  const vatPercent = lines.find((l) => (l.item.vat_percentage || 0) > 0)?.item.vat_percentage || 0;
+  const subtotal = lines.reduce(
+    (sum, l) => sum + lineTotalExVat(l.item, l.options || [], l.quantity),
+    0,
+  );
+  const vat = Math.round((subtotal * vatPercent) / 100 * 100) / 100;
+  const total = roundUpTo5(subtotal + vat);
+  return { subtotal, vat, total, vatPercent };
 }
 
 /** Human-readable label of the selected options, e.g. "Half, Non-veg". */
@@ -206,12 +225,10 @@ export function OptionPickerModal({
       if (opt) selectedOptions.push(opt);
     }
   }
-  const unit = roundUpTo5(
-    selectedOptions.length > 0
-      ? selectedOptions.reduce((s, o) => s + parseFloat(o.price), 0) *
-        vatMultiplier(item)
-      : item.price * vatMultiplier(item),
-  );
+  // Unit price is quoted VAT-excluded, matching the cards and the bill.
+  const unit = selectedOptions.length > 0
+    ? selectedOptions.reduce((s, o) => s + parseFloat(o.price), 0)
+    : item.price;
 
   return (
     <div
@@ -315,7 +332,7 @@ export function OptionPickerModal({
                         {o.name}
                       </span>
                       <span className="text-xs font-bold" style={{ color: '#8a6040' }}>
-                        Rs. {roundUpTo5(parseFloat(o.price) * vatMultiplier(item)).toFixed(0)}
+                        Rs. {parseFloat(o.price).toFixed(0)}
                       </span>
                     </button>
                   );
@@ -333,7 +350,7 @@ export function OptionPickerModal({
         >
           <span className="text-sm font-bold" style={{ color: '#513012' }}>
             Rs. {unit.toFixed(0)}{' '}
-            <span style={{ fontWeight: 400, fontSize: 10, color: '#16a34a' }}>VAT incl.</span>
+            <span style={{ fontWeight: 400, fontSize: 10, color: '#9a7458' }}>+ VAT</span>
           </span>
           <button
             onClick={onConfirm}

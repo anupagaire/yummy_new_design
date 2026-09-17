@@ -47,6 +47,22 @@ export interface Camera extends CameraViewport {
   notes: string;
 }
 
+/**
+ * A camera exactly as the API sends it: the model fields flat, with everything
+ * the dashboard renders rounded up under `viewport`. The components expect the
+ * two merged — `Camera extends CameraViewport` — so the merge happens here, at
+ * the edge, instead of in every tile. Without it `snapshot_path` and
+ * `playback_url` are always undefined and the tiles have nothing to load.
+ */
+type CameraRow = Camera & { viewport?: Partial<CameraViewport> };
+
+function toCamera(row: CameraRow): Camera {
+  const { viewport, ...flat } = row;
+  // A serialized camera always carries `viewport`; the cast spares every caller
+  // from optional-chaining fields a tile cannot render without anyway.
+  return { ...flat, ...(viewport ?? {}) } as Camera;
+}
+
 export interface CameraDraft {
   name: string;
   zone: CameraZone;
@@ -128,8 +144,9 @@ export async function fetchCameras(params: { zone?: string } = {}): Promise<Came
   query.set('page_size', '100');
   const data = await requestJson(`/api/v1/cctv/cameras/?${query.toString()}`);
   // Paginated list endpoint; accept a bare array as well.
-  const payload = unwrap<Camera[] | { results?: Camera[] }>(data);
-  return Array.isArray(payload) ? payload : (payload?.results ?? []);
+  const payload = unwrap<CameraRow[] | { results?: CameraRow[] }>(data);
+  const rows = Array.isArray(payload) ? payload : (payload?.results ?? []);
+  return rows.map(toCamera);
 }
 
 /** Cameras flagged for one workspace surface (billing / kitchen). */
@@ -137,8 +154,9 @@ export async function fetchWorkspaceCameras(
   surface: 'billing' | 'kitchen',
 ): Promise<Camera[]> {
   const data = await requestJson(`/api/v1/cctv/cameras/workspace/?surface=${surface}`);
-  const payload = unwrap<Camera[] | { results?: Camera[] }>(data);
-  return Array.isArray(payload) ? payload : (payload?.results ?? []);
+  const payload = unwrap<CameraRow[] | { results?: CameraRow[] }>(data);
+  const rows = Array.isArray(payload) ? payload : (payload?.results ?? []);
+  return rows.map(toCamera);
 }
 
 export async function createCamera(draft: CameraDraft): Promise<Camera> {
@@ -146,7 +164,7 @@ export async function createCamera(draft: CameraDraft): Promise<Camera> {
     method: 'POST',
     body: JSON.stringify(draft),
   });
-  return unwrap<Camera>(data);
+  return toCamera(unwrap<CameraRow>(data));
 }
 
 export async function updateCamera(id: number, draft: Partial<CameraDraft>): Promise<Camera> {
@@ -154,7 +172,7 @@ export async function updateCamera(id: number, draft: Partial<CameraDraft>): Pro
     method: 'PATCH',
     body: JSON.stringify(draft),
   });
-  return unwrap<Camera>(data);
+  return toCamera(unwrap<CameraRow>(data));
 }
 
 export async function deleteCamera(id: number): Promise<void> {

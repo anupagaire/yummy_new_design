@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { ReceiptText } from 'lucide-react';
 
 import AddItemModal from '@/components/restaurant-admin/AddItemModal';
+import RemoveItemModal from '@/components/restaurant-admin/RemoveItemModal';
 import CameraPanel from '@/components/workspace/CameraPanel';
 import CoverageBanner from '@/components/workspace/CoverageBanner';
 import DateScopeFilter from '@/components/workspace/DateScopeFilter';
@@ -42,6 +43,8 @@ export default function BillingBoard() {
   const [actionError, setActionError] = useState('');
   // Order whose "Add item" dialog is open (null = closed).
   const [addItemOrderId, setAddItemOrderId] = useState<number | null>(null);
+  // Order whose "Remove item" dialog is open (null = closed).
+  const [removeItemOrderId, setRemoveItemOrderId] = useState<number | null>(null);
   const highlightId = useHighlightedOrder(!loading);
   // Wire the shared header refresh button to this board's data.
   useWorkspaceRefresh(() => reload(true));
@@ -121,6 +124,7 @@ export default function BillingBoard() {
                 showBill
                 compact
                 onAddItem={setAddItemOrderId}
+                onRemoveItem={setRemoveItemOrderId}
                 onDone={() => reload(true)}
                 onError={setActionError}
               />
@@ -135,6 +139,13 @@ export default function BillingBoard() {
         orderId={addItemOrderId ?? 0}
         onClose={() => setAddItemOrderId(null)}
         onItemAdded={() => reload(true)}
+      />
+
+      <RemoveItemModal
+        isOpen={removeItemOrderId !== null}
+        orderId={removeItemOrderId ?? 0}
+        onClose={() => setRemoveItemOrderId(null)}
+        onItemRemoved={() => reload(true)}
       />
     </>
   );

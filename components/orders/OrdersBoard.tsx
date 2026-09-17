@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import Image from "next/image";
 import {
   Clock, User, RefreshCw, AlertCircle, Calendar,
-  Truck, UtensilsCrossed, ChevronDown, ChevronUp, Phone, Mail, FileText, Timer, Star, ShoppingCart, Plus, Printer,
+  Truck, UtensilsCrossed, ChevronDown, ChevronUp, Phone, Mail, FileText, Timer, Star, ShoppingCart,
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { useRealtimeStream } from "@/components/restaurant-admin/RealtimeProvider";
@@ -17,7 +17,7 @@ import SubscriptionGuard from '@/components/restaurant-admin/SubscriptionGuard';
 import OrderReviewModal from '@/components/restaurant-admin/OrderReviewModal';
 import StaffOrderModal from '@/components/restaurant-admin/StaffOrderModal';
 import AddItemModal from '@/components/restaurant-admin/AddItemModal';
-import PrintBill from '@/components/restaurant-admin/PrintBill';
+import RemoveItemModal from '@/components/restaurant-admin/RemoveItemModal';
 import OrderCountdown from '@/components/workspace/OrderCountdown';
 import WaiterStatusPanel from '@/components/restaurant-admin/WaiterStatusPanel';
 import DispatchBar from '@/components/workspace/DispatchBar';
@@ -474,7 +474,7 @@ function OrderRow({
   onOrderUpdated,
   onReviewClick,
   onAddItem,
-  onPrintBill,
+  onRemoveItem,
   onSendBill,
   billAlreadySent,
   onWorkflowAction,
@@ -487,7 +487,7 @@ function OrderRow({
   onOrderUpdated: (updatedOrder: Order) => void;
   onReviewClick?: (order: Order) => void;
   onAddItem?: (orderId: number) => void;
-  onPrintBill?: (orderId: number) => void;
+  onRemoveItem?: (orderId: number) => void;
   onSendBill?: (orderId: number) => void;
   billAlreadySent?: boolean;
   onWorkflowAction?: () => void;
@@ -644,7 +644,7 @@ function OrderRow({
               onOrderUpdated={onOrderUpdated}
               onReviewClick={onReviewClick}
               onAddItem={onAddItem}
-              onPrintBill={onPrintBill}
+              onRemoveItem={onRemoveItem}
               onSendBill={onSendBill}
               billAlreadySent={billAlreadySent}
               onWorkflowAction={onWorkflowAction}
@@ -667,7 +667,7 @@ function OrderDetails({
   onOrderUpdated,
   onReviewClick,
   onAddItem,
-  onPrintBill,
+  onRemoveItem,
   onSendBill,
   billAlreadySent,
   onWorkflowAction,
@@ -680,7 +680,7 @@ function OrderDetails({
   onOrderUpdated: (updatedOrder: Order) => void;
   onReviewClick?: (order: Order) => void;
   onAddItem?: (orderId: number) => void;
-  onPrintBill?: (orderId: number) => void;
+  onRemoveItem?: (orderId: number) => void;
   onSendBill?: (orderId: number) => void;
   billAlreadySent?: boolean;
   onWorkflowAction?: () => void;
@@ -752,11 +752,17 @@ function OrderDetails({
 
     <StatusChanger order={order} onOrderUpdated={onOrderUpdated} />
 
-    {/* Hand-off actions shared with the kitchen / waiter / billing boards. */}
+    {/* Hand-off actions shared with the kitchen / waiter / billing boards.
+        The admin board gets the same action set as the billing counter:
+        add / remove items, send new items to the kitchen, and Bill & settle
+        (served orders only) — no separate "print bill" path. */}
     {onWorkflowAction && (
       <div className="mt-3">
         <DispatchBar
           order={order as any}
+          showBill
+          onAddItem={onAddItem}
+          onRemoveItem={onRemoveItem}
           onDone={onWorkflowAction}
           onError={onWorkflowError ?? (() => {})}
         />
@@ -766,32 +772,8 @@ function OrderDetails({
   {/* </div>
 </div> */}
 
-        {/* Add Item & Print Bill Buttons */}
+        {/* Email the bill — item/bill actions live in the shared bar above. */}
         <div className="flex gap-2 mt-3">
-          {onAddItem && order.status !== 'cancelled' && (order.status !== 'delivered' || !online) && (
-            <button
-              onClick={(e) => {
-                e.stopPropagation();
-                onAddItem(order.id);
-              }}
-              className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition-all"
-              style={{ background: '#f0faf4', color: '#16a34a', border: '1.5px solid rgba(22,163,74,0.2)' }}
-            >
-              <Plus size={12} /> Add Item
-            </button>
-          )}
-          {onPrintBill && (
-            <button
-              onClick={(e) => {
-                e.stopPropagation();
-                onPrintBill(order.id);
-              }}
-              className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition-all"
-              style={{ background: '#fef3c7', color: '#b45309', border: '1.5px solid rgba(180,83,9,0.2)' }}
-            >
-              <Printer size={12} /> Print Bill
-            </button>
-          )}
           {onSendBill && order.customer_email && (
             <button
               onClick={(e) => {
@@ -903,7 +885,7 @@ function MobileOrderCard({
   onOrderUpdated,
   onReviewClick,
   onAddItem,
-  onPrintBill,
+  onRemoveItem,
   onSendBill,
   billAlreadySent,
   onWorkflowAction,
@@ -916,7 +898,7 @@ function MobileOrderCard({
   onOrderUpdated: (updatedOrder: Order) => void;
   onReviewClick?: (order: Order) => void;
   onAddItem?: (orderId: number) => void;
-  onPrintBill?: (orderId: number) => void;
+  onRemoveItem?: (orderId: number) => void;
   onSendBill?: (orderId: number) => void;
   billAlreadySent?: boolean;
   onWorkflowAction?: () => void;
@@ -998,7 +980,7 @@ function MobileOrderCard({
             onOrderUpdated={onOrderUpdated}
             onReviewClick={onReviewClick}
             onAddItem={onAddItem}
-            onPrintBill={onPrintBill}
+            onRemoveItem={onRemoveItem}
             onSendBill={onSendBill}
             billAlreadySent={billAlreadySent}
             onWorkflowAction={onWorkflowAction}
@@ -1065,7 +1047,7 @@ function OrdersPageContent() {
   // Staff order, add item, print bill modals
   const [staffOrderOpen, setStaffOrderOpen] = useState(false);
   const [addItemOrderId, setAddItemOrderId] = useState<number | null>(null);
-  const [printBillOrderId, setPrintBillOrderId] = useState<number | null>(null);
+  const [removeItemOrderId, setRemoveItemOrderId] = useState<number | null>(null);
   const [sendingBillId, setSendingBillId] = useState<number | null>(null);
   const [sentBillIds, setSentBillIds] = useState<Set<number>>(new Set());
 
@@ -1611,7 +1593,7 @@ if (loading) return (
                           onOrderUpdated={handleOrderUpdated}
                           onReviewClick={handleReviewClick}
                           onAddItem={setAddItemOrderId}
-                          onPrintBill={setPrintBillOrderId}
+                          onRemoveItem={setRemoveItemOrderId}
                           onSendBill={handleSendBill}
                           billAlreadySent={sentBillIds.has(order.id)}
                           onWorkflowAction={handleWorkflowAction}
@@ -1634,7 +1616,7 @@ if (loading) return (
                       onOrderUpdated={handleOrderUpdated}
                       onReviewClick={handleReviewClick}
                       onAddItem={setAddItemOrderId}
-                      onPrintBill={setPrintBillOrderId}
+                      onRemoveItem={setRemoveItemOrderId}
                       onSendBill={handleSendBill}
                       billAlreadySent={sentBillIds.has(order.id)}
                       onWorkflowAction={handleWorkflowAction}
@@ -1688,12 +1670,13 @@ if (loading) return (
         />
       )}
 
-      {/* Print Bill Modal */}
-      {printBillOrderId && (
-        <PrintBill
+      {/* Remove Item Modal — before the bill freezes the order */}
+      {removeItemOrderId && (
+        <RemoveItemModal
           isOpen={true}
-          orderId={printBillOrderId}
-          onClose={() => setPrintBillOrderId(null)}
+          orderId={removeItemOrderId}
+          onClose={() => setRemoveItemOrderId(null)}
+          onItemRemoved={() => fetchOrders(token)}
         />
       )}
     </SubscriptionGuard>

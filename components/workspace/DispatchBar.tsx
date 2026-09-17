@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   AlarmClock, Bell, BellRing, CheckCircle2, HandPlatter, Plus, Printer, ReceiptText,
-  Send, UserPlus, Utensils,
+  Send, Trash2, UserPlus, Utensils,
 } from 'lucide-react';
 
 import { useAuth } from '@/context/AuthContext';
@@ -61,6 +61,11 @@ interface DispatchBarProps {
    * permission, and the board owns the dialog.
    */
   onAddItem?: (orderId: number) => void;
+  /**
+   * Adds a "Remove item" button (billing counter + admin only). Shown while the
+   * order is still open — before the bill freezes it.
+   */
+  onRemoveItem?: (orderId: number) => void;
   /** Hide the price suffix on the bill button label. */
   compact?: boolean;
 }
@@ -85,6 +90,7 @@ export default function DispatchBar({
   canAssign = true,
   canClaim = false,
   onAddItem,
+  onRemoveItem,
   compact = false,
 }: DispatchBarProps) {
   const { currentUser } = useAuth();
@@ -109,6 +115,9 @@ export default function DispatchBar({
 
   const terminal = ['delivered', 'cancelled', 'abandoned'].includes(order.status);
   const isBilled = Boolean(order.is_billed);
+  // Billed = closed: no item changes and no re-settling, only a reprint.
+  const closed = isBilled;
+  const canEditItems = !closed && order.status !== 'cancelled' && order.status !== 'abandoned';
 
   const loadWaiters = useCallback(async () => {
     if (!canAssign) return;
@@ -188,7 +197,11 @@ export default function DispatchBar({
   const canKitchenWork = order.status === 'pending' || order.status === 'confirmed';
   const canMarkReady = order.status === 'preparing';
   const canServe = order.status === 'ready';
-  const canBill = showBill && (order.status === 'ready' || order.status === 'delivered');
+  // A bill can only be generated once the order has been **served** (delivered);
+  // "ready" still needs the waiter to hand the food over first.
+  const canBill = showBill && order.status === 'delivered' && !closed;
+  // Once billed, the only remaining print action is a reprint of that bill.
+  const canReprintBill = showBill && closed;
 
   return (
     <div className="w-full space-y-2">
@@ -286,7 +299,7 @@ export default function DispatchBar({
           </button>
         )}
 
-        {onAddItem && order.status !== 'cancelled' && (
+        {onAddItem && canEditItems && (
           <button
             type="button"
             onClick={() => onAddItem(order.id)}
@@ -295,6 +308,18 @@ export default function DispatchBar({
           >
             <Plus className="h-3.5 w-3.5" />
             Add item
+          </button>
+        )}
+
+        {onRemoveItem && canEditItems && (
+          <button
+            type="button"
+            onClick={() => onRemoveItem(order.id)}
+            className={btnGhost}
+            title="Remove an item before the bill is generated"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+            Remove item
           </button>
         )}
 
@@ -377,30 +402,28 @@ export default function DispatchBar({
         )}
 
         {canBill && (
-          <>
-            {isBilled ? (
-              <button
-                type="button"
-                disabled={busy === 'print'}
-                onClick={doPrint}
-                className={`${btn} bg-primary text-white hover:bg-primary/90`}
-              >
-                <Printer className="h-3.5 w-3.5" />
-                {busy === 'print' ? 'Preparing…' : 'Reprint bill'}
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setSettleOpen((open) => !open)}
-                className={`${btn} bg-primary text-white hover:bg-primary/90`}
-                aria-expanded={settleOpen}
-                title="Choose the payment method, apply a discount, then print"
-              >
-                <ReceiptText className="h-3.5 w-3.5" />
-                {compact ? 'Bill & settle' : 'Bill, discount & settle'}
-              </button>
-            )}
-          </>
+          <button
+            type="button"
+            onClick={() => setSettleOpen((open) => !open)}
+            className={`${btn} bg-primary text-white hover:bg-primary/90`}
+            aria-expanded={settleOpen}
+            title="Choose the payment method, apply a discount, then print"
+          >
+            <ReceiptText className="h-3.5 w-3.5" />
+            {compact ? 'Bill & settle' : 'Bill, discount & settle'}
+          </button>
+        )}
+
+        {canReprintBill && (
+          <button
+            type="button"
+            disabled={busy === 'print'}
+            onClick={doPrint}
+            className={`${btn} bg-primary text-white hover:bg-primary/90`}
+          >
+            <Printer className="h-3.5 w-3.5" />
+            {busy === 'print' ? 'Preparing…' : 'Reprint bill'}
+          </button>
         )}
       </div>
 
@@ -417,7 +440,7 @@ export default function DispatchBar({
       {(notice || isBilled) && (
         <p className="text-[11px] font-semibold text-primary/60">
           {notice ||
-            `Billed${order.billed_by_name ? ` by ${order.billed_by_name}` : ''}${
+            `Closed · billed${order.billed_by_name ? ` by ${order.billed_by_name}` : ''}${
               order.bill_number ? ` · ${order.bill_number}` : ''
             }`}
         </p>

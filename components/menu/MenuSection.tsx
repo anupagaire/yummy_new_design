@@ -15,8 +15,8 @@ import {
   MenuOptionGroup,
   SelectedOption,
   VegBadge,
-  unitPriceWithVat,
-  displayPriceWithVat,
+  displayPrice,
+  orderTotals,
   lineKeyOf,
   OptionPickerModal,
 } from '@/components/menu/menuOptions';
@@ -99,7 +99,7 @@ const stagger = { show: { transition: { staggerChildren: 0.05 } } };
 
 function CartBar({ cart, onOpen }: { cart: CartItem[]; onOpen: () => void }) {
   const totalItems = cart.reduce((s, c) => s + c.quantity, 0);
-  const totalPrice = cart.reduce((s, c) => s + unitPriceWithVat(c.item, c.options || []) * c.quantity, 0);
+  const totalPrice = orderTotals(cart).total;
   if (totalItems === 0) return null;
   return (
     <div className="fixed bottom-4 sm:bottom-6 left-0 right-0 z-50 flex justify-center px-3 sm:px-4">
@@ -254,8 +254,8 @@ function MenuCard({ item, restaurantId, qty, onAdd, onUpdate, rating, acceptsOnl
           <div className="flex-1"></div>
           <div className="flex items-center justify-between mt-3 pt-2 border-t border-gray-50">
             <div>
-              <span className="font-bold text-base text-gray-900">Rs. {displayPriceWithVat(item).toLocaleString()}</span>
-              {(item.vat_percentage ?? 0) > 0 && <span className="block text-[9px] text-green-600 font-medium">VAT incl.</span>}
+              <span className="font-bold text-base text-gray-900">Rs. {displayPrice(item).toLocaleString()}</span>
+              {(item.vat_percentage ?? 0) > 0 && <span className="block text-[9px] text-gray-400 font-medium">+ {item.vat_percentage}% VAT</span>}
             </div>
             {acceptsOnlineOrders !== false && (
               qty === 0 ? (

@@ -115,7 +115,6 @@ function buildReceiptHtml(bill: BillPayload): string {
       ? `<tr><td class="label">Discount (${esc(bill.discount_percent)}%)${bill.discount_reason ? ` — ${esc(bill.discount_reason)}` : ''}</td><td class="value">− ${esc(bill.discount_amount)}</td></tr>`
       : ''}
     <tr><td class="label">VAT ${esc(bill.vat_rate)}</td><td class="value">${esc(bill.vat_amount)}</td></tr>
-    <tr><td class="label">Round off</td><td class="value">${esc(bill.round_off)}</td></tr>
     <tr class="grand"><td class="label">TOTAL</td><td class="value">Rs. ${esc(bill.total)}</td></tr>
     ${bill.payment_method_label
       ? `<tr><td class="label">Paid by</td><td class="value">${esc(bill.payment_method_label)}${bill.payment_reference ? ` · ${esc(bill.payment_reference)}` : ''}</td></tr>`

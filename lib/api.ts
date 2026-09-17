@@ -4,6 +4,12 @@ import { persistRoleCookie } from './roles';
 const API = process.env.NEXT_PUBLIC_API_URL;
 
 function buildUrl(path: string) {
+  if (typeof path !== 'string') {
+    // Say which request was built wrong. The raw failure here is a TypeError
+    // ("undefined reading 'startsWith'") that names neither the call nor the
+    // field, which sends the reader hunting in the wrong file.
+    throw new Error(`API request path must be a string, received ${typeof path}.`);
+  }
   const base = (API || '').replace(/\/+$/, '');
   const cleanPath = path.startsWith('/') ? path : `/${path}`; // ensure exactly one leading slash
   return `${base}${cleanPath}`;

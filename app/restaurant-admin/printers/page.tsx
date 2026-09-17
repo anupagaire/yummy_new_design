@@ -356,6 +356,35 @@ export default function PrintersPage() {
     }
   };
 
+  /**
+   * Print one queued ticket from this screen.
+   *
+   * A browser-print ticket left queued after printing from here would be picked
+   * up by the counter board's outbox within seconds and come out a second time,
+   * so it is acknowledged as soon as the print is handed to the browser.
+   */
+  const printJobHere = async (job: PrintJob) => {
+    if (!printTicketHtml(job.payload?.html ?? '')) {
+      setError('That ticket has no rendered content to print — use Retry to queue it again.');
+      return;
+    }
+    if (job.driver !== 'browser_print') {
+      flash('Sent to your printer. Drop the ticket once the paper comes out.');
+      return;
+    }
+    try {
+      await ackBrowserJob(job.id, true);
+      flash('Printed here and cleared from the queue.');
+      await load();
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'It printed, but could not be cleared from the queue.',
+      );
+    }
+  };
+
   const discoveredFor = (agentId: number | null) =>
     agents.find((agent) => agent.id === agentId)?.discovered_printers ?? [];
 
@@ -971,7 +1000,7 @@ export default function PrintersPage() {
                   <Button variant="outline" className="text-xs" onClick={() => jobAction(job, 'retry')}>
                     Retry
                   </Button>
-                  <Button variant="outline" className="text-xs" onClick={() => printTicketHtml(job.payload?.html ?? '')}>
+                  <Button variant="outline" className="text-xs" onClick={() => printJobHere(job)}>
                     Print here
                   </Button>
                   <Button variant="outline" className="text-xs text-rose-700" onClick={() => jobAction(job, 'cancel')}>

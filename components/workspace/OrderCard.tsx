@@ -161,9 +161,15 @@ export default function OrderCard({
       ) : null}
 
       {/* Printing lives on the card so every board (kitchen, waiter, billing)
-          gets it without each one re-implementing the call. */}
+          gets it without each one re-implementing the call. It renders only
+          when the kitchen is still missing something — bills are produced by
+          "Bill & settle", never from here. */}
       <div className="mt-3 border-t border-primary/10 pt-2">
-        <OrderPrintButtons orderId={order.id} status={order.status} showBill={showPrice} />
+        <OrderPrintButtons
+          orderId={order.id}
+          status={order.status}
+          needsKitchenTicket={Boolean(order.needs_kitchen_ticket)}
+        />
       </div>
 
       {children ? <div className="mt-3 flex flex-wrap gap-2">{children}</div> : null}

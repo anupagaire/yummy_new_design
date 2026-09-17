@@ -138,7 +138,7 @@ export default function StaffOrderModal({
   const getItemDisplay = (item: OrderItem) => {
     if (item.menu_id) {
       const menu = menuItems.find(m => m.id === item.menu_id);
-      return menu ? { name: menu.name, unitPrice: parseFloat(menu.price_with_vat || menu.price) } : { name: 'Unknown', unitPrice: 0 };
+      return menu ? { name: menu.name, unitPrice: parseFloat(menu.price) } : { name: 'Unknown', unitPrice: 0 };
     }
     return { name: item.custom_name || 'Unnamed item', unitPrice: item.custom_price || 0 };
   };
@@ -329,7 +329,7 @@ export default function StaffOrderModal({
                       >
                         <span className="font-medium text-gray-800">{item.name}</span>
                         {showPrices && (
-                          <span className="text-xs font-bold" style={{ color: '#513012' }}>Rs. {item.price_with_vat || item.price}</span>
+                          <span className="text-xs font-bold" style={{ color: '#513012' }}>Rs. {item.price}</span>
                         )}
                       </button>
                     ))

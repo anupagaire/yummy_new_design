@@ -177,23 +177,19 @@ function getCategoryEmoji(category?: string): string {
 
 /* ---------------------------------------------------------------------- *
  * Pricing helpers for menu item option groups (variants).
- * Unit price (ex-VAT) = sum of the selected options' prices; items without
- * option groups keep the base price. VAT is added for display to match the
- * backend (which prices lines ex-VAT and adds VAT at order level).
+ * Prices are quoted **VAT-excluded** everywhere the guest browses; the cart
+ * adds VAT and rounds the payable total up once, which is exactly what the
+ * printed bill prints (Subtotal + VAT = Total).
  * ---------------------------------------------------------------------- */
 
 /**
  * Round an amount UP to the nearest Rs. 5. Nepal has no notes below Rs. 5, so
- * every VAT-inclusive price a customer sees or pays is rounded up so it is
- * settleable with available notes. Mirrors the backend round_up_to_5.
+ * the payable total is rounded up once so it is settleable with available
+ * notes. Mirrors the backend round_up_to_5.
  */
 function roundUpTo5(value: number): number {
   if (!Number.isFinite(value) || value <= 0) return 0;
   return Math.ceil(value / 5) * 5;
-}
-
-function vatMultiplier(item: MenuItem): number {
-  return 1 + (item.vat_percentage || 0) / 100;
 }
 
 function optionByIds(item: MenuItem, options: SelectedOption[]): Option[] {
@@ -215,21 +211,37 @@ function unitPriceExVat(item: MenuItem, options: SelectedOption[]): number {
   return selected.reduce((s, o) => s + parseFloat(o.price), 0);
 }
 
-function unitPriceWithVat(item: MenuItem, options: SelectedOption[]): number {
-  return roundUpTo5(unitPriceExVat(item, options) * vatMultiplier(item));
+/**
+ * Price shown on every card: the item's normal price, **VAT excluded**, so it
+ * matches the bill's taxable line exactly.
+ *
+ * Items with options have their base price kept equal to the default selection
+ * on the backend, so this is also what the customer sees when they change
+ * nothing.
+ */
+function basePrice(item: MenuItem): number {
+  return parseFloat(item.price);
+}
+
+/** Ex-VAT line total: unit price (ex-VAT) x quantity. */
+function lineTotalExVat(item: MenuItem, options: SelectedOption[], quantity: number): number {
+  return unitPriceExVat(item, options) * quantity;
 }
 
 /**
- * Price shown on every card: the item's base price, VAT included.
- *
- * Items with options have their base price kept equal to the default
- * selection on the backend, so this single number is also what the customer
- * pays when they change nothing.
+ * Payable breakdown for the cart: ex-VAT subtotal, VAT, and the total rounded
+ * up once to Rs. 5 — mirrors the backend so the cart and the printed bill
+ * always agree.
  */
-function basePriceWithVat(item: MenuItem): number {
-  return item.price_with_vat
-    ? roundUpTo5(parseFloat(item.price_with_vat))
-    : roundUpTo5(parseFloat(item.price) * vatMultiplier(item));
+function cartTotals(cart: CartItem[]): { subtotal: number; vat: number; total: number; vatPercent: number } {
+  const vatPercent = cart.find((c) => (c.menuItem.vat_percentage || 0) > 0)?.menuItem.vat_percentage || 0;
+  const subtotal = cart.reduce(
+    (s, c) => s + unitPriceExVat(c.menuItem, c.options || []) * c.quantity,
+    0,
+  );
+  const vat = Math.round(((subtotal * vatPercent) / 100) * 100) / 100;
+  const total = roundUpTo5(subtotal + vat);
+  return { subtotal, vat, total, vatPercent };
 }
 
 function optionsLabel(item: MenuItem, options: SelectedOption[]): string {
@@ -259,10 +271,7 @@ function OrnamentDivider() {
 
 function CartBar({ cart, onOpen }: { cart: CartItem[]; onOpen: () => void }) {
   const totalItems = cart.reduce((s, c) => s + c.quantity, 0);
-  const totalPrice = cart.reduce(
-    (s, c) => s + unitPriceWithVat(c.menuItem, c.options || []) * c.quantity,
-    0,
-  );
+  const totalPrice = cartTotals(cart).total;
   if (totalItems === 0) return null;
   return (
     <div className="fixed bottom-0 left-0 right-0 z-50 px-3 sm:px-4 pb-4 sm:pb-5 pointer-events-none">
@@ -463,10 +472,8 @@ function OrderDrawer({
     }
   }, []);
 
-  const totalPrice = cart.reduce(
-    (s, c) => s + unitPriceWithVat(c.menuItem, c.options || []) * c.quantity,
-    0,
-  );
+  const totals = cartTotals(cart);
+  const totalPrice = totals.total;
 
   const phone = phoneNum.trim() ? `${countryCode} ${phoneNum.trim()}` : '';
 
@@ -747,17 +754,26 @@ function OrderDrawer({
                       </div>
 
                       <span className="font-bold text-xs sm:text-sm flex-shrink-0" style={{ color: '#513012', width: 48, textAlign: 'right' }}>
-                        Rs. {(unitPriceWithVat(c.menuItem, c.options || []) * c.quantity).toFixed(0)}
+                        Rs. {lineTotalExVat(c.menuItem, c.options || [], c.quantity).toFixed(2)}
                       </span>
                     </div>
                   );
                 })}
 
-                <div className="flex justify-between items-center py-3 sm:py-4 mt-1">
-                  <span className="font-bold uppercase tracking-widest text-xs sm:text-sm" style={{ color: '#513012' }}>Total</span>
-                  <div style={{ textAlign: 'right' }}>
+                <div className="py-3 sm:py-4 mt-1 space-y-1">
+                  <div className="flex justify-between items-center">
+                    <span className="text-xs sm:text-sm" style={{ color: '#8a6040' }}>Subtotal (excl. VAT)</span>
+                    <span className="font-semibold text-xs sm:text-sm" style={{ color: '#513012' }}>Rs. {totals.subtotal.toFixed(2)}</span>
+                  </div>
+                  {totals.vatPercent > 0 && (
+                    <div className="flex justify-between items-center">
+                      <span className="text-xs sm:text-sm" style={{ color: '#8a6040' }}>VAT {totals.vatPercent}%</span>
+                      <span className="font-semibold text-xs sm:text-sm" style={{ color: '#513012' }}>Rs. {totals.vat.toFixed(2)}</span>
+                    </div>
+                  )}
+                  <div className="flex justify-between items-center pt-1.5" style={{ borderTop: '1px dashed rgba(184,147,106,0.3)' }}>
+                    <span className="font-bold uppercase tracking-widest text-xs sm:text-sm" style={{ color: '#513012' }}>Total</span>
                     <span className="font-bold text-base sm:text-xl" style={{ color: '#513012' }}>Rs. {totalPrice.toFixed(0)}</span>
-                    <span style={{ display: 'block', fontSize: 10, color: '#16a34a', fontWeight: 500 }}>VAT incl.</span>
                   </div>
                 </div>
               </div>
@@ -1107,9 +1123,10 @@ function OptionPickerModal({ item, categoryName, selection, onSelectSingle, onTo
       if (opt) selectedOptions.push(opt);
     }
   }
-  const unit = roundUpTo5(selectedOptions.length > 0
-    ? selectedOptions.reduce((s, o) => s + parseFloat(o.price), 0) * vatMultiplier(item)
-    : parseFloat(item.price) * vatMultiplier(item));
+  // Unit price is quoted VAT-excluded, matching the cards and the bill.
+  const unit = selectedOptions.length > 0
+    ? selectedOptions.reduce((s, o) => s + parseFloat(o.price), 0)
+    : parseFloat(item.price);
 
   return (
     <div
@@ -1189,7 +1206,7 @@ function OptionPickerModal({ item, categoryName, selection, onSelectSingle, onTo
                         {o.name}
                       </span>
                       <span className="text-xs font-bold" style={{ color: '#8a6040' }}>
-                        Rs. {roundUpTo5(parseFloat(o.price) * vatMultiplier(item)).toFixed(0)}
+                        Rs. {parseFloat(o.price).toFixed(0)}
                       </span>
                     </button>
                   );
@@ -1209,7 +1226,7 @@ function OptionPickerModal({ item, categoryName, selection, onSelectSingle, onTo
         >
           <span className="text-sm font-bold" style={{ color: '#513012' }}>
             Rs. {unit.toFixed(0)}{' '}
-            <span style={{ fontWeight: 400, fontSize: 10, color: '#16a34a' }}>VAT incl.</span>
+            <span style={{ fontWeight: 400, fontSize: 10, color: '#9a7458' }}>+ VAT</span>
           </span>
           <button
             onClick={onConfirm}
@@ -1270,11 +1287,11 @@ function MenuItemCard({ item, categoryName, qty, onAdd, onUpdate }: {
           </p>
         )}
         <span className="font-bold menu-serif" style={{ fontSize: 13, color: '#513012', marginTop: 3, display: 'block' }}>
-          Rs. {basePriceWithVat(item).toFixed(0)}
+          Rs. {basePrice(item).toFixed(0)}
         </span>
         {item.vat_percentage && item.vat_percentage > 0 && (
-          <span style={{ fontSize: 10, color: '#16a34a', fontWeight: 500 }}>
-            VAT incl.
+          <span style={{ fontSize: 10, color: '#9a7458', fontWeight: 500 }}>
+            + {item.vat_percentage}% VAT
           </span>
         )}
       </div>

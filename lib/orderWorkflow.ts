@@ -78,6 +78,8 @@ export interface WorkflowOrder {
   is_billed?: boolean;
   billed_at?: string | null;
   bill_number?: string | null;
+  /** Some batch has never been sent to the kitchen (drives "Send to kitchen"). */
+  needs_kitchen_ticket?: boolean;
 
   // ── Coverage / audit (see OPS_ORDER_FIELDS on the backend) ──
   /** Who settled the bill, when somebody did. */
@@ -103,6 +105,7 @@ export interface OrderOperation {
     | 'served'
     | 'billed'
     | 'cancelled'
+    | 'item_removed'
     | 'escalated';
   label: string;
   actor_id: number | null;
@@ -235,6 +238,24 @@ export async function fetchAdminOrders(params: {
   const data = await requestJson(`/api/v1/admin/orders/?${query.toString()}`);
   const payload = unwrap<any>(data);
   return Array.isArray(payload) ? payload : (payload?.results ?? []);
+}
+
+export async function fetchAdminOrder(orderId: number): Promise<WorkflowOrder> {
+  const data = await requestJson(`/api/v1/admin/orders/${orderId}/`);
+  return unwrap<WorkflowOrder>(data);
+}
+
+/**
+ * Remove one item from an order — only valid before the bill is generated.
+ *
+ * `item_id` goes in the query string because some proxies strip a DELETE body.
+ */
+export async function removeOrderItem(orderId: number, itemId: number): Promise<WorkflowOrder> {
+  const data = await requestJson(
+    `/api/v1/admin/orders/${orderId}/remove-item/?item_id=${itemId}`,
+    { method: 'DELETE' },
+  );
+  return unwrap<WorkflowOrder>(data);
 }
 
 export async function acceptOrder(orderId: number, prepTimeMinutes: number): Promise<WorkflowOrder> {

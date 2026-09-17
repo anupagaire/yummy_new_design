@@ -10,7 +10,7 @@ import {
   SelectedOption,
   VegBadge,
   lineKeyOf,
-  displayPriceWithVat,
+  displayPrice,
   OptionPickerModal,
 } from '@/components/menu/menuOptions';
 
@@ -154,8 +154,8 @@ export default function TopRatedSectionClient({
                 </div>
                 <div className="mt-2 flex items-center justify-between">
                   <div>
-                    <span className="text-xs sm:text-sm font-bold text-primary">Rs. {displayPriceWithVat(item).toLocaleString()}</span>
-                    {(item.vat_percentage ?? 0) > 0 && <span className="block text-[9px] text-green-600 font-medium">VAT incl.</span>}
+                    <span className="text-xs sm:text-sm font-bold text-primary">Rs. {displayPrice(item).toLocaleString()}</span>
+                    {(item.vat_percentage ?? 0) > 0 && <span className="block text-[9px] text-primary/40 font-medium">+ {item.vat_percentage}% VAT</span>}
                   </div>
                   <div className="flex items-center gap-0.5 sm:gap-1 bg-secondary px-1.5 sm:px-2 py-0.5 rounded-full">
                     <span className="text-white text-xs">★</span>
@@ -195,7 +195,7 @@ export default function TopRatedSectionClient({
                           const existing = JSON.parse(localStorage.getItem(cartKey) || '[]');
                           const found = existing.find((c: any) => c.item?.id === item.id);
                           if (found) { found.quantity += 1; } else {
-                            existing.push({ item: { id: item.id, name: item.name, description: item.description || '', price: item.price_with_vat ?? item.price, price_with_vat: item.price_with_vat, vat_percentage: item.vat_percentage, image: item.image || null, category: item.category }, quantity: 1 });
+                            existing.push({ item: { id: item.id, name: item.name, description: item.description || '', price: item.price, price_with_vat: item.price_with_vat, vat_percentage: item.vat_percentage, image: item.image || null, category: item.category }, quantity: 1 });
                           }
                           localStorage.setItem(cartKey, JSON.stringify(existing));
                         } catch {}
