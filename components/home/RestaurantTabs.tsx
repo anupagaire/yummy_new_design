@@ -46,7 +46,7 @@ interface Props {
   handleOrderSuccess?: () => void;
 }
 
-const INITIAL_VISIBLE = 10;
+const INITIAL_VISIBLE = 18;
 
 type TabKey = 'menu' | 'branches' | 'reviews';
 

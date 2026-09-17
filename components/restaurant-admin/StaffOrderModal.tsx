@@ -352,18 +352,8 @@ export default function StaffOrderModal({
                       background: isMenu ? '#f8fffa' : item.custom_name ? '#fffcf5' : '#fafafa',
                     }}
                   >
-                    {/* Badge */}
-                    <span
-                      className="shrink-0 text-[10px] font-bold px-1.5 py-0.5 rounded"
-                      style={{
-                        background: isMenu ? '#dcfce7' : '#fef3c7',
-                        color: isMenu ? '#16a34a' : '#b45309',
-                      }}
-                    >
-                      {isMenu ? 'MENU' : showPrices ? 'CUSTOM' : 'ITEM'}
-                    </span>
+                   
 
-                    {/* For menu items: show name. For custom: show inputs */}
                     {isMenu ? (
                       <span className="text-sm font-medium text-gray-800 truncate min-w-0 flex-1 basis-0 sm:basis-auto">{display.name}</span>
                     ) : !showPrices ? (
@@ -448,19 +438,18 @@ export default function StaffOrderModal({
               <span className="text-2xl font-bold" style={{ color: '#513012' }}>Rs. {calculateTotal().toFixed(0)}</span>
             </div>
           )}
-          <button
-            onClick={handleSubmit}
-            disabled={
-              submitting ||
-              items.filter(i =>
-                showPrices ? (i.menu_id || (i.custom_name && i.custom_price)) : i.menu_id,
-              ).length === 0
-            }
-            className="w-full py-3 rounded-xl text-sm font-bold text-white transition-all disabled:opacity-40 disabled:cursor-not-allowed"
-            style={{ background: '#513012' }}
-          >
-            {submitting ? 'Creating Order...' : 'Create Order'}
-          </button>
+         <button
+  onClick={handleSubmit}
+  disabled={
+    submitting ||
+    items.filter(i =>
+      showPrices ? (i.menu_id || (i.custom_name && i.custom_price)) : i.menu_id,
+    ).length === 0
+  }
+  className="w-full py-3 rounded-xl text-sm font-bold text-white dark:text-white bg-[#513012] dark:bg-[#8B5A2B] hover:bg-[#3f250e] dark:hover:bg-[#7a4d24] transition-all disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-[#513012] dark:disabled:hover:bg-[#8B5A2B]"
+>
+  {submitting ? 'Creating Order...' : 'Create Order'}
+</button>
         </div>
       </div>
 

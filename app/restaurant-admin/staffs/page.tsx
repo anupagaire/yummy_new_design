@@ -578,18 +578,18 @@ const handleSubmitStaff = async (formData: any) => {
           { key: 'staff' as const, label: 'Staff', icon: Users },
           { key: 'attendance' as const, label: 'Attendance', icon: UserCheck },
         ]).map(({ key, label, icon: Icon }) => (
-          <button
-            key={key}
-            type="button"
-            onClick={() => selectTab(key)}
-            className={`inline-flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-2 text-xs font-semibold transition ${
-              tab === key
-                ? 'bg-[#513012] text-white shadow-sm'
-                : 'text-[#513012]/60 hover:bg-[#513012]/5'
-            }`}
-          >
-            <Icon className="h-3.5 w-3.5" /> {label}
-          </button>
+         <button
+  key={key}
+  type="button"
+  onClick={() => selectTab(key)}
+  className={`inline-flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-2 text-xs font-semibold transition ${
+    tab === key
+      ? 'bg-[#513012] text-white shadow-sm'
+      : 'text-[#513012] hover:bg-[#513012]/10'
+  }`}
+>
+  <Icon className="h-3.5 w-3.5" /> {label}
+</button>
         ))}
       </div>
 

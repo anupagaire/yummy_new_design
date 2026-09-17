@@ -22,7 +22,7 @@ import BulkMenuOcrModal from '@/components/restaurant-admin/BulkMenuOcrModal';
 import BranchAvailabilityModal from '@/components/restaurant-admin/BranchAvailabilityModal';
 import { planSupportsBranches } from '@/lib/branches';
 import MenuOptionsDialog from '@/components/restaurant-admin/MenuOptionsDialog';
-
+import Swal from 'sweetalert2';
 interface MenuItem {
   id: number;
   name: string;
@@ -754,17 +754,52 @@ const handleUpdateCategory = async () => {
     finally { setSavingPriceId(null); setEditingPriceId(null); }
   };
 
- const handleDelete = async (id: number) => {
-  if (!confirm('Are you sure?')) return;
+const handleDelete = async (id: number) => {
+  const result = await Swal.fire({
+    title: 'Are you sure?',
+    text: 'This menu item will be permanently deleted. This action cannot be undone.',
+    icon: 'warning',
+    showCancelButton: true,
+    confirmButtonText: 'Yes, Delete',
+    cancelButtonText: 'Cancel',
+    confirmButtonColor: '#dc2626',
+    cancelButtonColor: '#9a7458',
+    reverseButtons: true,
+    customClass: {
+      popup: 'rounded-2xl',
+      confirmButton: 'rounded-xl font-semibold',
+      cancelButton: 'rounded-xl font-semibold',
+    },
+  });
+
+  if (!result.isConfirmed) return;
+
   try {
     await apiFetch(`/api/v1/menu/${id}/`, { method: 'DELETE' });
     const isLastItemOnPage = menuItems.length === 1 && currentPage > 1;
     const targetPage = isLastItemOnPage ? currentPage - 1 : currentPage;
     await fetchMenuItems(targetPage, searchQuery, selectedCategoryId);
     await fetchMenuPhotos();
-    toast.success('Menu item deleted successfully');
+
+    Swal.fire({
+      title: 'Deleted!',
+      text: 'Menu item has been deleted successfully.',
+      icon: 'success',
+      timer: 2000,
+      showConfirmButton: false,
+      customClass: { popup: 'rounded-2xl' },
+    });
   } catch {
-    toast.error('Failed to delete menu item');
+    Swal.fire({
+      title: 'Failed!',
+      text: 'Could not delete menu item. Please try again.',
+      icon: 'error',
+      confirmButtonColor: '#513012',
+      customClass: {
+        popup: 'rounded-2xl',
+        confirmButton: 'rounded-xl font-semibold',
+      },
+    });
   }
 };
   const filteredItems = menuItems;

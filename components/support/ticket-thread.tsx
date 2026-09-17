@@ -137,6 +137,18 @@ export default function TicketThreadDialog({
   onUpdated: () => void;
 }) {
   const isMobile = useIsMobile(640);
+  const [isDark, setIsDark] = useState(false)
+useEffect(() => {
+  const check = () =>
+    setIsDark(document.documentElement.classList.contains('dark'))
+  check()
+  const observer = new MutationObserver(check)
+  observer.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ['class'],
+  })
+  return () => observer.disconnect()
+}, [])
   const [replyBody, setReplyBody] = useState('');
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
@@ -418,10 +430,9 @@ export default function TicketThreadDialog({
         style={contentStyle}
       >
         {/* ── Compact header ─────────────────────────────────────────── */}
-        <DialogHeader
-          className="shrink-0 border-b text-left"
-          style={{ backgroundColor: '#ffffff' }}
-        >
+      <DialogHeader
+  className="shrink-0 border-b text-left bg-white dark:bg-gray-900 dark:border-gray-800"
+>
           <div className="flex items-center gap-2.5 px-3 sm:px-4 pt-3 pb-2.5">
             {isMobile && (
               <button
@@ -494,20 +505,19 @@ export default function TicketThreadDialog({
           <p className="shrink-0 px-4 py-2 text-sm" style={{ color: '#dc2626', backgroundColor: '#fef2f2' }}>{error}</p>
         )}
 
-        {/* ── Chat canvas ────────────────────────────────────────────── */}
-        <div
-          ref={scrollRef}
-          onScroll={handleScroll}
-          className="relative flex-1 min-h-0 overflow-y-auto px-2.5 sm:px-4 py-3 sm:py-4"
-          style={{ backgroundColor: '#efeae2' }}
-        >
+       <div
+  ref={scrollRef}
+  onScroll={handleScroll}
+  className="relative flex-1 min-h-0 overflow-y-auto px-2.5 sm:px-4 py-3 sm:py-4 bg-[#efeae2] dark:bg-[#0b141a]"
+>
           <div className="flex flex-col gap-0.5">
             {renders.map((entry) => {
               if (entry.kind === 'divider') {
                 return (
                   <div key={entry.key} className="flex justify-center my-2.5">
-                    <span className="text-[10px] font-medium px-2.5 py-1 rounded-full" style={{ color: '#6b7280', backgroundColor: 'rgba(255,255,255,0.85)' }}>
-                      {entry.label}
+<span
+  className="text-[10px] font-medium px-2.5 py-1 rounded-full text-gray-600 dark:text-gray-300 bg-white/85 dark:bg-gray-700/80"
+>                      {entry.label}
                     </span>
                   </div>
                 );
@@ -519,7 +529,7 @@ export default function TicketThreadDialog({
                       <span className="text-[10.5px] px-2.5 py-1 rounded-full text-center max-w-full" style={{ color: '#4b5563', backgroundColor: 'rgba(255,255,255,0.92)', boxShadow: '0 1px 2px rgba(0,0,0,0.06)' }}>
                         {entry.text}
                       </span>
-                      <span className="text-[9px] mt-0.5" style={{ color: AUTHOR_GRAY }}>{clockOf(entry.createdAt)}</span>
+                      <span className="text-[9px] mt-0.5 text-gray-500 dark:text-gray-400">{clockOf(entry.createdAt)}</span>
                     </div>
                   </div>
                 );
@@ -628,9 +638,12 @@ function MessageBubble({ m, brandColor, brandDark }: {
             : '16px 16px 16px 16px';
   }
 
-  const bubbleColor = isSelfBubble ? brandColor : '#ffffff';
-  const borderColor = isSelfBubble ? brandDark : '#d1d5db';
-  const textColor = isSelfBubble ? '#ffffff' : '#111827';
+  // Detect dark mode via Tailwind class on <html>
+const isDark = typeof document !== 'undefined' && document.documentElement.classList.contains('dark');
+
+const bubbleColor = isSelfBubble ? brandColor : (isDark ? '#1f2937' : '#ffffff');
+const borderColor = isSelfBubble ? brandDark : (isDark ? '#374151' : '#d1d5db');
+const textColor = isSelfBubble ? '#ffffff' : (isDark ? '#f3f4f6' : '#111827');
   const bubbleStyle: React.CSSProperties = {
     backgroundColor: bubbleColor,
     border: `1px solid ${borderColor}`,
@@ -653,7 +666,7 @@ function MessageBubble({ m, brandColor, brandDark }: {
       <div className="flex flex-col min-w-0" style={{ maxWidth: 'min(78%, 480px)', order: isSelfBubble ? 1 : 1 }}>
         {/* author name — first of a non-self cluster only */}
         {!isSelfBubble && m.clusterPos !== 'middle' && (
-          <span className="text-[10px] font-semibold px-1 pb-0.5 truncate" style={{ color: '#6b7280', maxWidth: 220 }}>
+          <span className="text-[10px] font-semibold px-1 pb-0.5 truncate text-[#6b7280]" style={{ color: '', maxWidth: 220 }}>
             {authorName}
           </span>
         )}

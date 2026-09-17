@@ -687,77 +687,84 @@ function OrderDetails({
   onWorkflowError?: (message: string) => void;
 }) {
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-      {/* Items */}
-      <div>
-        <p className="text-xs font-bold uppercase tracking-widest mb-3" style={{ color: "#b8936a" }}>
-          Order Items
-        </p>
-        <div className="space-y-2.5">
-          {order.items.map((item) => {
-            const img = getItemImage(item);
-            return (
-              <div key={item.id} className="flex items-center justify-between gap-3">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  {img ? (
-                    <div className="relative w-10 h-10 rounded-lg overflow-hidden bg-gray-100 shrink-0">
-                      <Image
-                        src={img}
-                        alt={getItemName(item)}
-                        fill
-                        className="object-cover"
-                        sizes="40px"
-                      />
-                    </div>
-                  ) : (
-                    <div
-                      className="w-10 h-10 rounded-lg flex items-center justify-center shrink-0"
-                      style={{ background: "#513012", color: "#fff" }}
-                    >
-                      <UtensilsCrossed size={16} />
-                    </div>
-                  )}
-                  <div className="min-w-0">
-                    <p className="text-sm text-gray-700 font-medium truncate">
-                      <VegBadge isVeg={getItemIsVeg(item)} />
-                      {getItemName(item)}
-                    </p>
-                    <p className="text-xs text-gray-400">Qty: {item.quantity}</p>
-                  </div>
+   <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+  <div>
+    {/* Section heading */}
+    <p
+      className="text-xs font-bold uppercase tracking-widest mb-3 text-[#b8936a] dark:text-amber-300"
+    >
+      Order Items
+    </p>
+
+    <div className="space-y-2.5">
+      {order.items.map((item) => {
+        const img = getItemImage(item);
+        return (
+          <div key={item.id} className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 min-w-0">
+              {img ? (
+                <div className="relative w-10 h-10 rounded-lg overflow-hidden bg-gray-100 dark:bg-gray-800 shrink-0">
+                  <Image
+                    src={img}
+                    alt={getItemName(item)}
+                    fill
+                    className="object-cover"
+                    sizes="40px"
+                  />
                 </div>
-                <span className="text-sm font-semibold shrink-0" style={{ color: "#513012" }}>
-                  Rs. {parseFloat(item.subtotal || "0").toFixed(0)}
-                </span>
+              ) : (
+                <div
+                  className="w-10 h-10 rounded-lg flex items-center justify-center shrink-0 bg-[#513012] dark:bg-[#8B5A2B] text-white"
+                >
+                  <UtensilsCrossed size={16} />
+                </div>
+              )}
+
+              <div className="min-w-0">
+                <p className="text-sm text-gray-700 dark:text-gray-200 font-medium truncate">
+                  <VegBadge isVeg={getItemIsVeg(item)} />
+                  {getItemName(item)}
+                </p>
+                <p className="text-xs text-gray-400 dark:text-gray-500">
+                  Qty: {item.quantity}
+                </p>
               </div>
-            );
-          })}
-        </div>
-        <div
-          className="flex justify-between items-center mt-4 pt-3"
-          style={{ borderTop: "1px dashed rgba(184,147,106,0.35)" }}
-        >
-          <span className="text-sm font-bold text-gray-800">Total</span>
-          <span className="font-bold text-base" style={{ color: "#513012" }}>
-            Rs. {parseFloat(order.total_price || "0").toFixed(0)}
-          </span>
-        </div>
+            </div>
 
-        <StatusChanger order={order} onOrderUpdated={onOrderUpdated} />
-
-        {/* Hand-off actions shared with the kitchen / waiter / billing boards.
-            When the kitchen or the floor is offline, the counter (or the owner)
-            accepts with a prep time, dispatches, nudges and assigns waiters from
-            here — and every action is written to the order's history below. */}
-        {onWorkflowAction && (
-          <div className="mt-3">
-            <DispatchBar
-              order={order as any}
-              onDone={onWorkflowAction}
-              onError={onWorkflowError ?? (() => {})}
-            />
-            <OrderTimeline orderId={order.id} />
+            {/* Item subtotal */}
+            <span className="text-sm font-semibold shrink-0 text-[#513012] dark:text-amber-300">
+              Rs. {parseFloat(item.subtotal || "0").toFixed(0)}
+            </span>
           </div>
-        )}
+        );
+      })}
+    </div>
+
+    {/* Total row */}
+    <div className="flex justify-between items-center mt-4 pt-3 border-t border-dashed border-[#b8936a]/35 dark:border-amber-500/25">
+      <span className="text-sm font-bold text-gray-800 dark:text-gray-100">
+        Total
+      </span>
+      <span className="font-bold text-base text-[#513012] dark:text-amber-300">
+        Rs. {parseFloat(order.total_price || "0").toFixed(0)}
+      </span>
+    </div>
+
+    <StatusChanger order={order} onOrderUpdated={onOrderUpdated} />
+
+    {/* Hand-off actions shared with the kitchen / waiter / billing boards. */}
+    {onWorkflowAction && (
+      <div className="mt-3">
+        <DispatchBar
+          order={order as any}
+          onDone={onWorkflowAction}
+          onError={onWorkflowError ?? (() => {})}
+        />
+        <OrderTimeline orderId={order.id} />
+      </div>
+    )}
+  {/* </div>
+</div> */}
 
         {/* Add Item & Print Bill Buttons */}
         <div className="flex gap-2 mt-3">
@@ -827,9 +834,9 @@ function OrderDetails({
       </div>
 
       <div className="space-y-3">
-        <p className="text-xs font-bold uppercase tracking-widest mb-1" style={{ color: "#b8936a" }}>
-          {online ? "Delivery Info" : order.venue_type === 'hotel' ? "Room Info" : "Table Info"}
-        </p>
+      <p className="text-xs font-bold uppercase tracking-widest mb-1 text-[#b8936a] dark:text-amber-300">
+  {online ? "Delivery Info" : order.venue_type === 'hotel' ? "Room Info" : "Table Info"}
+</p>
 
         {order.customer_name && (
           <div className="flex items-center gap-2 text-sm text-gray-600">
@@ -1276,10 +1283,7 @@ function OrdersPageContent() {
 
   const todayOrders = useMemo(() => {
     if (!showTodayOnly) return orders;
-    // Compare **local** calendar days. The old `toISOString()` comparison used
-    // the UTC day, so an order placed in the local morning counted as
-    // "yesterday" and was hidden from this default view (while still showing on
-    // the workspace boards) — the exact admin-vs-board mismatch we hit.
+   
     const localDay = (value: string | Date) => {
       const d = typeof value === 'string' ? new Date(value) : value;
       const month = String(d.getMonth() + 1).padStart(2, '0');
@@ -1417,22 +1421,23 @@ if (loading) return (
                 </select>
               </div>
             )}
-            <Button
-              variant={showTodayOnly ? "default" : "outline"}
-              onClick={() => setShowTodayOnly(true)}
-              className="flex items-center gap-2 text-sm"
-              style={showTodayOnly ? { background: "#513012" } : {}}
-            >
-              <Calendar className="w-4 h-4" /> Today
-            </Button>
-            <Button
-              variant={!showTodayOnly ? "default" : "outline"}
-              onClick={() => setShowTodayOnly(false)}
-              className="text-sm"
-              style={!showTodayOnly ? { background: "#513012" } : {}}
-            >
-              All Orders
-            </Button>
+           <Button
+  variant={showTodayOnly ? "default" : "outline"}
+  onClick={() => setShowTodayOnly(true)}
+  className="flex items-center gap-2 text-sm hover:text-white"
+  style={showTodayOnly ? { background: "#513012", color: "white" } : {}}
+>
+  <Calendar className="w-4 h-4" /> Today
+</Button>
+
+<Button
+  variant={!showTodayOnly ? "default" : "outline"}
+  onClick={() => setShowTodayOnly(false)}
+  className="text-sm hover:text-white"
+  style={!showTodayOnly ? { background: "#513012", color: "white" } : {}}
+>
+  All Orders
+</Button>
             <Button
               onClick={() => fetchOrders(token, true)}
               disabled={refreshing}

@@ -10,19 +10,19 @@ type Tone = 'covering' | 'info' | 'ok' | 'muted';
 
 const TONE_STYLES: Record<Tone, { wrap: string; icon: ReactNode }> = {
   covering: {
-    wrap: 'border-amber-300 bg-amber-50 text-amber-900',
+    wrap: 'border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200',
     icon: <ShieldCheck className="h-4 w-4 shrink-0" />,
   },
   info: {
-    wrap: 'border-sky-200 bg-sky-50 text-sky-900',
+    wrap: 'border-sky-200 bg-sky-50 text-sky-900 dark:border-sky-500/40 dark:bg-sky-500/10 dark:text-sky-200',
     icon: <Info className="h-4 w-4 shrink-0" />,
   },
   ok: {
-    wrap: 'border-emerald-200 bg-emerald-50 text-emerald-900',
+    wrap: 'border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-500/40 dark:bg-emerald-500/10 dark:text-emerald-200',
     icon: <UserCheck className="h-4 w-4 shrink-0" />,
   },
   muted: {
-    wrap: 'border-primary/10 bg-white text-primary/70',
+    wrap: 'border-primary/10 bg-white text-primary/70 dark:border-white/10 dark:bg-white/5 dark:text-white/70',
     icon: <WifiOff className="h-4 w-4 shrink-0" />,
   },
 };
@@ -130,7 +130,7 @@ function dutyHeadline(duty: DutyKey, state: CoverageDutyState): string | null {
 /** Small pill used in board headers ("Covering kitchen"). */
 export function CoveringPill({ duty, label }: { duty: DutyKey; label?: string }) {
   return (
-    <span className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-800">
+    <span className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-800 dark:border-amber-500/40 dark:bg-amber-500/15 dark:text-amber-200">
       <TriangleAlert className="h-3 w-3" />
       {label ?? `Covering ${duty}`}
     </span>

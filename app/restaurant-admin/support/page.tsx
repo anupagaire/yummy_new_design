@@ -245,7 +245,6 @@ function TicketListInner() {
         </div>
       </div>
 
-      {/* Stats */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <StatCard icon={<CircleDashed className="w-5 h-5" />} label="Open" value={statusCounts.open ?? '–'} onClick={() => setStatusFilter('open')} />
         <StatCard icon={<Hourglass className="w-5 h-5" />} label="In progress" value={statusCounts.in_progress ?? '–'} onClick={() => setStatusFilter('in_progress')} />

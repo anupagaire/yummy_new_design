@@ -17,11 +17,7 @@ import {
   type OperationsSettings, type OperationsSettingsPatch,
 } from '@/lib/operations';
 
-/**
- * The subset of settings the panel edits, with the label/help that belongs to
- * each one. Keeping the copy in one table means the explanation next to a field
- * cannot drift from the field the backend actually reads.
- */
+
 interface NumericField {
   key: keyof OperationsSettings;
   label: string;
@@ -36,7 +32,6 @@ interface ToggleField {
   key: keyof OperationsSettings;
   label: string;
   help: string;
-  /** Someone covering the duty when this is off — shown as the chain preview. */
   covers?: 'kitchen' | 'waiter' | 'billing' | 'coverage';
 }
 
@@ -328,15 +323,14 @@ export default function OperationsSettingsPanel() {
             <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
             Reload
           </Button>
-          <Button
-            className="flex items-center gap-2 text-sm"
-            style={{ background: '#513012' }}
-            onClick={save}
-            disabled={!dirty || saving}
-          >
-            {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-            {saving ? 'Saving…' : 'Save changes'}
-          </Button>
+     <Button
+  className="flex items-center gap-2 text-sm bg-[#513012] hover:bg-[#3f250e] text-white dark:text-white"
+  onClick={save}
+  disabled={!dirty || saving}
+>
+  {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+  {saving ? 'Saving…' : 'Save changes'}
+</Button>
         </div>
       </div>
 
@@ -469,14 +463,13 @@ export default function OperationsSettingsPanel() {
           <div className="flex items-center justify-end gap-2">
             {dirty && <span className="text-xs text-amber-700">Unsaved changes</span>}
             <Button
-              className="flex items-center gap-2 text-sm"
-              style={{ background: '#513012' }}
-              onClick={save}
-              disabled={!dirty || saving}
-            >
-              {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-              {saving ? 'Saving…' : 'Save changes'}
-            </Button>
+  className="flex items-center gap-2 text-sm bg-[#513012] hover:bg-[#3f250e] text-white dark:text-white disabled:opacity-50 disabled:text-white/70"
+  onClick={save}
+  disabled={!dirty || saving}
+>
+  {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+  {saving ? 'Saving…' : 'Save changes'}
+</Button>
           </div>
         </>
       )}

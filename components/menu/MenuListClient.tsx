@@ -168,7 +168,7 @@ export default function MenuListClient({ initialItems, restaurantId, acceptsOnli
         handleOrderSuccess={handleOrderSuccess}
       />
 
-      {/* Show More Button */}
+    
       {hasMore && (
         <div className="text-center pt-4">
           <button

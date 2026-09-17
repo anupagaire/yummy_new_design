@@ -12,7 +12,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
 import OnlineOrderingToggle from '@/components/restaurant-admin/OnlineOrderingToggle';
 import QrLocationToggle from '@/components/restaurant-admin/QrLocationToggle';
-
+import { Plus, X, } from 'lucide-react';
 interface RestaurantData {
   id: number;
   name: string;
@@ -56,6 +56,39 @@ function resolveUrl(url: string): string {
   const base = process.env.NEXT_PUBLIC_API_URL ?? '';
   return `${base}${url.startsWith('/') ? '' : '/'}${url}`;
 }
+type PeakHourWindow = {
+  start: string; // "HH:MM"
+  end: string;   // "HH:MM"
+  days: number[]; // 0=Mon, 6=Sun
+};
+
+const DAYS = [
+  { value: 0, label: 'Mon' },
+  { value: 1, label: 'Tue' },
+  { value: 2, label: 'Wed' },
+  { value: 3, label: 'Thu' },
+  { value: 4, label: 'Fri' },
+  { value: 5, label: 'Sat' },
+  { value: 6, label: 'Sun' },
+];
+
+const TIME_OPTIONS = (() => {
+  const opts: { value: string; label: string }[] = [];
+  for (let h = 0; h < 24; h++) {
+    for (let m = 0; m < 60; m += 30) { // 30 min interval
+      const hh = String(h).padStart(2, '0');
+      const mm = String(m).padStart(2, '0');
+      const value = `${hh}:${mm}`;
+      // 12-hour label for display
+      const hour12 = h === 0 ? 12 : h > 12 ? h - 12 : h;
+      const ampm = h < 12 ? 'AM' : 'PM';
+      const label = `${hour12}:${mm} ${ampm}`;
+      opts.push({ value, label });
+    }
+  }
+  return opts;
+})();
+
 
 function SettingsSection({ icon, title, description, children }: {
   icon: React.ReactNode; title: string; description?: string; children: React.ReactNode;
@@ -122,7 +155,9 @@ export default function GlobalSettingsPage() {
   const [peakHoursSuccess, setPeakHoursSuccess]   = useState('');
 
   const restaurantId = typeof window !== 'undefined' ? localStorage.getItem('restaurant_id') : null;
-
+const [peakWindows, setPeakWindows] = useState<PeakHourWindow[]>([
+  { start: '12:00', end: '14:00', days: [] },
+]);
   useEffect(() => {
     if (!restaurantId) { setError('Restaurant ID not found. Please login again.'); setLoadingPage(false); return; }
     fetchRestaurant();
@@ -189,17 +224,54 @@ export default function GlobalSettingsPage() {
     finally { setIsSavingPanVat(false); }
   };
 
-  const handleSavePeakHours = async () => {
-    if (!restaurantId) return;
-    setIsSavingPeakHours(true); setError(''); setPeakHoursSuccess('');
-    try {
-      const res = await apiFetch(`/api/v1/restaurant/${restaurantId}/`, { method: 'PATCH', body: JSON.stringify({ peak_hours: peakHours }) });
-      if (!res.ok) { setError('Failed to save opening hours.'); return; }
-      const raw = await res.json(); setRestaurant(raw.data ?? raw);
-      setPeakHoursSuccess('Opening hours saved!'); setTimeout(() => setPeakHoursSuccess(''), 3000);
-    } catch { setError('Network error.'); }
-    finally { setIsSavingPeakHours(false); }
-  };
+const handleSavePeakHours = async () => {
+  if (!restaurantId) return;
+
+  // Validation: start र end एउटै हुनु हुँदैन
+  for (const win of peakWindows) {
+    if (win.start === win.end) {
+      setError('Start time and end time cannot be the same. Please fix it.');
+      setTimeout(() => setError(''), 4000);
+      return;
+    }
+  }
+
+  setIsSavingPeakHours(true);
+  setError('');
+  setPeakHoursSuccess('');
+
+  try {
+    const res = await apiFetch(`/api/v1/restaurant/${restaurantId}/`, {
+      method: 'PATCH',
+      body: JSON.stringify({ peak_hours: peakWindows }), // ✅ array of objects
+    });
+
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      const msg =
+        data?.errors?.peak_hours?.[0] ||
+        data?.message ||
+        'Failed to save opening hours.';
+      setError(msg);
+      return;
+    }
+
+    const raw = await res.json();
+    setRestaurant(raw.data ?? raw);
+
+    const updated = raw.data ?? raw;
+    if (Array.isArray(updated?.peak_hours)) {
+      setPeakWindows(updated.peak_hours);
+    }
+
+    setPeakHoursSuccess('Opening hours saved!');
+    setTimeout(() => setPeakHoursSuccess(''), 3000);
+  } catch {
+    setError('Network error.');
+  } finally {
+    setIsSavingPeakHours(false);
+  }
+};
 
   const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const rawFile = e.target.files?.[0];
@@ -506,21 +578,122 @@ export default function GlobalSettingsPage() {
         </SettingsSection>
 
         {/* Opening Hours */}
-        <SettingsSection icon={<Clock size={18} />} title="Opening Hours" description="Set your opening and peak hours for customers">
-          <div className="space-y-3">
-            <Textarea value={peakHours} rows={6} onChange={(e) => setPeakHours(e.target.value)}
-              placeholder={`e.g.\nMon–Fri: 10:00 AM – 10:00 PM\nSat–Sun: 9:00 AM – 11:00 PM\nPeak hours: 12–2 PM, 7–9 PM`}
-              className="text-sm rounded-xl border-gray-200 focus:border-[#513012] focus:ring-[#513012]/20 resize-none" />
-            <p className="text-[11px] text-gray-400">Shown on your public restaurant page.</p>
-            {peakHoursSuccess && <Alert type="success" msg={peakHoursSuccess} />}
-            <div className="flex justify-end">
-              <Button onClick={handleSavePeakHours} disabled={isSavingPeakHours}
-                className="bg-[#513012] hover:bg-[#3f250e] text-white text-sm font-semibold h-10 px-5 rounded-xl">
-                {isSavingPeakHours ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Saving...</> : <><Save className="mr-2 h-4 w-4" />Save Hours</>}
-              </Button>
+   <SettingsSection icon={<Clock size={18} />} title="Opening Hours" description="Set your opening and peak hours for customers">
+  <div className="space-y-4">
+    
+    {/* List of peak hour windows */}
+    <div className="space-y-3">
+      {peakWindows.map((win, idx) => (
+        <div key={idx} className="rounded-xl border border-gray-200 bg-gray-50/50 p-4">
+          
+          {/* Time Row */}
+          <div className="grid grid-cols-2 gap-3 mb-3">
+            <div>
+              <label className="text-xs font-medium text-gray-600 mb-1 block">Start Time</label>
+              <select
+                value={win.start}
+                onChange={(e) => {
+                  const updated = [...peakWindows];
+                  updated[idx] = { ...updated[idx], start: e.target.value };
+                  setPeakWindows(updated);
+                }}
+                className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm focus:border-[#513012] focus:outline-none"
+              >
+                {TIME_OPTIONS.map(opt => (
+                  <option key={opt.value} value={opt.value}>{opt.label}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="text-xs font-medium text-gray-600 mb-1 block">End Time</label>
+              <select
+                value={win.end}
+                onChange={(e) => {
+                  const updated = [...peakWindows];
+                  updated[idx] = { ...updated[idx], end: e.target.value };
+                  setPeakWindows(updated);
+                }}
+                className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm focus:border-[#513012] focus:outline-none"
+              >
+                {TIME_OPTIONS.map(opt => (
+                  <option key={opt.value} value={opt.value}>{opt.label}</option>
+                ))}
+              </select>
             </div>
           </div>
-        </SettingsSection>
+
+          {/* Days Row */}
+          <div>
+            <label className="text-xs font-medium text-gray-600 mb-1.5 block">
+              Days (leave empty for all days)
+            </label>
+            <div className="flex flex-wrap gap-1.5">
+              {DAYS.map(day => {
+                const selected = win.days.includes(day.value);
+                return (
+                  <button
+                    key={day.value}
+                    type="button"
+                    onClick={() => {
+                      const updated = [...peakWindows];
+                      const days = selected
+                        ? updated[idx].days.filter(d => d !== day.value)
+                        : [...updated[idx].days, day.value];
+                      updated[idx] = { ...updated[idx], days };
+                      setPeakWindows(updated);
+                    }}
+                    className={`px-2.5 py-1 rounded-lg text-xs font-medium transition ${
+                      selected
+                        ? 'bg-[#513012] text-white'
+                        : 'bg-white text-gray-600 border border-gray-200 hover:border-[#513012]/40'
+                    }`}
+                  >
+                    {day.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Remove Button */}
+          {peakWindows.length > 1 && (
+            <div className="flex justify-end mt-3">
+              <button
+                type="button"
+                onClick={() => setPeakWindows(peakWindows.filter((_, i) => i !== idx))}
+                className="text-xs text-red-600 hover:text-red-700 flex items-center gap-1"
+              >
+                <X size={12} /> Remove this window
+              </button>
+            </div>
+          )}
+        </div>
+      ))}
+    </div>
+
+    {/* Add Window Button */}
+    <button
+      type="button"
+      onClick={() => setPeakWindows([...peakWindows, { start: '18:00', end: '20:00', days: [] }])}
+      className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl border-2 border-dashed border-gray-300 text-sm text-gray-500 hover:border-[#513012]/40 hover:text-[#513012] transition"
+    >
+      <Plus size={16} /> Add Another Peak Hour Window
+    </button>
+
+    <p className="text-[11px] text-gray-400">
+      Peak hours are shown on your public page to help customers know when you're busiest.
+    </p>
+
+    {peakHoursSuccess && <Alert type="success" msg={peakHoursSuccess} />}
+
+    <div className="flex justify-end">
+      <Button onClick={handleSavePeakHours} disabled={isSavingPeakHours}
+        className="bg-[#513012] hover:bg-[#3f250e] text-white text-sm font-semibold h-10 px-5 rounded-xl">
+        {isSavingPeakHours ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Saving...</> : <><Save className="mr-2 h-4 w-4" />Save Hours</>}
+      </Button>
+    </div>
+  </div>
+</SettingsSection>
       </div>
 
       {/* ── ROW 3: Online Ordering + QR Location ── */}
