@@ -3,6 +3,7 @@
 import { useState, useRef } from 'react';
 import { Printer, X } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
+import { printBillSmart } from '@/lib/printing';
 
 interface BillData {
   restaurant_name: string;
@@ -26,6 +27,23 @@ interface BillData {
   printer_width: string;
   status: string;
   notes: string;
+  /** Billing breakdown — populated once the counter settles the order. */
+  discount_percent?: string;
+  discount_amount?: string;
+  discount_reason?: string;
+  payment_method_label?: string;
+  payment_reference?: string;
+  paid_amount?: string;
+  change_amount?: string;
+}
+
+/** Minimal HTML escaping for the few free-text fields printed on the receipt. */
+function escBill(value: unknown): string {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
 }
 
 interface PrintBillProps {
@@ -57,6 +75,35 @@ function generateReceiptHTML(bill: BillData): string {
       <span class="tlbl">Round off</span>
       <span>Rs. ${roundOff.toFixed(2)}</span>
     </div>`
+    : '';
+
+  // Discount is taken off the taxable base before VAT, so it is shown between
+  // the subtotal and the VAT line — that is the order the money is computed in.
+  const discountAmt = parseFloat(bill.discount_amount || '0') || 0;
+  const discountLabel = bill.discount_reason
+    ? `Discount (${parseFloat(bill.discount_percent || '0')}%) ${escBill(bill.discount_reason)}`
+    : `Discount (${parseFloat(bill.discount_percent || '0')}%)`;
+  const discountRow = discountAmt > 0
+    ? `<div class="trow">
+      <span class="tlbl">${discountLabel}</span>
+      <span>− Rs. ${discountAmt.toFixed(2)}</span>
+    </div>`
+    : '';
+
+  // Settlement details, for a receipt the guest can keep.
+  const tendered = parseFloat(bill.paid_amount || '0') || 0;
+  const change = parseFloat(bill.change_amount || '0') || 0;
+  const paymentRows = bill.payment_method_label
+    ? `<div class="trow">
+        <span class="tlbl">Paid by</span>
+        <span>${escBill(bill.payment_method_label)}${bill.payment_reference ? ` · ${escBill(bill.payment_reference)}` : ''}</span>
+      </div>`
+      + (tendered > 0
+        ? `<div class="trow"><span class="tlbl">Tendered</span><span>Rs. ${tendered.toFixed(2)}</span></div>`
+        : '')
+      + (change > 0
+        ? `<div class="trow"><span class="tlbl">Change</span><span>Rs. ${change.toFixed(2)}</span></div>`
+        : '')
     : '';
 
   // Build item rows
@@ -306,11 +353,13 @@ function generateReceiptHTML(bill: BillData): string {
       <span class="tlbl">Subtotal</span>
       <span>Rs. ${subtotal}</span>
     </div>
+    ${discountRow}
     <div class="trow">
       <span class="tlbl">VAT (${bill.vat_rate})</span>
       <span>Rs. ${vatAmt}</span>
     </div>
     ${roundOffRow}
+    ${paymentRows}
   </div>
   <hr class="divider-bold"/>
   <div class="total-grand footer-group">
@@ -335,9 +384,10 @@ export default function PrintBill({ isOpen, orderId, onClose }: PrintBillProps) 
   const [width, setWidth] = useState<'58mm' | '80mm'>('80mm');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
   const iframeRef = useRef<HTMLIFrameElement>(null);
 
-  const fetchAndPrint = async (printWidth: '58mm' | '80mm') => {
+  const fetchAndPrint = async (printWidth: '58mm' | '80mm'): Promise<BillData | null> => {
     setLoading(true);
     setError('');
     try {
@@ -371,15 +421,29 @@ export default function PrintBill({ isOpen, orderId, onClose }: PrintBillProps) 
           doc.close();
         }
       }
-    } catch (err: any) {
-      setError(err.message || 'Failed to load bill');
+      return bill;
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to load bill');
+      return null;
     } finally {
       setLoading(false);
     }
   };
 
+  /**
+   * Print through the configured counter printer when the outlet has automatic
+   * printing on; otherwise use the browser print dialog exactly as before.
+   */
   const handlePrint = async () => {
-    await fetchAndPrint(width);
+    setNotice('');
+    const bill = await fetchAndPrint(width);
+    if (!bill) return;
+
+    const how = await printBillSmart(orderId, bill);
+    if (how === 'printer') {
+      setNotice('Bill sent to the counter printer.');
+      return;
+    }
     setTimeout(() => {
       iframeRef.current?.contentWindow?.print();
     }, 500);
@@ -441,6 +505,10 @@ export default function PrintBill({ isOpen, orderId, onClose }: PrintBillProps) 
             <p className="text-sm text-red-500 bg-red-50 p-3 rounded-xl">{error}</p>
           )}
 
+          {notice && (
+            <p className="text-sm text-green-700 bg-green-50 p-3 rounded-xl">{notice}</p>
+          )}
+
           <button
             onClick={handlePrint}
             disabled={loading}
@@ -456,6 +524,9 @@ export default function PrintBill({ isOpen, orderId, onClose }: PrintBillProps) 
 
           <p className="text-xs text-center text-gray-400">
             Uses thermal receipt printer format ({width})
+          </p>
+          <p className="text-[11px] text-center text-gray-400">
+            With automatic printing configured, this goes straight to your counter printer.
           </p>
         </div>
 

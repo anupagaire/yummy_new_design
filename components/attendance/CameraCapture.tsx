@@ -27,6 +27,13 @@ interface CameraCaptureProps {
   prompts?: string[];
   /** Auto-capture this many frames at `intervalMs` after one countdown. */
   burst?: { count: number; intervalMs: number };
+  /**
+   * Start the countdown by itself once the camera is live, instead of waiting
+   * for a tap on Capture. Meant for a check-in, where the button that opened the
+   * sheet has already stated the intent. Left off for multi-prompt flows (face
+   * enrolment), where the person has to change pose between frames.
+   */
+  autoCapture?: boolean;
   /** Allow the file picker when there is no usable camera. */
   allowUploadFallback?: boolean;
 }
@@ -58,12 +65,17 @@ export default function CameraCapture({
   hint,
   prompts = DEFAULT_PROMPTS,
   burst,
+  autoCapture = false,
   allowUploadFallback = true,
 }: CameraCaptureProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const framesRef = useRef<CapturedFrame[]>([]);
   const cancelledRef = useRef(false);
+  /** Auto-capture runs at most once per open; a manual retry stays available. */
+  const autoStartedRef = useRef(false);
+  /** Guards against a tap on Capture racing the automatic first run. */
+  const collectingRef = useRef(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const [ready, setReady] = useState(false);
@@ -90,7 +102,13 @@ export default function CameraCapture({
     setReady(false);
     setPreviews([]);
     setPromptIndex(0);
+    // A close during capture skips these resets (the cleanup only runs while the
+    // sheet is still open), which would leave Capture disabled on the next open.
+    setCapturing(false);
+    setCountdown(null);
     framesRef.current = [];
+    autoStartedRef.current = false;
+    collectingRef.current = false;
 
     const start = async () => {
       if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
@@ -194,6 +212,8 @@ export default function CameraCapture({
   }, []);
 
   const collect = useCallback(async () => {
+    if (collectingRef.current) return;
+    collectingRef.current = true;
     setCapturing(true);
     setError(null);
     try {
@@ -230,10 +250,20 @@ export default function CameraCapture({
         setPromptIndex((index) => index + 1);
       }
     } finally {
+      collectingRef.current = false;
       if (!cancelledRef.current) setCapturing(false);
       setCountdown(null);
     }
   }, [burst, grabFrame, onCapture, promptIndex, prompts, runCountdown]);
+
+  // Auto-capture: run the countdown as soon as the camera is live, so a check-in
+  // does not need a second tap. It fires once per open — if the grab fails, the
+  // Capture button stays for a manual retry rather than looping on its own.
+  useEffect(() => {
+    if (!open || !autoCapture || !ready || error || autoStartedRef.current) return;
+    autoStartedRef.current = true;
+    collect();
+  }, [open, autoCapture, ready, error, collect]);
 
   // File fallback — only offered when the camera genuinely cannot be used, so
   // the primary path can never be satisfied by an old photo.
@@ -361,7 +391,7 @@ export default function CameraCapture({
                 ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Capturing…</>
                 : previews.length > 0
                   ? <><Check className="mr-2 h-4 w-4" /> Capture next</>
-                  : <><Camera className="mr-2 h-4 w-4" /> Capture</>}
+                  : <><Camera className="mr-2 h-4 w-4" /> {autoCapture ? 'Capture now' : 'Capture'}</>}
             </Button>
           )}
 

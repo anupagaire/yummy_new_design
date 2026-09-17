@@ -174,10 +174,13 @@ export interface TodayAttendanceResponse {
 }
 
 export interface LiveAttendanceSummary {
+  /** On shift *now* — forgotten shifts past the window are excluded. */
   on_shift: number;
   late: number;
   absent: number;
   not_checked_in: number;
+  /** Open shifts nobody checked out of (older than the shift window). */
+  not_checked_out?: number;
   /** Staff who have used attendance at this brand before. */
   expected: number;
 }
@@ -210,6 +213,8 @@ export interface AttendanceSettings {
   bind_device: boolean;
   require_pin: boolean;
   require_checkout: boolean;
+  /** Hours an open shift may run before it is closed as a forgotten check-out. */
+  max_shift_hours: number;
   min_shift_minutes: number;
   auto_mark_absent: boolean;
   kiosk_qr_enabled: boolean;

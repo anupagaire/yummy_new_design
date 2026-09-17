@@ -1,0 +1,1017 @@
+'use client';
+
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  AlertCircle, CheckCircle2, Copy, Loader2, Printer as PrinterIcon, RefreshCw,
+  RotateCw, ScanLine, Trash2, TriangleAlert, Zap,
+} from 'lucide-react';
+
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Switch } from '@/components/ui/switch';
+import { useRequirePermission } from '@/hooks/usePermission';
+import {
+  ackBrowserJob, cancelPrintJob, createAgent, createPrinter, deletePrinter, DRIVER_META,
+  fetchAgents, fetchPrinters, fetchPrintJobs, fetchPrintSettings, previewPrinter,
+  printTicketHtml, retryPrintJob, revokeAgent, rotateAgentToken, testPrinter,
+  updatePrinter, updatePrintSettings,
+  type PrintAgent, PrintJob, PrintPolicy, Printer, PrinterDriver, PrinterStation,
+  type TicketPayload,
+} from '@/lib/printing';
+
+type Tab = 'printers' | 'agents' | 'rules' | 'queue';
+
+interface PrinterDraft {
+  id?: number;
+  name: string;
+  station: PrinterStation;
+  driver: PrinterDriver;
+  agent: number | null;
+  /** The driver's primary target value (IP, printer name, queue, port, address). */
+  targetValue: string;
+  port: string;
+  paper_width: '58mm' | '80mm';
+  copies: number;
+  price_visible: boolean;
+  is_default_for_station: boolean;
+  label_override: string;
+  enabled: boolean;
+}
+
+const EMPTY_DRAFT: PrinterDraft = {
+  name: '',
+  station: 'kitchen',
+  driver: 'network_raw',
+  agent: null,
+  targetValue: '',
+  port: '9100',
+  paper_width: '80mm',
+  copies: 1,
+  price_visible: false,
+  is_default_for_station: false,
+  label_override: '',
+  enabled: true,
+};
+
+const STATION_META: { value: PrinterStation; label: string; help: string }[] = [
+  { value: 'kitchen', label: 'Kitchen', help: 'Gets the order tickets when an order arrives or is approved.' },
+  { value: 'counter', label: 'Billing counter', help: 'Bills and receipts printed at the counter.' },
+  { value: 'bar', label: 'Bar', help: 'Optional: a second kitchen-side station.' },
+  { value: 'expo', label: 'Expo / pass', help: 'Optional: a pass printer for the runner.' },
+];
+
+const STATUS_META: Record<string, { label: string; cls: string }> = {
+  online: { label: 'Online', cls: 'bg-emerald-100 text-emerald-800' },
+  offline: { label: 'Agent offline', cls: 'bg-rose-100 text-rose-700' },
+  error: { label: 'Printer error', cls: 'bg-rose-100 text-rose-700' },
+  unconfigured: { label: 'No agent yet', cls: 'bg-amber-100 text-amber-800' },
+  browser: { label: 'Browser print', cls: 'bg-sky-100 text-sky-800' },
+  unknown: { label: 'Not tested', cls: 'bg-gray-100 text-gray-700' },
+};
+
+const POLICY_TOGGLES: { key: keyof PrintPolicy; label: string; help: string }[] = [
+  {
+    key: 'printing_enabled',
+    label: 'Enable automatic printing',
+    help: 'Off means this outlet behaves exactly as before: print manually from the order screen.',
+  },
+  {
+    key: 'print_kot_on_new_order',
+    label: 'Print a kitchen ticket when an order arrives',
+    help: 'Covers QR table orders and walk-in orders taken at the counter — the kitchen no longer has to watch a screen.',
+  },
+  {
+    key: 'hold_online_kot_until_approval',
+    label: 'Wait for approval on delivery/takeaway orders',
+    help: 'Online orders (no table) print only after somebody approves them, instead of printing at checkout.',
+  },
+  {
+    key: 'print_kot_on_online_approval',
+    label: 'Print when an online order is approved',
+    help: 'The kitchen ticket goes out the moment the order is accepted — even if nobody opened the dashboard before that.',
+  },
+  {
+    key: 'print_kot_on_new_batch',
+    label: 'Print an ADD-ON ticket when a guest orders more',
+    help: 'Only the newly added items are printed, marked ADD-ON, so the line knows what changed.',
+  },
+  {
+    key: 'print_void_on_cancel',
+    label: 'Print a VOID slip when an order is cancelled',
+    help: 'Stops the kitchen from cooking a cancelled order.',
+  },
+  {
+    key: 'auto_bill_copy_on_settle',
+    label: 'Print a bill copy automatically when an order is settled',
+    help: 'Off (recommended) keeps the bill on demand, so paper is not wasted on every table.',
+  },
+];
+
+function targetKeyFor(driver: PrinterDriver): string | undefined {
+  return DRIVER_META[driver]?.targetKey;
+}
+
+export default function PrintersPage() {
+  useRequirePermission('operationsSettings');
+
+  const [policy, setPolicy] = useState<PrintPolicy | null>(null);
+  const [printers, setPrinters] = useState<Printer[]>([]);
+  const [agents, setAgents] = useState<PrintAgent[]>([]);
+  const [jobs, setJobs] = useState<PrintJob[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [tab, setTab] = useState<Tab>('printers');
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+
+  const [draft, setDraft] = useState<PrinterDraft | null>(null);
+  const [newToken, setNewToken] = useState<{ name: string; token: string } | null>(null);
+  const [preview, setPreview] = useState<{ printer: string; ticket: TicketPayload } | null>(null);
+
+  const load = useCallback(async () => {
+    try {
+      const [nextPolicy, nextPrinters, nextAgents, nextJobs] = await Promise.all([
+        fetchPrintSettings(),
+        fetchPrinters(),
+        fetchAgents(),
+        fetchPrintJobs({ unprinted: true }),
+      ]);
+      setPolicy(nextPolicy);
+      setPrinters(nextPrinters);
+      setAgents(nextAgents);
+      setJobs(nextJobs);
+      setError('');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to load printing settings.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  // The unprinted queue is the "did it actually come out of the printer?" board.
+  useEffect(() => {
+    const interval = window.setInterval(async () => {
+      try {
+        setJobs(await fetchPrintJobs({ unprinted: true }));
+      } catch {
+        /* ignore — the next tick retries */
+      }
+    }, 15000);
+    return () => window.clearInterval(interval);
+  }, []);
+
+  const flash = (message: string) => {
+    setNotice(message);
+    window.setTimeout(() => setNotice(''), 5000);
+  };
+
+  const savePolicy = async (patch: Partial<PrintPolicy>) => {
+    if (!policy) return;
+    const previous = policy;
+    setPolicy({ ...policy, ...patch } as PrintPolicy);
+    try {
+      setPolicy(await updatePrintSettings(patch));
+    } catch (err) {
+      setPolicy(previous);
+      setError(err instanceof Error ? err.message : 'Could not save the setting.');
+    }
+  };
+
+  const activeAgents = useMemo(() => agents.filter((agent) => agent.is_active), [agents]);
+  const kitchenPrinters = printers.filter((printer) => printer.station === 'kitchen');
+
+  const openNewPrinter = () => {
+    setError('');
+    setDraft({ ...EMPTY_DRAFT, agent: activeAgents[0]?.id ?? null });
+  };
+
+  const openEditPrinter = (printer: Printer) => {
+    setError('');
+    const driver = printer.driver;
+    const key = targetKeyFor(driver);
+    setDraft({
+      id: printer.id,
+      name: printer.name,
+      station: printer.station,
+      driver,
+      agent: printer.agent,
+      targetValue: key ? String((printer.target as Record<string, unknown>)?.[key] ?? '') : '',
+      port: String((printer.target as Record<string, unknown>)?.port ?? '9100'),
+      paper_width: printer.paper_width,
+      copies: printer.copies,
+      price_visible: printer.price_visible,
+      is_default_for_station: printer.is_default_for_station,
+      label_override: printer.label_override,
+      enabled: printer.enabled,
+    });
+  };
+
+  const submitDraft = async () => {
+    if (!draft) return;
+    const meta = DRIVER_META[draft.driver];
+    const key = targetKeyFor(draft.driver);
+    const target: Record<string, string | number> = {};
+    if (key) target[key] = draft.targetValue.trim();
+    if (draft.driver === 'network_raw' || draft.driver === 'direct_network') {
+      target.port = Number(draft.port || 9100);
+    }
+
+    setBusy(true);
+    setError('');
+    try {
+      const payload = {
+        name: draft.name.trim(),
+        station: draft.station,
+        driver: draft.driver,
+        agent: meta.needsAgent ? draft.agent : null,
+        target,
+        paper_width: draft.paper_width,
+        copies: draft.copies,
+        price_visible: draft.price_visible,
+        is_default_for_station: draft.is_default_for_station,
+        label_override: draft.label_override.trim(),
+        enabled: draft.enabled,
+      };
+      if (draft.id) {
+        await updatePrinter(draft.id, payload);
+        flash('Printer updated.');
+      } else {
+        await createPrinter(payload);
+        flash('Printer added. Send a test print to confirm it works.');
+      }
+      setDraft(null);
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not save the printer.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const runTest = async (printer: Printer) => {
+    setBusy(true);
+    setError('');
+    try {
+      await testPrinter(printer.id);
+      const usesAgent = DRIVER_META[printer.driver]?.needsAgent;
+      flash(
+        usesAgent
+          ? `Test ticket queued for "${printer.name}" — it prints as soon as the counter PC picks it up.`
+          : `Test ticket queued for "${printer.name}".`,
+      );
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not queue the test print.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const showPreview = async (printer: Printer) => {
+    setBusy(true);
+    setError('');
+    try {
+      const ticket = await previewPrinter(printer.id);
+      setPreview({ printer: printer.name, ticket });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not render the preview.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const togglePrinter = async (printer: Printer) => {
+    try {
+      await updatePrinter(printer.id, { enabled: !printer.enabled });
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not update the printer.');
+    }
+  };
+
+  const removePrinter = async (printer: Printer) => {
+    try {
+      const result = await deletePrinter(printer.id);
+      flash(result?.detail || 'Printer removed.');
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not remove the printer.');
+    }
+  };
+
+  const addAgent = async () => {
+    const name = window.prompt('Name this machine, e.g. "Counter PC"');
+    if (!name) return;
+    setBusy(true);
+    setError('');
+    try {
+      const agent = await createAgent(name);
+      setNewToken({ name: agent.name, token: agent.token ?? '' });
+      await load();
+      setTab('agents');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not create the agent.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const rotate = async (agent: PrintAgent) => {
+    setBusy(true);
+    try {
+      const updated = await rotateAgentToken(agent.id);
+      setNewToken({ name: updated.name, token: updated.token ?? '' });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not rotate the token.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const revoke = async (agent: PrintAgent) => {
+    if (!window.confirm(`Revoke "${agent.name}"? Its printers stop printing until a new agent is paired.`)) {
+      return;
+    }
+    try {
+      await revokeAgent(agent.id);
+      flash('Agent revoked.');
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not revoke the agent.');
+    }
+  };
+
+  const jobAction = async (job: PrintJob, action: 'retry' | 'cancel') => {
+    try {
+      if (action === 'retry') await retryPrintJob(job.id);
+      else await cancelPrintJob(job.id);
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not update the ticket.');
+    }
+  };
+
+  const discoveredFor = (agentId: number | null) =>
+    agents.find((agent) => agent.id === agentId)?.discovered_printers ?? [];
+
+  if (loading) {
+    return (
+      <div className="flex items-center gap-2 p-6 text-sm text-gray-500">
+        <Loader2 className="h-4 w-4 animate-spin" /> Loading printers…
+      </div>
+    );
+  }
+
+  return (
+    <div className="mx-auto w-full max-w-6xl space-y-5">
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="flex items-center gap-2 text-lg font-bold text-[#513012]">
+            <PrinterIcon className="h-5 w-5" /> Printers
+          </h1>
+          <p className="mt-0.5 max-w-2xl text-xs leading-relaxed text-gray-500">
+            Kitchen tickets print by themselves when an order arrives or is approved, so nobody has
+            to watch the dashboard. Configure one printer per station and print a test ticket before
+            service — whichever account is signed in on the counter PC, printing behaves the same.
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <Button variant="outline" onClick={load} className="text-sm">
+            <RefreshCw className="h-4 w-4" /> Refresh
+          </Button>
+        </div>
+      </header>
+
+      {error && (
+        <div className="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+          <span className="flex-1">{error}</span>
+          <button type="button" className="text-xs font-bold" onClick={() => setError('')}>
+            Dismiss
+          </button>
+        </div>
+      )}
+      {notice && (
+        <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-700">
+          <CheckCircle2 className="h-4 w-4" /> {notice}
+        </div>
+      )}
+
+      {jobs.length > 0 && (
+        <div className="flex items-start gap-3 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+          <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" />
+          <div>
+            <p className="font-bold">
+              {jobs.length} kitchen ticket{jobs.length > 1 ? 's' : ''} not printed yet
+            </p>
+            <p className="mt-0.5 text-xs">
+              The counter is notified about these too. Open the Queue tab to retry or drop them.
+            </p>
+          </div>
+          <button
+            type="button"
+            className="ml-auto text-xs font-bold underline"
+            onClick={() => setTab('queue')}
+          >
+            Open queue
+          </button>
+        </div>
+      )}
+
+      {/* Tabs */}
+      <div className="flex flex-wrap gap-2">
+        {(
+          [
+            ['printers', `Printers (${printers.length})`],
+            ['agents', `Print Bridge agents (${activeAgents.length})`],
+            ['rules', 'When to print'],
+            ['queue', `Queue (${jobs.length})`],
+          ] as [Tab, string][]
+        ).map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            onClick={() => setTab(key)}
+            className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
+              tab === key
+                ? 'bg-[#513012] text-white'
+                : 'border border-gray-200 bg-white text-[#513012]/70 hover:bg-gray-50'
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {/* ── Printers ───────────────────────────────────────────────────── */}
+      {tab === 'printers' && (
+        <section className="space-y-3">
+          {kitchenPrinters.length === 0 && (
+            <div className="rounded-xl border border-dashed border-amber-300 bg-amber-50/60 p-4 text-xs text-amber-900">
+              <p className="font-bold">No kitchen printer yet</p>
+              <p className="mt-1">
+                Add one below. If you have not installed anything on the counter PC, choose
+                <strong> Browser print</strong> — the counter page prints to the printer Windows has
+                set as default, with no setup at all.
+              </p>
+            </div>
+          )}
+
+          {printers.map((printer) => {
+            const status = STATUS_META[printer.status] ?? STATUS_META.unknown;
+            return (
+              <article
+                key={printer.id}
+                className="rounded-2xl border border-gray-200/80 bg-white p-4 shadow-sm"
+              >
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h2 className="text-sm font-bold text-[#513012]">{printer.name}</h2>
+                      <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${status.cls}`}>
+                        {status.label}
+                      </span>
+                      <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-bold text-gray-600">
+                        {printer.station_label}
+                      </span>
+                      {printer.price_visible && (
+                        <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
+                          prints prices
+                        </span>
+                      )}
+                      {printer.is_default_for_station && (
+                        <span className="rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-bold text-sky-800">
+                          default for station
+                        </span>
+                      )}
+                      {!printer.enabled && (
+                        <span className="rounded-full bg-gray-200 px-2 py-0.5 text-[10px] font-bold text-gray-700">
+                          disabled
+                        </span>
+                      )}
+                    </div>
+                    <p className="mt-1 text-[11px] text-gray-500">
+                      {printer.driver_label} · {printer.paper_width} · {printer.copies} cop
+                      {printer.copies > 1 ? 'ies' : 'y'}
+                      {printer.agent_name ? ` · via ${printer.agent_name}` : ''}
+                    </p>
+                    {printer.last_error ? (
+                      <p className="mt-1 text-[11px] font-semibold text-rose-700">
+                        {printer.last_error}
+                      </p>
+                    ) : null}
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button variant="outline" className="text-xs" onClick={() => runTest(printer)} disabled={busy}>
+                      <Zap className="h-3.5 w-3.5" /> Test print
+                    </Button>
+                    <Button variant="outline" className="text-xs" onClick={() => showPreview(printer)} disabled={busy}>
+                      Preview
+                    </Button>
+                    <Button variant="outline" className="text-xs" onClick={() => openEditPrinter(printer)}>
+                      Edit
+                    </Button>
+                    <Button variant="outline" className="text-xs" onClick={() => togglePrinter(printer)}>
+                      {printer.enabled ? 'Disable' : 'Enable'}
+                    </Button>
+                    <Button
+                      variant="outline"
+                      className="text-xs text-rose-700"
+                      onClick={() => removePrinter(printer)}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
+                </div>
+              </article>
+            );
+          })}
+
+          {draft ? (
+            <div className="rounded-2xl border border-[#513012]/20 bg-white p-4 shadow-sm">
+              <h2 className="text-sm font-bold text-[#513012]">
+                {draft.id ? 'Edit printer' : 'Add a printer'}
+              </h2>
+
+              <div className="mt-3 grid gap-4 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold text-gray-700">Name</Label>
+                  <Input
+                    value={draft.name}
+                    onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+                    placeholder="Kitchen printer"
+                    className="h-9"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold text-gray-700">Station</Label>
+                  <select
+                    value={draft.station}
+                    onChange={(e) => setDraft({ ...draft, station: e.target.value as PrinterStation })}
+                    className="h-9 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm focus:border-[#513012] focus:outline-none"
+                  >
+                    {STATION_META.map((station) => (
+                      <option key={station.value} value={station.value}>
+                        {station.label} — {station.help}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="space-y-1.5 sm:col-span-2">
+                  <Label className="text-xs font-semibold text-gray-700">How is it connected?</Label>
+                  <select
+                    value={draft.driver}
+                    onChange={(e) => {
+                      const driver = e.target.value as PrinterDriver;
+                      setDraft({
+                        ...draft,
+                        driver,
+                        targetValue: '',
+                        agent: DRIVER_META[driver]?.needsAgent ? draft.agent : null,
+                      });
+                    }}
+                    className="h-9 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm focus:border-[#513012] focus:outline-none"
+                  >
+                    {(Object.keys(DRIVER_META) as PrinterDriver[]).map((driver) => (
+                      <option key={driver} value={driver}>
+                        {DRIVER_META[driver].label}
+                      </option>
+                    ))}
+                  </select>
+                  <p className="text-[11px] text-gray-500">{DRIVER_META[draft.driver].help}</p>
+                </div>
+
+                {DRIVER_META[draft.driver].needsAgent && (
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-semibold text-gray-700">Which machine prints it?</Label>
+                    {activeAgents.length === 0 ? (
+                      <p className="rounded-xl border border-amber-200 bg-amber-50 p-2 text-[11px] text-amber-900">
+                        No agent paired yet. Save this after pairing one under the
+                        <strong> Print Bridge agents</strong> tab, or switch this printer to
+                        <strong> Browser print</strong>.
+                      </p>
+                    ) : (
+                      <select
+                        value={draft.agent ?? ''}
+                        onChange={(e) =>
+                          setDraft({ ...draft, agent: e.target.value ? Number(e.target.value) : null })
+                        }
+                        className="h-9 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm focus:border-[#513012] focus:outline-none"
+                      >
+                        <option value="">Select a machine…</option>
+                        {activeAgents.map((agent) => (
+                          <option key={agent.id} value={agent.id}>
+                            {agent.name}
+                            {agent.is_online ? ' (online)' : ' (offline)'}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                  </div>
+                )}
+
+                {targetKeyFor(draft.driver) && (
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-semibold text-gray-700">
+                      {DRIVER_META[draft.driver].targetLabel}
+                    </Label>
+                    <Input
+                      value={draft.targetValue}
+                      onChange={(e) => setDraft({ ...draft, targetValue: e.target.value })}
+                      placeholder={
+                        draft.driver === 'network_raw' || draft.driver === 'direct_network'
+                          ? '192.168.1.50'
+                          : draft.driver === 'windows_spool'
+                            ? 'EPSON TM-T82 Receipt'
+                            : ''
+                      }
+                      list={`discovered-${draft.agent ?? 'none'}`}
+                      className="h-9"
+                    />
+                    {/* Offer whatever the agent actually found on that machine. */}
+                    <datalist id={`discovered-${draft.agent ?? 'none'}`}>
+                      {discoveredFor(draft.agent).map((found, index) => (
+                        <option
+                          key={`${found.name ?? index}`}
+                          value={
+                            String(
+                              (found.target as Record<string, unknown>)?.[
+                                targetKeyFor((found.driver as PrinterDriver) ?? draft.driver) ?? 'host'
+                              ] ?? found.name ?? '',
+                            )
+                          }
+                        />
+                      ))}
+                    </datalist>
+                  </div>
+                )}
+
+                {(draft.driver === 'network_raw' || draft.driver === 'direct_network') && (
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-semibold text-gray-700">Port</Label>
+                    <Input
+                      value={draft.port}
+                      onChange={(e) => setDraft({ ...draft, port: e.target.value })}
+                      className="h-9 w-28"
+                    />
+                    <p className="text-[11px] text-gray-500">9100 is the standard raw printing port.</p>
+                  </div>
+                )}
+
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold text-gray-700">Paper width</Label>
+                  <select
+                    value={draft.paper_width}
+                    onChange={(e) =>
+                      setDraft({ ...draft, paper_width: e.target.value as '58mm' | '80mm' })
+                    }
+                    className="h-9 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm focus:border-[#513012] focus:outline-none"
+                  >
+                    <option value="80mm">80 mm (standard)</option>
+                    <option value="58mm">58 mm (small)</option>
+                  </select>
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold text-gray-700">Copies per ticket</Label>
+                  <Input
+                    type="number"
+                    min={1}
+                    max={3}
+                    value={String(draft.copies)}
+                    onChange={(e) => setDraft({ ...draft, copies: Number(e.target.value || 1) })}
+                    className="h-9 w-24"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold text-gray-700">Header label (optional)</Label>
+                  <Input
+                    value={draft.label_override}
+                    onChange={(e) => setDraft({ ...draft, label_override: e.target.value })}
+                    placeholder="e.g. GRILL or BAR"
+                    className="h-9"
+                  />
+                </div>
+              </div>
+
+              <div className="mt-4 space-y-3">
+                <div className="flex items-start justify-between gap-4 rounded-xl border border-gray-100 bg-white p-3">
+                  <div>
+                    <p className="text-sm font-semibold text-gray-800">Print prices on this printer</p>
+                    <p className="mt-0.5 text-[11px] text-gray-500">
+                      Leave off for a kitchen printer — prices are then removed on the server, so a
+                      cook can never see them.
+                    </p>
+                  </div>
+                  <Switch
+                    checked={draft.price_visible}
+                    onCheckedChange={(checked) => setDraft({ ...draft, price_visible: checked })}
+                  />
+                </div>
+
+                <div className="flex items-start justify-between gap-4 rounded-xl border border-gray-100 bg-white p-3">
+                  <div>
+                    <p className="text-sm font-semibold text-gray-800">Default printer for this station</p>
+                    <p className="mt-0.5 text-[11px] text-gray-500">
+                      Used when a station has several printers and one ticket must be sent.
+                    </p>
+                  </div>
+                  <Switch
+                    checked={draft.is_default_for_station}
+                    onCheckedChange={(checked) =>
+                      setDraft({ ...draft, is_default_for_station: checked })
+                    }
+                  />
+                </div>
+              </div>
+
+              <div className="mt-4 flex items-center gap-2">
+                <Button
+                  className="text-sm"
+                  style={{ background: '#513012' }}
+                  onClick={submitDraft}
+                  disabled={busy || !draft.name.trim()}
+                >
+                  {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+                  {draft.id ? 'Save printer' : 'Add printer'}
+                </Button>
+                <Button variant="outline" className="text-sm" onClick={() => setDraft(null)}>
+                  Cancel
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <Button variant="outline" className="text-sm" onClick={openNewPrinter}>
+              + Add a printer
+            </Button>
+          )}
+        </section>
+      )}
+
+      {/* ── Agents ─────────────────────────────────────────────────────── */}
+      {tab === 'agents' && (
+        <section className="space-y-3">
+          <div className="rounded-2xl border border-gray-200/80 bg-white p-4 text-xs leading-relaxed text-gray-600 shadow-sm">
+            <p className="font-bold text-[#513012]">What is a Print Bridge agent?</p>
+            <p className="mt-1">
+              A small program you install once on the counter PC. It fetches tickets and sends them
+              to the right printer — kitchen, counter or bar — even when nobody is looking at the
+              screen. It only makes outgoing connections, so you do not have to open any port on
+              your router. Prefer no install? Choose <strong>Browser print</strong> for a printer
+              instead: the counter page prints it while the tab is open.
+            </p>
+          </div>
+
+          {newToken && (
+            <div className="rounded-2xl border border-emerald-300 bg-emerald-50 p-4">
+              <p className="text-sm font-bold text-emerald-900">
+                Token for “{newToken.name}” — copy it now
+              </p>
+              <p className="mt-1 text-[11px] text-emerald-800">
+                This is shown once and stored hashed on the server. Paste it into the agent&apos;s
+                config file.
+              </p>
+              <div className="mt-2 flex items-center gap-2">
+                <code className="min-w-0 flex-1 truncate rounded-lg bg-white px-3 py-2 text-[11px] text-emerald-900">
+                  {newToken.token}
+                </code>
+                <Button
+                  variant="outline"
+                  className="text-xs"
+                  onClick={() => {
+                    navigator.clipboard?.writeText(newToken.token);
+                    flash('Token copied.');
+                  }}
+                >
+                  <Copy className="h-3.5 w-3.5" /> Copy
+                </Button>
+                <Button variant="outline" className="text-xs" onClick={() => setNewToken(null)}>
+                  Done
+                </Button>
+              </div>
+            </div>
+          )}
+
+          {agents.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-gray-300 bg-white p-4 text-xs text-gray-500">
+              No agent paired yet. You only need one if you want fully automatic printing with
+              several printers on one PC.
+            </div>
+          ) : (
+            agents.map((agent) => (
+              <article
+                key={agent.id}
+                className="flex flex-wrap items-start justify-between gap-3 rounded-2xl border border-gray-200/80 bg-white p-4 shadow-sm"
+              >
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="text-sm font-bold text-[#513012]">{agent.name}</h2>
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                        agent.is_online
+                          ? 'bg-emerald-100 text-emerald-800'
+                          : agent.is_active
+                            ? 'bg-gray-100 text-gray-700'
+                            : 'bg-rose-100 text-rose-700'
+                      }`}
+                    >
+                      {agent.is_active ? (agent.is_online ? 'Online' : 'Offline') : 'Revoked'}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-[11px] text-gray-500">
+                    {agent.printer_count} printer(s) · token {agent.token_prefix}…
+                    {agent.hostname ? ` · ${agent.hostname}` : ''}
+                    {agent.platform ? ` (${agent.platform})` : ''}
+                    {agent.agent_version ? ` · v${agent.agent_version}` : ''}
+                    {agent.seconds_since_seen != null
+                      ? ` · last seen ${Math.round(agent.seconds_since_seen / 60)} min ago`
+                      : ' · never seen'}
+                  </p>
+                  {agent.discovered_printers.length > 0 && (
+                    <p className="mt-1 flex items-center gap-1 text-[11px] text-gray-500">
+                      <ScanLine className="h-3 w-3" />
+                      found: {agent.discovered_printers.map((p) => p.name).filter(Boolean).join(', ')}
+                    </p>
+                  )}
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {agent.is_active && (
+                    <>
+                      <Button variant="outline" className="text-xs" onClick={() => rotate(agent)}>
+                        <RotateCw className="h-3.5 w-3.5" /> New token
+                      </Button>
+                      <Button variant="outline" className="text-xs text-rose-700" onClick={() => revoke(agent)}>
+                        Revoke
+                      </Button>
+                    </>
+                  )}
+                </div>
+              </article>
+            ))
+          )}
+
+          <Button className="text-sm" style={{ background: '#513012' }} onClick={addAgent} disabled={busy}>
+            + Pair a new agent
+          </Button>
+        </section>
+      )}
+
+      {/* ── Rules ──────────────────────────────────────────────────────── */}
+      {tab === 'rules' && policy && (
+        <section className="space-y-3">
+          <div className="space-y-3">
+            {POLICY_TOGGLES.map((toggle) => (
+              <div
+                key={toggle.key}
+                className="flex items-start justify-between gap-4 rounded-2xl border border-gray-200/80 bg-white p-4 shadow-sm"
+              >
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-gray-800">{toggle.label}</p>
+                  <p className="mt-0.5 text-[11px] leading-relaxed text-gray-500">{toggle.help}</p>
+                </div>
+                <Switch
+                  checked={Boolean(policy[toggle.key])}
+                  onCheckedChange={(checked) => savePolicy({ [toggle.key]: checked } as Partial<PrintPolicy>)}
+                  aria-label={toggle.label}
+                />
+              </div>
+            ))}
+          </div>
+
+          <div className="grid gap-4 rounded-2xl border border-gray-200/80 bg-white p-4 shadow-sm sm:grid-cols-3">
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold text-gray-700">Copies per kitchen ticket</Label>
+              <Input
+                type="number"
+                min={1}
+                max={3}
+                value={String(policy.kot_copies)}
+                onChange={(e) => savePolicy({ kot_copies: Number(e.target.value || 1) })}
+                className="h-9 w-24"
+              />
+              <p className="text-[11px] text-gray-500">A printer can override this.</p>
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold text-gray-700">
+                Drop tickets queued longer than (min)
+              </Label>
+              <Input
+                type="number"
+                min={0}
+                max={240}
+                value={String(policy.drop_kot_older_than_minutes)}
+                onChange={(e) =>
+                  savePolicy({ drop_kot_older_than_minutes: Number(e.target.value || 0) })
+                }
+                className="h-9 w-24"
+              />
+              <p className="text-[11px] text-gray-500">
+                Stops a PC that was off overnight from printing yesterday&apos;s orders at opening.
+              </p>
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold text-gray-700">
+                Alert the counter after (min)
+              </Label>
+              <Input
+                type="number"
+                min={0}
+                max={240}
+                value={String(policy.agent_offline_alert_minutes)}
+                onChange={(e) =>
+                  savePolicy({ agent_offline_alert_minutes: Number(e.target.value || 0) })
+                }
+                className="h-9 w-24"
+              />
+              <p className="text-[11px] text-gray-500">
+                If a ticket is still waiting after this long, the counter and owner are notified.
+              </p>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* ── Queue ──────────────────────────────────────────────────────── */}
+      {tab === 'queue' && (
+        <section className="space-y-3">
+          {jobs.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-gray-300 bg-white p-4 text-xs text-gray-500">
+              Nothing pending — every kitchen ticket reached a printer.
+            </div>
+          ) : (
+            jobs.map((job) => (
+              <article
+                key={job.id}
+                className="flex flex-wrap items-start justify-between gap-3 rounded-2xl border border-gray-200/80 bg-white p-4 shadow-sm"
+              >
+                <div className="min-w-0">
+                  <p className="text-sm font-bold text-[#513012]">
+                    {job.kind_label}
+                    {job.order_id ? ` · Order #${job.order_id}` : ''}
+                  </p>
+                  <p className="mt-1 text-[11px] text-gray-500">
+                    → {job.printer_name} ({job.status_label})
+                    {job.age_seconds != null ? ` · waiting ${Math.max(1, Math.round(job.age_seconds / 60))} min` : ''}
+                    {job.attempts > 0 ? ` · ${job.attempts} attempt(s)` : ''}
+                  </p>
+                  {job.last_error ? (
+                    <p className="mt-1 text-[11px] font-semibold text-rose-700">{job.last_error}</p>
+                  ) : null}
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <Button variant="outline" className="text-xs" onClick={() => jobAction(job, 'retry')}>
+                    Retry
+                  </Button>
+                  <Button variant="outline" className="text-xs" onClick={() => printTicketHtml(job.payload?.html ?? '')}>
+                    Print here
+                  </Button>
+                  <Button variant="outline" className="text-xs text-rose-700" onClick={() => jobAction(job, 'cancel')}>
+                    Drop
+                  </Button>
+                </div>
+              </article>
+            ))
+          )}
+        </section>
+      )}
+
+      {/* ── Preview ────────────────────────────────────────────────────── */}
+      {preview && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+          onClick={() => setPreview(null)}
+          role="presentation"
+        >
+          <div
+            className="max-h-[85vh] w-full max-w-md overflow-auto rounded-2xl bg-white p-4 shadow-xl"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-bold text-[#513012]">
+                Ticket preview · {preview.printer}
+              </h2>
+              <button type="button" className="text-xs font-bold text-gray-500" onClick={() => setPreview(null)}>
+                Close
+              </button>
+            </div>
+            <pre className="mt-3 overflow-x-auto rounded-xl bg-gray-50 p-3 text-[11px] leading-relaxed text-gray-800">
+              {preview.ticket.text}
+            </pre>
+            <p className="mt-2 text-[11px] text-gray-500">
+              This is what the printer will output ({preview.ticket.width}).
+            </p>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

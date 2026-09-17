@@ -9,9 +9,10 @@ import {
 import { useAuth } from '@/context/AuthContext';
 import {
   acceptOrder, assignWaiter, callWaiter, claimOrder, dispatchOrder, fetchBill,
-  fetchPresence, nudgeOrder, settleBill, setOrderStatus, type PresenceUser,
+  fetchPresence, nudgeOrder, setOrderStatus, type PresenceUser,
 } from '@/lib/orderWorkflow';
-import { printBill, type BillPayload } from '@/lib/printBill';
+import { printBillSmart } from '@/lib/printing';
+import SettlePanel from './SettlePanel';
 
 const QUICK_MINUTES = [5, 10, 15, 20, 30];
 const DEFAULT_PREP_MINUTES = 15;
@@ -38,6 +39,8 @@ export interface DispatchableOrder {
   bill_number?: string | null;
   billed_by_name?: string | null;
   assigned_waiter_name?: string | null;
+  /** Bill total, used by the settle panel for the change preview. */
+  total_price?: string | null;
 }
 
 interface DispatchBarProps {
@@ -89,6 +92,7 @@ export default function DispatchBar({
   const [minutes, setMinutes] = useState(String(DEFAULT_PREP_MINUTES));
   const [waiters, setWaiters] = useState<PresenceUser[]>([]);
   const [waiterMenuOpen, setWaiterMenuOpen] = useState(false);
+  const [settleOpen, setSettleOpen] = useState(false);
   const [notice, setNotice] = useState('');
 
   // Role-aware action gating. Kitchen work — accept, prep time, mark ready — is
@@ -158,37 +162,22 @@ export default function DispatchBar({
     });
 
   /**
-   * Print the bill, then settle it.
+   * Reprint the bill for an order that is already settled.
    *
-   * Two separate API calls on purpose: `GET /bill/` is read-only now (it used to
-   * settle an order as a side effect of a print preview), so the settle is an
-   * explicit `POST` that also records who billed it.
+   * `GET /bill/` is read-only (it used to settle an order as a side effect of a
+   * print preview), so a reprint never touches order state. Settling — with its
+   * payment method and discount — is owned by `SettlePanel`.
    */
   const doPrint = async () => {
     setBusy('print');
     setNotice('');
     try {
       const bill = await fetchBill(order.id);
-      printBill({ ...bill, order_id: order.id } as BillPayload);
-      if (!isBilled) await settleBill(order.id);
+      const how = await printBillSmart(order.id, { ...bill, order_id: order.id });
       await onDone();
+      setNotice(how === 'printer' ? 'Bill sent to the counter printer.' : 'Bill opened in the print dialog.');
     } catch (err) {
       onError(err instanceof Error ? err.message : 'Could not generate the bill.');
-    } finally {
-      setBusy(null);
-    }
-  };
-
-  /** Settle without printing — for a table that pays by card / already had a slip. */
-  const doSettle = async () => {
-    setBusy('settle');
-    setNotice('');
-    try {
-      await settleBill(order.id);
-      setNotice('Order settled.');
-      await onDone();
-    } catch (err) {
-      onError(err instanceof Error ? err.message : 'Could not settle the order.');
     } finally {
       setBusy(null);
     }
@@ -389,36 +378,41 @@ export default function DispatchBar({
 
         {canBill && (
           <>
-            <button
-              type="button"
-              disabled={busy === 'print'}
-              onClick={doPrint}
-              className={`${btn} bg-primary text-white hover:bg-primary/90`}
-            >
-              <Printer className="h-3.5 w-3.5" />
-              {busy === 'print'
-                ? 'Preparing…'
-                : isBilled
-                  ? 'Reprint bill'
-                  : compact
-                    ? 'Bill & print'
-                    : 'Print bill & settle'}
-            </button>
-            {!isBilled && (
+            {isBilled ? (
               <button
                 type="button"
-                disabled={busy === 'settle'}
-                onClick={doSettle}
-                className={btnGhost}
-                title="Mark the order billed without printing"
+                disabled={busy === 'print'}
+                onClick={doPrint}
+                className={`${btn} bg-primary text-white hover:bg-primary/90`}
+              >
+                <Printer className="h-3.5 w-3.5" />
+                {busy === 'print' ? 'Preparing…' : 'Reprint bill'}
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setSettleOpen((open) => !open)}
+                className={`${btn} bg-primary text-white hover:bg-primary/90`}
+                aria-expanded={settleOpen}
+                title="Choose the payment method, apply a discount, then print"
               >
                 <ReceiptText className="h-3.5 w-3.5" />
-                {busy === 'settle' ? 'Saving…' : 'Mark settled'}
+                {compact ? 'Bill & settle' : 'Bill, discount & settle'}
               </button>
             )}
           </>
         )}
       </div>
+
+      {settleOpen && canBill && !isBilled && (
+        <SettlePanel
+          orderId={order.id}
+          totalPrice={order.total_price ?? undefined}
+          onDone={onDone}
+          onError={onError}
+          onClose={() => setSettleOpen(false)}
+        />
+      )}
 
       {(notice || isBilled) && (
         <p className="text-[11px] font-semibold text-primary/60">

@@ -33,6 +33,38 @@ const TABS: { key: Tab; label: string; icon: any }[] = [
   { key: 'policy', label: 'Policy', icon: ShieldCheck },
 ];
 
+/**
+ * The boolean check-in policy rows, in the order they are shown.
+ *
+ * `kiosk_qr_enabled` is reserved — the rotating-QR kiosk is not built yet — so
+ * its row is marked `disabled`. The toggle must not be switchable: turning on a
+ * control that does nothing reads as a saved setting that silently has no
+ * effect, and there is no kiosk check-in for it to enable.
+ */
+const POLICY_TOGGLES: {
+  key:
+    | 'require_geo_fence'
+    | 'require_selfie'
+    | 'bind_device'
+    | 'require_pin'
+    | 'auto_mark_absent'
+    | 'kiosk_qr_enabled';
+  title: string;
+  hint: string;
+  disabled?: boolean;
+}[] = [
+  { key: 'require_geo_fence', title: 'Require location inside the radius', hint: 'A check-in from outside the branch is rejected.' },
+  { key: 'require_selfie', title: 'Require a check-in selfie', hint: 'Stops a colleague clocking in for someone else.' },
+  { key: 'bind_device', title: 'Bind each staff member to one device', hint: 'A second phone needs manager approval.' },
+  {
+    key: 'require_pin',
+    title: 'Require a personal PIN',
+    hint: 'Extra factor for shared tablets. Set each person\u2019s PIN in Staff Management; a staff member with no PIN is flagged, not blocked.',
+  },
+  { key: 'auto_mark_absent', title: 'Mark absentees automatically', hint: 'Staff with no check-in are marked absent at the end of the day.' },
+  { key: 'kiosk_qr_enabled', title: 'Kiosk mode (coming soon)', hint: 'A rotating QR on a branch tablet. Not available yet.', disabled: true },
+];
+
 /** ISO timestamp → the local `YYYY-MM-DDTHH:MM` a datetime-local input expects. */
 function toLocalInput(value: string | null): string {
   if (!value) return '';
@@ -274,7 +306,13 @@ export default function AdminAttendanceBoard() {
     setNotice(null);
     setError(null);
     try {
-      const updated = await updateAttendanceSettings(settingsDraft);
+      const updated = await updateAttendanceSettings({
+        ...settingsDraft,
+        // Never persist the reserved kiosk flag: with no kiosk check-in built,
+        // saving it as "on" would advertise a control that does nothing. Forcing
+        // it off also clears a value left on by an older build.
+        kiosk_qr_enabled: false,
+      });
       setSettings(updated);
       setSettingsDraft(updated);
       setNotice('Attendance policy saved.');
@@ -831,6 +869,22 @@ export default function AdminAttendanceBoard() {
                 className="mt-1 h-9 rounded-lg text-xs"
               />
             </div>
+            <div>
+              {/* The guard against a forgotten check-out: without it a shift
+                  opened at 22:00 counted as "on shift" for the rest of that day
+                  and all of the next, until the nightly job ran. */}
+              <Label className="text-xs">Close a shift left open after (hours)</Label>
+              <Input
+                type="number" min={0}
+                value={settingsDraft.max_shift_hours ?? 12}
+                onChange={(e) => setSettingsDraft({ ...settingsDraft, max_shift_hours: Number(e.target.value) })}
+                className="mt-1 h-9 rounded-lg text-xs"
+              />
+              <p className="mt-1 text-[10px] text-primary/40">
+                Nobody checked out by then, so the shift is closed and flagged for review. The same window
+                decides who counts as on shift now. 0 turns the auto-close off.
+              </p>
+            </div>
           </div>
 
           {/* The radius above is measured from the *branch* coordinates, and the
@@ -976,23 +1030,28 @@ export default function AdminAttendanceBoard() {
           )}
 
           <div className="grid gap-2 sm:grid-cols-2">
-            {([
-              ['require_geo_fence', 'Require location inside the radius', 'A check-in from outside the branch is rejected.'],
-              ['require_selfie', 'Require a check-in selfie', 'Stops a colleague clocking in for someone else.'],
-              ['bind_device', 'Bind each staff member to one device', 'A second phone needs manager approval.'],
-              ['require_pin', 'Require a personal PIN', 'Extra factor for shared tablets.'],
-              ['auto_mark_absent', 'Mark absentees automatically', 'Staff with no check-in are marked absent at the end of the day.'],
-              ['kiosk_qr_enabled', 'Kiosk mode (coming soon)', 'A rotating QR on a branch tablet.'],
-            ] as const).map(([key, title, hint]) => (
-              <label key={key} className="flex cursor-pointer items-start gap-3 rounded-xl border border-primary/10 p-3 hover:bg-primary/[0.03]">
+            {POLICY_TOGGLES.map(({ key, title, hint, disabled }) => (
+              <label
+                key={key}
+                aria-disabled={disabled || undefined}
+                className={`flex items-start gap-3 rounded-xl border p-3 ${
+                  disabled
+                    ? 'cursor-not-allowed border-dashed border-primary/10 bg-primary/[0.02]'
+                    : 'cursor-pointer border-primary/10 hover:bg-primary/[0.03]'
+                }`}
+              >
                 <input
                   type="checkbox"
-                  checked={Boolean(settingsDraft[key])}
+                  // A reserved control is always shown off and cannot be changed.
+                  checked={disabled ? false : Boolean(settingsDraft[key])}
+                  disabled={disabled}
                   onChange={(e) => setSettingsDraft({ ...settingsDraft, [key]: e.target.checked } as AttendanceSettings)}
-                  className="mt-0.5 h-4 w-4 accent-[#7a1f1f]"
+                  className={`mt-0.5 h-4 w-4 accent-[#7a1f1f] ${disabled ? 'cursor-not-allowed opacity-50' : ''}`}
                 />
                 <span className="min-w-0">
-                  <span className="block text-xs font-semibold text-primary">{title}</span>
+                  <span className={`block text-xs font-semibold ${disabled ? 'text-primary/45' : 'text-primary'}`}>
+                    {title}
+                  </span>
                   <span className="block text-[11px] text-primary/50">{hint}</span>
                 </span>
               </label>

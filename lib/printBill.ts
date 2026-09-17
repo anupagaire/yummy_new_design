@@ -29,6 +29,14 @@ export interface BillPayload {
   printer_width?: '58mm' | '80mm';
   status?: string;
   notes?: string;
+  /** Billing breakdown, populated once the counter settles the order. */
+  discount_percent?: string;
+  discount_amount?: string;
+  discount_reason?: string;
+  payment_method_label?: string;
+  payment_reference?: string;
+  paid_amount?: string;
+  change_amount?: string;
 }
 
 function esc(value: unknown): string {
@@ -103,9 +111,18 @@ function buildReceiptHtml(bill: BillPayload): string {
   <hr />
   <table class="totals">
     <tr><td class="label">Subtotal</td><td class="value">${esc(bill.subtotal)}</td></tr>
+    ${parseFloat(bill.discount_amount || '0') > 0
+      ? `<tr><td class="label">Discount (${esc(bill.discount_percent)}%)${bill.discount_reason ? ` — ${esc(bill.discount_reason)}` : ''}</td><td class="value">− ${esc(bill.discount_amount)}</td></tr>`
+      : ''}
     <tr><td class="label">VAT ${esc(bill.vat_rate)}</td><td class="value">${esc(bill.vat_amount)}</td></tr>
     <tr><td class="label">Round off</td><td class="value">${esc(bill.round_off)}</td></tr>
     <tr class="grand"><td class="label">TOTAL</td><td class="value">Rs. ${esc(bill.total)}</td></tr>
+    ${bill.payment_method_label
+      ? `<tr><td class="label">Paid by</td><td class="value">${esc(bill.payment_method_label)}${bill.payment_reference ? ` · ${esc(bill.payment_reference)}` : ''}</td></tr>`
+      : ''}
+    ${parseFloat(bill.change_amount || '0') > 0
+      ? `<tr><td class="label">Change</td><td class="value">Rs. ${esc(bill.change_amount)}</td></tr>`
+      : ''}
   </table>
   ${bill.notes ? `<hr /><div class="muted">Note: ${esc(bill.notes)}</div>` : ''}
   <div class="footer">Thank you! Please visit again.</div>

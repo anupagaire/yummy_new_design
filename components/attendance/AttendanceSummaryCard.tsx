@@ -118,6 +118,17 @@ export default function AttendanceSummaryCard() {
           </div>
         )}
 
+        {(summary?.not_checked_out ?? 0) > 0 && (
+          <p className="mt-3 rounded-lg bg-amber-50 px-2.5 py-2 text-[11px] font-semibold text-amber-800">
+            {summary?.not_checked_out} open shift
+            {(summary?.not_checked_out ?? 0) > 1 ? 's' : ''} nobody checked out of — {' '}
+            <Link href="/restaurant-admin/attendance" className="underline">
+              review on the attendance board
+            </Link>{' '}
+            instead of counting them as on shift.
+          </p>
+        )}
+
         {summary && summary.expected === 0 && (
           <p className="mt-3 text-[11px] leading-relaxed text-gray-400">
             No staff have clocked in yet. Check-in starts counting once your team uses the attendance page.

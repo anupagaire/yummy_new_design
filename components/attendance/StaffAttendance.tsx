@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  AlertCircle, CalendarDays, Camera, CheckCircle2, Clock3, Loader2,
+  AlertCircle, CalendarDays, Camera, CheckCircle2, Clock3, KeyRound, Loader2,
   LogIn, LogOut, RefreshCw, ShieldCheck, Smartphone, Timer,
 } from 'lucide-react';
 
@@ -151,6 +151,9 @@ export default function StaffAttendance() {
   const [policy, setPolicy] = useState<AttendancePolicy | undefined>(undefined);
   const [locationTesting, setLocationTesting] = useState(false);
   const [locationError, setLocationError] = useState<{ code: string; message: string } | null>(null);
+  // Personal check-in PIN, only shown when the outlet's policy asks for one.
+  // Never stored client-side: it is sent with the check-in and discarded.
+  const [pin, setPin] = useState('');
 
   const monthKey = useMemo(() => {
     const d = new Date();
@@ -235,6 +238,16 @@ export default function StaffAttendance() {
     policy?.require_geo_fence && policy?.branch?.configured,
   );
 
+  /**
+   * Whether this outlet still asks for a check-in photo.
+   *
+   * Both the capture strip and the Clock in button key off this, so turning the
+   * policy off removes the camera prompt entirely — otherwise staff are told to
+   * take a photo the server never even inspects. Defaults to `true` while the
+   * policy is loading, matching the server default.
+   */
+  const selfieRequired = policy?.require_selfie ?? true;
+
   const submitFaceCheckIn = async (
     frameBlobs: Blob[],
     challengeId: string,
@@ -254,11 +267,13 @@ export default function StaffAttendance() {
         coords,
         frames: frameBlobs,
         challengeId: challengeId || undefined,
+        pin: pin || undefined,
         // The fallback photo is labelled honestly, so the manager can see it in
         // the audit trail rather than it passing as a live capture.
         selfieCapture: source,
       });
       setToday(res.attendance);
+      setPin('');
       setNotice(res.created ? `Checked in at ${formatClock(res.attendance.check_in_at)}. Have a good shift!` : res.detail);
       if (res.face?.verified) {
         const score = typeof res.face.score === 'number' ? ` (match ${res.face.score.toFixed(2)})` : '';
@@ -362,9 +377,11 @@ export default function StaffAttendance() {
       const res = await checkInAttendance({
         coords,
         selfie,
+        pin: pin || undefined,
         selfieCapture: selfieSource ?? undefined,
       });
       setToday(res.attendance);
+      setPin('');
       clearSelfie();
       setNotice(res.created ? `Checked in at ${formatClock(res.attendance.check_in_at)}. Have a good shift!` : res.detail);
       setReadiness(await describeLocationReadiness().catch(() => readiness));
@@ -394,7 +411,7 @@ export default function StaffAttendance() {
       const coords = locationEnforced
         ? await getPosition().catch(() => null)
         : await getPositionBestEffort();
-      const res = await checkOutAttendance({ coords });
+      const res = await checkOutAttendance({ coords, pin: pin || undefined });
       setToday(res.attendance);
       setNotice(`Checked out. Worked ${formatMinutes(res.attendance.worked_minutes)} today.`);
       await load();
@@ -449,6 +466,10 @@ export default function StaffAttendance() {
         hint={capture?.hint ?? 'Hold still and look at the camera'}
         prompts={capture?.prompts}
         burst={capture?.burst}
+        // Every check-in capture happens right after the staff member tapped
+        // Clock in (liveness) or Take photo, so the intent is already stated:
+        // start the countdown and shoot rather than asking for a second tap.
+        autoCapture
         // Only offer the saved-photo fallback when the restaurant allows it —
         // otherwise it is a way around the live-capture requirement.
         allowUploadFallback={face?.allow_upload_fallback ?? false}
@@ -514,7 +535,7 @@ export default function StaffAttendance() {
             ) : (
               <Button
                 onClick={handleClockInClick}
-                disabled={busy || (!selfie && !faceEnforced)}
+                disabled={busy || (selfieRequired && !selfie && !faceEnforced)}
                 size="lg"
                 className="h-12 w-full rounded-xl bg-emerald-600 text-sm font-bold hover:bg-emerald-700 sm:w-44"
               >
@@ -538,8 +559,9 @@ export default function StaffAttendance() {
         </div>
 
         {/* Photo capture. With face lock on, Clock in opens the camera itself,
-            so this strip would only be a confusing second entry point. */}
-        {!onShift && !faceEnforced && (
+            so this strip would only be a confusing second entry point. Hidden
+            entirely when the policy no longer asks for a selfie. */}
+        {!onShift && !faceEnforced && selfieRequired && (
           <div className="flex items-center gap-3 border-t border-primary/10 bg-white/70 px-4 py-3 dark:bg-card/70 sm:px-6">
             {preview ? (
               // eslint-disable-next-line @next/next/no-img-element
@@ -576,6 +598,30 @@ export default function StaffAttendance() {
             >
               {selfie ? 'Retake' : 'Take photo'}
             </Button>
+          </div>
+        )}
+
+        {/* PIN — the extra factor a shared counter tablet asks for. The server
+            hashes it; an account with no PIN on file is flagged, not blocked, so
+            leaving this blank never costs someone their shift. */}
+        {policy?.require_pin && (
+          <div className="flex flex-wrap items-center gap-3 border-t border-primary/10 bg-white/70 px-4 py-3 dark:bg-card/70 sm:px-6">
+            <span className="flex items-center gap-1.5 text-xs font-semibold text-primary">
+              <KeyRound className="h-4 w-4 text-primary/50" /> Check-in PIN
+            </span>
+            <input
+              value={pin}
+              onChange={(event) => setPin(event.target.value.replace(/\D/g, '').slice(0, 8))}
+              inputMode="numeric"
+              autoComplete="off"
+              aria-label="Check-in PIN"
+              placeholder="••••"
+              className="h-9 w-24 rounded-lg border border-primary/15 bg-white px-2.5 text-sm tracking-[0.3em] text-primary outline-none focus:border-primary/40"
+            />
+            <p className="min-w-0 flex-1 text-[11px] text-primary/50">
+              Set by your manager in Staff Management. If you have not been given one,
+              leave it blank — the check-in is recorded but flagged.
+            </p>
           </div>
         )}
 
@@ -678,8 +724,10 @@ export default function StaffAttendance() {
       </section>
 
       <p className="px-1 text-[11px] leading-relaxed text-primary/40">
-        Check-in is verified with your location, this device
-        (<span className="font-semibold">{getDeviceFingerprint().slice(0, 12)}…</span>) and a selfie.
+        Check-in is verified with your location
+        {selfieRequired ? ', a selfie' : ''}
+        {policy?.require_pin ? ', your personal PIN' : ''} and this device
+        (<span className="font-semibold">{getDeviceFingerprint().slice(0, 12)}…</span>).
         Signing in alone never counts as attendance.
       </p>
     </div>

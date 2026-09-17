@@ -33,6 +33,8 @@ interface Staff {
   address: string;
   roles: Role[];
   restaurant: number | null;
+  /** True when an attendance check-in PIN is on file — the PIN itself is never returned. */
+  has_attendance_pin?: boolean;
 }
 
 // Mobile Card Component
@@ -438,6 +440,11 @@ const handleSubmitStaff = async (formData: any) => {
       };
       if (formData.contact_no) payload.contact_no = formData.contact_no;
       if (formData.password1)  payload.password1  = formData.password1;
+      // The attendance PIN is write-only. Only send it when the manager typed a
+      // new one, or explicitly ticked "remove" — an untouched box must never
+      // clear a working PIN.
+      if (formData.attendance_pin) payload.attendance_pin = formData.attendance_pin;
+      else if (formData.clear_pin) payload.attendance_pin = '';
 
       const res  = await apiFetch(`/api/v1/user/${editingStaff.id}/`, {
         method: 'PATCH',
@@ -490,6 +497,7 @@ const handleSubmitStaff = async (formData: any) => {
           first_name: formData.first_name,
           last_name:  formData.last_name || '',
           ...(formData.contact_no && { contact_no: formData.contact_no }),
+          ...(formData.attendance_pin && { attendance_pin: formData.attendance_pin }),
           restaurant: formData.branch_id || restaurantId,
         }),
       });

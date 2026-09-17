@@ -17,6 +17,10 @@ const ORDER_NOTIFICATION_TYPES = new Set([
   'order_dispatched',
   'order_nudged',
   'order_escalated',
+  // A kitchen ticket that never reached a printer. It carries the same
+  // `order_id`, so an operator in their own workspace should land on the order
+  // it belongs to and reprint it from there.
+  'print_failed',
 ]);
 
 const WORKSPACE_HOME: Record<string, string> = {
@@ -36,7 +40,7 @@ const WORKSPACE_HOME: Record<string, string> = {
 export const WORKSPACE_NOTIFICATION_TYPES: Record<string, string[]> = {
   kitchen: [
     'new_order', 'order_item_added', 'waiter_called', 'order_dispatched',
-    'order_nudged', 'order_escalated', 'order_cancelled',
+    'order_nudged', 'order_escalated', 'order_cancelled', 'print_failed',
   ],
   waiter: [
     'waiter_called', 'order_assigned', 'order_ready', 'new_order',
@@ -44,7 +48,7 @@ export const WORKSPACE_NOTIFICATION_TYPES: Record<string, string[]> = {
   ],
   billing: [
     'new_order', 'order_ready', 'waiter_called', 'order_dispatched',
-    'order_nudged', 'order_escalated', 'order_cancelled',
+    'order_nudged', 'order_escalated', 'order_cancelled', 'print_failed',
   ],
   staff: [
     'new_order', 'order_item_added', 'order_cancelled', 'order_status_changed',
@@ -65,6 +69,9 @@ export const WORKSPACE_PRIORITY_TYPES: Record<string, string[]> = {
   billing: [
     'new_order', 'waiter_called', 'order_ready', 'order_dispatched',
     'order_escalated',
+    // Rings: a ticket sitting in a broken printer is only useful news if the
+    // counter actually hears about it.
+    'print_failed',
   ],
   staff: ['new_order', 'order_escalated'],
 };
@@ -109,6 +116,11 @@ export function getNotificationPath(n: Notification, role?: string | null): stri
       return d.order_id
         ? `/restaurant-admin/orders?highlight=${d.order_id}`
         : `/restaurant-admin/orders`;
+
+    // Printing problems land on the printer settings page: that is where the
+    // queue, the test print and the agent status live.
+    case 'print_failed':
+      return '/restaurant-admin/printers';
 
     case 'new_review':
       return `/restaurant-admin/review?highlight=${d.review_id}`;

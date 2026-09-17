@@ -26,6 +26,10 @@ import {
   Bell,
   LifeBuoy,
   ShieldCheck,
+  Printer,
+  Cctv,
+  Banknote,
+  Percent,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useNotifications } from '@/context/NotificationContext';
@@ -130,6 +134,39 @@ const menuItems: MenuItem[] = [
     // Outlet policy (coverage fallbacks, escalation, sweep). Owner/admin/branch
     // manager territory — `operationsSettings` keeps it off every other role's
     // nav, and the API enforces the same audience.
+    permissionKey: 'operationsSettings',
+  },
+  { 
+    title: 'Printers', 
+    href: '/restaurant-admin/printers', 
+    icon: Printer,
+    // Automatic kitchen/counter printing. Same audience as Operations:
+    // the owner and admins configure it, a branch manager tunes their own
+    // outlet, and the API enforces exactly that.
+    permissionKey: 'operationsSettings',
+  },
+  { 
+    title: 'Cameras', 
+    href: '/restaurant-admin/cameras', 
+    icon: Cctv,
+    // CCTV: counter/kitchen/entrance cameras shown on the boards the staff
+    // already use. Same audience and outlet scoping as Printers.
+    permissionKey: 'operationsSettings',
+  },
+  { 
+    title: 'Cash Drawer', 
+    href: '/restaurant-admin/cash-drawer', 
+    icon: Banknote,
+    // Shift reconciliation: starting/ending cash, cash vs online takings and
+    // the variance report. Owner/admin/branch manager territory.
+    permissionKey: 'operationsSettings',
+  },
+  { 
+    title: 'Discounts', 
+    href: '/restaurant-admin/discounts', 
+    icon: Percent,
+    // Per-staff discount caps. Visible to the admin family so everyone can see
+    // their own limit; the API only lets managers change one.
     permissionKey: 'operationsSettings',
   },
   { 
@@ -354,7 +391,7 @@ export default function AdminSidebar({ isOpen, onClose, collapsed = false, onTog
       ['/restaurant-admin/branches'].includes(item.href)
     ),
     workforce: visibleMenuItems.filter(item => 
-      ['/restaurant-admin/staffs', '/restaurant-admin/attendance', '/restaurant-admin/operations'].includes(item.href)
+      ['/restaurant-admin/staffs', '/restaurant-admin/attendance', '/restaurant-admin/operations', '/restaurant-admin/printers', '/restaurant-admin/cameras', '/restaurant-admin/cash-drawer', '/restaurant-admin/discounts'].includes(item.href)
     ),
     website: visibleMenuItems.filter(item => 
       ['/restaurant-admin/about', '/restaurant-admin/services', '/restaurant-admin/custom-domain'].includes(item.href)

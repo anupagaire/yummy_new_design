@@ -2,6 +2,7 @@
 
 import type { ReactNode } from 'react';
 import type { WorkflowOrder } from '@/lib/orderWorkflow';
+import OrderPrintButtons from '@/components/printing/OrderPrintButtons';
 import OrderCountdown from './OrderCountdown';
 import StatusPill from './StatusPill';
 
@@ -158,6 +159,12 @@ export default function OrderCard({
           Note: {order.notes}
         </p>
       ) : null}
+
+      {/* Printing lives on the card so every board (kitchen, waiter, billing)
+          gets it without each one re-implementing the call. */}
+      <div className="mt-3 border-t border-primary/10 pt-2">
+        <OrderPrintButtons orderId={order.id} status={order.status} showBill={showPrice} />
+      </div>
 
       {children ? <div className="mt-3 flex flex-wrap gap-2">{children}</div> : null}
     </article>

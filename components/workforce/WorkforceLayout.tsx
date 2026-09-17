@@ -8,6 +8,8 @@ import Link from 'next/link';
 import { Bell, Menu as MenuIcon, RefreshCw, Users, Wifi, WifiOff } from 'lucide-react';
 
 import { useRealtimeStream } from '@/components/restaurant-admin/RealtimeProvider';
+import BrowserPrintQueue from '@/components/printing/BrowserPrintQueue';
+import PrintStatusChip from '@/components/printing/PrintStatusChip';
 import ThemeToggle from '@/components/ThemeToggle';
 import { useNotifications } from '@/context/NotificationContext';
 import WorkforceSidebar, { type WorkforceRole } from '@/components/workforce/WorkforceSidebar';
@@ -180,6 +182,8 @@ export default function WorkforceLayout({
               </div>
             )}
 
+            <PrintStatusChip />
+
             <div className="flex items-center gap-2">
               <ThemeToggle />
 
@@ -229,6 +233,11 @@ export default function WorkforceLayout({
 
         <main className="flex-1 overflow-y-auto px-3 py-4 sm:px-6 sm:py-6">
           <div className="mx-auto w-full max-w-7xl">
+            {/* Zero-install printing: tickets for "Browser print" printers are
+                printed from this tab, everywhere on the counter. */}
+            <div className="mb-3 empty:hidden">
+              <BrowserPrintQueue />
+            </div>
             <WorkspaceRefreshContext.Provider value={refreshContextValue}>
               {children}
             </WorkspaceRefreshContext.Provider>

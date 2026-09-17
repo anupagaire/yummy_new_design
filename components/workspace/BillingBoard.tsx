@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { ReceiptText } from 'lucide-react';
 
 import AddItemModal from '@/components/restaurant-admin/AddItemModal';
+import CameraPanel from '@/components/workspace/CameraPanel';
 import CoverageBanner from '@/components/workspace/CoverageBanner';
 import DateScopeFilter from '@/components/workspace/DateScopeFilter';
 import DispatchBar from '@/components/workspace/DispatchBar';
@@ -55,6 +56,9 @@ export default function BillingBoard() {
   return (
     <>
       <CoverageBanner duty="billing" state={billingState} coverage={coverage} />
+
+      {/* Counter cameras (entrance / till) — rendered only when configured. */}
+      <CameraPanel surface="billing" title="Counter cameras" className="mb-4" />
 
       {(error || actionError) && (
         <div className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">

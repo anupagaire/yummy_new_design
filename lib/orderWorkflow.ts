@@ -293,10 +293,42 @@ export async function fetchBill(orderId: number): Promise<Record<string, any>> {
   return unwrap<Record<string, any>>(data);
 }
 
+/**
+ * How an order was settled.
+ *
+ * `payment_method` is what makes the cash drawer reconcile — a cash sale is
+ * refused server-side while no drawer is open, so the shift never loses one.
+ * `discount_percent` is capped per account on the server; going over returns a
+ * 403 explaining the limit.
+ */
+export interface SettleOptions {
+  payment_method?: 'cash' | 'online' | 'wallet' | 'card' | 'credit' | '';
+  /** Cash tendered; the server computes the change. */
+  paid_amount?: number | string;
+  payment_reference?: string;
+  discount_percent?: number | string;
+  discount_reason?: string;
+}
+
 /** Settle an order: marks it billed and records who did it (idempotent). */
-export async function settleBill(orderId: number): Promise<WorkflowOrder> {
+export async function settleBill(
+  orderId: number,
+  options: SettleOptions = {},
+): Promise<WorkflowOrder> {
+  const body: Record<string, unknown> = {};
+  if (options.payment_method) body.payment_method = options.payment_method;
+  if (options.paid_amount !== undefined && options.paid_amount !== '') {
+    body.paid_amount = options.paid_amount;
+  }
+  if (options.payment_reference) body.payment_reference = options.payment_reference;
+  if (options.discount_percent !== undefined && options.discount_percent !== '') {
+    body.discount_percent = options.discount_percent;
+  }
+  if (options.discount_reason) body.discount_reason = options.discount_reason;
+
   const data = await requestJson(`/api/v1/admin/orders/${orderId}/bill/`, {
     method: 'POST',
+    body: JSON.stringify(body),
   });
   return unwrap<WorkflowOrder>(data);
 }
