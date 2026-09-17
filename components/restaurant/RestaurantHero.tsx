@@ -22,6 +22,43 @@ function toSlug(name: string) {
     .replace(/[^a-z0-9-]/g, '')
 }
 
+/** One configured peak-hour window, as stored by the API. */
+interface PeakHourWindow {
+  days?: number[] | null
+  start?: string | null
+  end?: string | null
+}
+
+/**
+ * The single-line label for the peak-hours badge.
+ *
+ * The API sends the configured windows twice: `peak_hours` as the raw list and
+ * `peak_hours_summary` as a ready-formatted string. That raw list used to be
+ * dropped straight into JSX, which throws "Objects are not valid as a React
+ * child" the moment a manager saves opening hours in Settings — and the crash
+ * takes the whole public restaurant page down. Always return a string or null
+ * from here, whatever shape the API hands us.
+ */
+function peakHoursLabel(restaurant: RestaurantHeroProps['restaurant']): string | null {
+  const summary = restaurant.peak_hours_summary
+  if (typeof summary === 'string' && summary.trim()) return summary.trim()
+
+  const raw = restaurant.peak_hours
+  // Rows written before the window editor existed hold a plain string.
+  if (typeof raw === 'string' && raw.trim()) return raw.trim()
+  if (!Array.isArray(raw)) return null
+
+  const label = raw
+    .map((entry) =>
+      typeof entry?.start === 'string' && typeof entry?.end === 'string'
+        ? `${entry.start}–${entry.end}`
+        : null,
+    )
+    .filter((part): part is string => Boolean(part))
+    .join(', ')
+  return label || null
+}
+
 interface RestaurantHeroProps {
   restaurant: {
     name: string
@@ -30,7 +67,8 @@ interface RestaurantHeroProps {
     availability?: string | null
     view_count?: number
     rating?: number | null
-    peak_hours?: string | null
+    peak_hours?: PeakHourWindow[] | string | null
+    peak_hours_summary?: string | null
   }
   restaurantImage: string
   onViewMenu?: () => void
@@ -99,6 +137,9 @@ export default function RestaurantHero({
     onViewMenu ?? (() => router.push(`/restaurants/${slug}/menu`))
   const handleViewGallery =
     onViewGallery ?? (() => router.push(`/restaurants/${slug}/gallery`))
+
+  // Never render the raw windows — the badge wants a string.
+  const peakHours = peakHoursLabel(restaurant)
 
   const formattedViews =
     restaurant.view_count && restaurant.view_count > 0
@@ -340,7 +381,7 @@ export default function RestaurantHero({
                       </span>
                     )}
 
-                    {restaurant.peak_hours && (
+                    {peakHours && (
                       <span
                         className="flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full"
                         style={{
@@ -351,7 +392,7 @@ export default function RestaurantHero({
                         }}
                       >
                         <Clock size={10} />
-                        {restaurant.peak_hours}
+                        {peakHours}
                       </span>
                     )}
 

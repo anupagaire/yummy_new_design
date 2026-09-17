@@ -18,7 +18,6 @@ import {
   Globe,
   Star,
   FileText,
-  Utensils,
   Award,
   Sparkles,
   Crown,
@@ -26,6 +25,8 @@ import {
   Bell,
   LifeBuoy,
   ShieldCheck,
+  ChevronDown,
+  ChevronRight,
   Printer,
   Cctv,
   Banknote,
@@ -34,7 +35,7 @@ import {
 import { useAuth } from '@/context/AuthContext';
 import { useNotifications } from '@/context/NotificationContext';
 import { useRealtimeStream } from '@/components/restaurant-admin/RealtimeProvider';
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo, useSyncExternalStore } from 'react';
 
 interface MenuItem {
   title: string;
@@ -242,6 +243,78 @@ const menuItems: MenuItem[] = [
   },
 ];
 
+/**
+ * Workforce group — the long tail of staff and outlet-operations screens.
+ * Kept in one place so the group's contents and its active-route check cannot
+ * drift apart.
+ */
+// ── Persisted nav fold state ────────────────────────────────────────────────
+// Kept in localStorage so the sidebar opens the way the user left it.
+
+/** Where the fold state of every group is stored. */
+const OPEN_GROUPS_KEY = 'admin_sidebar_open_groups';
+/** Same-tab change signal — the native `storage` event only fires in *other* tabs. */
+const OPEN_GROUPS_EVENT = 'admin-sidebar-open-groups';
+const EMPTY_OPEN_GROUPS = '{}';
+
+/** The server has no localStorage, so it renders everything unfolder-overridden. */
+function getServerOpenGroups(): string {
+  return EMPTY_OPEN_GROUPS;
+}
+
+function readOpenGroups(): string {
+  try {
+    return window.localStorage.getItem(OPEN_GROUPS_KEY) ?? EMPTY_OPEN_GROUPS;
+  } catch {
+    // Private mode and hardened cookie settings can throw on access.
+    return EMPTY_OPEN_GROUPS;
+  }
+}
+
+function subscribeOpenGroups(onChange: () => void): () => void {
+  window.addEventListener('storage', onChange);
+  window.addEventListener(OPEN_GROUPS_EVENT, onChange);
+  return () => {
+    window.removeEventListener('storage', onChange);
+    window.removeEventListener(OPEN_GROUPS_EVENT, onChange);
+  };
+}
+
+/** Parse the stored map, dropping anything that is not a boolean. */
+function parseOpenGroups(raw: string): Record<string, boolean> {
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+    return Object.fromEntries(
+      Object.entries(parsed as Record<string, unknown>)
+        .filter(([, value]) => typeof value === 'boolean'),
+    ) as Record<string, boolean>;
+  } catch {
+    return {};
+  }
+}
+
+/** Persist one group's fold and notify this tab's subscribers. */
+function writeGroupOpen(title: string, open: boolean): void {
+  try {
+    const next = { ...parseOpenGroups(readOpenGroups()), [title]: open };
+    window.localStorage.setItem(OPEN_GROUPS_KEY, JSON.stringify(next));
+    window.dispatchEvent(new Event(OPEN_GROUPS_EVENT));
+  } catch {
+    // Storage unavailable (private mode / quota): the fold just won't persist.
+  }
+}
+
+const WORKFORCE_HREFS = [
+  '/restaurant-admin/staffs',
+  '/restaurant-admin/attendance',
+  '/restaurant-admin/operations',
+  '/restaurant-admin/printers',
+  '/restaurant-admin/cameras',
+  '/restaurant-admin/cash-drawer',
+  '/restaurant-admin/discounts',
+];
+
 interface AdminSidebarProps {
   isOpen: boolean;
   onClose: () => void;
@@ -342,6 +415,25 @@ export default function AdminSidebar({ isOpen, onClose, collapsed = false, onTog
     };
   }, [realtime, fetchBadges]);
 
+  /**
+   * Manual fold state per group title.
+   *
+   * `undefined` means "follow the route": an untouched group shows its items
+   * only while the current page lives inside it — a folded sidebar by default,
+   * with the group you are in expanded. An explicit value is the user's choice,
+   * saved across reloads.
+   *
+   * Read through `useSyncExternalStore` rather than an effect: the server renders
+   * the default snapshot while the client reads the saved one, so there is no
+   * hydration mismatch, and another tab's change is picked up for free.
+   */
+  const openGroupsRaw = useSyncExternalStore(
+    subscribeOpenGroups,
+    readOpenGroups,
+    getServerOpenGroups,
+  );
+  const openGroups = useMemo(() => parseOpenGroups(openGroupsRaw), [openGroupsRaw]);
+
   const visibleMenuItems = isLoading ? [] : menuItems.filter((item) => {
     const userRole = currentUser?.role?.toLowerCase();
 
@@ -390,9 +482,7 @@ export default function AdminSidebar({ isOpen, onClose, collapsed = false, onTog
     location: visibleMenuItems.filter(item => 
       ['/restaurant-admin/branches'].includes(item.href)
     ),
-    workforce: visibleMenuItems.filter(item => 
-      ['/restaurant-admin/staffs', '/restaurant-admin/attendance', '/restaurant-admin/operations', '/restaurant-admin/printers', '/restaurant-admin/cameras', '/restaurant-admin/cash-drawer', '/restaurant-admin/discounts'].includes(item.href)
-    ),
+    workforce: visibleMenuItems.filter(item => WORKFORCE_HREFS.includes(item.href)),
     website: visibleMenuItems.filter(item => 
       ['/restaurant-admin/about', '/restaurant-admin/services', '/restaurant-admin/custom-domain'].includes(item.href)
     ),
@@ -442,20 +532,15 @@ export default function AdminSidebar({ isOpen, onClose, collapsed = false, onTog
           href={item.href}
           onClick={onClose}
           title={collapsed ? item.title : undefined}
-          className={`
-  flex items-center gap-1 px-3 py-1 rounded-lg text-sm
-              transition-all duration-200 group relative
-            ${collapsed ? 'justify-center px-2' : ''}
-            ${isActive 
-              ? 'bg-gradient-to-r from-primary/10 to-primary/5 text-primary font-medium shadow-sm' 
-              : 'text-gray-600 hover:bg-primary/5 hover:text-primary'
-            }
-          `}
+          className={`group relative flex items-center gap-3 rounded-xl text-sm font-medium transition-colors ${
+            collapsed ? 'justify-center p-2.5' : 'px-4 py-3'
+          } ${
+            isActive
+              ? 'bg-primary text-white'
+              : 'text-gray-700 hover:bg-primary/5 hover:text-primary'
+          }`}
         >
-          <item.icon className={`
-            w-4 h-4 shrink-0 transition-all
-            ${isActive ? 'text-primary' : 'text-gray-400 group-hover:text-primary'}
-          `} />
+          <item.icon className="h-5 w-5 shrink-0" />
           
           {!collapsed && <span className="flex-1 truncate">{item.title}</span>}
           
@@ -497,30 +582,75 @@ export default function AdminSidebar({ isOpen, onClose, collapsed = false, onTog
             return null;
           })()}
           
-          {isActive && !needsUpgrade && (
-            <span className={`absolute w-1 h-6 rounded-full bg-primary ${collapsed ? 'right-0' : 'right-2'}`} />
-          )}
+
         </Link>
       </li>
     );
   };
 
-  const renderSection = (title: string, items: MenuItem[], icon?: React.ReactNode) => {
+  /**
+   * A nav group: a bordered card whose header toggles its items, matching the
+   * super-admin sidebar so the two consoles read the same.
+   *
+   * The icon rail has no room for a header, so there the items always show —
+   * folding them would leave those pages unreachable.
+   */
+  const renderSection = (title: string, items: MenuItem[]) => {
     if (items.length === 0) return null;
-    
+
+    // Named `expanded` so it cannot be confused with the drawer's `isOpen` prop.
+    const expanded = collapsed
+      || (openGroups[title] ?? items.some(item => isItemActive(item)));
+
+    // A folded header must still carry the signals its rows would have shown,
+    // otherwise folding silently hides a pending-orders or on-shift count.
+    const foldedBadges = items
+      .filter((item): item is MenuItem & { badgeKey: string } => Boolean(item.badgeKey))
+      .map((item) => ({
+        key: item.badgeKey,
+        count: item.badgeKey === 'notifications' ? unreadCount : (badges[item.badgeKey] ?? 0),
+      }))
+      .filter((entry) => entry.count > 0);
+
     return (
-      <div className="space-y-0.5">
+      <div className={collapsed ? '' : 'overflow-hidden rounded-xl border border-primary/10'}>
         {!collapsed && (
-          <div className="flex items-center gap-1.5 px-3 py-1.5">
-            {icon && <span className="text-primary/40">{icon}</span>}
-            <p className="text-[9px] font-bold text-primary/30 uppercase tracking-wider">
-              {title}
-            </p>
-          </div>
+          <button
+            type="button"
+            onClick={() => writeGroupOpen(title, !expanded)}
+            aria-expanded={expanded}
+            className="flex w-full items-center justify-between gap-2 bg-primary/5 px-4 py-3 transition-colors hover:bg-primary/10"
+          >
+            <span className="flex min-w-0 items-center gap-2">
+              <span className="truncate text-sm font-semibold text-primary">{title}</span>
+              {/* Only while folded — the rows carry these themselves once the
+                  group is open. */}
+              {!expanded && foldedBadges.length > 0 && (
+                <span className="flex shrink-0 items-center gap-1">
+                  {foldedBadges.map((entry) => (
+                    entry.key === 'attendance' ? (
+                      <span key={entry.key} className="rounded-full bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700">
+                        {entry.count} on shift
+                      </span>
+                    ) : (
+                      <span key={entry.key} className="flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white">
+                        {entry.count > 99 ? '99+' : entry.count}
+                      </span>
+                    )
+                  ))}
+                </span>
+              )}
+            </span>
+            {expanded
+              ? <ChevronDown className="h-4 w-4 shrink-0 text-primary" />
+              : <ChevronRight className="h-4 w-4 shrink-0 text-primary" />}
+          </button>
         )}
-        <ul className="space-y-0.5">
-          {items.map(item => renderNavItem(item, title))}
-        </ul>
+        {expanded && (
+          <ul className={collapsed ? 'space-y-0.5' : 'space-y-1 p-2'}>
+            {items.map(item => renderNavItem(item, title))}
+          </ul>
+        )}
       </div>
     );
   };
@@ -534,13 +664,15 @@ export default function AdminSidebar({ isOpen, onClose, collapsed = false, onTog
         />
       )}
     
+      {/* Same expanded width as the super-admin sidebar (w-[280px] md:w-72).
+          The icon rail keeps its own narrow width. */}
       <div className={`
         fixed lg:static inset-y-0 left-0 z-50 
         bg-white border-r border-gray-100 
         flex flex-col transition-all duration-300 ease-in-out
         shadow-xl lg:shadow-sm
-        ${collapsed ? 'lg:w-16' : 'lg:w-56'}
-        w-56
+        w-[280px] md:w-72
+        ${collapsed ? 'lg:w-16' : ''}
         ${isOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}
       `}>
         
@@ -589,42 +721,22 @@ export default function AdminSidebar({ isOpen, onClose, collapsed = false, onTog
         {/* Navigation - Compact with scroll */}
         <nav className="flex-1 px-2 py-3 overflow-y-auto scrollbar-thin scrollbar-thumb-primary/10 scrollbar-track-transparent">
         {/* <nav className="flex-1 px-2 py-3 overflow-y-hidden"> */}
-          <div className="space-y-3">
-            {renderSection('Overview', groupedItems.overview, <LayoutDashboard className="w-3 h-3" />)}
-            {renderSection('Orders & QR', groupedItems.orders, <Store className="w-3 h-3" />)}
-            {renderSection('Content', groupedItems.content, <Utensils className="w-3 h-3" />)}
-            {renderSection('Locations', groupedItems.location, <Building2 className="w-3 h-3" />)}
-            {renderSection('Workforce', groupedItems.workforce, <UserCheck className="w-3 h-3" />)}
-            {renderSection('Website', groupedItems.website, <Globe className="w-3 h-3" />)}
-            {renderSection('Help & Support', groupedItems.support, <LifeBuoy className="w-3 h-3" />)}
-            {renderSection('Account', groupedItems.account, <Settings className="w-3 h-3" />)}
+          <div className={collapsed ? 'space-y-1' : 'space-y-3'}>
+            {renderSection('Overview', groupedItems.overview)}
+            {renderSection('Orders & QR', groupedItems.orders)}
+            {renderSection('Content', groupedItems.content)}
+            {renderSection('Locations', groupedItems.location)}
+            {renderSection('Workforce', groupedItems.workforce)}
+            {renderSection('Website', groupedItems.website)}
+            {renderSection('Help & Support', groupedItems.support)}
+            {renderSection('Account', groupedItems.account)}
           </div>
         </nav>
 
-        {/* User Info & Logout - Compact */}
+        {/* Logout. The account block that used to sit above it is gone — the
+            header's user menu (right side) already shows the avatar, name,
+            email and a "Go to Profile" action. */}
         <div className="p-3 border-t border-gray-100 bg-gray-50/50 shrink-0">
-          {currentUser && (
-            <Link
-              href="/restaurant-admin/profile"
-              title={collapsed ? `${currentUser.name || 'User'}` : undefined}
-              className={`flex items-center gap-2 px-2 py-1.5 rounded-lg bg-primary/5 mb-2 cursor-pointer hover:bg-primary/10 transition-colors ${collapsed ? 'justify-center' : ''}`}
-            >
-              <div className="w-7 h-7 rounded-full bg-gradient-to-br from-primary to-primary/70 flex items-center justify-center text-white font-bold text-xs shrink-0">
-                {currentUser.name?.charAt(0)?.toUpperCase() || 'U'}
-              </div>
-              {!collapsed && (
-                <div className="flex-1 min-w-0">
-                  <p className="text-xs font-semibold text-primary truncate">
-                    {currentUser.name || 'User'}
-                  </p>
-                  <p className="text-[10px] text-primary/50 truncate">
-                    {currentUser.email || 'user@restaurant.com'}
-                  </p>
-                </div>
-              )}
-            </Link>
-          )}
-          
           <button 
             onClick={handleLogout}
             title={collapsed ? 'Logout' : undefined}

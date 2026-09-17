@@ -27,7 +27,8 @@ interface RestaurantData {
   parent?: number | null;
   vat_percentage?: number;
   pan_vat_number?: string;
-  peak_hours?: string;
+  /** Peak-hour windows as stored by the API: [{days: [0..6], start: 'HH:MM', end: 'HH:MM'}]. */
+  peak_hours?: PeakHourWindow[] | string;
 }
 
 async function compressImage(file: File, targetSizeKB = 300, maxWidth = 1600): Promise<File> {
@@ -61,6 +62,31 @@ type PeakHourWindow = {
   end: string;   // "HH:MM"
   days: number[]; // 0=Mon, 6=Sun
 };
+
+/**
+ * The saved windows, shaped for the editor.
+ *
+ * The API stores `peak_hours` as a list of windows (a legacy row may still hold
+ * a plain string, which is ignored). The editor used to start at a hard-coded
+ * window and was never filled from the server — so just opening Settings and
+ * pressing Save wrote that default over the restaurant's real hours.
+ */
+function peakWindowsFromApi(value: RestaurantData['peak_hours']): PeakHourWindow[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((win) => {
+    if (!win || typeof win.start !== 'string' || typeof win.end !== 'string') return [];
+    return [{
+      start: win.start,
+      end: win.end,
+      days: Array.isArray(win.days) ? win.days.filter((day) => typeof day === 'number') : [],
+    }];
+  });
+}
+
+/** '12:00–14:00, 19:00–21:00' — the one-line summary form. */
+function formatPeakWindows(windows: PeakHourWindow[]): string {
+  return windows.map((win) => `${win.start}–${win.end}`).join(', ');
+}
 
 const DAYS = [
   { value: 0, label: 'Mon' },
@@ -150,14 +176,13 @@ export default function GlobalSettingsPage() {
   const [isSavingPanVat, setIsSavingPanVat] = useState(false);
   const [panVatSuccess, setPanVatSuccess]   = useState('');
 
-  const [peakHours, setPeakHours]             = useState('');
   const [isSavingPeakHours, setIsSavingPeakHours] = useState(false);
   const [peakHoursSuccess, setPeakHoursSuccess]   = useState('');
 
   const restaurantId = typeof window !== 'undefined' ? localStorage.getItem('restaurant_id') : null;
-const [peakWindows, setPeakWindows] = useState<PeakHourWindow[]>([
-  { start: '12:00', end: '14:00', days: [] },
-]);
+// Filled from the server when the restaurant loads (see the effect below).
+// Empty means "no peak hours configured" — never a fabricated default.
+const [peakWindows, setPeakWindows] = useState<PeakHourWindow[]>([]);
   useEffect(() => {
     if (!restaurantId) { setError('Restaurant ID not found. Please login again.'); setLoadingPage(false); return; }
     fetchRestaurant();
@@ -168,7 +193,7 @@ const [peakWindows, setPeakWindows] = useState<PeakHourWindow[]>([
       setRestaurantForm({ name: restaurant.name ?? '', address: restaurant.address ?? '', city: restaurant.city ?? '', zip: restaurant.zip ?? '' });
       setVatPercent(String(restaurant.vat_percentage ?? 13));
       setPanVatNumber(restaurant.pan_vat_number ?? '');
-      setPeakHours(restaurant.peak_hours ?? '');
+      setPeakWindows(peakWindowsFromApi(restaurant.peak_hours));
     }
   }, [restaurant]);
 
@@ -261,7 +286,9 @@ const handleSavePeakHours = async () => {
 
     const updated = raw.data ?? raw;
     if (Array.isArray(updated?.peak_hours)) {
-      setPeakWindows(updated.peak_hours);
+      // Normalize: a window saved without a `days` key is valid server-side, but
+      // its raw shape would break the day buttons (`win.days.includes`).
+      setPeakWindows(peakWindowsFromApi(updated.peak_hours));
     }
 
     setPeakHoursSuccess('Opening hours saved!');
@@ -370,18 +397,14 @@ const handleSavePeakHours = async () => {
               </div>
             </div>
           </SettingsSection>
-          <SettingsSection icon={<Clock size={18} />} title="Opening Hours" description="Set your opening and peak hours">
+          <SettingsSection icon={<Clock size={18} />} title="Opening Hours" description="Peak hours set by the brand owner">
             <div className="space-y-3">
-              <Textarea value={peakHours} rows={4} onChange={(e) => setPeakHours(e.target.value)}
+              <Textarea value={formatPeakWindows(peakWindows)} rows={2} readOnly
                 placeholder={`Mon–Fri: 10:00 AM – 10:00 PM\nSat–Sun: 9:00 AM – 11:00 PM`}
                 className="text-sm rounded-xl border-gray-200 focus:border-[#513012] focus:ring-[#513012]/20 resize-none" />
-              {peakHoursSuccess && <Alert type="success" msg={peakHoursSuccess} />}
-              <div className="flex justify-end">
-                <Button onClick={handleSavePeakHours} disabled={isSavingPeakHours}
-                  className="bg-[#513012] hover:bg-[#3f250e] text-white text-sm font-semibold h-10 px-5 rounded-xl">
-                  {isSavingPeakHours ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Saving...</> : <><Save className="mr-2 h-4 w-4" />Save Hours</>}
-                </Button>
-              </div>
+              <p className="text-xs text-gray-500">
+                Contact the brand owner to change these.
+              </p>
             </div>
           </SettingsSection>
           <OnlineOrderingToggle restaurantId={restaurantId} />
@@ -656,7 +679,7 @@ const handleSavePeakHours = async () => {
           </div>
 
           {/* Remove Button */}
-          {peakWindows.length > 1 && (
+          {peakWindows.length > 0 && (
             <div className="flex justify-end mt-3">
               <button
                 type="button"
