@@ -7,7 +7,7 @@ import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from '@/components/ui/table';
 import { toast } from 'sonner';
-import { Plus, Pencil, Trash2, Image as ImageIcon, RefreshCw, ScanLine, UtensilsCrossed, X, Search, ChevronLeft, ChevronRight, Loader2, Building2, ChevronDown, ChevronUp } from 'lucide-react';
+import { Plus, Pencil, Trash2, Image as ImageIcon, RefreshCw, ScanLine, UtensilsCrossed, X, Search, ChevronLeft, ChevronRight, Loader2, Building2, ChevronDown, ChevronUp, ListChecks, QrCode } from 'lucide-react';
 import MenuModal from '@/components/restaurant-admin/MenuModal';
 import { apiFetch } from '@/lib/api';
 import { Badge } from '@/components/ui/badge';
@@ -21,16 +21,20 @@ import { Skeleton } from '@/components/ui/skeleton'
 import BulkMenuOcrModal from '@/components/restaurant-admin/BulkMenuOcrModal';
 import BranchAvailabilityModal from '@/components/restaurant-admin/BranchAvailabilityModal';
 import { planSupportsBranches } from '@/lib/branches';
-
+import MenuOptionsDialog from '@/components/restaurant-admin/MenuOptionsDialog';
+import Swal from 'sweetalert2';
 interface MenuItem {
   id: number;
   name: string;
   description?: string | null;
   price: string;
+  price_with_vat?: string;
   category: number;
   category_name?: string;
   image?: string;
   status: boolean;
+  is_veg?: boolean | null;
+  option_groups?: { id: number }[];
 }
 
 interface Category {
@@ -56,6 +60,16 @@ interface Restaurant {
 
 const PAGE_SIZE = 10;
 
+/**
+ * Items with options derive their base price from the starred default option
+ * (see the Options dialog). Inline edits still work: the backend mirrors a
+ * base-price edit onto that option and re-derives the stored price, so both
+ * surfaces stay in agreement.
+ */
+function itemHasOptions(item: MenuItem): boolean {
+  return Array.isArray(item.option_groups) && item.option_groups.length > 0;
+}
+
 // Mobile Menu Card Component
 function MenuMobileCard({ 
   item, 
@@ -72,7 +86,8 @@ function MenuMobileCard({
   handleEdit, 
   handleDelete, 
   branchesEnabled, 
-  setAvailabilityModal 
+  setAvailabilityModal,
+  onManageOptions
 }: any) {
   const [expanded, setExpanded] = useState(false);
 
@@ -100,7 +115,26 @@ function MenuMobileCard({
         <div className="flex-1 min-w-0">
           <div className="flex items-start justify-between gap-2">
             <div className="flex-1 min-w-0">
-              <h3 className="font-semibold text-sm text-gray-900 truncate">{item.name}</h3>
+              <h3 className="font-semibold text-sm text-gray-900 truncate">
+                {item.is_veg !== undefined && item.is_veg !== null && (
+                  <span
+                    className="inline-flex items-center justify-center mr-1.5 align-middle"
+                    style={{
+                      width: 13, height: 13, borderRadius: 3,
+                      border: `1.5px solid ${item.is_veg ? '#2e7d32' : '#b3261e'}`,
+                    }}
+                    title={item.is_veg ? 'Veg' : 'Non-veg'}
+                  >
+                    <span
+                      style={{
+                        width: 6, height: 6, borderRadius: '50%', display: 'block',
+                        background: item.is_veg ? '#2e7d32' : '#b3261e',
+                      }}
+                    />
+                  </span>
+                )}
+                {item.name}
+              </h3>
               <p className="text-xs text-gray-500 truncate">{categoryName || 'Uncategorized'}</p>
             </div>
             <div className="flex items-center gap-1.5 shrink-0">
@@ -150,7 +184,7 @@ function MenuMobileCard({
                 <button
                   onClick={() => { setEditingPriceId(item.id); setEditingPriceValue(item.price); }}
                   className="text-sm font-bold text-[#513012] hover:text-[#3f250e] hover:underline cursor-pointer flex items-center gap-1"
-                  title="Click to edit price"
+                  title={itemHasOptions(item) ? 'Editing this also updates the starred default option' : 'Click to edit price'}
                 >
                   Rs. {savingPriceId === item.id ? '...' : item.price}
                   <span className="text-[10px] text-gray-400 font-normal">(click to edit)</span>
@@ -185,6 +219,15 @@ function MenuMobileCard({
             Branches
           </Button>
         )}
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => onManageOptions(item)}
+          className="text-xs h-7 px-2.5"
+        >
+          <ListChecks className="h-3.5 w-3.5 mr-1" />
+          Options
+        </Button>
         <Button
           variant="ghost"
           size="sm"
@@ -248,6 +291,7 @@ export default function MenuPage() {
   const [tableCountInput, setTableCountInput] = useState('');
   const [savingTableCount, setSavingTableCount] = useState(false);
   const [tableCountError, setTableCountError] = useState<string | null>(null);
+  const [optionsDialog, setOptionsDialog] = useState<{ menuId: number; menuName: string; isVeg: boolean | null } | null>(null);
 const [editingCategory, setEditingCategory] = useState<Category | null>(null);
 const [isCategoryEditModalOpen, setIsCategoryEditModalOpen] = useState(false);
 const [editCategoryName, setEditCategoryName] = useState('');
@@ -692,23 +736,70 @@ const handleUpdateCategory = async () => {
         body: JSON.stringify({ price: newPrice }),
       });
       if (res.ok) {
-        setMenuItems(prev => prev.map(m => m.id === item.id ? { ...m, price: newPrice } : m));
+        // Use the server's recalculated values so the VAT-inclusive line (and
+        // anything else derived from the price) stays in step with the base
+        // price instead of holding the pre-edit amount until a refetch.
+        const updated = await res.json().catch(() => null);
+        setMenuItems(prev => prev.map(m => m.id === item.id ? {
+          ...m,
+          price: updated?.price ?? newPrice,
+          price_with_vat: updated?.price_with_vat ?? m.price_with_vat,
+        } : m));
+      } else {
+        // e.g. the new price can't be mirrored onto the item's default options.
+        const err = await res.json().catch(() => ({}));
+        toast.error(err.price?.[0] || err.detail || 'Could not update price');
       }
     } catch { /* ignore */ }
     finally { setSavingPriceId(null); setEditingPriceId(null); }
   };
 
- const handleDelete = async (id: number) => {
-  if (!confirm('Are you sure?')) return;
+const handleDelete = async (id: number) => {
+  const result = await Swal.fire({
+    title: 'Are you sure?',
+    text: 'This menu item will be permanently deleted. This action cannot be undone.',
+    icon: 'warning',
+    showCancelButton: true,
+    confirmButtonText: 'Yes, Delete',
+    cancelButtonText: 'Cancel',
+    confirmButtonColor: '#dc2626',
+    cancelButtonColor: '#9a7458',
+    reverseButtons: true,
+    customClass: {
+      popup: 'rounded-2xl',
+      confirmButton: 'rounded-xl font-semibold',
+      cancelButton: 'rounded-xl font-semibold',
+    },
+  });
+
+  if (!result.isConfirmed) return;
+
   try {
     await apiFetch(`/api/v1/menu/${id}/`, { method: 'DELETE' });
     const isLastItemOnPage = menuItems.length === 1 && currentPage > 1;
     const targetPage = isLastItemOnPage ? currentPage - 1 : currentPage;
     await fetchMenuItems(targetPage, searchQuery, selectedCategoryId);
     await fetchMenuPhotos();
-    toast.success('Menu item deleted successfully');
+
+    Swal.fire({
+      title: 'Deleted!',
+      text: 'Menu item has been deleted successfully.',
+      icon: 'success',
+      timer: 2000,
+      showConfirmButton: false,
+      customClass: { popup: 'rounded-2xl' },
+    });
   } catch {
-    toast.error('Failed to delete menu item');
+    Swal.fire({
+      title: 'Failed!',
+      text: 'Could not delete menu item. Please try again.',
+      icon: 'error',
+      confirmButtonColor: '#513012',
+      customClass: {
+        popup: 'rounded-2xl',
+        confirmButton: 'rounded-xl font-semibold',
+      },
+    });
   }
 };
   const filteredItems = menuItems;
@@ -718,10 +809,25 @@ const handleUpdateCategory = async () => {
     fetchMenuItems(page, searchQuery, selectedCategoryId);
   };
 
+  const [dineLocationCount, setDineLocationCount] = useState<number | null>(null);
+
+  // Fetch DineLocation count as a safety net — table_count may lag behind
+  // when tables are added via the QR page before the backend syncs.
+  useEffect(() => {
+    if (!restaurantId) return;
+    apiFetch('/api/v1/dine-locations/?page_size=1')
+      .then((r) => r.json())
+      .then((data) => {
+        const total = typeof data?.count === 'number' ? data.count : (Array.isArray(data) ? data.length : 0);
+        setDineLocationCount(total);
+      })
+      .catch(() => {});
+  }, [restaurantId]);
+
   const hasNoLocations = restaurant && (
     isHotel
-      ? (!restaurant.room_count || restaurant.room_count < 1)
-      : (!restaurant.table_count || restaurant.table_count < 1)
+      ? (!restaurant.room_count || restaurant.room_count < 1) && (dineLocationCount === null || dineLocationCount < 1)
+      : (!restaurant.table_count || restaurant.table_count < 1) && (dineLocationCount === null || dineLocationCount < 1)
   );
 
   if (!loading && hasNoLocations) {
@@ -795,38 +901,22 @@ const handleUpdateCategory = async () => {
               </p>
             </div>
 
+            {/* Tables/rooms are managed in ONE place: the QR Menu Codes page.
+                That page owns named DineLocation rows (and keeps table_count in
+                sync), so we no longer ask for a raw count here. */}
             <div className="w-full space-y-3">
-              <Label htmlFor="location_count" className="text-left block text-sm font-medium">
-                How many {locationLabel} does your {isHotel ? 'hotel' : 'restaurant'} have?
-              </Label>
-              <div className="flex gap-2">
-                <Input
-                  id="location_count"
-                  type="number"
-                  min={1}
-                  placeholder={isHotel ? 'e.g. 50' : 'e.g. 10'}
-                  value={tableCountInput}
-                  onChange={(e) => {
-                    setTableCountInput(e.target.value);
-                    setTableCountError(null);
-                  }}
-                  onKeyDown={(e) => { if (e.key === 'Enter') handleSaveTableCount(); }}
-                  className="flex-1"
-                />
-                <Button
-                  onClick={handleSaveTableCount}
-                  disabled={savingTableCount || !tableCountInput}
-                  className="bg-secondary hover:bg-[#3d2209] whitespace-nowrap"
-                >
-                  {savingTableCount ? 'Saving…' : 'Save & Continue'}
-                </Button>
-              </div>
-
-              {tableCountError && (
-                <p className="text-sm text-red-600 bg-red-50 border border-red-200 rounded p-2 text-left">
-                  {tableCountError}
-                </p>
-              )}
+              <p className="text-sm text-secondary leading-relaxed">
+                {isHotel
+                  ? 'Add your rooms on the QR Menu Codes page — it is the single place where rooms and their QR codes are created and managed.'
+                  : 'Add your tables on the QR Menu Codes page — it is the single place where tables and their QR codes are created and managed.'}
+              </p>
+              <a
+                href="/restaurant-admin/menu/qr"
+                className="inline-flex items-center justify-center gap-2 w-full px-4 py-2.5 rounded-lg font-semibold text-white bg-secondary hover:bg-[#3d2209] transition-colors"
+              >
+                <QrCode className="w-4 h-4" />
+                Manage {isHotel ? 'Rooms' : 'Tables'} &amp; QR Codes
+              </a>
             </div>
           </CardContent>
         </Card>
@@ -1036,6 +1126,23 @@ const handleUpdateCategory = async () => {
                             )}
                           </TableCell>
                           <TableCell className="font-medium">
+                            {item.is_veg !== undefined && item.is_veg !== null && (
+                              <span
+                                className="inline-flex items-center justify-center mr-1.5 align-middle"
+                                style={{
+                                  width: 13, height: 13, borderRadius: 3,
+                                  border: `1.5px solid ${item.is_veg ? '#2e7d32' : '#b3261e'}`,
+                                }}
+                                title={item.is_veg ? 'Veg' : 'Non-veg'}
+                              >
+                                <span
+                                  style={{
+                                    width: 6, height: 6, borderRadius: '50%', display: 'block',
+                                    background: item.is_veg ? '#2e7d32' : '#b3261e',
+                                  }}
+                                />
+                              </span>
+                            )}
                             {item.name}
                             {isBrandItem(item) && (
                               <span className="ml-1.5 inline-flex items-center px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider bg-blue-100 text-blue-700 rounded-full">
@@ -1064,15 +1171,20 @@ const handleUpdateCategory = async () => {
                                 />
                               </div>
                             ) : (
-                              <button
-                                onClick={() => { setEditingPriceId(item.id); setEditingPriceValue(item.price); }}
-                                className={`text-sm cursor-pointer ${isBrandItem(item) ? 'text-gray-400 cursor-not-allowed' : 'hover:text-secondary hover:underline'}`}
-                                title={isBrandItem(item) ? 'Brand item — cannot edit' : 'Click to edit price'}
-                                disabled={isBrandItem(item)}
-                              >
-                                Rs. {savingPriceId === item.id ? '...' : item.price}
-                                <span className="text-[10px] text-gray-400 font-normal">(edit)</span>
-                              </button>
+                              <>
+                                <button
+                                  onClick={() => { setEditingPriceId(item.id); setEditingPriceValue(item.price); }}
+                                  className={`text-sm cursor-pointer ${isBrandItem(item) ? 'text-gray-400 cursor-not-allowed' : 'hover:text-secondary hover:underline'}`}
+                                  title={isBrandItem(item) ? 'Brand item — cannot edit' : itemHasOptions(item) ? 'Editing this also updates the starred default option' : 'Click to edit price'}
+                                  disabled={isBrandItem(item)}
+                                >
+                                  Rs. {savingPriceId === item.id ? '...' : item.price}
+                                  <span className="text-[10px] text-gray-400 font-normal">(edit)</span>
+                                </button>
+                                {itemHasOptions(item) && !isBrandItem(item) && (
+                                  <span className="block text-[10px] text-gray-400">base = default option</span>
+                                )}
+                              </>
                             )}
                           </TableCell>
                           <TableCell>
@@ -1101,6 +1213,14 @@ const handleUpdateCategory = async () => {
                                 <Building2 className="h-4 w-4 text-primary/60" />
                               </Button>
                             )}
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => setOptionsDialog({ menuId: item.id, menuName: item.name, isVeg: item.is_veg ?? null })}
+                              title="Veg badge & variants"
+                            >
+                              <ListChecks className="h-4 w-4" />
+                            </Button>
                             {!isBrandItem(item) && (
                               <Button variant="ghost" size="sm" onClick={() => handleEdit(item)}>
                                 <Pencil className="h-4 w-4" />
@@ -1144,6 +1264,9 @@ const handleUpdateCategory = async () => {
                         handleDelete={handleDelete}
                         branchesEnabled={branchesEnabled}
                         setAvailabilityModal={setAvailabilityModal}
+                        onManageOptions={(item: MenuItem) =>
+                          setOptionsDialog({ menuId: item.id, menuName: item.name, isVeg: item.is_veg ?? null })
+                        }
                       />
                     );
                   })}
@@ -1483,6 +1606,26 @@ const handleUpdateCategory = async () => {
         menuName={availabilityModal.menuName}
         brandId={availabilityModal.brandId}
         onClose={() => setAvailabilityModal(null)}
+      />
+    )}
+
+    {optionsDialog && (
+      <MenuOptionsDialog
+        menuId={optionsDialog.menuId}
+        menuName={optionsDialog.menuName}
+        isVeg={optionsDialog.isVeg}
+        open
+        onClose={() => setOptionsDialog(null)}
+        onSaved={(v) =>
+          setMenuItems((items) =>
+            items.map((i) =>
+              i.id === optionsDialog.menuId ? { ...i, is_veg: v } : i,
+            ),
+          )
+        }
+        onChanged={() =>
+          fetchMenuItems(currentPage, searchQuery, selectedCategoryId)
+        }
       />
     )}
     </>

@@ -4,13 +4,13 @@ const nextConfig = {
     unoptimized: process.env.NODE_ENV === "development" || !!process.env.CLOUDFLARE,
     qualities: [75, 90], 
     remotePatterns: [
-      // Production API
+  
       {
         protocol: 'https',
         hostname: 'api.yummynepal.com',
         pathname: '/**',
       },
-      // Local development
+      
       {
         protocol: 'http',
         hostname: '127.0.0.1',
@@ -66,12 +66,11 @@ const nextConfig = {
       },
     ];
   },
+  allowedDevOrigins: ['192.168.0.99'],
 };
 
 module.exports = nextConfig;
 
-// Only initialize OpenNext Cloudflare adapter in development (or when deployed to Cloudflare).
-// On a VPS deployment this import is unnecessary and adds startup overhead.
 if (process.env.CLOUDFLARE || process.env.NODE_ENV === 'development') {
   import('@opennextjs/cloudflare').then(m => m.initOpenNextCloudflareForDev()).catch(() => {});
 }

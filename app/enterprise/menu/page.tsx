@@ -66,6 +66,10 @@ const menuItems: {
   name: string;
   description: string;
   price: number;
+  price_with_vat?: number;
+  vat_percentage?: number;
+  is_veg?: boolean | null;
+  option_groups?: any[];
   image: string;
   category: string;
   rating: { avg: number; count: number };
@@ -74,6 +78,10 @@ const menuItems: {
     name: item.name,
     description: item.description || '',
     price: parseFloat(item.price),
+    price_with_vat: item.price_with_vat ? parseFloat(item.price_with_vat) : parseFloat(item.price),
+    vat_percentage: parseFloat(item.vat_percentage ?? 0),
+    is_veg: item.is_veg ?? null,
+    option_groups: item.option_groups ?? undefined,
     image: resolveUrl(item.photos?.[0]?.photo_url),
     category: item.category_name || categoryMap[item.category] || 'Other',
     rating: {

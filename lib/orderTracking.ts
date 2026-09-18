@@ -27,6 +27,59 @@ function ordersKey(restaurantId: number): string {
   return `my_orders_${restaurantId}`;
 }
 
+function menuUrlKey(restaurantId: number | string): string {
+  return `qr_menu_url_${restaurantId}`;
+}
+
+function lastLocationKey(restaurantId: number | string): string {
+  return `qr_last_location_${restaurantId}`;
+}
+
+/**
+ * Remember the QR menu URL for a restaurant on this device.
+ *
+ * The "Order More" button on the track-order page uses this so a customer can
+ * jump straight back into the exact menu (with its still-valid token) they
+ * ordered from — even when the backend has no stored menu URL for the token.
+ */
+export function saveMenuUrl(restaurantId: number | string, url: string): void {
+  try {
+    if (url.includes('token=')) localStorage.setItem(menuUrlKey(restaurantId), url);
+  } catch {
+    // storage unavailable — best-effort
+  }
+}
+
+export function getMenuUrl(restaurantId: number | string): string | null {
+  try {
+    return localStorage.getItem(menuUrlKey(restaurantId));
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Remember the last table/room the customer picked for a restaurant so that a
+ * follow-up QR scan pre-selects it instead of silently starting at table 1
+ * (which made people place a second order at the wrong table).
+ */
+export function saveLastLocation(restaurantId: number | string, label: string | number): void {
+  try {
+    const value = String(label).trim();
+    if (value) localStorage.setItem(lastLocationKey(restaurantId), value);
+  } catch {
+    // best-effort
+  }
+}
+
+export function getLastLocation(restaurantId: number | string): string | null {
+  try {
+    return localStorage.getItem(lastLocationKey(restaurantId));
+  } catch {
+    return null;
+  }
+}
+
 export function getCustomerDetails(): CustomerDetails {
   try {
     const raw = localStorage.getItem(CUSTOMER_KEY);
@@ -73,6 +126,54 @@ export function saveOrder(restaurantId: number, order: TrackedOrder): void {
  * Used by the main-site "Track Your Order" entry so anonymous customers can
  * jump straight back to any order they placed via a QR menu.
  */
+/**
+ * Only the orders placed today on this device.
+ *
+ * The main-site "Recent orders" list used to show up to 5 orders from any day
+ * with whatever status was stamped at checkout time, which left stale
+ * "pending" rows sitting there for days.
+ */
+export function getTodayRecentOrders(now: Date = new Date()): TrackedOrder[] {
+  const start = new Date(now);
+  start.setHours(0, 0, 0, 0);
+  return getAllRecentOrders().filter((order) => {
+    if (!order.created_on) return false; // legacy entry without a timestamp
+    const placed = new Date(order.created_on).getTime();
+    return !Number.isNaN(placed) && placed >= start.getTime();
+  });
+}
+
+/**
+ * Re-fetch the live status of locally remembered orders so the list never
+ * shows a status that was frozen at checkout time. Uses the public tracking
+ * endpoint with the signed token stored alongside the order.
+ */
+export async function refreshTrackedOrderStatuses(
+  orders: TrackedOrder[],
+): Promise<TrackedOrder[]> {
+  const api = (process.env.NEXT_PUBLIC_API_URL || '').replace(/\/+$/, '');
+  if (!api || orders.length === 0) return orders;
+
+  return Promise.all(
+    orders.map(async (order) => {
+      try {
+        const url = new URL(`${api}/api/v1/orders/${order.id}/`);
+        if (order.tracking_token) url.searchParams.set('token', order.tracking_token);
+        const res = await fetch(url.toString(), { cache: 'no-store' });
+        if (!res.ok) return order;
+        const data = await res.json();
+        return {
+          ...order,
+          status: typeof data?.status === 'string' ? data.status : order.status,
+          total_price: data?.total_price ?? order.total_price,
+        };
+      } catch {
+        return order;
+      }
+    }),
+  );
+}
+
 export function getAllRecentOrders(): TrackedOrder[] {
   const merged: TrackedOrder[] = [];
   try {

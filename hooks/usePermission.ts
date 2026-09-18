@@ -11,6 +11,7 @@ type PermissionKey =
   | 'editMenuItems'
   | 'menuSettings'
   | 'globalSettings'
+  | 'operationsSettings'
   | 'manageStaff'
   | 'inventory'
   | 'inventoryItems'

@@ -16,6 +16,12 @@ interface AddItemModalProps {
   orderId: number;
   onClose: () => void;
   onItemAdded: () => void;
+  /**
+   * Render prices. False for price-blind roles (a dedicated waiter taking an
+   * extra order at the table): prices are hidden here *and* the custom-item tab
+   * disappears, because the API refuses a hand-typed price from them.
+   */
+  showPrices?: boolean;
 }
 // Helper to extract clean error message
 function getErrorMessage(err: any): string {
@@ -45,7 +51,13 @@ function getErrorMessage(err: any): string {
   }
   return 'Something went wrong. Please try again.';
 }
-export default function AddItemModal({ isOpen, orderId, onClose, onItemAdded }: AddItemModalProps) {
+export default function AddItemModal({
+  isOpen,
+  orderId,
+  onClose,
+  onItemAdded,
+  showPrices = true,
+}: AddItemModalProps) {
   const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
   const [selectedMenuId, setSelectedMenuId] = useState<number | null>(null);
   const [customName, setCustomName] = useState('');
@@ -71,6 +83,12 @@ export default function AddItemModal({ isOpen, orderId, onClose, onItemAdded }: 
       setSearchQuery('');
     }
   }, [isOpen]);
+
+  // Safety net: a price-blind caller can never be in custom mode, whatever the
+  // component's previous state was.
+  useEffect(() => {
+    if (!showPrices) setIsCustom(false);
+  }, [showPrices]);
 
   useEffect(() => {
     if (isOpen && !isCustom) searchRef.current?.focus();
@@ -105,7 +123,7 @@ export default function AddItemModal({ isOpen, orderId, onClose, onItemAdded }: 
 
     try {
       const body: any = { quantity };
-      if (isCustom) {
+      if (isCustom && showPrices) {
         body.custom_name = customName;
         body.custom_price = parseFloat(customPrice);
       } else {
@@ -135,6 +153,8 @@ export default function AddItemModal({ isOpen, orderId, onClose, onItemAdded }: 
 
   if (!isOpen) return null;
 
+  const customMode = showPrices && isCustom;
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background: 'rgba(0,0,0,0.5)' }}>
       <div
@@ -159,8 +179,9 @@ export default function AddItemModal({ isOpen, orderId, onClose, onItemAdded }: 
 
         {/* Body */}
         <div className="flex-1 overflow-y-auto px-6 py-5 space-y-4">
-          {/* Mode toggle */}
-          <div className="flex gap-2">
+          {/* Mode toggle — only meaningful when prices are visible; the custom
+              line needs a price, which a price-blind role may not supply. */}
+          <div className={`flex gap-2 ${showPrices ? '' : 'hidden'}`}>
             <button
               onClick={() => setIsCustom(false)}
               className="flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-bold transition-all"
@@ -185,7 +206,7 @@ export default function AddItemModal({ isOpen, orderId, onClose, onItemAdded }: 
             </button>
           </div>
 
-          {!isCustom ? (
+          {!customMode ? (
             <>
               {/* Search */}
               <div className="relative">
@@ -213,7 +234,9 @@ export default function AddItemModal({ isOpen, orderId, onClose, onItemAdded }: 
                       }}
                     >
                       <span className="font-medium text-gray-800">{item.name}</span>
-                      <span className="text-xs font-bold" style={{ color: '#513012' }}>Rs. {item.price_with_vat || item.price}</span>
+                      {showPrices && (
+                        <span className="text-xs font-bold" style={{ color: '#513012' }}>Rs. {item.price}</span>
+                      )}
                     </button>
                   ))
                 )}

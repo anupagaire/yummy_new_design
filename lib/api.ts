@@ -1,8 +1,15 @@
 import { dispatchAuthTokensChanged } from './authEvents';
+import { persistRoleCookie } from './roles';
 
 const API = process.env.NEXT_PUBLIC_API_URL;
 
 function buildUrl(path: string) {
+  if (typeof path !== 'string') {
+    // Say which request was built wrong. The raw failure here is a TypeError
+    // ("undefined reading 'startsWith'") that names neither the call nor the
+    // field, which sends the reader hunting in the wrong file.
+    throw new Error(`API request path must be a string, received ${typeof path}.`);
+  }
   const base = (API || '').replace(/\/+$/, '');
   const cleanPath = path.startsWith('/') ? path : `/${path}`; // ensure exactly one leading slash
   return `${base}${cleanPath}`;
@@ -32,9 +39,31 @@ function pruneCache() {
 
 let isRefreshing = false;
 let refreshPromise: Promise<string | null> | null = null;
+/**
+ * Name the reason a refresh failed, in the dev console only.
+ *
+ * `doRefresh` returns `null` for several unrelated causes, and the call site
+ * logs one generic "Refresh failed, redirecting to login" for all of them, so
+ * the reader cannot tell "no refresh token was ever stored" from "the server
+ * rejected the token" and goes hunting in the wrong place.
+ */
+let lastRefreshFailure: string | null = null;
+
+function devWarnRefreshFailed(message: string) {
+  lastRefreshFailure = message;
+  if (process.env.NODE_ENV === 'development') console.warn(`[auth] ${message}`);
+}
+
 async function doRefresh(): Promise<string | null> {
   const refresh = localStorage.getItem('refresh_token');
-  if (!refresh) return null;
+  // `localStorage.setItem(key, undefined)` persists the literal string
+  // "undefined", and that string is truthy — so a token poisoned that way slips
+  // past this guard and every 401 POSTs {refresh: "undefined"}. Treat the
+  // sentinel strings as absent so an already-affected browser recovers.
+  if (!refresh || refresh === 'undefined' || refresh === 'null') {
+    devWarnRefreshFailed('no usable refresh_token in localStorage');
+    return null;
+  }
 
   try {
     const res = await fetch(buildUrl('/api/v1/token/refresh/'), {
@@ -42,11 +71,19 @@ async function doRefresh(): Promise<string | null> {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ refresh }),
     });
-    if (!res.ok) return null;
+    if (!res.ok) {
+      devWarnRefreshFailed(
+        `token/refresh/ rejected the stored refresh token (HTTP ${res.status})`,
+      );
+      return null;
+    }
     const data = await res.json();
     // Some endpoints wrap responses in { data: ... }; accept both shapes.
     const payload = data.data ?? data;
-    if (!payload.access) return null;
+    if (!payload.access) {
+      devWarnRefreshFailed('token/refresh/ returned no access token');
+      return null;
+    }
 
     localStorage.setItem('access_token', payload.access);
     document.cookie = `access_token=${payload.access}; path=/; max-age=86400; SameSite=Lax`;
@@ -55,6 +92,17 @@ async function doRefresh(): Promise<string | null> {
     // the next refresh uses the now-invalidated old token and force-logs-out.
     if (payload.refresh) {
       localStorage.setItem('refresh_token', payload.refresh);
+    }
+
+    // `middleware.ts` derives the caller's role from a cookie, so it has to be
+    // re-issued whenever the session is renewed — otherwise it expires under a
+    // live session and the middleware stops enforcing every role rule.
+    try {
+      persistRoleCookie(
+        JSON.parse(localStorage.getItem('currentUser') ?? localStorage.getItem('user') ?? 'null'),
+      );
+    } catch {
+      /* malformed cache — AuthContext re-issues it on the next profile fetch */
     }
 
     // A new token invalidates anything cached under the old one.
@@ -110,8 +158,46 @@ async function cachedFetch(
   return res.clone();
 }
 
+/**
+ * Remove every key that makes up a signed-in session.
+ *
+ * Deliberately NOT `localStorage.clear()`: the same origin also holds the
+ * anonymous guest state public pages depend on — the QR cart (`qr_menu_cart`),
+ * saved name/phone (`qr_customer_details`), recent orders (`my_orders_*`) and
+ * the remembered menu URL / table (`qr_menu_*`). A failed refresh on a public
+ * page (which still fires apiFetch for optional chrome while an old staff
+ * token sits in storage) used to wipe all of that.
+ */
+const SESSION_STORAGE_KEYS = [
+  'access_token',
+  'refresh_token',
+  'user',
+  'currentUser',
+  'restaurant_id',
+  'branch_id',
+] as const;
+
+function clearSessionStorage() {
+  for (const key of SESSION_STORAGE_KEYS) {
+    try {
+      localStorage.removeItem(key);
+    } catch {
+      /* storage unavailable — nothing to clear */
+    }
+  }
+  document.cookie = 'access_token=; path=/; max-age=0';
+  document.cookie = 'role=; path=/; max-age=0';
+  // Same-tab consumers (SSE stream, notification resync) must re-evaluate now.
+  dispatchAuthTokensChanged();
+}
+
 async function rawFetch(url: string, options: RequestInit = {}): Promise<Response> {
   let token = localStorage.getItem("access_token");
+  // `localStorage.setItem(key, undefined)` persists the literal string
+  // "undefined". Treat those sentinels as "no session" so we neither send
+  // `Authorization: Bearer undefined` nor mistake an anonymous call for an
+  // expired session.
+  if (token === 'undefined' || token === 'null') token = null;
 
   const isFormData = options.body instanceof FormData;
 
@@ -128,6 +214,12 @@ async function rawFetch(url: string, options: RequestInit = {}): Promise<Respons
 
   // Token expired -> refresh and retry
   if (res.status === 401 && !url.includes('/auth/refresh/') && !url.includes('/token/refresh/')) {
+    // A 401 on a request sent with no credentials is not an expired session —
+    // the endpoint just requires auth. Public pages (QR menu, track-order) fire
+    // these for optional chrome, so hand the 401 back untouched: there is
+    // nothing to refresh and nothing to clear.
+    if (!token) return res;
+
     if (process.env.NODE_ENV === 'development') console.log('401 detected, refreshing token...');
 
     // Prevent multiple simultaneous refresh attempts
@@ -146,16 +238,16 @@ async function rawFetch(url: string, options: RequestInit = {}): Promise<Respons
       refreshPromise = null;
 
       if (!newToken) {
-        if (process.env.NODE_ENV === 'development') console.error('Refresh failed, redirecting to login');
-        localStorage.clear();
-        document.cookie = 'access_token=; path=/; max-age=0';
-        document.cookie = 'role=; path=/; max-age=0';
-        dispatchAuthTokensChanged();
+        if (process.env.NODE_ENV === 'development') console.warn(
+          `[auth] session refresh failed — ${lastRefreshFailure ?? 'reason unknown'}`,
+        );
+        clearSessionStorage();
 
         if (typeof window !== 'undefined') {
           const p = window.location.pathname;
           const isProtected = p.startsWith('/restaurant-admin') || p.startsWith('/super-admin') || p.startsWith('/customer');
           if (isProtected) {
+            if (process.env.NODE_ENV === 'development') console.warn('[auth] session expired — redirecting to login');
             window.location.href = '/login';
           }
         }

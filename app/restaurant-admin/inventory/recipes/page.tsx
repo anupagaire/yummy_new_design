@@ -1,7 +1,8 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
-import { ChefHat, Plus, Pencil, Trash2 } from 'lucide-react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
+import Link from 'next/link';
+import { ChefHat, Plus, Pencil, Trash2, ExternalLink, Scale } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -12,11 +13,34 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useRequirePermission } from '@/hooks/usePermission';
-import InventoryNav from '@/components/restaurant-admin/InventoryNav';
+
 import toast from 'react-hot-toast';
-import { getList, postJson, patchJson, fmtQty, InventoryItem, Recipe, RecipeItem, MenuBrief } from '@/lib/inventory';
+import { getList, postJson, patchJson, fmtQty, InventoryItem, Recipe, MenuBrief } from '@/lib/inventory';
 
 interface IngredientLine { item: string; quantity: string }
+
+/** Weight/volume stock units whose sub-unit is the one a kitchen thinks in. */
+const SUB_UNITS: Record<string, { factor: number; suffix: string }> = {
+  kg: { factor: 1000, suffix: 'g' },
+  l: { factor: 1000, suffix: 'ml' },
+  lt: { factor: 1000, suffix: 'ml' },
+  ltr: { factor: 1000, suffix: 'ml' },
+  liter: { factor: 1000, suffix: 'ml' },
+  litre: { factor: 1000, suffix: 'ml' },
+};
+
+/**
+ * Recipe quantities are stored in the ingredient's stock unit (0.150 kg), which
+ * is never how a kitchen describes a recipe. Show the friendly sub-unit next to
+ * it ("= 150 g") so "how many grams of each" is answerable straight from the form.
+ */
+function describeAmount(quantity: string, stockUnit: string): string {
+  const n = Number(quantity);
+  if (!quantity || Number.isNaN(n) || n <= 0) return '';
+  const sub = SUB_UNITS[stockUnit.trim().toLowerCase()];
+  if (!sub) return '';
+  return `= ${fmtQty(n * sub.factor)} ${sub.suffix}`;
+}
 
 export default function RecipesPage() {
   useRequirePermission('inventoryRecipes');
@@ -36,14 +60,30 @@ export default function RecipesPage() {
       const [r, i, m] = await Promise.all([
         getList<Recipe>('/api/v1/inventory/recipes/'),
         getList<InventoryItem>('/api/v1/inventory/items/'),
-        getList<MenuBrief>('/api/v1/menu/?status=true'),
+        getList<MenuBrief>('/api/v1/menu/'),
       ]);
-      setRows(r); setItems(i); setMenus(m);
+      setRows(r);
+      setItems(i);
+      // Only live menu items can own a recipe — an unpublished dish is not sellable.
+      setMenus(m.filter(mn => mn.status !== false));
     } catch (e: any) { toast.error(e.message || 'Failed to load recipes'); }
     finally { setLoading(false); }
   }, []);
 
   useEffect(() => { load(); }, [load]);
+
+  const activeItems = useMemo(() => items.filter(i => i.is_active), [items]);
+  const itemById = useMemo(() => new Map(items.map(i => [String(i.id), i])), [items]);
+  /** One recipe per dish, so a menu item that already has one is not offered again. */
+  const mappedMenuIds = useMemo(
+    () => new Set(rows.filter(r => r.is_active).map(r => String(r.menu))),
+    [rows],
+  );
+  const selectableMenus = useMemo(
+    () => (editing ? menus : menus.filter(m => !mappedMenuIds.has(String(m.id)))),
+    [menus, editing, mappedMenuIds],
+  );
+  const selectedMenuName = menus.find(m => String(m.id) === menu)?.name;
 
   const setLine = (idx: number, patch: Partial<IngredientLine>) =>
     setLines(lines.map((l, i) => (i === idx ? { ...l, ...patch } : l)));
@@ -62,6 +102,14 @@ export default function RecipesPage() {
     const validLines = lines.filter(l => l.item && Number(l.quantity) > 0);
     if (!menu) { toast.error('Select a menu item.'); return; }
     if (validLines.length === 0) { toast.error('Add at least one ingredient.'); return; }
+    const seen = new Set<string>();
+    for (const l of validLines) {
+      if (seen.has(l.item)) {
+        toast.error(`${itemById.get(l.item)?.name ?? 'An ingredient'} is listed twice.`);
+        return;
+      }
+      seen.add(l.item);
+    }
     setSaving(true);
     try {
       const payload = { menu: Number(menu), items: validLines.map(l => ({ item: Number(l.item), quantity: l.quantity })) };
@@ -70,7 +118,7 @@ export default function RecipesPage() {
         toast.success('Recipe updated');
       } else {
         await postJson('/api/v1/inventory/recipes/', payload);
-        toast.success('Recipe created');
+        toast.success('Recipe created — orders will now consume it');
       }
       setOpen(false); load();
     } catch (e: any) { toast.error(e.message || 'Failed to save recipe'); }
@@ -86,13 +134,16 @@ export default function RecipesPage() {
 
   return (
     <div className="px-3 sm:px-4 md:px-6 lg:px-8 py-4 sm:py-6 space-y-4 sm:space-y-6 max-w-7xl mx-auto">
-      <InventoryNav />
+
       <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-3">
         <div>
           <h2 className="text-xl sm:text-2xl md:text-3xl font-bold text-[#513012] flex items-center gap-2">
             <ChefHat className="w-5 h-5 sm:w-6 sm:h-6" /> Recipes
           </h2>
-          <p className="text-gray-500 text-xs sm:text-sm mt-0.5">Ingredients per menu item — consumed from stock when orders are confirmed</p>
+          <p className="text-gray-500 text-xs sm:text-sm mt-0.5">
+            What one plate of a menu item uses. Ingredients leave stock automatically
+            when an order is paid or the kitchen confirms it.
+          </p>
         </div>
         <Button onClick={openCreate} className="bg-[#513012] hover:bg-[#3f250e] text-white w-full sm:w-auto">
           <Plus className="w-4 h-4" /> Add Recipe
@@ -108,19 +159,40 @@ export default function RecipesPage() {
                 <TableHeader>
                   <TableRow>
                     <TableHead className="text-xs">Menu Item</TableHead>
-                    <TableHead className="text-xs">Ingredients</TableHead>
+                    <TableHead className="text-xs">Uses per 1 plate / unit</TableHead>
                     <TableHead className="text-xs">Status</TableHead>
                     <TableHead className="text-right text-xs">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {rows.length === 0 ? (
-                    <TableRow><TableCell colSpan={4} className="text-center py-10 text-gray-400 text-sm">No recipes yet — link menu items to their ingredients.</TableCell></TableRow>
+                    <TableRow>
+                      <TableCell colSpan={4} className="text-center py-10 text-gray-400 text-sm">
+                        No recipes yet — link a menu item to the ingredients one plate uses.
+                      </TableCell>
+                    </TableRow>
                   ) : rows.map(r => (
                     <TableRow key={r.id} className="hover:bg-gray-50 transition">
-                      <TableCell className="font-medium text-sm">{r.menu_name}</TableCell>
+                      <TableCell className="font-medium text-sm">
+                        <Link
+                          href="/restaurant-admin/menu"
+                          className="inline-flex items-center gap-1 hover:text-[#513012] hover:underline"
+                          title="Open Menu Management"
+                        >
+                          {r.menu_name}
+                          <ExternalLink className="w-3 h-3 text-gray-300" />
+                        </Link>
+                      </TableCell>
                       <TableCell className="text-xs text-gray-600">
-                        {r.items.map(it => `${it.item_name} ${fmtQty(it.quantity)}${it.stock_unit_name}`).join(', ')}
+                        {r.items.length === 0 ? '—' : r.items.map(it => (
+                          <span key={it.id} className="inline-block mr-2 whitespace-nowrap">
+                            {it.item_name}{' '}
+                            <span className="font-medium text-gray-800">{fmtQty(it.quantity)} {it.stock_unit_name}</span>
+                            {describeAmount(it.quantity, it.stock_unit_name) && (
+                              <span className="text-gray-400"> ({describeAmount(it.quantity, it.stock_unit_name).replace('= ', '')})</span>
+                            )}
+                          </span>
+                        ))}
                       </TableCell>
                       <TableCell><Badge className={r.is_active ? 'bg-green-100 text-green-700 text-[10px]' : 'bg-gray-100 text-gray-500 text-[10px]'}>{r.is_active ? 'Active' : 'Inactive'}</Badge></TableCell>
                       <TableCell className="text-right">
@@ -140,33 +212,90 @@ export default function RecipesPage() {
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-h-[90vh] overflow-y-auto">
-          <DialogHeader><DialogTitle>{editing ? 'Edit Recipe' : 'Add Recipe'}</DialogTitle></DialogHeader>
+          <DialogHeader>
+            <DialogTitle>{editing ? `Edit recipe — ${editing.menu_name}` : 'Add recipe'}</DialogTitle>
+          </DialogHeader>
           <div className="space-y-3">
             <div><Label>Menu Item *</Label>
-              <Select value={menu || undefined} onValueChange={setMenu}>
+              <Select value={menu || undefined} onValueChange={setMenu} disabled={Boolean(editing)}>
                 <SelectTrigger><SelectValue placeholder="Select menu item" /></SelectTrigger>
-                <SelectContent>{menus.map(m => <SelectItem key={m.id} value={String(m.id)}>{m.name}</SelectItem>)}</SelectContent>
+                <SelectContent>
+                  {selectableMenus.length === 0 ? (
+                    <div className="px-3 py-2 text-xs text-gray-500">Every menu item already has a recipe.</div>
+                  ) : selectableMenus.map(m => (
+                    <SelectItem key={m.id} value={String(m.id)}>{m.name}</SelectItem>
+                  ))}
+                </SelectContent>
               </Select>
             </div>
             <div>
-              <Label>Ingredients (quantities in stock units)</Label>
-              <div className="space-y-2 mt-1">
-                {lines.map((l, idx) => (
-                  <div key={idx} className="grid grid-cols-12 gap-2 items-center">
-                    <div className="col-span-6">
-                      <Select value={l.item || undefined} onValueChange={v => setLine(idx, { item: v })}>
-                        <SelectTrigger><SelectValue placeholder="Ingredient" /></SelectTrigger>
-                        <SelectContent>{items.filter(i => i.is_active).map(i => <SelectItem key={i.id} value={String(i.id)}>{i.name} ({i.stock_unit_name})</SelectItem>)}</SelectContent>
-                      </Select>
+              <Label className="flex items-center gap-1.5">
+                <Scale className="w-3.5 h-3.5 text-[#513012]" />
+                Ingredients used per 1 plate / unit
+              </Label>
+              <p className="text-[11px] text-gray-500 mt-0.5">
+                Enter the quantity in the ingredient&apos;s stock unit — the gram / ml equivalent is shown as you type.
+              </p>
+              <div className="space-y-2 mt-2">
+                {lines.map((l, idx) => {
+                  const unit = itemById.get(l.item)?.stock_unit_name ?? '';
+                  const hint = describeAmount(l.quantity, unit);
+                  return (
+                    <div key={idx} className="grid grid-cols-12 gap-2 items-start">
+                      <div className="col-span-6">
+                        <Select value={l.item || undefined} onValueChange={v => setLine(idx, { item: v })}>
+                          <SelectTrigger><SelectValue placeholder="Ingredient" /></SelectTrigger>
+                          <SelectContent>
+                            {activeItems.map(i => (
+                              <SelectItem key={i.id} value={String(i.id)}>{i.name} ({i.stock_unit_name})</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="col-span-5">
+                        <div className="relative">
+                          <Input
+                            type="number"
+                            min="0"
+                            step="0.001"
+                            placeholder="Qty"
+                            value={l.quantity}
+                            onChange={e => setLine(idx, { quantity: e.target.value })}
+                            className={unit ? 'pr-12' : ''}
+                          />
+                          {unit && (
+                            <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] text-gray-400 pointer-events-none">
+                              {unit}
+                            </span>
+                          )}
+                        </div>
+                        {hint && <p className="text-[11px] text-gray-500 mt-0.5 ml-0.5">{hint}</p>}
+                      </div>
+                      <div className="col-span-1 text-right pt-1">
+                        <Button variant="ghost" size="sm" className="h-7 w-7 p-0 text-red-500 hover:bg-red-50" disabled={lines.length === 1} onClick={() => setLines(lines.filter((_, i) => i !== idx))}>✕</Button>
+                      </div>
                     </div>
-                    <div className="col-span-5"><Input type="number" placeholder="Qty" value={l.quantity} onChange={e => setLine(idx, { quantity: e.target.value })} /></div>
-                    <div className="col-span-1 text-right">
-                      <Button variant="ghost" size="sm" className="h-7 w-7 p-0 text-red-500 hover:bg-red-50" disabled={lines.length === 1} onClick={() => setLines(lines.filter((_, i) => i !== idx))}>✕</Button>
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
                 <Button variant="outline" size="sm" onClick={() => setLines([...lines, { item: '', quantity: '' }])}><Plus className="w-3.5 h-3.5" /> Add ingredient</Button>
               </div>
+
+              {selectedMenuName && lines.some(l => l.item && Number(l.quantity) > 0) && (
+                <div className="rounded-lg border border-primary/10 bg-primary/5 p-3 mt-3 text-xs text-gray-700">
+                  <p className="font-semibold text-[#513012] mb-1">1 {selectedMenuName} uses:</p>
+                  <ul className="space-y-0.5">
+                    {lines.filter(l => l.item && Number(l.quantity) > 0).map((l, i) => {
+                      const it = itemById.get(l.item);
+                      const hint = describeAmount(l.quantity, it?.stock_unit_name ?? '');
+                      return (
+                        <li key={i}>
+                          • {it?.name ?? '—'} — {fmtQty(l.quantity)} {it?.stock_unit_name ?? ''}{hint ? ` (${hint.replace('= ', '')})` : ''}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              )}
             </div>
           </div>
           <DialogFooter>

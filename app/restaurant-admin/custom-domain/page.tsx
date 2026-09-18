@@ -126,6 +126,8 @@ export default function CustomDomainPage() {
   useEffect(() => {
     if (step === 'dns' && domain?.custom_domain && !domain.custom_domain_verified && cloudflareRecords) {
       const interval = setInterval(async () => {
+        // Skip while the tab is hidden; the poll resumes once it is visible again.
+        if (document.visibilityState !== 'visible') return;
         try {
           const res = await apiFetch('/api/v1/restaurant/custom-domain/cloudflare-status/')
           if (res.ok && res.data) {

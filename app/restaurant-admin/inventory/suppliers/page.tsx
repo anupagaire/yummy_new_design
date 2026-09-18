@@ -12,7 +12,7 @@ import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useRequirePermission } from '@/hooks/usePermission';
-import InventoryNav from '@/components/restaurant-admin/InventoryNav';
+
 import toast from 'react-hot-toast';
 import Swal from 'sweetalert2';
 import { getList, postJson, patchJson, Supplier } from '@/lib/inventory';
@@ -66,7 +66,7 @@ export default function SuppliersPage() {
 
   return (
     <div className="px-3 sm:px-4 md:px-6 lg:px-8 py-4 sm:py-6 space-y-4 sm:space-y-6 max-w-7xl mx-auto">
-      <InventoryNav />
+
       <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-3">
         <div>
           <h2 className="text-xl sm:text-2xl md:text-3xl font-bold text-[#513012] flex items-center gap-2">

@@ -27,23 +27,23 @@
   --color-border: var(--border);
   --color-destructive: var(--destructive);
   --color-accent-foreground: var(--accent-foreground);
-  --color-accent: #FFB703;
-  --color-accent-50: #FFF8E6;
-  --color-accent-100: #FFF0CC;
-  --color-accent-200: #FFE6A3;
-  --color-accent-300: #FFDA70;
-  --color-accent-400: #FFC93D;
-  --color-accent-500: #FFB703;
-  --color-accent-600: #E6A300;
-  --color-accent-700: #B87F00;
-  --color-accent-800: #8F6200;
-  --color-accent-900: #6B4A00;
+  --color-accent: var(--accent);
+  --color-accent-50: var(--accent-50);
+  --color-accent-100: var(--accent-100);
+  --color-accent-200: var(--accent-200);
+  --color-accent-300: var(--accent-300);
+  --color-accent-400: var(--accent-400);
+  --color-accent-500: var(--accent-500);
+  --color-accent-600: var(--accent-600);
+  --color-accent-700: var(--accent-700);
+  --color-accent-800: var(--accent-800);
+  --color-accent-900: var(--accent-900);
   --color-muted-foreground: var(--muted-foreground);
   --color-muted: var(--muted);
   --color-secondary-foreground: var(--secondary-foreground);
-  --color-secondary: #E63946;
+  --color-secondary: var(--secondary);
   --color-primary-foreground: var(--primary-foreground);
-  --color-primary: #0D1B2A;
+  --color-primary: var(--primary);
   --color-popover-foreground: var(--popover-foreground);
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
@@ -56,19 +56,115 @@
   --radius-3xl: calc(var(--radius) + 12px);
   --radius-4xl: calc(var(--radius) + 16px);
   --font-heading: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans', sans-serif;
+
+  /* Restaurant brand ("luxury brown") tokens */
+  --color-brand: var(--brand);
+  --color-brand-dark: var(--brand-dark);
+  --color-brand-mid: var(--brand-mid);
+  --color-brand-ink: var(--brand-ink);
+  --color-brand-line: var(--brand-line);
+  --color-brand-soft: var(--brand-soft);
+  --color-brand-tan: var(--brand-tan);
+
+  /*
+   * Neutral gray scale -> theme-aware.
+   * The admin UI leans heavily on `gray-*` utilities for surfaces, borders
+   * and text. Binding the scale to theme variables lets the whole dashboard
+   * follow the theme without editing hundreds of components.
+   */
+  --color-gray-50: var(--gray-50);
+  --color-gray-100: var(--gray-100);
+  --color-gray-200: var(--gray-200);
+  --color-gray-300: var(--gray-300);
+  --color-gray-400: var(--gray-400);
+  --color-gray-500: var(--gray-500);
+  --color-gray-600: var(--gray-600);
+  --color-gray-700: var(--gray-700);
+  --color-gray-800: var(--gray-800);
+  --color-gray-900: var(--gray-900);
+  --color-gray-950: var(--gray-950);
+
+  /*
+   * Semantic status tint scales -> theme-aware (50-300 only).
+   * Solid shades (400-900) keep their meaning in both themes and are
+   * handled in the text override layer further down.
+   */
+  --color-red-50: var(--red-50);
+  --color-red-100: var(--red-100);
+  --color-red-200: var(--red-200);
+  --color-red-300: var(--red-300);
+  --color-orange-50: var(--orange-50);
+  --color-orange-100: var(--orange-100);
+  --color-orange-200: var(--orange-200);
+  --color-orange-300: var(--orange-300);
+  --color-amber-50: var(--amber-50);
+  --color-amber-100: var(--amber-100);
+  --color-amber-200: var(--amber-200);
+  --color-amber-300: var(--amber-300);
+  --color-yellow-50: var(--yellow-50);
+  --color-yellow-100: var(--yellow-100);
+  --color-yellow-200: var(--yellow-200);
+  --color-yellow-300: var(--yellow-300);
+  --color-green-50: var(--green-50);
+  --color-green-100: var(--green-100);
+  --color-green-200: var(--green-200);
+  --color-green-300: var(--green-300);
+  --color-emerald-50: var(--emerald-50);
+  --color-emerald-100: var(--emerald-100);
+  --color-emerald-200: var(--emerald-200);
+  --color-emerald-300: var(--emerald-300);
+  --color-blue-50: var(--blue-50);
+  --color-blue-100: var(--blue-100);
+  --color-blue-200: var(--blue-200);
+  --color-blue-300: var(--blue-300);
+  --color-purple-50: var(--purple-50);
+  --color-purple-100: var(--purple-100);
+  --color-purple-200: var(--purple-200);
+  --color-purple-300: var(--purple-300);
+  --color-violet-50: var(--violet-50);
+  --color-violet-100: var(--violet-100);
+  --color-violet-200: var(--violet-200);
+  --color-violet-300: var(--violet-300);
+  --color-cyan-50: var(--cyan-50);
+  --color-cyan-100: var(--cyan-100);
+  --color-cyan-200: var(--cyan-200);
+  --color-cyan-300: var(--cyan-300);
+  --color-rose-50: var(--rose-50);
+  --color-rose-100: var(--rose-100);
+  --color-rose-200: var(--rose-200);
+  --color-rose-300: var(--rose-300);
+  --color-sky-50: var(--sky-50);
+  --color-sky-100: var(--sky-100);
+  --color-sky-200: var(--sky-200);
+  --color-sky-300: var(--sky-300);
 }
 
 :root {
+  color-scheme: light;
+
   --radius: 0.625rem;
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.145 0 0);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.145 0 0);
+  --primary: #0D1B2A;
   --primary-foreground: oklch(0.985 0 0);
+  --secondary: #E63946;
   --secondary-foreground: oklch(0.205 0 0);
   --muted: oklch(0.97 0 0);
   --muted-foreground: oklch(0.556 0 0);
+  --accent: #FFB703;
   --accent-foreground: oklch(0.205 0 0);
+  --accent-50: #FFF8E6;
+  --accent-100: #FFF0CC;
+  --accent-200: #FFE6A3;
+  --accent-300: #FFDA70;
+  --accent-400: #FFC93D;
+  --accent-500: #FFB703;
+  --accent-600: #E6A300;
+  --accent-700: #B87F00;
+  --accent-800: #8F6200;
+  --accent-900: #6B4A00;
   --destructive: oklch(0.577 0.245 27.325);
   --border: oklch(0.922 0 0);
   --input: oklch(0.922 0 0);
@@ -88,40 +184,204 @@
   --sidebar-ring: oklch(0.708 0 0);
   --background: #F5F5F5;
   --foreground: oklch(0.145 0 0);
+
+  /* Brand — light values are the exact originals used across the dashboard. */
+  --brand: #513012;
+  --brand-dark: #3F250E;
+  --brand-mid: #7A4B2A;
+  --brand-ink: #513012;
+  --brand-line: #513012;
+  --brand-soft: #FDF5EC;
+  --brand-tan: #9A7458;
+  --brand-tan-2: #B8936A;
+
+  /* Neutral scale: exact Tailwind v4 defaults so light mode is untouched. */
+  --gray-50: oklch(98.5% 0.002 247.839);
+  --gray-100: oklch(96.7% 0.003 264.542);
+  --gray-200: oklch(92.8% 0.006 264.531);
+  --gray-300: oklch(87.2% 0.01 258.338);
+  --gray-400: oklch(70.7% 0.022 261.325);
+  --gray-500: oklch(55.1% 0.027 264.364);
+  --gray-600: oklch(44.6% 0.03 256.802);
+  --gray-700: oklch(37.3% 0.034 259.733);
+  --gray-800: oklch(27.8% 0.033 256.848);
+  --gray-900: oklch(21% 0.034 264.665);
+  --gray-950: oklch(13% 0.028 261.692);
+
+  /* Status tints: exact Tailwind v4 defaults. */
+  --red-50: oklch(97.1% 0.013 17.38);
+  --red-100: oklch(93.6% 0.032 17.717);
+  --red-200: oklch(88.5% 0.062 18.334);
+  --red-300: oklch(80.8% 0.114 19.571);
+  --orange-50: oklch(98% 0.016 73.684);
+  --orange-100: oklch(95.4% 0.038 75.164);
+  --orange-200: oklch(90.1% 0.076 70.697);
+  --orange-300: oklch(83.7% 0.128 66.29);
+  --amber-50: oklch(98.7% 0.022 95.277);
+  --amber-100: oklch(96.2% 0.059 95.617);
+  --amber-200: oklch(92.4% 0.12 95.746);
+  --amber-300: oklch(87.9% 0.169 91.605);
+  --yellow-50: oklch(98.7% 0.026 102.212);
+  --yellow-100: oklch(97.3% 0.071 103.193);
+  --yellow-200: oklch(94.5% 0.129 101.54);
+  --yellow-300: oklch(90.5% 0.182 98.111);
+  --green-50: oklch(98.2% 0.018 155.826);
+  --green-100: oklch(96.2% 0.044 156.743);
+  --green-200: oklch(92.5% 0.084 155.995);
+  --green-300: oklch(87.1% 0.15 154.449);
+  --emerald-50: oklch(97.9% 0.021 166.113);
+  --emerald-100: oklch(95% 0.052 163.051);
+  --emerald-200: oklch(90.5% 0.093 164.15);
+  --emerald-300: oklch(84.5% 0.143 164.978);
+  --blue-50: oklch(97% 0.014 254.604);
+  --blue-100: oklch(93.2% 0.032 255.585);
+  --blue-200: oklch(88.2% 0.059 254.128);
+  --blue-300: oklch(80.9% 0.105 251.813);
+  --purple-50: oklch(97.7% 0.014 308.299);
+  --purple-100: oklch(94.6% 0.033 307.174);
+  --purple-200: oklch(90.2% 0.063 306.703);
+  --purple-300: oklch(82.7% 0.119 306.383);
+  --violet-50: oklch(96.9% 0.016 293.756);
+  --violet-100: oklch(94.3% 0.029 294.588);
+  --violet-200: oklch(89.4% 0.057 293.283);
+  --violet-300: oklch(81.1% 0.111 293.571);
+  --cyan-50: oklch(98.4% 0.019 200.873);
+  --cyan-100: oklch(95.6% 0.045 203.388);
+  --cyan-200: oklch(91.7% 0.08 205.041);
+  --cyan-300: oklch(86.5% 0.127 207.078);
+  --rose-50: oklch(96.9% 0.015 12.422);
+  --rose-100: oklch(94.1% 0.03 12.58);
+  --rose-200: oklch(89.2% 0.058 10.001);
+  --rose-300: oklch(81% 0.117 11.638);
+  --sky-50: oklch(97.7% 0.013 236.62);
+  --sky-100: oklch(95.1% 0.026 236.824);
+  --sky-200: oklch(90.1% 0.058 230.902);
+  --sky-300: oklch(82.8% 0.111 230.318);
 }
 
+/*
+ * Dark theme.
+ * Applied to <html> only while an admin route is active (see ThemeContext),
+ * so the public marketing site keeps its light design.
+ * Layered surfaces: #0F1115 page -> #151922 card -> #1B202B elevated.
+ */
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
+  color-scheme: dark;
+
+  --background: #0F1115;
+  --foreground: #F5F7FA;
+  --card: #151922;
+  --card-foreground: #F5F7FA;
+  --popover: #1B202B;
+  --popover-foreground: #F5F7FA;
+  --primary: #E8EEF7;
+  --primary-foreground: #0D1B2A;
+  --secondary: #EE5A66;
+  --secondary-foreground: #2A0A0D;
+  --muted: #1B202B;
+  --muted-foreground: #AAB2BF;
+  --accent: #FFB703;
+  --accent-foreground: #241A00;
+  --accent-50: #2A2008;
+  --accent-100: #3B2C0C;
+  --accent-200: #5C4413;
+  --accent-300: #8A661D;
+  --accent-400: #FFC93D;
+  --accent-500: #FFB703;
+  --accent-600: #E6A300;
+  --accent-700: #FFC93D;
+  --accent-800: #FFDA70;
+  --accent-900: #FFE6A3;
   --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+  --border: rgb(255 255 255 / 8%);
+  --input: rgb(255 255 255 / 10%);
+  --ring: #5B6474;
+  --chart-1: #7DD3FC;
+  --chart-2: #86EFAC;
+  --chart-3: #FCD34D;
+  --chart-4: #C4B5FD;
+  --chart-5: #FCA5A5;
+  --sidebar: #12161D;
+  --sidebar-foreground: #E6E9EF;
+  --sidebar-primary: #E8EEF7;
+  --sidebar-primary-foreground: #0D1B2A;
+  --sidebar-accent: #1B202B;
+  --sidebar-accent-foreground: #F5F7FA;
+  --sidebar-border: rgb(255 255 255 / 8%);
+  --sidebar-ring: #5B6474;
+
+  /* Brand — keep the brown identity, lifted enough to read on dark. */
+  --brand: #5C3A1A;
+  --brand-dark: #2B1A0B;
+  --brand-mid: #8A5A33;
+  --brand-ink: #E3C08C;
+  --brand-line: #7A5A38;
+  --brand-soft: #221A12;
+  --brand-tan: #C9A173;
+  --brand-tan-2: #D2B48C;
+
+  /* Neutral scale flipped into a layered dark ramp. */
+  --gray-50: #0F1115;
+  --gray-100: #1A1F29;
+  --gray-200: #262C38;
+  --gray-300: #333A47;
+  --gray-400: #8B93A6;
+  --gray-500: #A9B1BF;
+  --gray-600: #C2C9D5;
+  --gray-700: #D5DAE3;
+  --gray-800: #E6E9EF;
+  --gray-900: #F4F6FA;
+  --gray-950: #FAFBFD;
+
+  /* Status tints flipped to dark, saturated surfaces. */
+  --red-50: #2A1417;
+  --red-100: #3A1C21;
+  --red-200: #5A2A30;
+  --red-300: #863E47;
+  --orange-50: #2A1B10;
+  --orange-100: #3A2515;
+  --orange-200: #5A3921;
+  --orange-300: #86562F;
+  --amber-50: #2A2110;
+  --amber-100: #3A2E15;
+  --amber-200: #5A4721;
+  --amber-300: #866A2F;
+  --yellow-50: #2A2510;
+  --yellow-100: #3A3315;
+  --yellow-200: #5A4F21;
+  --yellow-300: #86762F;
+  --green-50: #0F2A18;
+  --green-100: #153A22;
+  --green-200: #215A34;
+  --green-300: #31864E;
+  --emerald-50: #0F2A22;
+  --emerald-100: #153A30;
+  --emerald-200: #215A48;
+  --emerald-300: #31866C;
+  --blue-50: #131D2A;
+  --blue-100: #1A283A;
+  --blue-200: #283C5A;
+  --blue-300: #3D5C86;
+  --purple-50: #211A2A;
+  --purple-100: #2F243A;
+  --purple-200: #4A385A;
+  --purple-300: #6E5386;
+  --violet-50: #1E1A2A;
+  --violet-100: #2A243A;
+  --violet-200: #42385A;
+  --violet-300: #635386;
+  --cyan-50: #0F252A;
+  --cyan-100: #15333A;
+  --cyan-200: #214F5A;
+  --cyan-300: #317686;
+  --rose-50: #2A141A;
+  --rose-100: #3A1C24;
+  --rose-200: #5A2A36;
+  --rose-300: #86404F;
+  --sky-50: #101E2A;
+  --sky-100: #16293A;
+  --sky-200: #23405A;
+  --sky-300: #356186;
 }
 
 @layer base {
@@ -135,6 +395,7 @@
     @apply font-sans;
   }
 }
+
 .cinzel {
   font-family: 'Cinzel', serif;
 }
@@ -159,9 +420,6 @@
   margin-bottom: 0.5rem;
 }
 
-
-
-
 @keyframes slideInFromTop {
   from {
     opacity: 0;
@@ -175,4 +433,502 @@
 
 .animate-in {
   animation: slideInFromTop 0.3s ease-out forwards;
+}
+
+/* ======================================================================
+ * DARK MODE OVERRIDE LAYER
+ * ----------------------------------------------------------------------
+ * The dashboard was built with many literal Tailwind palette utilities
+ * (bg-white, text-gray-500, bg-red-50, bg-[#513012], ...). Rather than edit
+ * hundreds of components, the neutral and status scales are bound to theme
+ * variables above, and the remaining literal utilities (white surfaces,
+ * conflicting mid-tones, brand hex values) are re-pointed here.
+ *
+ * `:where()` keeps these selectors at single-class specificity so that
+ * `hover:`/`focus:` variants (which add a pseudo-class) still win, and being
+ * inside the `utilities` layer placed after Tailwind's keeps source order on
+ * our side everywhere else.
+ * ==================================================================== */
+@layer utilities {
+  /* White surfaces & borders */
+  .dark :where(.bg-white) {
+    background-color: var(--card);
+  }
+  .dark :where(.border-white) {
+    border-color: var(--border);
+  }
+
+  /* Conflicting neutral utilities */
+  .dark :where(.text-gray-100) {
+    color: #E5E7EB;
+  }
+  .dark :where(.text-gray-200) {
+    color: #E5E7EB;
+  }
+  .dark :where(.text-gray-300) {
+    color: #CBD2DE;
+  }
+
+  /* Status text: 50-shade labels sit on solid colored chips */
+  .dark :where(.text-red-50) {
+    color: #FEF2F2;
+  }
+  .dark :where(.text-green-50) {
+    color: #F0FDF4;
+  }
+  .dark :where(.text-amber-50) {
+    color: #FFFBEB;
+  }
+  .dark :where(.text-yellow-50) {
+    color: #FEFCE8;
+  }
+  .dark :where(.text-blue-50) {
+    color: #EFF6FF;
+  }
+  .dark :where(.text-secondary) {
+    color: #FF8A93;
+  }
+
+  /* Status text: keep semantic accents readable on dark surfaces */
+  .dark :where(.text-red-400) { color: #FCA5A5; }
+  .dark :where(.text-red-500) { color: #F87171; }
+  .dark :where(.text-red-600) { color: #F87171; }
+  .dark :where(.text-red-700) { color: #FCA5A5; }
+  .dark :where(.text-red-800) { color: #FECACA; }
+  .dark :where(.text-red-900) { color: #FECACA; }
+  .dark :where(.hover\:text-red-500):hover { color: #F87171; }
+  .dark :where(.hover\:text-red-600):hover { color: #F87171; }
+  .dark :where(.hover\:text-red-700):hover { color: #FCA5A5; }
+  .dark :where(.hover\:text-red-800):hover { color: #FECACA; }
+
+  .dark :where(.text-green-400) { color: #4ADE80; }
+  .dark :where(.text-green-500) { color: #4ADE80; }
+  .dark :where(.text-green-600) { color: #4ADE80; }
+  .dark :where(.text-green-700) { color: #86EFAC; }
+  .dark :where(.text-green-800) { color: #86EFAC; }
+  .dark :where(.text-green-900) { color: #BBF7D0; }
+  .dark :where(.hover\:text-green-700):hover { color: #86EFAC; }
+
+  .dark :where(.text-emerald-400) { color: #34D399; }
+  .dark :where(.text-emerald-500) { color: #34D399; }
+  .dark :where(.text-emerald-600) { color: #34D399; }
+  .dark :where(.text-emerald-700) { color: #6EE7B7; }
+
+  .dark :where(.text-amber-400) { color: #FCD34D; }
+  .dark :where(.text-amber-500) { color: #FBBF24; }
+  .dark :where(.text-amber-600) { color: #FBBF24; }
+  .dark :where(.text-amber-700) { color: #FCD34D; }
+  .dark :where(.text-amber-800) { color: #FDE68A; }
+  .dark :where(.text-amber-900) { color: #FDE68A; }
+
+  .dark :where(.text-yellow-400) { color: #FDE047; }
+  .dark :where(.text-yellow-500) { color: #FDE047; }
+  .dark :where(.text-yellow-600) { color: #FDE047; }
+  .dark :where(.text-yellow-700) { color: #FDE68A; }
+  .dark :where(.text-yellow-800) { color: #FEF08A; }
+  .dark :where(.text-yellow-900) { color: #FEF08A; }
+
+  .dark :where(.text-orange-500) { color: #FB923C; }
+  .dark :where(.text-orange-600) { color: #FB923C; }
+  .dark :where(.text-orange-700) { color: #FDBA74; }
+  .dark :where(.text-orange-900) { color: #FED7AA; }
+
+  .dark :where(.text-blue-400) { color: #60A5FA; }
+  .dark :where(.text-blue-500) { color: #60A5FA; }
+  .dark :where(.text-blue-600) { color: #60A5FA; }
+  .dark :where(.text-blue-700) { color: #93C5FD; }
+  .dark :where(.text-blue-800) { color: #BFDBFE; }
+  .dark :where(.hover\:text-blue-600):hover { color: #60A5FA; }
+  .dark :where(.hover\:text-blue-800):hover { color: #BFDBFE; }
+
+  .dark :where(.text-violet-400) { color: #A78BFA; }
+  .dark :where(.text-violet-600) { color: #A78BFA; }
+  .dark :where(.text-violet-700) { color: #C4B5FD; }
+  .dark :where(.text-purple-400) { color: #C084FC; }
+  .dark :where(.text-purple-500) { color: #C084FC; }
+  .dark :where(.text-purple-600) { color: #C084FC; }
+  .dark :where(.text-purple-700) { color: #E9D5FF; }
+  .dark :where(.text-cyan-400) { color: #22D3EE; }
+  .dark :where(.text-cyan-500) { color: #22D3EE; }
+  .dark :where(.text-cyan-600) { color: #22D3EE; }
+  .dark :where(.text-cyan-700) { color: #67E8F9; }
+
+  /* Rose and sky are used all over the order boards (error banners, "offline"
+     chips, the coverage banner) and, like the other status scales, their tint
+     shades are theme-aware — these are the matching text shades. */
+  .dark :where(.text-rose-400) { color: #FDA4AF; }
+  .dark :where(.text-rose-500) { color: #FB7185; }
+  .dark :where(.text-rose-600) { color: #FB7185; }
+  .dark :where(.text-rose-700) { color: #FDA4AF; }
+  .dark :where(.text-rose-800) { color: #FECDD3; }
+  .dark :where(.text-rose-900) { color: #FECDD3; }
+
+  .dark :where(.text-sky-400) { color: #38BDF8; }
+  .dark :where(.text-sky-500) { color: #38BDF8; }
+  .dark :where(.text-sky-600) { color: #38BDF8; }
+  .dark :where(.text-sky-700) { color: #7DD3FC; }
+  .dark :where(.text-sky-800) { color: #BAE6FD; }
+  .dark :where(.text-sky-900) { color: #BAE6FD; }
+
+  /* Icon-only semantic colors */
+  .dark :where(.fill-amber-400) { fill: #FBBF24; }
+
+  /* Raw brand-hex text colors */
+  .dark :where(.text-\[\#b45309\]) { color: #FBBF24; }
+
+  /* Brand brown arbitrary utilities (see brand tokens above) */
+  .dark :where(.text-\[\#513012\]) { color: var(--brand-ink); }
+  .dark :where(.hover\:text-\[\#513012\]):hover { color: var(--brand-ink); }
+  .dark :where(.text-\[\#3f250e\]) { color: var(--brand-ink); }
+  .dark :where(.hover\:text-\[\#3f250e\]):hover { color: var(--brand-ink); }
+  .dark :where(.text-\[\#1A0D06\]) { color: var(--brand-ink); }
+  .dark :where(.bg-\[\#513012\]) { background-color: var(--brand); }
+  .dark :where(.hover\:bg-\[\#513012\]):hover { background-color: var(--brand-mid); }
+  .dark :where(.bg-\[\#3f250e\]) { background-color: var(--brand-dark); }
+  .dark :where(.hover\:bg-\[\#3f250e\]):hover { background-color: var(--brand-mid); }
+  .dark :where(.bg-\[\#3d2209\]) { background-color: var(--brand-dark); }
+  .dark :where(.hover\:bg-\[\#3d2209\]):hover { background-color: var(--brand-mid); }
+  .dark :where(.bg-\[\#3d230d\]) { background-color: var(--brand-dark); }
+  .dark :where(.hover\:bg-\[\#3d230d\]):hover { background-color: var(--brand-mid); }
+  .dark :where(.bg-\[\#6b441a\]) { background-color: var(--brand-mid); }
+  .dark :where(.hover\:bg-\[\#6b441a\]):hover { background-color: var(--brand-mid); }
+  .dark :where(.bg-\[\#7a4b2a\]) { background-color: var(--brand-mid); }
+  .dark :where(.hover\:bg-\[\#7a4b2a\]):hover { background-color: var(--brand-mid); }
+  .dark :where(.bg-\[\#7a4820\]) { background-color: var(--brand-mid); }
+  .dark :where(.hover\:bg-\[\#7a4820\]):hover { background-color: var(--brand-mid); }
+  .dark :where(.bg-\[\#1A0D06\]) { background-color: var(--brand-dark); }
+  .dark :where(.border-\[\#513012\]) { border-color: var(--brand-line); }
+  .dark :where(.border-\[\#513012\]\/10) { border-color: var(--brand-line); }
+  .dark :where(.border-\[\#513012\]\/20) { border-color: var(--brand-line); }
+  .dark :where(.border-\[\#513012\]\/30) { border-color: var(--brand-line); }
+  .dark :where(.border-l-\[\#513012\]) { border-left-color: var(--brand-line); }
+  .dark :where(.border-l-\[\#513012\]\/30) { border-left-color: var(--brand-line); }
+  .dark :where(.border-t-\[\#513012\]) { border-top-color: var(--brand-line); }
+  .dark :where(.border-\[\#1A0D06\]) { border-color: var(--brand-line); }
+  .dark :where(.hover\:border-\[\#513012\]):hover { border-color: var(--brand-line); }
+  .dark :where(.hover\:border-\[\#513012\]\/40):hover { border-color: var(--brand-line); }
+  .dark :where(.focus\:border-\[\#513012\]):focus { border-color: var(--brand-line); }
+  .dark :where(.focus\:border-\[\#513012\]\/40):focus { border-color: var(--brand-line); }
+  .dark :where(.ring-\[\#513012\]) { --tw-ring-color: var(--brand-line); }
+  .dark :where(.ring-\[\#513012\]\/30) { --tw-ring-color: var(--brand-line); }
+  .dark :where(.focus\:ring-\[\#513012\]):focus { --tw-ring-color: var(--brand-line); }
+  .dark :where(.focus\:ring-\[\#513012\]\/10):focus { --tw-ring-color: var(--brand-line); }
+  .dark :where(.focus\:ring-\[\#513012\]\/20):focus { --tw-ring-color: var(--brand-line); }
+  .dark :where(.accent-\[\#513012\]) { accent-color: var(--brand-line); }
+
+  /* Brand-tinted surfaces (cream) become warm dark surfaces. */
+  .dark :where(.bg-\[\#fdf5ec\]) { background-color: var(--brand-soft); }
+  .dark :where(.hover\:bg-\[\#fdf5ec\]):hover { background-color: #2C2218; }
+  .dark :where(.bg-\[\#faf8f5\]) { background-color: var(--brand-soft); }
+  .dark :where(.bg-\[\#FAF9F6\]) { background-color: var(--brand-soft); }
+  .dark :where(.bg-\[\#fffdf8\]) { background-color: var(--brand-soft); }
+  .dark :where(.bg-\[\#fffbf5\]) { background-color: var(--brand-soft); }
+  .dark :where(.bg-\[\#fdf6ec\]) { background-color: var(--brand-soft); }
+  .dark :where(.hover\:bg-\[\#f3e7d5\]):hover { background-color: #2C2218; }
+
+  /*
+   * Colored surfaces that also carry a literal `text-white`. In dark mode
+   * `bg-primary` is a light surface, so the label has to follow the
+   * primary/secondary foreground instead of staying white.
+   */
+  .dark [class~="bg-primary"][class~="text-white"] {
+    color: var(--primary-foreground) !important;
+  }
+  .dark [class~="from-primary"][class~="text-white"] {
+    color: var(--primary-foreground) !important;
+  }
+  .dark [class~="bg-secondary"][class~="text-white"] {
+    color: var(--secondary-foreground) !important;
+  }
+  /* Safety net: `bg-primary` is a light surface in dark mode, so any
+     inherited text on it must be the dark primary foreground. */
+  .dark [class~="bg-primary"] {
+    color: var(--primary-foreground);
+  }
+  /* Same problem on hover-only variants (e.g. outline buttons). */
+  .dark [class~="hover:bg-primary"][class~="hover:text-white"]:hover {
+    color: var(--primary-foreground) !important;
+  }
+  .dark [class~="hover:bg-secondary"][class~="hover:text-white"]:hover {
+    color: var(--secondary-foreground) !important;
+  }
+}
+
+/* ======================================================================
+ * Inline-style overrides
+ * ----------------------------------------------------------------------
+ * Several admin pages (analytics, subscription, orders, invoices, ...) use
+ * literal hex colors in `style={{ ... }}`. Browsers serialise those to
+ * `rgb(r, g, b)`, so they can be re-pointed from CSS. `!important` is needed
+ * because author declarations normally lose to inline styles. Nothing here
+ * applies in light mode, so the original palette stays intact.
+ * ==================================================================== */
+
+/* Surfaces */
+.dark [style*="background: rgb(255, 255, 255)"] { background-color: #151922 !important; }
+.dark [style*="background-color: rgb(255, 255, 255)"] { background-color: #151922 !important; }
+.dark [style*="background: rgb(248, 250, 252)"] { background-color: #1A1F29 !important; }
+.dark [style*="background: rgb(241, 245, 249)"] { background-color: #1A1F29 !important; }
+.dark [style*="background: rgb(243, 244, 246)"] { background-color: #1A1F29 !important; }
+.dark [style*="background: rgb(250, 250, 249)"] { background-color: #1A1F29 !important; }
+.dark [style*="background: rgb(248, 244, 240)"] { background-color: #1A1F29 !important; }
+.dark [style*="background: rgb(249, 250, 251)"] { background-color: #0F1115 !important; }
+.dark [style*="background: rgb(229, 231, 235)"] { background-color: #262C38 !important; }
+.dark [style*="background: rgb(232, 213, 190)"] { background-color: #2A221A !important; }
+.dark [style*="background: rgb(204, 204, 204)"] { background-color: #3A4150 !important; }
+
+/* Brand-tinted surfaces */
+.dark [style*="background: rgb(253, 246, 236)"] { background-color: #221A12 !important; }
+.dark [style*="background: rgb(255, 253, 248)"] { background-color: #221A12 !important; }
+.dark [style*="background: rgb(255, 251, 245)"] { background-color: #221A12 !important; }
+.dark [style*="background: rgb(255, 250, 240)"] { background-color: #221A12 !important; }
+.dark [style*="background: rgb(255, 244, 237)"] { background-color: #2A1C10 !important; }
+.dark [style*="background: rgb(250, 248, 245)"] { background-color: #221A12 !important; }
+/* Order-line rows in the add-item / new-order dialogs (menu / custom / empty). */
+.dark [style*="background: rgb(248, 255, 250)"] { background-color: #0F2A18 !important; }
+.dark [style*="background: rgb(255, 252, 245)"] { background-color: #221A12 !important; }
+.dark [style*="background: rgb(250, 250, 250)"] { background-color: #1A1F29 !important; }
+
+/* Status tints */
+.dark [style*="background: rgb(254, 242, 242)"] { background-color: #2A1417 !important; }
+.dark [style*="background: rgb(253, 240, 240)"] { background-color: #2A1417 !important; }
+.dark [style*="background: rgb(254, 226, 226)"] { background-color: #3A1C21 !important; }
+.dark [style*="background: rgb(254, 243, 226)"] { background-color: #2A2110 !important; }
+.dark [style*="background: rgb(254, 243, 199)"] { background-color: #3A2E15 !important; }
+.dark [style*="background: rgb(255, 243, 205)"] { background-color: #3A2E15 !important; }
+/* Order status pills carry their tint inline (see ORDER_STATUS_META in
+   lib/orderWorkflow.ts): new = #fef9c3, confirmed = #dbeafe, ready = #d1fae5. */
+.dark [style*="background: rgb(254, 249, 195)"] { background-color: #3A2E15 !important; }
+.dark [style*="background: rgb(219, 234, 254)"] { background-color: #1A283A !important; }
+.dark [style*="background: rgb(209, 250, 229)"] { background-color: #153A30 !important; }
+.dark [style*="background: rgb(254, 249, 236)"] { background-color: #2A2110 !important; }
+.dark [style*="background: rgb(240, 250, 244)"] { background-color: #0F2A18 !important; }
+.dark [style*="background: rgb(240, 253, 244)"] { background-color: #0F2A18 !important; }
+.dark [style*="background: rgb(239, 246, 255)"] { background-color: #131D2A !important; }
+.dark [style*="background: rgb(243, 232, 255)"] { background-color: #221A2A !important; }
+.dark [style*="background: rgb(237, 233, 254)"] { background-color: #221A2A !important; }
+.dark [style*="background: linear-gradient(135deg, rgb(254, 249, 236)"] {
+  background-image: linear-gradient(135deg, #2A2110 0%, #221A12 100%) !important;
+}
+
+/* Text */
+.dark [style*="color: rgb(81, 48, 18)"] { color: #E3C08C !important; }
+.dark [style*="color: rgb(63, 37, 14)"] { color: #E3C08C !important; }
+.dark [style*="color: rgb(26, 13, 6)"] { color: #E3C08C !important; }
+.dark [style*="color: rgb(154, 116, 88)"] { color: #C9A173 !important; }
+.dark [style*="color: rgb(184, 147, 106)"] { color: #D2B48C !important; }
+.dark [style*="color: rgb(122, 92, 58)"] { color: #C9A173 !important; }
+.dark [style*="color: rgb(15, 23, 42)"] { color: #F4F6FA !important; }
+.dark [style*="color: rgb(26, 26, 26)"] { color: #F4F6FA !important; }
+.dark [style*="color: rgb(30, 41, 59)"] { color: #D5DAE3 !important; }
+.dark [style*="color: rgb(51, 65, 85)"] { color: #D5DAE3 !important; }
+.dark [style*="color: rgb(55, 65, 81)"] { color: #D5DAE3 !important; }
+.dark [style*="color: rgb(107, 114, 128)"] { color: #A9B1BF !important; }
+.dark [style*="color: rgb(100, 116, 139)"] { color: #A9B1BF !important; }
+.dark [style*="color: rgb(148, 163, 184)"] { color: #8B93A6 !important; }
+.dark [style*="color: rgb(156, 163, 175)"] { color: #8B93A6 !important; }
+.dark [style*="color: rgb(203, 213, 225)"] { color: #6B7280 !important; }
+.dark [style*="color: rgb(180, 83, 9)"] { color: #FBBF24 !important; }
+.dark [style*="color: rgb(146, 64, 14)"] { color: #FCD34D !important; }
+.dark [style*="color: rgb(217, 119, 6)"] { color: #FBBF24 !important; }
+.dark [style*="color: rgb(184, 134, 11)"] { color: #FCD34D !important; }
+.dark [style*="color: rgb(133, 77, 14)"] { color: #FCD34D !important; }
+.dark [style*="color: rgb(120, 53, 15)"] { color: #FCD34D !important; }
+.dark [style*="color: rgb(194, 65, 12)"] { color: #FB923C !important; }
+.dark [style*="color: rgb(234, 88, 12)"] { color: #FB923C !important; }
+.dark [style*="color: rgb(154, 52, 18)"] { color: #FDBA74 !important; }
+.dark [style*="color: rgb(220, 38, 38)"] { color: #F87171 !important; }
+.dark [style*="color: rgb(153, 27, 27)"] { color: #FCA5A5 !important; }
+.dark [style*="color: rgb(185, 28, 28)"] { color: #FCA5A5 !important; }
+.dark [style*="color: rgb(192, 57, 43)"] { color: #F87171 !important; }
+.dark [style*="color: rgb(146, 43, 33)"] { color: #FCA5A5 !important; }
+.dark [style*="color: rgb(22, 163, 74)"] { color: #4ADE80 !important; }
+.dark [style*="color: rgb(22, 101, 52)"] { color: #86EFAC !important; }
+.dark [style*="color: rgb(21, 128, 61)"] { color: #4ADE80 !important; }
+.dark [style*="color: rgb(46, 125, 50)"] { color: #4ADE80 !important; }
+.dark [style*="color: rgb(5, 150, 105)"] { color: #34D399 !important; }
+.dark [style*="color: rgb(6, 95, 70)"] { color: #6EE7B7 !important; }
+.dark [style*="color: rgb(34, 197, 94)"] { color: #4ADE80 !important; }
+.dark [style*="color: rgb(29, 78, 216)"] { color: #60A5FA !important; }
+.dark [style*="color: rgb(37, 99, 235)"] { color: #60A5FA !important; }
+.dark [style*="color: rgb(126, 34, 206)"] { color: #C084FC !important; }
+.dark [style*="color: rgb(107, 33, 168)"] { color: #C084FC !important; }
+.dark [style*="color: rgb(124, 58, 237)"] { color: #A78BFA !important; }
+.dark [style*="color: rgb(230, 57, 70)"] { color: #FF8A93 !important; }
+
+/* Borders */
+.dark [style*="borderBottom: 2px solid rgb(243, 244, 246)"] { border-bottom-color: #262C38 !important; }
+.dark [style*="borderBottom: 2px solid rgb(229, 231, 235)"] { border-bottom-color: #262C38 !important; }
+.dark [style*="borderBottom: 1px solid rgb(243, 244, 246)"] { border-bottom-color: #262C38 !important; }
+.dark [style*="borderBottom: 1px solid rgb(241, 245, 249)"] { border-bottom-color: #262C38 !important; }
+.dark [style*="borderBottom: 1px solid rgb(226, 232, 240)"] { border-bottom-color: #262C38 !important; }
+.dark [style*="borderTop: 1px solid rgb(241, 245, 249)"] { border-top-color: #262C38 !important; }
+.dark [style*="border: 1px solid rgb(226, 232, 240)"] { border-color: #262C38 !important; }
+.dark [style*="border: 1.5px solid rgb(229, 231, 235)"] { border-color: #262C38 !important; }
+.dark [style*="border: 1px solid rgb(229, 231, 235)"] { border-color: #262C38 !important; }
+.dark [style*="border: 1px dashed rgb(209, 213, 219)"] { border-color: #333A47 !important; }
+.dark [style*="border: 1px solid rgb(254, 202, 202)"] { border-color: #5A2A30 !important; }
+.dark [style*="border: 1.5px solid rgb(252, 165, 165)"] { border-color: #863E47 !important; }
+.dark [style*="border: 1px solid rgb(81, 48, 18)"] { border-color: #7A5A38 !important; }
+.dark [style*="borderColor: rgb(81, 48, 18)"] { border-color: #7A5A38 !important; }
+.dark [style*="borderColor: rgb(184, 147, 106)"] { border-color: #7A5A38 !important; }
+.dark [style*="borderColor: rgb(229, 231, 235)"] { border-color: #262C38 !important; }
+.dark [style*="borderColor: rgb(180, 83, 9)"] { border-color: #865C1B !important; }
+.dark [style*="boxShadow: inset 0 0 0 2px rgb(81, 48, 18)"] {
+  box-shadow: inset 0 0 0 2px #7A5A38 !important;
+}
+.dark [style*="borderLeft: 4px solid rgb(81, 48, 18)"] { border-left-color: #7A5A38 !important; }
+
+/* ======================================================================
+ * Third-party widgets & native controls
+ * ==================================================================== */
+
+/* Scrollbars */
+.dark ::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+.dark ::-webkit-scrollbar-track {
+  background: #14181F;
+}
+.dark ::-webkit-scrollbar-thumb {
+  background: #333A47;
+  border: 2px solid #14181F;
+  border-radius: 8px;
+}
+.dark ::-webkit-scrollbar-thumb:hover {
+  background: #48505F;
+}
+.dark * {
+  scrollbar-color: #333A47 #14181F;
+}
+
+/* Native select / option popups */
+.dark select option {
+  background-color: #1B202B;
+  color: #F5F7FA;
+}
+
+/* Recharts */
+.dark .recharts-cartesian-grid line {
+  stroke: #262C38;
+}
+.dark .recharts-cartesian-axis-line,
+.dark .recharts-cartesian-axis-tick-line {
+  stroke: #333A47;
+}
+.dark .recharts-text,
+.dark .recharts-cartesian-axis-tick-value {
+  fill: #8B93A6;
+}
+.dark .recharts-legend-item-text {
+  color: #D5DAE3 !important;
+}
+.dark .recharts-default-tooltip {
+  background-color: #1B202B !important;
+  border-color: #333A47 !important;
+  color: #F5F7FA !important;
+}
+.dark .recharts-tooltip-label,
+.dark .recharts-tooltip-item {
+  color: #F5F7FA !important;
+}
+.dark .recharts-reference-line-line {
+  stroke: #4A5364;
+}
+
+/* Quill rich-text editor */
+.dark .ql-toolbar,
+.dark .ql-container {
+  border-color: #333A47 !important;
+  background-color: #151922;
+  color: #F5F7FA;
+}
+.dark .ql-editor {
+  color: #F5F7FA;
+}
+.dark .ql-editor.ql-blank::before {
+  color: #8B93A6;
+}
+.dark .ql-snow .ql-stroke {
+  stroke: #AAB2BF;
+}
+.dark .ql-snow .ql-fill,
+.dark .ql-snow .ql-stroke.ql-fill {
+  fill: #AAB2BF;
+}
+.dark .ql-snow .ql-picker {
+  color: #AAB2BF;
+}
+.dark .ql-snow .ql-picker-options {
+  background-color: #1B202B;
+  border-color: #333A47 !important;
+}
+.dark .ql-snow.ql-toolbar button:hover .ql-stroke,
+.dark .ql-snow.ql-toolbar button.ql-active .ql-stroke,
+.dark .ql-snow .ql-toolbar button:hover .ql-stroke,
+.dark .ql-snow .ql-toolbar button.ql-active .ql-stroke {
+  stroke: #FFB703;
+}
+.dark .ql-snow.ql-toolbar button:hover .ql-fill,
+.dark .ql-snow.ql-toolbar button.ql-active .ql-fill {
+  fill: #FFB703;
+}
+
+/* SweetAlert2 dialogs */
+.dark .swal2-popup {
+  background: #1B202B;
+  color: #F5F7FA;
+}
+.dark .swal2-title,
+.dark .swal2-html-container {
+  color: #F5F7FA;
+}
+.dark .swal2-styled.swal2-confirm {
+  background-color: #3E6BA8;
+}
+.dark .swal2-styled.swal2-cancel {
+  background-color: #3A4150;
+}
+
+/* Sonner toasts */
+.dark [data-sonner-toaster],
+.dark [data-sonner-toast] {
+  --normal-bg: #1B202B;
+  --normal-border: #333A47;
+  --normal-text: #F5F7FA;
+  --success-bg: #1B202B;
+  --success-border: #215A34;
+  --success-text: #F5F7FA;
+  --error-bg: #1B202B;
+  --error-border: #5A2A30;
+  --error-text: #F5F7FA;
+}
+.dark [data-sonner-toast] {
+  background: #1B202B;
+  border-color: #333A47;
+  color: #F5F7FA;
+}
+.dark [data-sonner-toast] [data-description] {
+  color: #AAB2BF;
+}
+
+/* Leaflet controls sit above light map tiles — keep the chrome legible */
+.dark .leaflet-control-zoom a,
+.dark .leaflet-bar a {
+  background-color: #1B202B;
+  color: #F5F7FA;
+  border-color: #333A47;
+}
+
+/*
+ * Brand logo.
+ * `/logo.png` is dark navy/red artwork on a transparent background — it is
+ * legible on the light sidebar but would disappear on a dark surface. Rather
+ * than recolour the brand mark with a filter, it gets a light "plate" so the
+ * logo itself is rendered exactly as designed in both themes.
+ */
+.dark img[src*="logo.png"] {
+  background-color: #F2F4F8;
+  border-radius: 10px;
 }

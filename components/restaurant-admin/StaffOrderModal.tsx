@@ -25,9 +25,21 @@ interface StaffOrderModalProps {
   isOpen: boolean;
   onClose: () => void;
   onOrderCreated: (orderId: number) => void;
+  /**
+   * Render prices and the running total. False for price-blind roles (a
+   * dedicated waiter writing down a walk-in order): prices stay hidden and the
+   * custom-item line disappears, because the API refuses a hand-typed price from
+   * them. The server prices every line from the menu.
+   */
+  showPrices?: boolean;
 }
 
-export default function StaffOrderModal({ isOpen, onClose, onOrderCreated }: StaffOrderModalProps) {
+export default function StaffOrderModal({
+  isOpen,
+  onClose,
+  onOrderCreated,
+  showPrices = true,
+}: StaffOrderModalProps) {
   const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
   const [items, setItems] = useState<OrderItem[]>([{ quantity: 1 }]);
   const [tableName, setTableName] = useState('');
@@ -126,7 +138,7 @@ export default function StaffOrderModal({ isOpen, onClose, onOrderCreated }: Sta
   const getItemDisplay = (item: OrderItem) => {
     if (item.menu_id) {
       const menu = menuItems.find(m => m.id === item.menu_id);
-      return menu ? { name: menu.name, unitPrice: parseFloat(menu.price_with_vat || menu.price) } : { name: 'Unknown', unitPrice: 0 };
+      return menu ? { name: menu.name, unitPrice: parseFloat(menu.price) } : { name: 'Unknown', unitPrice: 0 };
     }
     return { name: item.custom_name || 'Unnamed item', unitPrice: item.custom_price || 0 };
   };
@@ -139,7 +151,9 @@ export default function StaffOrderModal({ isOpen, onClose, onOrderCreated }: Sta
   };
 
   const handleSubmit = async () => {
-    const validItems = items.filter(i => i.menu_id || (i.custom_name && i.custom_price));
+    const validItems = items.filter(i =>
+      showPrices ? (i.menu_id || (i.custom_name && i.custom_price)) : i.menu_id,
+    );
     if (validItems.length === 0) {
       setError('Add at least one item');
       return;
@@ -274,13 +288,17 @@ export default function StaffOrderModal({ isOpen, onClose, onOrderCreated }: Sta
                 >
                   <Search size={12} /> Add Menu Item
                 </button>
-                <button
-                  onClick={addCustomItem}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all"
-                  style={{ background: '#fef3c7', color: '#b45309', border: '1px solid rgba(180,83,9,0.2)' }}
-                >
-                  <Plus size={12} /> Custom Item
-                </button>
+                {/* A custom item carries a hand-typed price, so it only exists
+                    for callers who can see prices. */}
+                {showPrices && (
+                  <button
+                    onClick={addCustomItem}
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all"
+                    style={{ background: '#fef3c7', color: '#b45309', border: '1px solid rgba(180,83,9,0.2)' }}
+                  >
+                    <Plus size={12} /> Custom Item
+                  </button>
+                )}
               </div>
             </div>
 
@@ -310,7 +328,9 @@ export default function StaffOrderModal({ isOpen, onClose, onOrderCreated }: Sta
                         className="w-full text-left px-4 py-2.5 hover:bg-gray-50 flex items-center justify-between text-sm transition-colors border-b border-gray-50 last:border-0"
                       >
                         <span className="font-medium text-gray-800">{item.name}</span>
-                        <span className="text-xs font-bold" style={{ color: '#513012' }}>Rs. {item.price_with_vat || item.price}</span>
+                        {showPrices && (
+                          <span className="text-xs font-bold" style={{ color: '#513012' }}>Rs. {item.price}</span>
+                        )}
                       </button>
                     ))
                   )}
@@ -332,20 +352,14 @@ export default function StaffOrderModal({ isOpen, onClose, onOrderCreated }: Sta
                       background: isMenu ? '#f8fffa' : item.custom_name ? '#fffcf5' : '#fafafa',
                     }}
                   >
-                    {/* Badge */}
-                    <span
-                      className="shrink-0 text-[10px] font-bold px-1.5 py-0.5 rounded"
-                      style={{
-                        background: isMenu ? '#dcfce7' : '#fef3c7',
-                        color: isMenu ? '#16a34a' : '#b45309',
-                      }}
-                    >
-                      {isMenu ? 'MENU' : 'CUSTOM'}
-                    </span>
+                   
 
-                    {/* For menu items: show name. For custom: show inputs */}
                     {isMenu ? (
                       <span className="text-sm font-medium text-gray-800 truncate min-w-0 flex-1 basis-0 sm:basis-auto">{display.name}</span>
+                    ) : !showPrices ? (
+                      <span className="min-w-0 flex-1 basis-full text-xs text-gray-400 sm:basis-0">
+                        Pick a dish with &ldquo;Add Menu Item&rdquo;
+                      </span>
                     ) : (
                       <div className="flex items-center gap-2 min-w-0 flex-1 basis-full sm:basis-0">
                         <input
@@ -375,7 +389,7 @@ export default function StaffOrderModal({ isOpen, onClose, onOrderCreated }: Sta
                     </div>
 
                     {/* Subtotal */}
-                    <span className="text-sm font-bold shrink-0 min-w-[60px] text-right" style={{ color: '#513012' }}>
+                    <span className={`text-sm font-bold shrink-0 min-w-[60px] text-right ${showPrices ? '' : 'hidden'}`} style={{ color: '#513012' }}>
                       Rs. {(display.unitPrice * item.quantity).toFixed(0)}
                     </span>
 
@@ -418,18 +432,24 @@ export default function StaffOrderModal({ isOpen, onClose, onOrderCreated }: Sta
 
         {/* ── Footer ── */}
         <div className="px-6 py-4 border-t border-gray-100 shrink-0" style={{ background: '#fdf6ec' }}>
-          <div className="flex items-center justify-between mb-3">
-            <span className="text-sm font-bold text-gray-700">Order Total</span>
-            <span className="text-2xl font-bold" style={{ color: '#513012' }}>Rs. {calculateTotal().toFixed(0)}</span>
-          </div>
-          <button
-            onClick={handleSubmit}
-            disabled={submitting || items.filter(i => i.menu_id || (i.custom_name && i.custom_price)).length === 0}
-            className="w-full py-3 rounded-xl text-sm font-bold text-white transition-all disabled:opacity-40 disabled:cursor-not-allowed"
-            style={{ background: '#513012' }}
-          >
-            {submitting ? 'Creating Order...' : 'Create Order'}
-          </button>
+          {showPrices && (
+            <div className="flex items-center justify-between mb-3">
+              <span className="text-sm font-bold text-gray-700">Order Total</span>
+              <span className="text-2xl font-bold" style={{ color: '#513012' }}>Rs. {calculateTotal().toFixed(0)}</span>
+            </div>
+          )}
+         <button
+  onClick={handleSubmit}
+  disabled={
+    submitting ||
+    items.filter(i =>
+      showPrices ? (i.menu_id || (i.custom_name && i.custom_price)) : i.menu_id,
+    ).length === 0
+  }
+  className="w-full py-3 rounded-xl text-sm font-bold text-white dark:text-white bg-[#513012] dark:bg-[#8B5A2B] hover:bg-[#3f250e] dark:hover:bg-[#7a4d24] transition-all disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-[#513012] dark:disabled:hover:bg-[#8B5A2B]"
+>
+  {submitting ? 'Creating Order...' : 'Create Order'}
+</button>
         </div>
       </div>
 

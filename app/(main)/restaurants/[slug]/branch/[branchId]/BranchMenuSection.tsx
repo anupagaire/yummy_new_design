@@ -36,7 +36,11 @@ export default function BranchMenuSection({ menuItems, restaurantId }: Props) {
   const hasMore = visibleCount < filteredItems.length;
 
   const cartTotal = Object.values(cart).reduce((sum, qty) => sum + qty, 0);
-  const cartPrice = menuItems.reduce((sum, item) => sum + (cart[item.id] || 0) * (item.price_with_vat ?? item.price), 0);
+  // Prices are quoted VAT-excluded; the payable total adds VAT and rounds once.
+  const vatPct = menuItems.find((i) => (i.vat_percentage ?? 0) > 0)?.vat_percentage ?? 0;
+  const cartSubtotal = menuItems.reduce((sum, item) => sum + (cart[item.id] || 0) * item.price, 0);
+  const cartVat = Math.round(((cartSubtotal * vatPct) / 100) * 100) / 100;
+  const cartPrice = Math.ceil((cartSubtotal + cartVat) / 5) * 5;
 
   const addToCart = (id: string | number) => {
     setCart(prev => ({ ...prev, [id]: (prev[id] || 0) + 1 }));
@@ -126,10 +130,10 @@ export default function BranchMenuSection({ menuItems, restaurantId }: Props) {
                     </h4>
                     <div className="text-right whitespace-nowrap">
                       <span className="text-sm font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-lg">
-                        Rs. {(item.price_with_vat ?? item.price).toLocaleString()}
+                        Rs. {item.price.toLocaleString()}
                       </span>
                       {item.vat_percentage != null && item.vat_percentage > 0 && (
-                        <span className="block text-[9px] text-green-600 font-medium">VAT incl.</span>
+                        <span className="block text-[9px] text-gray-400 font-medium">+ {item.vat_percentage}% VAT</span>
                       )}
                     </div>
                   </div>
@@ -168,7 +172,7 @@ export default function BranchMenuSection({ menuItems, restaurantId }: Props) {
                           </button>
                         </div>
                         <span className="text-sm font-bold text-amber-700">
-                          Rs. {((item.price_with_vat ?? item.price) * qty).toLocaleString()}
+                          Rs. {(item.price * qty).toLocaleString()}
                         </span>
                       </div>
                     )}

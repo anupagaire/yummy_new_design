@@ -194,8 +194,8 @@ function InvoicePreview({ payment, restaurant }: {
               </div>
               <div>
                 <p className="text-white font-bold text-base sm:text-lg">Yummy Nepal</p>
-                <p className="text-accent-200 text-[10px] sm:text-xs mt-0.5">Subscription Management</p>
-                <p className="text-accent-200 text-[10px] sm:text-xs">Kathmandu, Nepal</p>
+           <p className="text-[#f0d4a8] text-[10px] sm:text-xs mt-0.5">Subscription Management</p>
+<p className="text-[#f0d4a8] text-[10px] sm:text-xs">Kathmandu, Nepal</p>
               </div>
             </div>
           </div>

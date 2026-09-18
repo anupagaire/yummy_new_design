@@ -65,9 +65,9 @@ interface RestaurantAboutProps {
     accepts_online_orders?: boolean
     photos?: { id: number; photo_url: string; purpose?: string }[]
   }
-  addToCart?: (item: any) => void
+  addToCart?: (item: any, options?: any[]) => void
   getQty?: (itemId: string | number) => number
-  updateQty?: (itemId: string | number, delta: number) => void
+  updateQty?: (cartKey: string, delta: number) => void
 }
 
 function toSlug(name: string) {

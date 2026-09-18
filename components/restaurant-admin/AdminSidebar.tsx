@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation';
 import { 
   LayoutDashboard, 
   Users, 
+  UserCheck,
   Store, 
   Settings, 
   LogOut, 
@@ -17,7 +18,6 @@ import {
   Globe,
   Star,
   FileText,
-  Utensils,
   Award,
   Sparkles,
   Crown,
@@ -38,18 +38,25 @@ import {
   DollarSign,
   BarChart3,
   Trash2,
+  ShieldCheck,
   ChevronDown,
   ChevronRight,
+  Printer,
+  Cctv,
+  Banknote,
+  Percent,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useNotifications } from '@/context/NotificationContext';
-import { useState, useEffect, useCallback } from 'react';
+import { useRealtimeStream } from '@/components/restaurant-admin/RealtimeProvider';
+import { useState, useEffect, useCallback, useMemo, useSyncExternalStore } from 'react';
 
 interface MenuItem {
   title: string;
   href: string;
   icon: React.ComponentType<{ className?: string }>;
   permissionKey: null | 'viewOrders' | 'manageStaff' | 'menuSettings' | 'globalSettings'
+    | 'operationsSettings'
     | 'inventory' | 'inventoryItems' | 'inventoryCategories' | 'inventoryUnits'
     | 'inventorySuppliers' | 'inventoryPurchaseOrders' | 'inventoryReceiving'
     | 'inventoryRecipes' | 'inventoryWastage' | 'inventoryStockCounts'
@@ -68,6 +75,13 @@ interface MenuItem {
   badgeKey?: string;
 }
 
+/**
+ * Roles the admin sidebar belongs to. Anyone else must not be here at all —
+ * `middleware.ts` keeps the operational roles out, and the filter below fails
+ * closed for anything unexpected.
+ */
+const ADMIN_FAMILY_ROLES = ['owner', 'admin', 'super_admin', 'branch_manager'];
+
 const menuItems: MenuItem[] = [
   { 
     title: 'Dashboard', 
@@ -75,6 +89,14 @@ const menuItems: MenuItem[] = [
     icon: LayoutDashboard,
     permissionKey: null,
     exact: true,
+  },
+   { 
+    title: 'Analytics', 
+    href: '/restaurant-admin/analytics', 
+    icon: Award,
+      permissionKey: null,
+
+    
   },
   { 
     title: 'Orders', 
@@ -112,13 +134,62 @@ const menuItems: MenuItem[] = [
     permissionKey: 'globalSettings',
     brandOnly: true,
     featureKey: 'max_branches',
-  },
-  { 
+  },  { 
     title: 'Staff Management', 
     href: '/restaurant-admin/staffs', 
-    icon: Users,
+    icon: Users, 
     permissionKey: 'manageStaff',
     // Not brandOnly — branch managers can manage staff for their branch
+  },
+  { 
+    title: 'Attendance', 
+    href: '/restaurant-admin/attendance', 
+    icon: UserCheck, 
+    permissionKey: 'manageStaff',
+    badgeKey: 'attendance',
+    // Same audience as Staff Management (branch managers included).
+  },
+  { 
+    title: 'Operations', 
+    href: '/restaurant-admin/operations', 
+    icon: ShieldCheck,
+    // Outlet policy (coverage fallbacks, escalation, sweep). Owner/admin/branch
+    // manager territory — `operationsSettings` keeps it off every other role's
+    // nav, and the API enforces the same audience.
+    permissionKey: 'operationsSettings',
+  },
+  { 
+    title: 'Printers', 
+    href: '/restaurant-admin/printers', 
+    icon: Printer,
+    // Automatic kitchen/counter printing. Same audience as Operations:
+    // the owner and admins configure it, a branch manager tunes their own
+    // outlet, and the API enforces exactly that.
+    permissionKey: 'operationsSettings',
+  },
+  { 
+    title: 'Cameras', 
+    href: '/restaurant-admin/cameras', 
+    icon: Cctv,
+    // CCTV: counter/kitchen/entrance cameras shown on the boards the staff
+    // already use. Same audience and outlet scoping as Printers.
+    permissionKey: 'operationsSettings',
+  },
+  { 
+    title: 'Cash Drawer', 
+    href: '/restaurant-admin/cash-drawer', 
+    icon: Banknote,
+    // Shift reconciliation: starting/ending cash, cash vs online takings and
+    // the variance report. Owner/admin/branch manager territory.
+    permissionKey: 'operationsSettings',
+  },
+  { 
+    title: 'Discounts', 
+    href: '/restaurant-admin/discounts', 
+    icon: Percent,
+    // Per-staff discount caps. Visible to the admin family so everyone can see
+    // their own limit; the API only lets managers change one.
+    permissionKey: 'operationsSettings',
   },
   { 
     title: 'Gallery', 
@@ -150,7 +221,10 @@ const menuItems: MenuItem[] = [
     title: 'Plans and Subscription', 
     href: '/restaurant-admin/subscription', 
     icon: Sparkles,
+    // Billing is brand-level (no branch scope on the payments API), so it is
+    // brand-only — same audience as Subscription History below.
     permissionKey: null,
+    brandOnly: true,
     badgeKey: 'subscription',
   },
   { 
@@ -295,6 +369,78 @@ const menuItems: MenuItem[] = [
   },
 ];
 
+/**
+ * Workforce group — the long tail of staff and outlet-operations screens.
+ * Kept in one place so the group's contents and its active-route check cannot
+ * drift apart.
+ */
+// ── Persisted nav fold state ────────────────────────────────────────────────
+// Kept in localStorage so the sidebar opens the way the user left it.
+
+/** Where the fold state of every group is stored. */
+const OPEN_GROUPS_KEY = 'admin_sidebar_open_groups';
+/** Same-tab change signal — the native `storage` event only fires in *other* tabs. */
+const OPEN_GROUPS_EVENT = 'admin-sidebar-open-groups';
+const EMPTY_OPEN_GROUPS = '{}';
+
+/** The server has no localStorage, so it renders everything unfolder-overridden. */
+function getServerOpenGroups(): string {
+  return EMPTY_OPEN_GROUPS;
+}
+
+function readOpenGroups(): string {
+  try {
+    return window.localStorage.getItem(OPEN_GROUPS_KEY) ?? EMPTY_OPEN_GROUPS;
+  } catch {
+    // Private mode and hardened cookie settings can throw on access.
+    return EMPTY_OPEN_GROUPS;
+  }
+}
+
+function subscribeOpenGroups(onChange: () => void): () => void {
+  window.addEventListener('storage', onChange);
+  window.addEventListener(OPEN_GROUPS_EVENT, onChange);
+  return () => {
+    window.removeEventListener('storage', onChange);
+    window.removeEventListener(OPEN_GROUPS_EVENT, onChange);
+  };
+}
+
+/** Parse the stored map, dropping anything that is not a boolean. */
+function parseOpenGroups(raw: string): Record<string, boolean> {
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+    return Object.fromEntries(
+      Object.entries(parsed as Record<string, unknown>)
+        .filter(([, value]) => typeof value === 'boolean'),
+    ) as Record<string, boolean>;
+  } catch {
+    return {};
+  }
+}
+
+/** Persist one group's fold and notify this tab's subscribers. */
+function writeGroupOpen(title: string, open: boolean): void {
+  try {
+    const next = { ...parseOpenGroups(readOpenGroups()), [title]: open };
+    window.localStorage.setItem(OPEN_GROUPS_KEY, JSON.stringify(next));
+    window.dispatchEvent(new Event(OPEN_GROUPS_EVENT));
+  } catch {
+    // Storage unavailable (private mode / quota): the fold just won't persist.
+  }
+}
+
+const WORKFORCE_HREFS = [
+  '/restaurant-admin/staffs',
+  '/restaurant-admin/attendance',
+  '/restaurant-admin/operations',
+  '/restaurant-admin/printers',
+  '/restaurant-admin/cameras',
+  '/restaurant-admin/cash-drawer',
+  '/restaurant-admin/discounts',
+];
+
 interface AdminSidebarProps {
   isOpen: boolean;
   onClose: () => void;
@@ -304,26 +450,7 @@ interface AdminSidebarProps {
 
 export default function AdminSidebar({ isOpen, onClose, collapsed = false, onToggleCollapse }: AdminSidebarProps) {
   const pathname = usePathname();
-  const { currentUser, logout, isBrandOwner, isLoading, profileLoading } = useAuth();
-
-  // Collapsible Inventory group: expanded state is remembered per-browser and
-  // auto-opens whenever the user is on an inventory page.
-  const [inventoryOpen, setInventoryOpen] = useState<boolean>(() => {
-    if (typeof window === 'undefined') return false;
-    return localStorage.getItem('inv_sidebar_open') === '1';
-  });
-
-  useEffect(() => {
-    if (pathname.startsWith('/restaurant-admin/inventory')) setInventoryOpen(true);
-  }, [pathname]);
-
-  const toggleInventory = () => {
-    setInventoryOpen((prev) => {
-      const next = !prev;
-      try { localStorage.setItem('inv_sidebar_open', next ? '1' : '0'); } catch { /* ignore */ }
-      return next;
-    });
-  };
+  const { currentUser, logout, isBrandOwner, isLoading } = useAuth();
 
   // Subscription plan features
   const [planFeatures, setPlanFeatures] = useState<Record<string, any>>({});
@@ -365,17 +492,25 @@ export default function AdminSidebar({ isOpen, onClose, collapsed = false, onTog
       const branchSuffix = branchId && branchId !== 'null' ? `&branch=${branchId}` : '';
       const headers = { Authorization: `Bearer ${token}` };
 
-      const [ordersRes, paymentsRes] = await Promise.all([
+      const [ordersRes, paymentsRes, liveRes] = await Promise.all([
         fetch(`${base}/api/v1/admin/orders/?status=pending&page_size=1${branchSuffix}`, { headers }),
         fetch(`${base}/api/v1/subscription/payments/?status=pending&page_size=1`, { headers }),
+        // Live "on shift" count for the Workforce badge. Users without the
+        // manageStaff permission get a 403 here, which we treat as "no badge".
+        fetch(
+          `${base}/api/v1/attendance/live/${branchId && branchId !== 'null' ? `?branch=${branchId}` : ''}`,
+          { headers },
+        ),
       ]);
 
       const ordersData = ordersRes.ok ? await ordersRes.json() : { count: 0 };
       const paymentsData = paymentsRes.ok ? await paymentsRes.json() : { count: 0 };
+      const liveData = liveRes.ok ? await liveRes.json() : null;
 
       const newBadges: Record<string, number> = {};
       if (ordersData.count) newBadges.orders = ordersData.count;
       if (paymentsData.count) newBadges.subscription = paymentsData.count;
+      if (liveData?.summary?.on_shift) newBadges.attendance = liveData.summary.on_shift;
       setBadges(newBadges);
     } catch { /* ignore */ }
   }, []);
@@ -383,35 +518,77 @@ export default function AdminSidebar({ isOpen, onClose, collapsed = false, onTog
   // Fetch on mount, re-fetch on navigation
   useEffect(() => { fetchBadges(); }, [fetchBadges, pathname]);
 
-  // Re-fetch badges when the window regains focus (e.g. user returns from
-  // subscription page after cancelling a payment)
+
   useEffect(() => {
     const onFocus = () => fetchBadges();
     window.addEventListener('focus', onFocus);
     return () => window.removeEventListener('focus', onFocus);
   }, [fetchBadges]);
 
+  
+  const realtime = useRealtimeStream();
+  useEffect(() => {
+    if (!realtime) return;
+    // One order usually produces a *burst* of events (a status change per
+    // batch, item edits, dispatch + coverage in the same second), and badges
+    // cost three requests. Firing them per event hammered the API during a rush
+    // for information nobody reads that precisely — coalesce each burst into a
+    // single refresh, which is still well within "the badge is right".
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const refresh = () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        timer = null;
+        fetchBadges();
+      }, 1500);
+    };
+    const unCreated = realtime.subscribe('order_created', refresh);
+    const unUpdated = realtime.subscribe('order_updated', refresh);
+    // A check-in/out elsewhere should move the on-shift badge immediately.
+    const unAttendance = realtime.subscribe('attendance_changed', refresh);
+    return () => {
+      if (timer) clearTimeout(timer);
+      unCreated();
+      unUpdated();
+      unAttendance();
+    };
+  }, [realtime, fetchBadges]);
+
+  /**
+   * Manual fold state per group title.
+   *
+   * `undefined` means "follow the route": an untouched group shows its items
+   * only while the current page lives inside it — a folded sidebar by default,
+   * with the group you are in expanded. An explicit value is the user's choice,
+   * saved across reloads.
+   *
+   * Read through `useSyncExternalStore` rather than an effect: the server renders
+   * the default snapshot while the client reads the saved one, so there is no
+   * hydration mismatch, and another tab's change is picked up for free.
+   */
+  const openGroupsRaw = useSyncExternalStore(
+    subscribeOpenGroups,
+    readOpenGroups,
+    getServerOpenGroups,
+  );
+  const openGroups = useMemo(() => parseOpenGroups(openGroupsRaw), [openGroupsRaw]);
+
   const visibleMenuItems = isLoading ? [] : menuItems.filter((item) => {
-    // brandOnly items are hidden from branch managers and staff.
-    // Use both isBrandOwner AND role as fallback — the async restaurant
-    // fetch that sets isBrandOwner may fail or be slow, but the role
-    // (set synchronously from localStorage) is always available.
-    if (item.brandOnly && !profileLoading && !isBrandOwner) {
-      const userRole = currentUser?.role?.toLowerCase();
+    const userRole = currentUser?.role?.toLowerCase();
+
+    // brandOnly items are hidden from branch managers and staff. The role is a
+    // synchronous fallback for the async restaurant fetch that sets
+    // isBrandOwner; we deliberately no longer wait for `profileLoading`, because
+    // that showed every brand-only page to non-brand-owners while it loaded.
+    if (item.brandOnly && !isBrandOwner) {
       if (userRole !== 'owner' && userRole !== 'admin' && userRole !== 'super_admin') return false;
     }
     
-    // NOTE: We no longer hide Branches when hasBranches=false.
-    // Enterprise plan admins need this link to CREATE their first branch.
-    // The featureKey check below already hides it for plans that don't support branches.
-    
-    // Feature-gated items: if the plan doesn't support the feature, hide it.
-    // Only apply when planFeatures has been loaded (non-empty).
     if (item.featureKey && Object.keys(planFeatures).length > 0 && !planHasFeature(item.featureKey)) return false;
     
     // Staff see Orders/Notifications/Support plus their branch inventory
     // pages (Stock, Alerts, Wastage, Stock Counts, Transfers, Receiving).
-    if (currentUser?.role === 'staff') {
+    if (userRole === 'staff') {
       return [
         '/restaurant-admin/orders',
         '/restaurant-admin/notifications',
@@ -425,11 +602,15 @@ export default function AdminSidebar({ isOpen, onClose, collapsed = false, onTog
         '/restaurant-admin/inventory/receiving',
       ].includes(item.href);
     }
+
+    // Every other role must be admin family. Without this guard an unrecognised
+    // role fell through to the `permissionKey: null` items below and inherited
+    // the whole admin nav — content, website, plans and subscription included.
+    if (!userRole || !ADMIN_FAMILY_ROLES.includes(userRole)) return false;
     
     if (item.permissionKey === null) return true;
     if (!currentUser) return false;
-    const role = currentUser.role?.toLowerCase();
-    if (role === 'owner' || role === 'admin' || role === 'branch_manager') return true;
+    if (userRole === 'owner' || userRole === 'admin' || userRole === 'branch_manager') return true;
     return currentUser.permissions?.[item.permissionKey] === true;
   });
 
@@ -439,9 +620,9 @@ export default function AdminSidebar({ isOpen, onClose, collapsed = false, onTog
 
   // Group menu items into logical sections
   const groupedItems = {
-    overview: visibleMenuItems.filter(item => 
-      ['/restaurant-admin'].includes(item.href)
-    ),
+ overview: visibleMenuItems.filter(item => 
+  ['/restaurant-admin', '/restaurant-admin/analytics'].includes(item.href)
+),
     orders: visibleMenuItems.filter(item => 
       ['/restaurant-admin/orders', '/restaurant-admin/menu/qr', '/restaurant-admin/notifications'].includes(item.href)
     ),
@@ -449,8 +630,9 @@ export default function AdminSidebar({ isOpen, onClose, collapsed = false, onTog
       ['/restaurant-admin/menu', '/restaurant-admin/heroslider', '/restaurant-admin/gallery', '/restaurant-admin/review'].includes(item.href)
     ),
     location: visibleMenuItems.filter(item => 
-      ['/restaurant-admin/branches', '/restaurant-admin/staffs'].includes(item.href)
+      ['/restaurant-admin/branches'].includes(item.href)
     ),
+    workforce: visibleMenuItems.filter(item => WORKFORCE_HREFS.includes(item.href)),
     website: visibleMenuItems.filter(item => 
       ['/restaurant-admin/about', '/restaurant-admin/services', '/restaurant-admin/custom-domain'].includes(item.href)
     ),
@@ -503,20 +685,15 @@ export default function AdminSidebar({ isOpen, onClose, collapsed = false, onTog
           href={item.href}
           onClick={onClose}
           title={collapsed ? item.title : undefined}
-          className={`
-  flex items-center gap-1 px-3 py-1 rounded-lg text-sm
-              transition-all duration-200 group relative
-            ${collapsed ? 'justify-center px-2' : ''}
-            ${isActive 
-              ? 'bg-gradient-to-r from-primary/10 to-primary/5 text-primary font-medium shadow-sm' 
-              : 'text-gray-600 hover:bg-primary/5 hover:text-primary'
-            }
-          `}
+          className={`group relative flex items-center gap-3 rounded-xl text-sm font-medium transition-colors ${
+            collapsed ? 'justify-center p-2.5' : 'px-4 py-3'
+          } ${
+            isActive
+              ? 'bg-primary text-white'
+              : 'text-gray-700 hover:bg-primary/5 hover:text-primary'
+          }`}
         >
-          <item.icon className={`
-            w-4 h-4 shrink-0 transition-all
-            ${isActive ? 'text-primary' : 'text-gray-400 group-hover:text-primary'}
-          `} />
+          <item.icon className="h-5 w-5 shrink-0" />
           
           {!collapsed && <span className="flex-1 truncate">{item.title}</span>}
           
@@ -529,21 +706,28 @@ export default function AdminSidebar({ isOpen, onClose, collapsed = false, onTog
           
           {!collapsed && item.badgeKey && (() => {
             const count = item.badgeKey === 'notifications' ? unreadCount : (badges[item.badgeKey] ?? 0);
-            if (count > 0 && !needsUpgrade) {
+            if (count <= 0 || needsUpgrade) return null;
+            // The attendance badge is informational (who is working right now),
+            // not a call to action, so it reads green instead of alarm-red.
+            if (item.badgeKey === 'attendance') {
               return (
-                <span className="bg-red-500 text-white text-[10px] font-bold rounded-full min-w-[18px] h-[18px] flex items-center justify-center px-1 shrink-0">
-                  {count > 99 ? '99+' : count}
+                <span className="shrink-0 rounded-full bg-emerald-100 px-1.5 py-0.5 text-[9px] font-bold text-emerald-700">
+                  {count} on shift
                 </span>
               );
             }
-            return null;
+            return (
+              <span className="bg-red-500 text-white text-[10px] font-bold rounded-full min-w-[18px] h-[18px] flex items-center justify-center px-1 shrink-0">
+                {count > 99 ? '99+' : count}
+              </span>
+            );
           })()}
           
           {collapsed && item.badgeKey && (() => {
             const count = item.badgeKey === 'notifications' ? unreadCount : (badges[item.badgeKey] ?? 0);
             if (count > 0) {
               return (
-                <span className="absolute -top-1 -right-1 bg-red-500 text-white text-[9px] font-bold rounded-full min-w-[14px] h-[14px] flex items-center justify-center px-0.5">
+                <span className={`absolute -top-1 -right-1 text-white text-[9px] font-bold rounded-full min-w-[14px] h-[14px] flex items-center justify-center px-0.5 ${item.badgeKey === 'attendance' ? 'bg-emerald-500' : 'bg-red-500'}`}>
                   {count > 9 ? '9+' : count}
                 </span>
               );
@@ -551,93 +735,75 @@ export default function AdminSidebar({ isOpen, onClose, collapsed = false, onTog
             return null;
           })()}
           
-          {isActive && !needsUpgrade && (
-            <span className={`absolute w-1 h-6 rounded-full bg-primary ${collapsed ? 'right-0' : 'right-2'}`} />
-          )}
+
         </Link>
       </li>
     );
   };
 
-  const renderSection = (title: string, items: MenuItem[], icon?: React.ReactNode) => {
-    if (items.length === 0) return null;
-    
-    return (
-      <div className="space-y-0.5">
-        {!collapsed && (
-          <div className="flex items-center gap-1.5 px-3 py-1.5">
-            {icon && <span className="text-primary/40">{icon}</span>}
-            <p className="text-[9px] font-bold text-primary/30 uppercase tracking-wider">
-              {title}
-            </p>
-          </div>
-        )}
-        <ul className="space-y-0.5">
-          {items.map(item => renderNavItem(item, title))}
-        </ul>
-      </div>
-    );
-  };
-
   /**
-   * Inventory section as a collapsible accordion: a parent "Inventory" row
-   * (linking to the overview page) plus a chevron that expands/collapses the
-   * sub-pages underneath. Keeps the sidebar compact instead of listing 15+
-   * inventory links flat. Sub-pages are also reachable from the in-page
-   * InventoryNav tabs on every inventory page.
+   * A nav group: a bordered card whose header toggles its items, matching the
+   * super-admin sidebar so the two consoles read the same.
+   *
+   * The icon rail has no room for a header, so there the items always show —
+   * folding them would leave those pages unreachable.
    */
-  const renderInventorySection = () => {
-    const parent = groupedItems.inventory.find(item => item.href === '/restaurant-admin/inventory');
-    const children = groupedItems.inventory.filter(item => item.href !== '/restaurant-admin/inventory');
-    if (!parent && children.length === 0) return null;
-    const isActive = parent ? isItemActive(parent) : false;
+  const renderSection = (title: string, items: MenuItem[]) => {
+    if (items.length === 0) return null;
+
+    // Named `expanded` so it cannot be confused with the drawer's `isOpen` prop.
+    const expanded = collapsed
+      || (openGroups[title] ?? items.some(item => isItemActive(item)));
+
+    // A folded header must still carry the signals its rows would have shown,
+    // otherwise folding silently hides a pending-orders or on-shift count.
+    const foldedBadges = items
+      .filter((item): item is MenuItem & { badgeKey: string } => Boolean(item.badgeKey))
+      .map((item) => ({
+        key: item.badgeKey,
+        count: item.badgeKey === 'notifications' ? unreadCount : (badges[item.badgeKey] ?? 0),
+      }))
+      .filter((entry) => entry.count > 0);
 
     return (
-      <div className="space-y-0.5">
+      <div className={collapsed ? '' : 'overflow-hidden rounded-xl border border-primary/10'}>
         {!collapsed && (
-          <div className="flex items-center gap-1.5 px-3 py-1.5">
-            <Package className="w-3 h-3 text-primary/40" />
-            <p className="text-[9px] font-bold text-primary/30 uppercase tracking-wider">Inventory</p>
-          </div>
+          <button
+            type="button"
+            onClick={() => writeGroupOpen(title, !expanded)}
+            aria-expanded={expanded}
+            className="flex w-full items-center justify-between gap-2 bg-primary/5 px-4 py-3 transition-colors hover:bg-primary/10"
+          >
+            <span className="flex min-w-0 items-center gap-2">
+              <span className="truncate text-sm font-semibold text-primary">{title}</span>
+              {/* Only while folded — the rows carry these themselves once the
+                  group is open. */}
+              {!expanded && foldedBadges.length > 0 && (
+                <span className="flex shrink-0 items-center gap-1">
+                  {foldedBadges.map((entry) => (
+                    entry.key === 'attendance' ? (
+                      <span key={entry.key} className="rounded-full bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700">
+                        {entry.count} on shift
+                      </span>
+                    ) : (
+                      <span key={entry.key} className="flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white">
+                        {entry.count > 99 ? '99+' : entry.count}
+                      </span>
+                    )
+                  ))}
+                </span>
+              )}
+            </span>
+            {expanded
+              ? <ChevronDown className="h-4 w-4 shrink-0 text-primary" />
+              : <ChevronRight className="h-4 w-4 shrink-0 text-primary" />}
+          </button>
         )}
-        <ul className="space-y-0.5">
-          {parent && (
-            <li>
-              <div className="flex items-center gap-0">
-                <Link
-                  href={parent.href}
-                  onClick={onClose}
-                  title={collapsed ? parent.title : undefined}
-                  className={`
-                    flex items-center gap-1 px-3 py-1 rounded-lg text-sm transition-all duration-200 group relative flex-1 min-w-0
-                    ${collapsed ? 'justify-center px-2' : ''}
-                    ${isActive
-                      ? 'bg-gradient-to-r from-primary/10 to-primary/5 text-primary font-medium shadow-sm'
-                      : 'text-gray-600 hover:bg-primary/5 hover:text-primary'
-                    }
-                  `}
-                >
-                  <Package className={`w-4 h-4 shrink-0 transition-all ${isActive ? 'text-primary' : 'text-gray-400 group-hover:text-primary'}`} />
-                  {!collapsed && <span className="flex-1 truncate">{parent.title}</span>}
-                  {isActive && !collapsed && (
-                    <span className="absolute w-1 h-6 rounded-full bg-primary right-2" />
-                  )}
-                </Link>
-                {!collapsed && (
-                  <button
-                    onClick={toggleInventory}
-                    title={inventoryOpen ? 'Collapse inventory' : 'Expand inventory'}
-                    aria-expanded={inventoryOpen}
-                    className={`p-1.5 rounded-lg transition-colors shrink-0 ${inventoryOpen ? 'text-primary' : 'text-gray-400 hover:text-primary hover:bg-primary/5'}`}
-                  >
-                    {inventoryOpen ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
-                  </button>
-                )}
-              </div>
-            </li>
-          )}
-          {!collapsed && inventoryOpen && children.map(item => renderNavItem(item, 'Inventory'))}
-        </ul>
+        {expanded && (
+          <ul className={collapsed ? 'space-y-0.5' : 'space-y-1 p-2'}>
+            {items.map(item => renderNavItem(item, title))}
+          </ul>
+        )}
       </div>
     );
   };
@@ -651,13 +817,15 @@ export default function AdminSidebar({ isOpen, onClose, collapsed = false, onTog
         />
       )}
     
+      {/* Same expanded width as the super-admin sidebar (w-[280px] md:w-72).
+          The icon rail keeps its own narrow width. */}
       <div className={`
         fixed lg:static inset-y-0 left-0 z-50 
         bg-white border-r border-gray-100 
         flex flex-col transition-all duration-300 ease-in-out
         shadow-xl lg:shadow-sm
-        ${collapsed ? 'lg:w-16' : 'lg:w-56'}
-        w-56
+        w-[280px] md:w-72
+        ${collapsed ? 'lg:w-16' : ''}
         ${isOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}
       `}>
         
@@ -706,42 +874,25 @@ export default function AdminSidebar({ isOpen, onClose, collapsed = false, onTog
         {/* Navigation - Compact with scroll */}
         <nav className="flex-1 px-2 py-3 overflow-y-auto scrollbar-thin scrollbar-thumb-primary/10 scrollbar-track-transparent">
         {/* <nav className="flex-1 px-2 py-3 overflow-y-hidden"> */}
-          <div className="space-y-3">
-            {renderSection('Overview', groupedItems.overview, <LayoutDashboard className="w-3 h-3" />)}
-            {renderSection('Orders & QR', groupedItems.orders, <Store className="w-3 h-3" />)}
-            {renderSection('Content', groupedItems.content, <Utensils className="w-3 h-3" />)}
-            {renderSection('Locations', groupedItems.location, <Building2 className="w-3 h-3" />)}
-            {renderInventorySection()}
-            {renderSection('Website', groupedItems.website, <Globe className="w-3 h-3" />)}
-            {renderSection('Help & Support', groupedItems.support, <LifeBuoy className="w-3 h-3" />)}
-            {renderSection('Account', groupedItems.account, <Settings className="w-3 h-3" />)}
+          <div className={collapsed ? 'space-y-1' : 'space-y-3'}>
+            {renderSection('Overview', groupedItems.overview)}
+            {renderSection('Orders & QR', groupedItems.orders)}
+            {renderSection('Content', groupedItems.content)}
+            {renderSection('Locations', groupedItems.location)}
+            {renderSection('Workforce', groupedItems.workforce)}
+            {/* Inventory is a standard collapsible group, same card and header
+                as Overview / Workforce, so all the sections read alike. */}
+            {renderSection('Inventory', groupedItems.inventory)}
+            {renderSection('Website', groupedItems.website)}
+            {renderSection('Help & Support', groupedItems.support)}
+            {renderSection('Account', groupedItems.account)}
           </div>
         </nav>
 
-        {/* User Info & Logout - Compact */}
+        {/* Logout. The account block that used to sit above it is gone — the
+            header's user menu (right side) already shows the avatar, name,
+            email and a "Go to Profile" action. */}
         <div className="p-3 border-t border-gray-100 bg-gray-50/50 shrink-0">
-          {currentUser && (
-            <Link
-              href="/restaurant-admin/profile"
-              title={collapsed ? `${currentUser.name || 'User'}` : undefined}
-              className={`flex items-center gap-2 px-2 py-1.5 rounded-lg bg-primary/5 mb-2 cursor-pointer hover:bg-primary/10 transition-colors ${collapsed ? 'justify-center' : ''}`}
-            >
-              <div className="w-7 h-7 rounded-full bg-gradient-to-br from-primary to-primary/70 flex items-center justify-center text-white font-bold text-xs shrink-0">
-                {currentUser.name?.charAt(0)?.toUpperCase() || 'U'}
-              </div>
-              {!collapsed && (
-                <div className="flex-1 min-w-0">
-                  <p className="text-xs font-semibold text-primary truncate">
-                    {currentUser.name || 'User'}
-                  </p>
-                  <p className="text-[10px] text-primary/50 truncate">
-                    {currentUser.email || 'user@restaurant.com'}
-                  </p>
-                </div>
-              )}
-            </Link>
-          )}
-          
           <button 
             onClick={handleLogout}
             title={collapsed ? 'Logout' : undefined}

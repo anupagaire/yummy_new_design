@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { getCaptchaToken } from "@/lib/captcha";
 import { getErrorMessage } from '@/lib/errors';
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL;
+import HelpCard from '@/components/HelpCard'
 
 interface FormData {
   restaurant_name: string;
@@ -315,6 +316,12 @@ const RegisterRestaurant = () => {
             </div>
           </div>
         </form>
+     <HelpCard
+  variant="compact"
+  videoId="x9RMbKLDQfM"
+  title="Not sure yet?"
+  subtitle="Watch the tour, or read the guide"
+/>
       </div>
     </div>
   );

@@ -1,13 +1,18 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Search, Menu, X, PackageSearch,  LogOut,  LayoutDashboard } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
-import { getAllRecentOrders } from '@/lib/orderTracking';
+import {
+  getTodayRecentOrders,
+  refreshTrackedOrderStatuses,
+  getAllRecentOrders,
+  type TrackedOrder,
+} from '@/lib/orderTracking';
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL;
 
@@ -44,7 +49,7 @@ export default function Navbar({ logo, links, loginBtn, registerBtn, darkBg = fa
   
   const [isTrackOpen, setIsTrackOpen] = useState(false);
   const [trackOrderId, setTrackOrderId] = useState('');
-  const [recentOrders, setRecentOrders] = useState<ReturnType<typeof getAllRecentOrders>>([]);
+  const [recentOrders, setRecentOrders] = useState<TrackedOrder[]>([]);
   const trackRef = useRef<HTMLDivElement>(null);
   const trackInputRef = useRef<HTMLInputElement>(null);
   const { currentUser, isAuthenticated, isLoading: isAuthLoading, logout } = useAuth(); 
@@ -73,13 +78,23 @@ const mobileMenuRef = useRef<HTMLDivElement>(null);
 
   const closeMenu = () => setIsOpen(false);
 
-  useEffect(() => {
-    setRecentOrders(getAllRecentOrders());
+  // Only today's orders, with their *live* status (localStorage only holds the
+  // status from checkout time, which made the list look permanently "pending").
+  const loadRecentOrders = useCallback(async () => {
+    const today = getTodayRecentOrders();
+    setRecentOrders(today);
+    if (today.length === 0) return;
+    const fresh = await refreshTrackedOrderStatuses(today);
+    setRecentOrders(fresh);
   }, []);
 
   useEffect(() => {
-    if (isTrackOpen) setRecentOrders(getAllRecentOrders());
-  }, [isTrackOpen]);
+    loadRecentOrders();
+  }, [loadRecentOrders]);
+
+  useEffect(() => {
+    if (isTrackOpen) loadRecentOrders();
+  }, [isTrackOpen, loadRecentOrders]);
 
   useEffect(() => {
     const handler = (e: MouseEvent) => {
@@ -169,7 +184,7 @@ const mobileMenuRef = useRef<HTMLDivElement>(null);
       {recentOrders.length > 0 && (
         <div className={`mt-3 pt-3 border-t ${dark ? 'border-white/10' : 'border-gray-100'}`}>
           <p className={`text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider mb-1.5 ${dark ? 'text-white/50' : 'text-gray-400'}`}>
-            Recent orders
+            Today&apos;s orders
           </p>
           <div className="flex flex-col gap-1">
             {recentOrders.slice(0, 5).map((o) => (

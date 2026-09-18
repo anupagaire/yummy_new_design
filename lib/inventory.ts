@@ -260,6 +260,8 @@ export interface Batch {
 export interface MenuBrief {
   id: number;
   name: string;
+  /** False for an unpublished dish — it cannot own a recipe. */
+  status?: boolean;
 }
 
 export interface BranchBrief {

@@ -9,8 +9,11 @@ import {
   Search, Filter, ArrowUpDown
 } from 'lucide-react';
 import OrderReviewModal from '@/components/restaurant-admin/OrderReviewModal';
+import OrderCountdown from '@/components/workspace/OrderCountdown';
+import { callWaiterAsCustomer, cancelMyOrder } from '@/lib/orderWorkflow';
 import Image from 'next/image';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useMarkNotificationsRead } from '@/hooks/useMarkNotificationsRead';
 
 interface MenuPhoto {
   id: number;
@@ -57,6 +60,16 @@ interface Order {
   notes: string;
   created_on: string;
   updated_on: string;
+  // Prep-time countdown + customer cancellation
+  prep_time_minutes?: number | null;
+  estimated_ready_at?: string | null;
+  ready_at?: string | null;
+  seconds_remaining?: number | null;
+  server_now?: string | null;
+  can_cancel?: boolean;
+  can_cancel_reason?: string;
+  can_call_waiter?: boolean;
+  can_call_waiter_reason?: string;
 }
 
 const STATUS_CONFIG: Record<string, { bg: string; color: string; icon: string; label: string }> = {
@@ -66,6 +79,7 @@ const STATUS_CONFIG: Record<string, { bg: string; color: string; icon: string; l
   ready:     { bg: '#f0fdf4', color: '#15803d', icon: '🎉', label: 'Ready' },
   delivered: { bg: '#f0faf4', color: '#16a34a', icon: '📦', label: 'Delivered' },
   cancelled: { bg: '#fef2f2', color: '#dc2626', icon: '❌', label: 'Cancelled' },
+  abandoned: { bg: '#f3f4f6', color: '#6b7280', icon: '🕒', label: 'Closed' },
 };
 
 const STATUS_FILTERS = [
@@ -106,10 +120,45 @@ function getStatusEmoji(status: string): string {
   return '📋';
 }
 
-function OrderCard({ order }: { order: Order }) {
+function OrderCard({ order, onCancelled }: { order: Order; onCancelled?: () => void }) {
   const [expanded, setExpanded] = useState(false);
   const [showReview, setShowReview] = useState(false);
   const [menuUrl, setMenuUrl] = useState('');
+  const [cancelling, setCancelling] = useState(false);
+  const [cancelError, setCancelError] = useState('');
+  const [callingWaiter, setCallingWaiter] = useState(false);
+  const [waiterNotice, setWaiterNotice] = useState('');
+
+  const handleCallWaiter = async () => {
+    setCallingWaiter(true);
+    setCancelError('');
+    setWaiterNotice('');
+    try {
+      const res = await callWaiterAsCustomer(order.id);
+      setWaiterNotice(res?.detail || 'A waiter is on the way.');
+      window.setTimeout(() => setWaiterNotice(''), 8000);
+    } catch (err) {
+      setCancelError(err instanceof Error ? err.message : 'Could not call a waiter.');
+    } finally {
+      setCallingWaiter(false);
+    }
+  };
+
+  const handleCancel = async () => {
+    if (typeof window !== 'undefined' && !window.confirm('Cancel this order? This cannot be undone.')) {
+      return;
+    }
+    setCancelling(true);
+    setCancelError('');
+    try {
+      await cancelMyOrder(order.id, 'Cancelled by customer');
+      onCancelled?.();
+    } catch (err) {
+      setCancelError(err instanceof Error ? err.message : 'Could not cancel this order.');
+    } finally {
+      setCancelling(false);
+    }
+  };
 
   // Fetch active menu token for active orders
   useEffect(() => {
@@ -122,18 +171,20 @@ function OrderCard({ order }: { order: Order }) {
       .then(data => {
         if (data?.menu_url) {
           setMenuUrl(data.menu_url);
-        } else if (data?.token) {
-          setMenuUrl(`/menu/${order.restaurant}?token=${data.token}`);
         }
+        // NOTE: data.token is the hashed token and cannot be used in URLs.
+        // Only menu_url (stored on the model) produces a working link.
       })
       .catch(() => {});
   }, [order.restaurant, order.status]);
 
   const s = STATUS_CONFIG[order.status?.toLowerCase()] ?? { bg: '#f3f4f6', color: '#6b7280', icon: '📋', label: order.status };
   const isDelivered = order.status?.toLowerCase() === 'delivered';
+  const isTerminal = ['delivered', 'cancelled', 'abandoned'].includes(order.status?.toLowerCase());
   const isTableOrder = !!order.table_number && order.venue_type !== 'hotel';
   const isRoomOrder = order.venue_type === 'hotel' && !!order.room_number;
   const isDelivery = !isTableOrder && !isRoomOrder;
+  const isDineIn = !!(order.table_number || order.room_number);
 
   const lines = (order.notes || '').split('\n');
   const addressLine = lines.find(l => l.toLowerCase().startsWith('delivery address:'));
@@ -183,6 +234,21 @@ function OrderCard({ order }: { order: Order }) {
                 </span>
               )}
             </div>
+            {(order.estimated_ready_at || order.status?.toLowerCase() === 'preparing') && (
+              <div className="mt-1.5 flex items-center gap-2">
+                <span className="text-[10px] uppercase tracking-widest text-black/40">Ready in</span>
+                <OrderCountdown
+                  status={order.status}
+                  estimatedReadyAt={order.estimated_ready_at}
+                  secondsRemaining={order.seconds_remaining}
+                  serverNow={order.server_now}
+                  readyAt={order.ready_at}
+                />
+              </div>
+            )}
+            {cancelError && (
+              <p className="mt-1 text-[11px] font-medium text-red-600">{cancelError}</p>
+            )}
           </div>
         </div>
 
@@ -240,13 +306,45 @@ function OrderCard({ order }: { order: Order }) {
               </div>
 
               {/* Order More button */}
-              {!isDelivered && order.status?.toLowerCase() !== 'cancelled' && menuUrl && (
+              {order.status?.toLowerCase() !== 'cancelled' && order.status?.toLowerCase() !== 'abandoned' && menuUrl && (
                 <a
                   href={menuUrl}
                   className="mt-3 w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all bg-black text-white hover:bg-black/80"
                 >
                   🛒 Order More
                 </a>
+              )}
+
+              {/* Call a waiter — dine-in only, and still available after delivery
+                  until the table is billed (server decides via can_call_waiter). */}
+              {isDineIn && (order.can_call_waiter ?? false) && (
+                <>
+                  <button
+                    onClick={handleCallWaiter}
+                    disabled={callingWaiter}
+                    className="mt-3 w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold border border-amber-200 text-amber-700 hover:bg-amber-50 transition-all disabled:opacity-50"
+                  >
+                    {callingWaiter ? 'Calling…' : '🔔 Call a Waiter'}
+                  </button>
+                  {waiterNotice && (
+                    <p className="mt-1 text-[11px] font-medium text-emerald-600">{waiterNotice}</p>
+                  )}
+                </>
+              )}
+
+              {/* Cancel order — only while the kitchen has not accepted it */}
+              {order.can_cancel && (
+                <button
+                  onClick={handleCancel}
+                  disabled={cancelling}
+                  className="mt-3 w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold border border-red-200 text-red-600 hover:bg-red-50 transition-all disabled:opacity-50"
+                >
+                  {cancelling ? 'Cancelling…' : '✕ Cancel Order'}
+                </button>
+              )}
+              {!order.can_cancel && order.can_cancel_reason && !isTerminal &&
+                order.status?.toLowerCase() !== 'cancelled' && (
+                <p className="mt-3 text-[11px] text-black/40">{order.can_cancel_reason}</p>
               )}
 
               {/* Review button */}
@@ -348,6 +446,11 @@ function OrderCard({ order }: { order: Order }) {
 }
 
 export default function CustomerOrdersPage() {
+  // Order status bells deep-link here (see notificationRoutes). Viewing the
+  // orders list is the customer "reading" them, so clear them like the admin
+  // orders page does — otherwise the bell stays lit after checking an order.
+  useMarkNotificationsRead(['order_status_changed']);
+
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -406,7 +509,10 @@ export default function CustomerOrdersPage() {
     const unUpdated = realtime.subscribe('order_updated', (updated: Order) => {
       setOrders(prev => prev.map(o => o.id === updated.id ? { ...o, ...updated } : o));
     });
-    return () => { unUpdated(); };
+    const unCancelled = realtime.subscribe('order_cancelled', (updated: Order) => {
+      setOrders(prev => prev.map(o => o.id === updated.id ? { ...o, ...updated } : o));
+    });
+    return () => { unUpdated(); unCancelled(); };
   }, [realtime]);
 
   // Filter and sort
@@ -597,7 +703,7 @@ export default function CustomerOrdersPage() {
       ) : (
         <div className="space-y-3">
           {filteredOrders.map(order => (
-            <OrderCard key={order.id} order={order} />
+            <OrderCard key={order.id} order={order} onCancelled={() => fetchMyOrders(true)} />
           ))}
         </div>
       )}

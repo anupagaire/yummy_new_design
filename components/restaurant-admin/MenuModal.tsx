@@ -30,6 +30,7 @@ interface MenuItem {
   category: number;
   image?: string;
   status?: boolean;
+  option_groups?: unknown[];
 }
 
 interface MenuModalProps {
@@ -485,6 +486,9 @@ useEffect(() => {
         {isLoading ? (
           <>
             <DialogTitle className="sr-only">Loading menu item</DialogTitle>
+            {/* Radix requires a description (or aria-describedby={undefined})
+                whenever DialogContent is rendered, even for this loading state. */}
+            <DialogDescription className="sr-only">Loading menu item details</DialogDescription>
             <DialogHeader>
               <div className="h-6 w-48 bg-primary/10 rounded-full animate-pulse" />
               <div className="h-4 w-64 bg-primary/5 rounded-full animate-pulse" />
@@ -539,6 +543,11 @@ useEffect(() => {
                     required
                     className="border-primary/10 focus:border-accent focus:ring-accent/20"
                   />
+                  {!!(editingItem?.option_groups && editingItem.option_groups.length > 0) && (
+                    <p className="text-[11px] text-gray-500">
+                      This is your default option&apos;s price — saving also updates the starred option.
+                    </p>
+                  )}
                 </div>
 
                 {/* Category */}

@@ -25,12 +25,15 @@ interface Staff {
   address: string;
   roles: Role[];
   restaurant: number | null;
+  /** True when an attendance check-in PIN is on file (the PIN itself is never sent). */
+  has_attendance_pin?: boolean;
 }
 
 interface Branch {
   id: number;
   name: string;
   city: string;
+  is_root?: boolean;
 }
 
 interface StaffModalProps {
@@ -58,6 +61,10 @@ export default function StaffModal({
     email: '',
     contact_no: '',
     password1: '',
+    /** Attendance clock PIN. Blank means "no change" — never a silent clear. */
+    attendance_pin: '',
+    /** Explicit "remove the PIN on file" (only honoured when the box is ticked). */
+    clear_pin: false,
     role_id: null as number | null,
     branch_id: null as number | null,
   });
@@ -72,17 +79,23 @@ export default function StaffModal({
         email:      editingStaff.email      || '',
         contact_no: editingStaff.contact_no || '',
         password1:  '',
+        attendance_pin: '',
+        clear_pin: false,
         role_id:    editingStaff.roles?.[0]?.id ?? null,
         branch_id:  editingStaff.restaurant ?? defaultBranchId ?? null,
       });
     } else {
+      // Default new staff to the Main Branch (root) when the caller did not
+      // pass one — a branch-less restaurant has no other valid target.
+      const rootId = branches?.find(b => b.is_root)?.id ?? null;
       setFormData({
         first_name: '', last_name: '', email: '',
-        contact_no: '', password1: '', role_id: null,
-        branch_id: defaultBranchId ?? null,
+        contact_no: '', password1: '', attendance_pin: '', clear_pin: false,
+        role_id: null,
+        branch_id: defaultBranchId ?? rootId ?? null,
       });
     }
-  }, [isOpen, editingStaff, defaultBranchId]);
+  }, [isOpen, editingStaff, defaultBranchId, branches]);
 
  const handleSubmit = (e: React.FormEvent) => {
   e.preventDefault();
@@ -97,6 +110,11 @@ export default function StaffModal({
   }
   if (!formData.role_id) {
     setError('Please select a role');
+    return;
+  }
+  // The server enforces this too (4–8 digits); catching it here saves a round trip.
+  if (formData.attendance_pin && !/^\d{4,8}$/.test(formData.attendance_pin)) {
+    setError('The attendance PIN must be 4 to 8 digits.');
     return;
   }
   onSubmit(formData);
@@ -205,6 +223,43 @@ export default function StaffModal({
               onChange={e => setFormData({ ...formData, password1: e.target.value })} />
           </div>
 
+          {/* Optional attendance clock PIN. It is write-only — the API never
+              returns it, only whether one is on file — so editing a staff member
+              without touching this box leaves their PIN exactly as it was. */}
+          <div className="space-y-1">
+            <Label>Attendance check-in PIN (optional)</Label>
+            <Input
+              value={formData.attendance_pin}
+              onChange={e =>
+                setFormData({
+                  ...formData,
+                  attendance_pin: e.target.value.replace(/\D/g, '').slice(0, 8),
+                  // Typing a new PIN supersedes a pending removal.
+                  clear_pin: e.target.value ? false : formData.clear_pin,
+                })
+              }
+              inputMode="numeric"
+              autoComplete="off"
+              placeholder="4–8 digits"
+            />
+            <p className="text-[11px] text-gray-400">
+              Used only when the restaurant requires a PIN to clock in or out. A staff member with no
+              PIN is still allowed to check in — the record is flagged for review. Leave blank to keep
+              the current PIN.
+            </p>
+            {editingStaff?.has_attendance_pin && !formData.clear_pin && (
+              <label className="flex items-center gap-2 pt-1 text-[11px] text-gray-500">
+                <input
+                  type="checkbox"
+                  checked={formData.clear_pin}
+                  onChange={e => setFormData({ ...formData, clear_pin: e.target.checked, attendance_pin: '' })}
+                  className="accent-secondary"
+                />
+                Remove the PIN currently on file
+              </label>
+            )}
+          </div>
+
           <div className="space-y-2">
             <Label>Role <span className="text-red-500">*</span></Label>
             {roles.length === 0 ? (
@@ -237,12 +292,19 @@ export default function StaffModal({
                 onChange={e => setFormData({ ...formData, branch_id: e.target.value ? Number(e.target.value) : null })}
                 className="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-secondary/20 focus:border-secondary/40"
               >
-                <option value="">Brand (main restaurant)</option>
+                {!branches.some(b => b.is_root) && (
+                  <option value="">Main Branch</option>
+                )}
                 {branches.map(b => (
-                  <option key={b.id} value={b.id}>{b.name} — {b.city}</option>
+                  <option key={b.id} value={b.id}>
+                    {b.is_root ? `${b.name} (Main Branch)` : `${b.name} — ${b.city}`}
+                  </option>
                 ))}
               </select>
-              <p className="text-[11px] text-gray-400">Leave as Brand if this staff should manage all locations.</p>
+              <p className="text-[11px] text-gray-400">
+                Main Branch is the restaurant's original location. Assign a specific branch to scope this
+                staff member to one location.
+              </p>
             </div>
           )}
 

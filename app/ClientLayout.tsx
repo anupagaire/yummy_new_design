@@ -4,8 +4,10 @@ import { usePathname } from 'next/navigation';
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import { AuthProvider } from "@/context/AuthContext";
+import { ThemeProvider } from "@/context/ThemeContext";
 import { RealtimeProvider } from '@/components/restaurant-admin/RealtimeProvider';
 import { NotificationProvider } from '@/context/NotificationContext';
+import { NotificationSoundProvider } from '@/context/NotificationSoundContext';
 import NotificationToastContainer from '@/components/restaurant-admin/NotificationToastContainer';
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://yummynepal.com';
@@ -43,7 +45,13 @@ export default function ClientLayout({
   const shouldHideNavbar = 
     pathname.startsWith('/restaurant-admin') ||
     pathname.startsWith('/super-admin') ||
+    pathname.startsWith('/kitchen') ||
+    pathname.startsWith('/waiter') ||
+    pathname.startsWith('/billing') ||
     pathname.startsWith('/customer') ||
+    pathname === '/profile' ||
+    pathname.startsWith('/profile/') ||
+    pathname === '/notifications' ||
     isPublicMenuPage ||
     // Hide only on individual restaurant pages (slug), but show on /restaurants list
     /^\/restaurants\/[^/]+$/.test(pathname) ||
@@ -52,25 +60,36 @@ export default function ClientLayout({
   const shouldHideFooter = 
     pathname.startsWith('/restaurant-admin') ||
     pathname.startsWith('/super-admin') ||
+    pathname.startsWith('/kitchen') ||
+    pathname.startsWith('/waiter') ||
+    pathname.startsWith('/billing') ||
     pathname.startsWith('/customer')||
+    // Account area is full-height app chrome — no site footer below it.
+    pathname === '/profile' ||
+    pathname.startsWith('/profile/') ||
+    pathname === '/notifications' ||
     isPublicMenuPage;
 
   const isHomePage = pathname === '/';
 
   return (
-    <AuthProvider>
-      <RealtimeProvider>
-        <NotificationProvider>
-          <script
-            type="application/ld+json"
-            dangerouslySetInnerHTML={{ __html: JSON.stringify(schemaData) }}
-          />
-          {!shouldHideNavbar && <Navbar {...navbarProps} darkBg={isHomePage} />}
-          {children}
-          {!shouldHideFooter && <Footer data={footerData} />}
-          <NotificationToastContainer />
-        </NotificationProvider>
-      </RealtimeProvider>
-    </AuthProvider>
+    <ThemeProvider>
+      <AuthProvider>
+        <RealtimeProvider>
+          <NotificationProvider>
+            <NotificationSoundProvider>
+              <script
+                type="application/ld+json"
+                dangerouslySetInnerHTML={{ __html: JSON.stringify(schemaData) }}
+              />
+              {!shouldHideNavbar && <Navbar {...navbarProps} darkBg={isHomePage} />}
+              {children}
+              {!shouldHideFooter && <Footer data={footerData} />}
+              <NotificationToastContainer />
+            </NotificationSoundProvider>
+          </NotificationProvider>
+        </RealtimeProvider>
+      </AuthProvider>
+    </ThemeProvider>
   );
 }

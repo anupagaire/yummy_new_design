@@ -275,14 +275,14 @@ export default function MenuReviewSection({ restaurantId }: Props) {
         </div>
       </div>
 
-      {/* Reviews Grid */}
+
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         {visible.map(review => (
           <ReviewCard key={review.id} review={review} />
         ))}
       </div>
 
-      {/* Show More */}
+      
       {reviews.length > INITIAL_SHOW && (
         <button
           onClick={() => setShowAll(!showAll)}

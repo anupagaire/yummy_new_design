@@ -7,6 +7,11 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 
+// Route → allowed roles, shared with `RoleGuard` so the edge rule and the client
+// rule can never drift (they used to disagree, which is how a covering role ended
+// up bounced out of the board that exists for them).
+import { WORKSPACE_ROUTE_ROLES, rolesForPath } from "./lib/roles";
+
 // The main domain is normally derived from NEXT_PUBLIC_SITE_URL (which already
 // contains it, e.g. https://yummynepal.com → yummynepal.com), so
 // NEXT_PUBLIC_DOMAIN is optional — it only exists to override the derived value
@@ -111,8 +116,19 @@ export async function middleware(request: NextRequest) {
 
   const isAdminRoute    = pathname.startsWith("/super-admin") || pathname.startsWith("/restaurant-admin");
   const isCustomerRoute = pathname.startsWith("/customer");
+  // Shared account page — any signed-in role may open it (no role restriction).
+  const isProfileRoute  = pathname === "/profile" || pathname.startsWith("/profile/");
+  // Shared notification center — any signed-in role may open it.
+  const isNotificationsRoute = pathname === "/notifications" || pathname.startsWith("/notifications/");
+  // Dedicated operational workspaces. Each route lists every role that may open
+  // it: the role that owns it, plus the roles that cover for it when it is
+  // offline or has no device (see `WORKSPACE_ROUTE_ROLES`).
+  const matchedWorkspace = Object.keys(WORKSPACE_ROUTE_ROLES).find(
+    (route) => pathname === route || pathname.startsWith(`${route}/`)
+  );
+  const isWorkspaceRoute = Boolean(matchedWorkspace);
 
-  if (!isAdminRoute && !isCustomerRoute) return NextResponse.next();
+  if (!isAdminRoute && !isCustomerRoute && !isWorkspaceRoute && !isProfileRoute && !isNotificationsRoute) return NextResponse.next();
 
   let token = request.cookies.get("access_token")?.value;
   if (!token) {
@@ -127,18 +143,73 @@ export async function middleware(request: NextRequest) {
 
   const role = request.cookies.get("role")?.value?.toLowerCase();
 
-  if (isCustomerRoute && role !== "customer") {
-    if (role === "super_admin") return NextResponse.redirect(new URL("/super-admin", request.url));
-    if (role === "admin" || role === "staff") return NextResponse.redirect(new URL("/restaurant-admin", request.url));
-    return NextResponse.redirect(new URL("/login", request.url));
+  // Fail closed when the cookie is gone. The role cookie lives as long as the
+  // session now (see `persistRoleCookie`), but a session established before that
+  // fix can still be holding a valid token with no role: every rule below would
+  // read `role` as undefined and let a kitchen/waiter/billing user open the
+  // admin panel. Send them back to login instead — signing in re-issues both
+  // cookies.
+  if (!role) {
+    const loginUrl = new URL("/login", request.url);
+    loginUrl.searchParams.set("redirect", pathname);
+    return NextResponse.redirect(loginUrl);
+  }
+
+  // Where a role belongs when it lands on a route it cannot use.
+  const homeForRole = (r?: string): string => {
+    switch (r) {
+      case "super_admin": return "/super-admin";
+      case "customer":    return "/customer";
+      case "kitchen":     return "/kitchen";
+      case "waiter":      return "/waiter";
+      case "billing":     return "/billing";
+      case "staff":       return "/staff";
+      case "admin":
+      case "branch_manager": return "/restaurant-admin";
+      default:            return "/login";
+    }
+  };
+
+  // Operational roles only ever get their own workspace.
+  const isOperationalOnly = role === "kitchen" || role === "waiter" || role === "billing";
+
+  if (isCustomerRoute) {
+    if (role !== "customer") {
+      return NextResponse.redirect(new URL(homeForRole(role), request.url));
+    }
+  }
+
+  if (isWorkspaceRoute) {
+    const allowed = rolesForPath(pathname);
+    if (allowed.length > 0 && !allowed.includes(role as any)) {
+      return NextResponse.redirect(new URL(homeForRole(role), request.url));
+    }
+  }
+
+  if (isProfileRoute || isNotificationsRoute) {
+    // Authenticated by the token check above; no further role rules.
+    return NextResponse.next();
   }
 
   if (isAdminRoute) {
+    if (isOperationalOnly) {
+      // Kitchen/Waiter/Billing work from their own boards. They can now reach the
+      // boards they cover, so nothing is hidden behind the admin panel for them.
+      return NextResponse.redirect(new URL(homeForRole(role), request.url));
+    }
     if (pathname.startsWith("/super-admin") && role !== "super_admin") {
-      return NextResponse.redirect(new URL("/restaurant-admin", request.url));
+      return NextResponse.redirect(new URL(homeForRole(role), request.url));
     }
     if (pathname.startsWith("/restaurant-admin") && role === "super_admin") {
       return NextResponse.redirect(new URL("/super-admin", request.url));
+    }
+    // Staff have their own workspace; the admin panel is not one of them.
+    // Keep the query string so notification deep links (?highlight=<order>)
+    // still open the order they point at.
+    if (pathname.startsWith("/restaurant-admin") && role === "staff") {
+      const staffHome = new URL("/staff", request.url);
+      staffHome.search = request.nextUrl.search;
+      return NextResponse.redirect(staffHome);
     }
     if (role === "customer") {
       return NextResponse.redirect(new URL("/customer", request.url));
@@ -148,11 +219,15 @@ export async function middleware(request: NextRequest) {
   return NextResponse.next();
 }
 
-export const config = {
-matcher: [
+export const config = {  matcher: [
   "/super-admin/:path*",
-  "/restaurant-admin/:path*",
-  "/customer/:path*",
+  "/restaurant-admin/:path*",    "/kitchen", "/kitchen/:path*",
+    "/waiter", "/waiter/:path*",
+    "/billing", "/billing/:path*",
+    "/staff", "/staff/:path*",
+    "/profile", "/profile/:path*",
+    "/notifications", "/notifications/:path*",
+    "/customer/:path*",
   "/((?!api|_next/static|_next/image|favicon.ico|.*\\..*).*)",
 ],
 };

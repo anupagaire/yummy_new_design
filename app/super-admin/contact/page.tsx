@@ -5,7 +5,19 @@ import { useSearchParams } from "next/navigation";
 import { apiFetch } from "@/lib/api";
 import { useMarkNotificationsRead } from '@/hooks/useMarkNotificationsRead';
 import { Skeleton } from '@/components/ui/skeleton'
+import Swal from 'sweetalert2';
 
+const Toast = Swal.mixin({
+  toast: true,
+  position: 'top-end',
+  showConfirmButton: false,
+  timer: 2500,
+  timerProgressBar: true,
+  didOpen: (t) => {
+    t.addEventListener('mouseenter', Swal.stopTimer);
+    t.addEventListener('mouseleave', Swal.resumeTimer);
+  },
+});
 type Status = "pending" | "resolved" | "rejected";
 
 interface ContactMessage {
@@ -324,14 +336,31 @@ function ContactMessagesContent() {
     setSelected(updated);
   };
 
-  const handleDelete = async (id: number) => {
-    if (!confirm("Delete this message? This cannot be undone.")) return;
+const handleDelete = async (id: number) => {
+  const result = await Swal.fire({
+    title: 'Delete this message?',
+    text: 'This cannot be undone.',
+    icon: 'warning',
+    showCancelButton: true,
+    confirmButtonText: 'Yes, delete',
+    cancelButtonText: 'Cancel',
+    confirmButtonColor: '#dc2626',
+    cancelButtonColor: '#6b7280',
+  });
+
+  if (!result.isConfirmed) return;
+
+  try {
     await apiFetch(`/api/v1/admin/contact/${id}/`, { method: "DELETE" });
     setMessages((prev) => prev.filter((m) => m.id !== id));
     setCount((c) => c - 1);
     if (selected?.id === id) setSelected(null);
-  };
-
+    Toast.fire({ icon: 'success', title: 'Message deleted' });
+  } catch (err) {
+    console.error(err);
+    Toast.fire({ icon: 'error', title: 'Failed to delete message' });
+  }
+};
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
     setSearch(searchInput);

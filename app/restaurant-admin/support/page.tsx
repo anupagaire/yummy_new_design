@@ -245,7 +245,6 @@ function TicketListInner() {
         </div>
       </div>
 
-      {/* Stats */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <StatCard icon={<CircleDashed className="w-5 h-5" />} label="Open" value={statusCounts.open ?? '–'} onClick={() => setStatusFilter('open')} />
         <StatCard icon={<Hourglass className="w-5 h-5" />} label="In progress" value={statusCounts.in_progress ?? '–'} onClick={() => setStatusFilter('in_progress')} />
@@ -463,7 +462,7 @@ function CreateTicketDialog({ meta, onClose, onCreated }: {
 
   return (
     <Dialog open onOpenChange={(open) => { if (!open && !submitting) onClose(); }}>
-      <DialogContent className="w-[calc(100vw-2rem)] sm:w-full sm:max-w-lg max-h-[90dvh] overflow-y-auto p-0">
+      <DialogContent className="w-[calc(100vw-2rem)] sm:w-full sm:max-w-lg max-h-[90dvh] overflow-y-auto">
         <DialogHeader>
           <div className="flex items-center gap-3">
             <span className="w-10 h-10 rounded-2xl bg-gradient-to-br from-cyan-500 to-blue-600 text-white flex items-center justify-center">

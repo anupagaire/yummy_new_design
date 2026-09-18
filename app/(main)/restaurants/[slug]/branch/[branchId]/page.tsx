@@ -133,6 +133,8 @@ export default async function BranchDetailPage({ params }: PageProps) {
       vat_percentage: vatPct,
       image: resolveUrl(photoUrl),
       category: item.category_name || categoryMap[item.category] || 'Other',
+      is_veg: item.is_veg ?? null,
+      option_groups: item.option_groups ?? undefined,
       rating: {
         avg: Number(item.rating_average ?? 0) || 0,
         count: Number(item.rating_count ?? 0) || 0,
@@ -289,10 +291,10 @@ export default async function BranchDetailPage({ params }: PageProps) {
                           <div className="mt-2 flex items-center justify-between">
                             <div>
                               <span className="text-sm font-bold text-primary">
-                                Rs. {item.price_with_vat.toLocaleString()}
+                                Rs. {item.price.toLocaleString()}
                               </span>
                               {item.vat_percentage > 0 && (
-                                <span className="block text-[9px] text-green-600 font-medium">VAT incl.</span>
+                                <span className="block text-[9px] text-primary/40 font-medium">+ {item.vat_percentage}% VAT</span>
                               )}
                             </div>
                             {rating.count > 0 && (

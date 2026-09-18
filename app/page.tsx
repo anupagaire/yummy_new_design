@@ -12,6 +12,7 @@ import TopRatedCuisines from "@/components/home/TopRatedCuisines";
 import MoodCollections from "@/components/home/MoodCollections";
 import AdBanner from "@/components/home/AdBanner";
 import PromoMarquee from '@/components/PromoMarquee'; 
+import HelpCard from '@/components/HelpCard'
 
 import FeaturedRestaurants from '@/components/home/FeaturedRestaurants';
 
@@ -48,11 +49,6 @@ export const metadata: Metadata = {
   robots: 'index,follow',
 };
 
-// Statically generate the homepage and revalidate every 5 minutes (ISR).
-// Previously the page was fully dynamic — every visit re-ran ~13 backend API
-// calls and re-rendered the whole page server-side (4-7s per request, worse
-// on cold starts). With revalidation the HTML is cached and served in
-// ~100ms; background revalidation keeps the data fresh.
 export const revalidate = 300;
 
 export default async function HomePage() {
@@ -70,8 +66,12 @@ export default async function HomePage() {
         <PromoMarquee promos={homeData.promos} />
        <MoodCollections moods={homeData.moods} /> 
        <AdBanner ads={homeData.ads} />
+       <div className="max-w-screen-2xl mx-auto px-5 sm:px-8 md:px-12 pb-16">
+        <HelpCard />
+      </div>
        <TopRatedCuisines items={homeData.topCuisines} />
         <WhyMultiCusine />
+         
         <PromoMarquee promos={homeData.promos} />
             <HowItWorks data={homeData.howItWorks} />  
          <CTA />

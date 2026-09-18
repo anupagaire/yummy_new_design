@@ -50,8 +50,18 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   } : null;
 
   return (
-  <html lang="en" data-scroll-behavior="smooth">
+  <html lang="en" data-scroll-behavior="smooth" suppressHydrationWarning>
     <body className="antialiased">
+      {/* Apply the saved theme before first paint so dashboard pages never flash
+          light content before switching to dark. Keep the prefix list in step
+          with `THEMED_ROUTE_PREFIXES` in context/ThemeContext.tsx — only the
+          admin panel, the operational workspaces and their shared pages are
+          themed; the marketing site stays light. */}
+      <script
+        dangerouslySetInnerHTML={{
+          __html: `(function(){try{var t=localStorage.getItem('yn-theme');if(t!=='dark')return;var p=location.pathname;var x=['/restaurant-admin','/super-admin','/kitchen','/waiter','/billing','/staff','/profile','/notifications'];for(var i=0;i<x.length;i++){if(p===x[i]||p.indexOf(x[i]+'/')===0){document.documentElement.classList.add('dark');break;}}}catch(e){}})();`,
+        }}
+      />
       <ClientLayout
         navbarProps={navbarProps}
         footerData={footerData}

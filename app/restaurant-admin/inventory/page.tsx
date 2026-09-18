@@ -8,7 +8,7 @@ import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { apiFetch } from '@/lib/api';
 import { useRequirePermission } from '@/hooks/usePermission';
-import InventoryNav from '@/components/restaurant-admin/InventoryNav';
+
 import { useAuth } from '@/context/AuthContext';
 import { fmtMoney, fmtQty, Txn, StockBalance } from '@/lib/inventory';
 
@@ -70,7 +70,6 @@ export default function InventoryDashboardPage() {
 
   return (
     <div className="px-3 sm:px-4 md:px-6 lg:px-8 py-4 sm:py-6 space-y-4 sm:space-y-6 max-w-7xl mx-auto">
-      <InventoryNav />
       <div>
         <h2 className="text-xl sm:text-2xl md:text-3xl font-bold text-[#513012] flex items-center gap-2">
           <Package className="w-5 h-5 sm:w-6 sm:h-6" /> Inventory
@@ -86,7 +85,9 @@ export default function InventoryDashboardPage() {
                 <div className={`w-9 h-9 rounded-xl flex items-center justify-center mb-2 ${card.color}`}>
                   <card.icon className="w-4.5 h-4.5" />
                 </div>
-                <p className="text-xl sm:text-2xl font-bold text-gray-900">{loading ? <Skeleton className="h-6 w-16" /> : card.value}</p>
+                {/* A div, not a <p>: Skeleton renders a div, and a block inside a
+                    paragraph is invalid HTML that breaks hydration. */}
+                <div className="text-xl sm:text-2xl font-bold text-gray-900 min-h-6">{loading ? <Skeleton className="h-6 w-16" /> : card.value}</div>
                 <p className="text-[11px] sm:text-xs text-gray-500 mt-0.5">{card.label}</p>
               </CardContent>
             </Card>

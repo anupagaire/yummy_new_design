@@ -126,12 +126,41 @@ export default function MonitoringDashboard() {
 
   useEffect(() => {
     fetchAll();
-    // Auto-refresh realtime data every 10s, history every 30s
-    const rtInterval = setInterval(fetchRealtime, 10000);
-    const histInterval = setInterval(fetchHistory, 30000);
+    // Auto-refresh realtime data every 10s, history every 30s — but ONLY while
+    // the tab is visible. Monitoring fires 11 realtime + 5 history requests per
+    // cycle, so leaving this page backgrounded must not keep hammering the API.
+    let rtInterval: ReturnType<typeof setInterval> | null = null;
+    let histInterval: ReturnType<typeof setInterval> | null = null;
+
+    const start = () => {
+      if (rtInterval || histInterval) return;
+      rtInterval = setInterval(() => {
+        if (document.visibilityState === 'visible') fetchRealtime();
+      }, 10000);
+      histInterval = setInterval(() => {
+        if (document.visibilityState === 'visible') fetchHistory();
+      }, 30000);
+    };
+    const stop = () => {
+      if (rtInterval) { clearInterval(rtInterval); rtInterval = null; }
+      if (histInterval) { clearInterval(histInterval); histInterval = null; }
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        // Catch up immediately, then resume polling.
+        fetchRealtime();
+        fetchHistory();
+        start();
+      } else {
+        stop();
+      }
+    };
+
+    if (document.visibilityState === 'visible') start();
+    document.addEventListener('visibilitychange', onVisibility);
     return () => {
-      clearInterval(rtInterval);
-      clearInterval(histInterval);
+      stop();
+      document.removeEventListener('visibilitychange', onVisibility);
     };
   }, [fetchAll, fetchRealtime, fetchHistory]);
 

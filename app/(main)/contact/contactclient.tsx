@@ -37,7 +37,12 @@ const Contact = () => {
     e.preventDefault();
     setLoading(true);
     setError(null);
-
+const phoneDigits = form.phone.replace(/\D/g, ''); // strip non-digits
+  // After +977 prefix, expect 10 digits (e.g. 9800000000)
+  if (phoneDigits.length !== 13) { // 977 + 10 = 13
+    setError('Please enter a valid 10-digit phone number (e.g. 9800000000).');
+    return;
+  }
     const submitForm = async (captchaToken: string) => {
       const res = await fetch(`${BASE_URL}/api/v1/contact/`, {
         method: "POST",
@@ -59,9 +64,12 @@ const Contact = () => {
         throw new Error("Captcha expired");
       }
 
-   if (!res.ok) {
+  if (!res.ok) {
   const data = await res.json().catch(() => ({}));
-  throw new Error(getErrorMessage(data) || "Something went wrong. Please try again.");
+  // Prefer field-level errors over generic message
+  const detailed = getErrorMessage(data);
+  const fallback = data?.message || 'Something went wrong. Please try again.';
+  throw new Error(detailed || fallback);
 }
     };
 
@@ -581,21 +589,35 @@ const Contact = () => {
 
                   <div className="form-row">
                     <div className="field">
-                      <label>Phone</label>
-                      <input name="phone" value={form.phone} 
-                     onChange={(e) => {
-                        const val = e.target.value;
-                        if (!val.startsWith("+977 ")) {
-                          setForm((prev) => ({ ...prev, phone: "+977 " }));
-                        } else {
-                          setForm((prev) => ({ ...prev, phone: val }));
-                        }
-                      }}
-                      onFocus={() => {
-                        if (!form.phone) setForm((prev) => ({ ...prev, phone: "+977 " }));
-                      }}
-                      placeholder="+977 98XXXXXXXX"
-                    />
+<label>Phone <span>*</span></label>
+                     <input
+  name="phone"
+  value={form.phone}
+  required
+  pattern="^\+977\s?9[678]\d{8}$"
+  title="Enter a valid Nepal number: +977 98XXXXXXXX"
+  onKeyDown={(e) => {
+    // Allow control keys (backspace, delete, arrows, tab)
+    const allowed = ['Backspace', 'Delete', 'ArrowLeft', 'ArrowRight', 'Tab'];
+    if (allowed.includes(e.key)) return;
+    // Block non-digit except space after +977
+    const isDigit = /^\d$/.test(e.key);
+    const isSpace = e.key === ' ';
+    if (!isDigit && !isSpace) e.preventDefault();
+  }}
+  onChange={(e) => {
+    let val = e.target.value;
+    // Ensure prefix always present
+    if (!val.startsWith('+977')) val = '+977 ' + val.replace(/^\+?9?7?7?\s?/, '');
+    // Cap total length: "+977 " + 10 digits = 15 chars
+    if (val.length > 15) val = val.slice(0, 15);
+    setForm((prev) => ({ ...prev, phone: val }));
+  }}
+  onFocus={() => {
+    if (!form.phone) setForm((prev) => ({ ...prev, phone: '+977 ' }));
+  }}
+  placeholder="+977 98XXXXXXXX"
+/>
                     </div>
                     <div className="field">
                       <label>Subject <span>*</span></label>

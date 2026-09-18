@@ -1,12 +1,16 @@
 'use client';
 
 import { useParams, useSearchParams } from 'next/navigation';
-import { useState, useEffect, Suspense } from 'react';
+import { useState, useEffect, useRef, Suspense } from 'react';
 import Image from 'next/image';
 import { getCaptchaToken, clearCaptchaSession, prefetchCaptchaToken } from '@/lib/captcha';
+import { getCustomerCoords, checkQrLocation, type CustomerCoords } from '@/lib/geo';
 import {
   saveOrder, getRecentOrders, saveCustomerDetails, getCustomerDetails, TrackedOrder,
+  saveMenuUrl, getLastLocation, saveLastLocation,
 } from '@/lib/orderTracking';
+import { VegBadge } from '@/components/menu/menuOptions';
+import { callWaiterForTable } from '@/lib/orderWorkflow';
 interface MenuItem {
   id: number;
   name: string;
@@ -19,6 +23,23 @@ interface MenuItem {
   image?: string | null;
   photo_url?: string | null;
   photos?: { id: number; photo_url: string | null }[];
+  is_veg?: boolean | null;
+  option_groups?: OptionGroup[];
+}
+
+interface Option {
+  id: number;
+  name: string;
+  price: string;
+  is_default?: boolean;
+}
+
+interface OptionGroup {
+  id: number;
+  name: string;
+  is_required?: boolean;
+  allow_multiple?: boolean;
+  options?: Option[];
 }
 
 interface Category {
@@ -37,15 +58,24 @@ interface Restaurant {
   table_count: number;
   room_count?: number;
   accepts_online_orders?: boolean;
+  qr_geo_enabled?: boolean;
+  is_peak_hour?: boolean;
+  peak_hours_summary?: string;
   photos?: { id: number; photo_url: string }[];
   categories?: Category[];
   menus?: MenuItem[];
+}
+
+interface SelectedOption {
+  group_id: number;
+  option_id: number;
 }
 
 interface CartItem {
   menuItem: MenuItem;
   quantity: number;
   categoryName: string;
+  options?: SelectedOption[];
 }
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL;
@@ -145,6 +175,86 @@ function getCategoryEmoji(category?: string): string {
   return '🍽️';
 }
 
+/* ---------------------------------------------------------------------- *
+ * Pricing helpers for menu item option groups (variants).
+ * Prices are quoted **VAT-excluded** everywhere the guest browses; the cart
+ * adds VAT and rounds the payable total up once, which is exactly what the
+ * printed bill prints (Subtotal + VAT = Total).
+ * ---------------------------------------------------------------------- */
+
+/**
+ * Round an amount UP to the nearest Rs. 5. Nepal has no notes below Rs. 5, so
+ * the payable total is rounded up once so it is settleable with available
+ * notes. Mirrors the backend round_up_to_5.
+ */
+function roundUpTo5(value: number): number {
+  if (!Number.isFinite(value) || value <= 0) return 0;
+  return Math.ceil(value / 5) * 5;
+}
+
+function optionByIds(item: MenuItem, options: SelectedOption[]): Option[] {
+  const byId = new Map<number, Option>();
+  for (const g of item.option_groups || []) {
+    for (const o of g.options || []) byId.set(o.id, o);
+  }
+  return options
+    .map((s) => byId.get(s.option_id))
+    .filter((o): o is Option => !!o);
+}
+
+function unitPriceExVat(item: MenuItem, options: SelectedOption[]): number {
+  if (!item.option_groups || item.option_groups.length === 0) {
+    return parseFloat(item.price);
+  }
+  const selected = optionByIds(item, options);
+  if (selected.length === 0) return parseFloat(item.price);
+  return selected.reduce((s, o) => s + parseFloat(o.price), 0);
+}
+
+/**
+ * Price shown on every card: the item's normal price, **VAT excluded**, so it
+ * matches the bill's taxable line exactly.
+ *
+ * Items with options have their base price kept equal to the default selection
+ * on the backend, so this is also what the customer sees when they change
+ * nothing.
+ */
+function basePrice(item: MenuItem): number {
+  return parseFloat(item.price);
+}
+
+/** Ex-VAT line total: unit price (ex-VAT) x quantity. */
+function lineTotalExVat(item: MenuItem, options: SelectedOption[], quantity: number): number {
+  return unitPriceExVat(item, options) * quantity;
+}
+
+/**
+ * Payable breakdown for the cart: ex-VAT subtotal, VAT, and the total rounded
+ * up once to Rs. 5 — mirrors the backend so the cart and the printed bill
+ * always agree.
+ */
+function cartTotals(cart: CartItem[]): { subtotal: number; vat: number; total: number; vatPercent: number } {
+  const vatPercent = cart.find((c) => (c.menuItem.vat_percentage || 0) > 0)?.menuItem.vat_percentage || 0;
+  const subtotal = cart.reduce(
+    (s, c) => s + unitPriceExVat(c.menuItem, c.options || []) * c.quantity,
+    0,
+  );
+  const vat = Math.round(((subtotal * vatPercent) / 100) * 100) / 100;
+  const total = roundUpTo5(subtotal + vat);
+  return { subtotal, vat, total, vatPercent };
+}
+
+function optionsLabel(item: MenuItem, options: SelectedOption[]): string {
+  return optionByIds(item, options).map((o) => o.name).join(', ');
+}
+
+/** Stable cart-line key so different option combos of one item stay separate. */
+const cartKeyOf = (c: CartItem) =>
+  `${c.menuItem.id}|${(c.options || [])
+    .map((o) => `${o.group_id}:${o.option_id}`)
+    .sort()
+    .join(',')}`;
+
 function OrnamentDivider() {
   return (
     <div className="flex items-center justify-center gap-2 my-1">
@@ -161,7 +271,7 @@ function OrnamentDivider() {
 
 function CartBar({ cart, onOpen }: { cart: CartItem[]; onOpen: () => void }) {
   const totalItems = cart.reduce((s, c) => s + c.quantity, 0);
-  const totalPrice = cart.reduce((s, c) => s + parseFloat(c.menuItem.price_with_vat || c.menuItem.price) * c.quantity, 0);
+  const totalPrice = cartTotals(cart).total;
   if (totalItems === 0) return null;
   return (
     <div className="fixed bottom-0 left-0 right-0 z-50 px-3 sm:px-4 pb-4 sm:pb-5 pointer-events-none">
@@ -175,6 +285,63 @@ function CartBar({ cart, onOpen }: { cart: CartItem[]; onOpen: () => void }) {
         </span>
         <span className="font-bold tracking-wide text-sm sm:text-base" style={{ fontFamily: 'Lato, sans-serif' }}>View Order</span>
         <span className="font-bold text-sm sm:text-base">Rs. {totalPrice.toFixed(0)}</span>
+      </button>
+    </div>
+  );
+}
+
+/**
+ * Floating "Call a Waiter" action for the QR menu.
+ *
+ * Works *before* an order exists: the backend geo-verifies the guest and,
+ * when they already have a live order at the table, routes the call through
+ * the normal waiter flow. `lifted` pushes it above the cart bar when the cart
+ * is non-empty so the two never overlap.
+ */
+function WaiterCallFab({
+  tableLabel,
+  onCall,
+  calling,
+  notice,
+  error,
+  lifted,
+}: {
+  tableLabel: string | null;
+  onCall: () => void;
+  calling: boolean;
+  notice: string;
+  error: string;
+  lifted: boolean;
+}) {
+  return (
+    <div
+      className="fixed right-3 sm:right-5 z-40 flex flex-col items-end gap-2 pointer-events-none"
+      style={{ bottom: lifted ? 104 : 24 }}
+    >
+      {(notice || error) && (
+        <div
+          role={error ? 'alert' : 'status'}
+          className="pointer-events-auto max-w-[75vw] sm:max-w-xs px-3 py-2 rounded-xl text-[11px] sm:text-xs font-semibold shadow-lg"
+          style={{
+            background: error ? '#fee2e2' : '#065f46',
+            color: error ? '#991b1b' : '#ecfdf5',
+          }}
+        >
+          {error || notice}
+        </div>
+      )}
+      <button
+        type="button"
+        onClick={onCall}
+        disabled={calling}
+        aria-label={
+          tableLabel ? `Call a waiter to ${tableLabel}` : 'Call a waiter'
+        }
+        className="pointer-events-auto flex items-center gap-2 px-3.5 sm:px-4 py-2.5 sm:py-3 rounded-full font-bold text-xs sm:text-sm shadow-xl transition active:scale-95 disabled:opacity-60"
+        style={{ background: '#fffdf8', color: '#513012', border: '1.5px solid rgba(184,147,106,0.5)' }}
+      >
+        <span className="text-base leading-none">{calling ? '⏳' : '🔔'}</span>
+        <span className="whitespace-nowrap">{calling ? 'Calling…' : 'Call a Waiter'}</span>
       </button>
     </div>
   );
@@ -216,20 +383,43 @@ function LocationPicker({ labels, selected, onSelect }: {
  * captcha flow, and submit logic are identical to the original.
  * ---------------------------------------------------------------------- */
 function OrderDrawer({
-  cart, restaurant, token, onClose, onUpdateQty, onSuccess, presetTableNumber, isHotel,
+  cart, restaurant, token, onClose, onUpdateQty, onSuccess, presetTableNumber, initialTableNumber,
+  onLocationChange, isHotel, cachedCoords, onCoordsCached,
 }: {
   cart: CartItem[];
   restaurant: Restaurant;
   token: string;
   onClose: () => void;
-  onUpdateQty: (itemId: number, delta: number) => void;
+  onUpdateQty: (cartKey: string, delta: number) => void;
   onSuccess: (tableNumber: string | number, orderId?: number | null, trackingToken?: string | null) => void;
   presetTableNumber?: string | number | null;
+  initialTableNumber?: string | number | null;
+  onLocationChange?: (label: string | null) => void;
   isHotel: boolean;
+  cachedCoords?: CustomerCoords | null;
+  onCoordsCached?: (coords: CustomerCoords) => void;
 }) {
-  const [tableNumber, setTableNumber] = useState<string | null>((presetTableNumber != null ? String(presetTableNumber) : null));
   const locationLabel = isHotel ? 'Room' : 'Table';
   const dineLocations: string[] = isHotel ? [] : (restaurant as any).dine_locations ?? [];
+  // A location is only usable when it still exists on this menu, so a stale
+  // remembered table is ignored instead of blocking the order on submit.
+  const asUsableLocation = (value?: string | number | null): string | null => {
+    if (value == null || value === '') return null;
+    const label = String(value);
+    if (!isHotel && dineLocations.length > 0 && !dineLocations.includes(label)) return null;
+    return label;
+  };
+  // The QR-encoded location wins (it is fixed to that table/room); otherwise
+  // fall back to the table this device picked last time.
+  const [tableNumber, setTableNumber] = useState<string | null>(
+    () => asUsableLocation(presetTableNumber) ?? asUsableLocation(initialTableNumber),
+  );
+
+  // Keep the parent's remembered location in sync so re-opening this drawer (or
+  // refreshing the page) restores the table/room the customer actually chose.
+  useEffect(() => {
+    onLocationChange?.(tableNumber);
+  }, [tableNumber, onLocationChange]);
   const [name, setName] = useState(() => getCustomerDetails().name);
   const savedPhone = getCustomerDetails().phone;
   // Parse saved phone into country code + number
@@ -247,7 +437,6 @@ function OrderDrawer({
 
   // Check if user is logged in and pre-fill from profile
   useEffect(() => {
-    prefetchCaptchaToken('order');
     // Check for auth token
     const accessToken = localStorage.getItem('access_token');
     if (accessToken) {
@@ -283,7 +472,8 @@ function OrderDrawer({
     }
   }, []);
 
-  const totalPrice = cart.reduce((s, c) => s + parseFloat(c.menuItem.price_with_vat || c.menuItem.price) * c.quantity, 0);
+  const totals = cartTotals(cart);
+  const totalPrice = totals.total;
 
   const phone = phoneNum.trim() ? `${countryCode} ${phoneNum.trim()}` : '';
 
@@ -298,8 +488,12 @@ function OrderDrawer({
       setError(`Please select your ${locationLabel.toLowerCase()} number before placing the order.`);
       return;
     }
-    if (!isLoggedIn && !phone.trim() && !email.trim()) {
-      setError('Please provide at least a phone number or email so we can reach you.');
+    // Always require a way to reach the customer. The QR order endpoint runs
+    // anonymously (no auth classes), so the backend rejects an order with
+    // neither phone nor email — even for a logged-in customer. A logged-in
+    // profile normally pre-fills the email, so this is seamless for them.
+    if (!phone.trim() && !email.trim()) {
+      setError('Please provide at least a phone number or email so we can confirm your order.');
       return;
     }
     setSubmitting(true);
@@ -308,7 +502,21 @@ function OrderDrawer({
     try {
       if (!token) throw new Error('Invalid QR token. Please scan again.');
       if (!restaurant?.id) throw new Error('Restaurant not found.');
-      const captchaToken = await getCaptchaToken('order');
+
+      // Run captcha and geolocation in parallel for maximum speed.
+      const [captchaToken, customerCoords] = await Promise.all([
+        getCaptchaToken('order'),
+        (async () => {
+          if (restaurant.qr_geo_enabled === false) return null;
+          // Reuse cached coords from the early pre-check if available.
+          if (cachedCoords && cachedCoords.latitude != null && cachedCoords.longitude != null) {
+            return cachedCoords;
+          }
+          const coords = await getCustomerCoords();
+          if (onCoordsCached) onCoordsCached(coords);
+          return coords;
+        })(),
+      ]);
 
       const payload = {
         restaurant: restaurant.id,
@@ -317,7 +525,18 @@ function OrderDrawer({
         customer_phone: phone.trim() || null,
         customer_email: email.trim() || null,
         notes: notes.trim() || null,
-        items: cart.map((c) => ({ menu_id: c.menuItem.id, quantity: c.quantity })),
+        items: cart.map((c) => ({
+          menu_id: c.menuItem.id,
+          quantity: c.quantity,
+          ...(c.options && c.options.length > 0 ? { options: c.options } : {}),
+        })),
+        ...(customerCoords && customerCoords.latitude != null && customerCoords.longitude != null
+          ? {
+              customer_latitude: customerCoords.latitude,
+              customer_longitude: customerCoords.longitude,
+              location_source: customerCoords.source,
+            }
+          : {}),
       };
 
       const accessToken = localStorage.getItem('access_token');
@@ -347,7 +566,11 @@ function OrderDrawer({
         let errorMsg = `Error ${res.status}`;
         try {
           const errJson = JSON.parse(responseText);
-          if (errJson.detail) errorMsg = errJson.detail;
+          if (errJson.code === 'outside_geo_fence') {
+            errorMsg = 'QR orders can only be placed from inside the restaurant. If you are at the venue, please ask staff for help.';
+          } else if (errJson.code === 'location_required') {
+            errorMsg = 'We need your location to place this order. Please allow location access in your browser and try again.';
+          } else if (errJson.detail) errorMsg = errJson.detail;
           else if (errJson.error) errorMsg = errJson.error;
           else if (errJson.non_field_errors) errorMsg = errJson.non_field_errors[0];
           else {
@@ -412,10 +635,9 @@ function OrderDrawer({
     <>
       {/* Overlay */}
       <div
-        className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 md:p-6"
-        style={{ background: 'rgba(30,15,2,0.6)', backdropFilter: 'blur(3px)' }}
-        onClick={onClose}
-      >
+        className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 md:p-6"      style={{ background: 'rgba(20,10,2,0.92)', backdropFilter: 'blur(4px)' }}
+      onClick={onClose}
+    >
         {/* Card */}
         <div
           onClick={(e) => e.stopPropagation()}
@@ -482,9 +704,10 @@ function OrderDrawer({
                 {cart.map((c) => {
                   const rawImage = c.menuItem.image || c.menuItem.photo_url || (c.menuItem as any).photos?.[0]?.photo_url || null;
                   const imageUrl = resolveImage(rawImage);
+                  const optsLabel = optionsLabel(c.menuItem, c.options || []);
                   return (
                     <div
-                      key={c.menuItem.id}
+                      key={cartKeyOf(c)}
                       className="flex items-center gap-2 sm:gap-3 py-2 sm:py-3"
                       style={{ borderBottom: '1px dashed rgba(184,147,106,0.28)' }}
                     >
@@ -508,35 +731,49 @@ function OrderDrawer({
                         <p className="font-bold text-xs sm:text-sm capitalize truncate" style={{ color: '#513012', fontFamily: 'Playfair Display, serif' }}>
                           {c.menuItem.name}
                         </p>
+                        {optsLabel && (
+                          <p className="text-[10px] sm:text-[11px] truncate" style={{ color: '#8a6040' }}>
+                            {optsLabel}
+                          </p>
+                        )}
                         <p className="text-[10px] sm:text-xs" style={{ color: '#9a7458' }}>{c.categoryName}</p>
                       </div>
 
                       <div className="flex items-center gap-1 flex-shrink-0">
                         <button
-                          onClick={() => onUpdateQty(c.menuItem.id, -1)}
+                          onClick={() => onUpdateQty(cartKeyOf(c), -1)}
                           className="w-5 h-5 sm:w-7 sm:h-7 rounded-lg flex items-center justify-center font-bold text-xs sm:text-sm"
                           style={{ background: 'transparent', color: '#513012', border: '1px solid rgba(184,147,106,0.4)', cursor: 'pointer' }}
                         >−</button>
                         <span className="w-4 text-center font-bold text-xs sm:text-sm" style={{ color: '#513012' }}>{c.quantity}</span>
                         <button
-                          onClick={() => onUpdateQty(c.menuItem.id, 1)}
+                          onClick={() => onUpdateQty(cartKeyOf(c), 1)}
                           className="w-5 h-5 sm:w-7 sm:h-7 rounded-lg flex items-center justify-center font-bold text-xs sm:text-sm"
                           style={{ background: 'transparent', color: '#513012', border: '1px solid rgba(184,147,106,0.4)', cursor: 'pointer' }}
                         >+</button>
                       </div>
 
                       <span className="font-bold text-xs sm:text-sm flex-shrink-0" style={{ color: '#513012', width: 48, textAlign: 'right' }}>
-                        Rs. {(parseFloat(c.menuItem.price_with_vat || c.menuItem.price) * c.quantity).toFixed(0)}
+                        Rs. {lineTotalExVat(c.menuItem, c.options || [], c.quantity).toFixed(2)}
                       </span>
                     </div>
                   );
                 })}
 
-                <div className="flex justify-between items-center py-3 sm:py-4 mt-1">
-                  <span className="font-bold uppercase tracking-widest text-xs sm:text-sm" style={{ color: '#513012' }}>Total</span>
-                  <div style={{ textAlign: 'right' }}>
+                <div className="py-3 sm:py-4 mt-1 space-y-1">
+                  <div className="flex justify-between items-center">
+                    <span className="text-xs sm:text-sm" style={{ color: '#8a6040' }}>Subtotal (excl. VAT)</span>
+                    <span className="font-semibold text-xs sm:text-sm" style={{ color: '#513012' }}>Rs. {totals.subtotal.toFixed(2)}</span>
+                  </div>
+                  {totals.vatPercent > 0 && (
+                    <div className="flex justify-between items-center">
+                      <span className="text-xs sm:text-sm" style={{ color: '#8a6040' }}>VAT {totals.vatPercent}%</span>
+                      <span className="font-semibold text-xs sm:text-sm" style={{ color: '#513012' }}>Rs. {totals.vat.toFixed(2)}</span>
+                    </div>
+                  )}
+                  <div className="flex justify-between items-center pt-1.5" style={{ borderTop: '1px dashed rgba(184,147,106,0.3)' }}>
+                    <span className="font-bold uppercase tracking-widest text-xs sm:text-sm" style={{ color: '#513012' }}>Total</span>
                     <span className="font-bold text-base sm:text-xl" style={{ color: '#513012' }}>Rs. {totalPrice.toFixed(0)}</span>
-                    <span style={{ display: 'block', fontSize: 10, color: '#16a34a', fontWeight: 500 }}>VAT incl.</span>
                   </div>
                 </div>
               </div>
@@ -620,8 +857,8 @@ function OrderDrawer({
 
               <div className="my-3 sm:my-5" style={{ borderTop: '1px solid rgba(184,147,106,0.2)' }} />
 
-              {isLoggedIn ? (
-                /* ── Logged-in: show confirmation, skip form ── */
+              {isLoggedIn && (email.trim() || phone.trim()) ? (
+                /* ── Logged-in with contact on file: skip the form ── */
                 <div>
                   <div className="flex items-center gap-2 p-3 rounded-xl" style={{ background: '#f0faf4', border: '1px solid rgba(34,197,94,0.3)' }}>
                     <span style={{ fontSize: 14 }}>✅</span>
@@ -694,7 +931,7 @@ function OrderDrawer({
                 </>
               )}
 
-              {!isLoggedIn && (
+              {(!isLoggedIn || (!email.trim() && !phone.trim())) && (
                 <div className="mb-3 sm:mb-4">
                   <label htmlFor="order-email" className="text-xs sm:text-sm font-semibold mb-1.5 block" style={{ color: '#513012' }}>Email</label>
                   <div className="relative">
@@ -869,6 +1106,141 @@ function OrderSuccess({
   );
 }
 
+function OptionPickerModal({ item, categoryName, selection, onSelectSingle, onToggleMulti, onConfirm, onClose, error }: {
+  item: MenuItem;
+  categoryName: string;
+  selection: Record<number, number[]>;
+  onSelectSingle: (groupId: number, optionId: number) => void;
+  onToggleMulti: (groupId: number, optionId: number) => void;
+  onConfirm: () => void;
+  onClose: () => void;
+  error: string;
+}) {
+  const selectedOptions: Option[] = [];
+  for (const g of item.option_groups || []) {
+    for (const oid of selection[g.id] || []) {
+      const opt = (g.options || []).find((o) => o.id === oid);
+      if (opt) selectedOptions.push(opt);
+    }
+  }
+  // Unit price is quoted VAT-excluded, matching the cards and the bill.
+  const unit = selectedOptions.length > 0
+    ? selectedOptions.reduce((s, o) => s + parseFloat(o.price), 0)
+    : parseFloat(item.price);
+
+  return (
+    <div
+      className="fixed inset-0 flex items-end sm:items-center justify-center p-0 sm:p-4"
+      style={{ background: 'rgba(20,10,2,0.92)', backdropFilter: 'blur(4px)', zIndex: 60 }}
+      onClick={onClose}
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl overflow-hidden shadow-2xl"
+        style={{ background: '#fffdf8', maxHeight: '85vh', display: 'flex', flexDirection: 'column' }}
+      >
+        <div
+          className="px-5 pt-4 pb-3 flex items-start justify-between gap-3"
+          style={{ borderBottom: '1px dashed rgba(184,147,106,0.3)' }}
+        >
+          <div className="min-w-0">
+            <div className="flex items-center">
+              <VegBadge isVeg={item.is_veg} />
+              <h3 className="font-bold menu-serif truncate" style={{ color: '#513012', fontSize: 16 }}>{item.name}</h3>
+            </div>
+            <p className="text-[11px] mt-0.5" style={{ color: '#9a7458' }}>{categoryName}</p>
+          </div>
+          <button
+            onClick={onClose}
+            aria-label="Close"
+            className="flex items-center justify-center"
+            style={{ width: 30, height: 30, borderRadius: '50%', color: '#513012', fontSize: 16, background: 'rgba(184,147,106,0.12)', border: 'none', cursor: 'pointer' }}
+          >
+            ✕
+          </button>
+        </div>
+
+        <div className="px-5 py-4 overflow-y-auto space-y-4">
+          {(item.option_groups || []).map((g) => (
+            <div key={g.id}>
+              <p className="font-bold text-xs uppercase tracking-widest mb-2" style={{ color: '#8a6040' }}>
+                {g.name}{g.is_required ? ' *' : ''}
+              </p>
+              <div className="space-y-1.5">
+                {(g.options || []).map((o) => {
+                  const selected = (selection[g.id] || []).includes(o.id);
+                  return (
+                    <button
+                      key={o.id}
+                      onClick={() => (g.allow_multiple ? onToggleMulti(g.id, o.id) : onSelectSingle(g.id, o.id))}
+                      className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm"
+                      style={{
+                        border: selected ? '1.5px solid #513012' : '1px solid rgba(184,147,106,0.3)',
+                        background: selected ? '#f0e6d3' : '#fffdf8',
+                        color: '#513012', cursor: 'pointer', fontWeight: selected ? 700 : 500,
+                      }}
+                    >
+                      <span className="flex items-center gap-2">
+                        {g.allow_multiple ? (
+                          <span
+                            style={{
+                              width: 16, height: 16, borderRadius: 4,
+                              border: '1.5px solid #b8936a',
+                              display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+                              background: selected ? '#513012' : 'transparent',
+                            }}
+                          >
+                            {selected && <span style={{ color: '#fff', fontSize: 10 }}>✓</span>}
+                          </span>
+                        ) : (
+                          <span
+                            style={{
+                              width: 16, height: 16, borderRadius: '50%',
+                              border: '1.5px solid #b8936a',
+                              display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+                            }}
+                          >
+                            {selected && <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#513012' }} />}
+                          </span>
+                        )}
+                        {o.name}
+                      </span>
+                      <span className="text-xs font-bold" style={{ color: '#8a6040' }}>
+                        Rs. {parseFloat(o.price).toFixed(0)}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {error && (
+          <p className="px-5 pb-1 text-xs font-medium" style={{ color: '#c0392b' }}>{error}</p>
+        )}
+
+        <div
+          className="px-5 py-4 flex items-center justify-between gap-3"
+          style={{ borderTop: '1px dashed rgba(184,147,106,0.3)' }}
+        >
+          <span className="text-sm font-bold" style={{ color: '#513012' }}>
+            Rs. {unit.toFixed(0)}{' '}
+            <span style={{ fontWeight: 400, fontSize: 10, color: '#9a7458' }}>+ VAT</span>
+          </span>
+          <button
+            onClick={onConfirm}
+            className="px-6 py-2.5 rounded-xl font-bold text-sm"
+            style={{ background: '#513012', color: '#fdf6ec', border: 'none', cursor: 'pointer' }}
+          >
+            Add to Order
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function MenuItemCard({ item, categoryName, qty, onAdd, onUpdate }: {
   item: MenuItem;
   categoryName: string;
@@ -896,6 +1268,7 @@ function MenuItemCard({ item, categoryName, qty, onAdd, onUpdate }: {
         ) : (
           <span style={{ fontSize: 22, lineHeight: 1 }}>{getCategoryEmoji(categoryName)}</span>
         )}
+        <VegBadge isVeg={item.is_veg} overlay />
       </div>
 
       <div className="menu-row-body">
@@ -914,11 +1287,11 @@ function MenuItemCard({ item, categoryName, qty, onAdd, onUpdate }: {
           </p>
         )}
         <span className="font-bold menu-serif" style={{ fontSize: 13, color: '#513012', marginTop: 3, display: 'block' }}>
-          Rs. {item.price_with_vat || item.price}
+          Rs. {basePrice(item).toFixed(0)}
         </span>
         {item.vat_percentage && item.vat_percentage > 0 && (
-          <span style={{ fontSize: 10, color: '#16a34a', fontWeight: 500 }}>
-            VAT incl.
+          <span style={{ fontSize: 10, color: '#9a7458', fontWeight: 500 }}>
+            + {item.vat_percentage}% VAT
           </span>
         )}
       </div>
@@ -962,6 +1335,11 @@ function PublicMenuPageContent() {
   const [activeCategory, setActiveCategory] = useState('');
   const [cart, setCart] = useState<CartItem[]>([]);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  // Option-group picker state (items with variants like Half/Full, 1pc/2pc).
+  const [pickerItem, setPickerItem] = useState<MenuItem | null>(null);
+  const [pickerCategory, setPickerCategory] = useState('');
+  const [pickerSelection, setPickerSelection] = useState<Record<number, number[]>>({});
+  const [pickerError, setPickerError] = useState('');
   const [orderSuccess, setOrderSuccess] = useState(false);
   const [orderedTable, setOrderedTable] = useState<string | number>(1);
   const [successOrderId, setSuccessOrderId] = useState<number | null>(null);
@@ -970,14 +1348,92 @@ function PublicMenuPageContent() {
   const [visibleCount, setVisibleCount] = useState(50);
   const [searchQuery, setSearchQuery] = useState('');
 
-  const [tableNumber, setTableNumber] = useState<string | number | null>(locationFromQR ?? null);
+  // Table-level "Call a Waiter" — available even before the guest orders.
+  const [waiterCalling, setWaiterCalling] = useState(false);
+  const [waiterNotice, setWaiterNotice] = useState('');
+  const [waiterError, setWaiterError] = useState('');
+
+  // The table/room this device ordered from last time. When the QR is
+  // whole-restaurant (no table param) the order drawer pre-selects it so a
+  // refresh — or a new scan — does not start with a blank location. Read from
+  // localStorage in an effect (not the initializer) to keep server and client
+  // renders identical.
+  const [rememberedLocation, setRememberedLocation] = useState<string | number | null>(null);
+
+  useEffect(() => {
+    if (locationFromQR) return;
+    const cached = slug ? getLastLocation(slug) : null;
+    if (cached) setRememberedLocation(cached);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [slug]);
+
+  // Cache customer coordinates to avoid fetching GPS/IP twice (pre-check + submit).
+  const cachedCoordsRef = useRef<CustomerCoords | null>(null);
   const API = process.env.NEXT_PUBLIC_API_URL;
+
+  // Where the waiter should come to. Prefer the QR's table/room, then the one
+  // this device last used.
+  const waiterLocation: string | null = locationFromQR
+    ?? (rememberedLocation !== null && rememberedLocation !== '' ? String(rememberedLocation) : null);
+  const waiterIsRoom = Boolean(roomFromUrl) && !tableFromUrl;
+
+  const handleCallWaiter = async () => {
+    if (!token) return;
+    if (!waiterLocation) {
+      setWaiterError('Pick your table first so the waiter knows where to come.');
+      return;
+    }
+    setWaiterCalling(true);
+    setWaiterError('');
+    setWaiterNotice('');
+    try {
+      // Reuse coordinates already fetched for the geo pre-check when possible.
+      let coords = cachedCoordsRef.current;
+      if (!coords || coords.latitude == null || coords.longitude == null) {
+        coords = await getCustomerCoords();
+        cachedCoordsRef.current = coords;
+      }
+      const res = await callWaiterForTable({
+        token,
+        tableNumber: waiterLocation,
+        isRoom: waiterIsRoom,
+        latitude: coords?.latitude ?? null,
+        longitude: coords?.longitude ?? null,
+      });
+      setWaiterNotice(res.detail || 'A waiter is on the way.');
+      window.setTimeout(() => setWaiterNotice(''), 8000);
+    } catch (e) {
+      setWaiterError(e instanceof Error ? e.message : 'Could not call a waiter.');
+    } finally {
+      setWaiterCalling(false);
+    }
+  };
+
+  // QR location binding: pre-check on load for the "outside" banner.
+  // The hard check still happens server-side at order placement.
+  const [geoStatus, setGeoStatus] = useState<{
+    checking: boolean; enabled: boolean; inside: boolean;
+  }>({ checking: true, enabled: false, inside: true });
 
   const isBadSlug = !slug || slug === '_enterprise' || slug.startsWith('_');
 
   useEffect(() => {
     if (restaurant?.id) setRecentOrders(getRecentOrders(restaurant.id));
   }, [restaurant?.id]);
+
+  // Remember the menu URL (token included) so the track-order page's
+  // "Order More Items" button can return to this exact menu on this device.
+  useEffect(() => {
+    if (!restaurant?.id || !token) return;
+    saveMenuUrl(restaurant.id, `/menu/${restaurant.id}?token=${encodeURIComponent(token)}`);
+  }, [restaurant?.id, token]);
+
+  // Remember the chosen table/room so the next scan (or a page refresh)
+  // auto-selects it.
+  useEffect(() => {
+    if (!restaurant?.id || rememberedLocation === null || rememberedLocation === '') return;
+    saveLastLocation(restaurant.id, rememberedLocation);
+  }, [restaurant?.id, rememberedLocation]);
 
   useEffect(() => {
     const fetchMenu = async () => {
@@ -1022,22 +1478,108 @@ function PublicMenuPageContent() {
     fetchMenu();
   }, [slug, token, API]);
 
-  const addToCart = (item: MenuItem, categoryName: string) => {
+  // Start geolocation early (don't wait for restaurant to load) so coords
+  // are cached by the time the user taps "Place Order".
+  useEffect(() => {
+    if (!token) return;
+    let cancelled = false;
+    getCustomerCoords().then((coords) => {
+      if (!cancelled) cachedCoordsRef.current = coords;
+    });
+    return () => { cancelled = true; };
+  }, [token]);
+
+  // Pre-warm captcha token as soon as we have the token param.
+  useEffect(() => {
+    if (token) prefetchCaptchaToken('order');
+  }, [token]);
+
+  // Geo pre-check for the outside-the-restaurant banner (QR orders only).
+  useEffect(() => {
+    let cancelled = false;
+    if (!token || !restaurant?.id) return;
+    if (restaurant.qr_geo_enabled === false) {
+      setGeoStatus({ checking: false, enabled: false, inside: true });
+      return;
+    }
+    (async () => {
+      // Use cached coords if available from the early fetch; otherwise fetch now.
+      let coords = cachedCoordsRef.current;
+      if (!coords || coords.latitude == null) {
+        coords = await getCustomerCoords();
+        if (!cancelled) cachedCoordsRef.current = coords;
+      }
+      if (cancelled) return;
+      if (coords.latitude == null || coords.longitude == null) {
+        setGeoStatus({ checking: false, enabled: true, inside: true });
+        return;
+      }
+      const check = await checkQrLocation(token, coords.latitude, coords.longitude);
+      if (cancelled) return;
+      setGeoStatus({
+        checking: false,
+        enabled: check ? check.enabled : true,
+        inside: check ? check.inside : true,
+      });
+    })();
+    return () => { cancelled = true; };
+  }, [token, restaurant?.id, restaurant?.qr_geo_enabled]);
+
+  const addToCart = (item: MenuItem, categoryName: string, options: SelectedOption[]) => {
+    const key = `${item.id}|${options.map((o) => `${o.group_id}:${o.option_id}`).sort().join(',')}`;
     setCart((prev) => {
-      const existing = prev.find((c) => c.menuItem.id === item.id);
-      if (existing) return prev.map((c) => c.menuItem.id === item.id ? { ...c, quantity: c.quantity + 1 } : c);
-      return [...prev, { menuItem: item, quantity: 1, categoryName }];
+      const existing = prev.find((c) => cartKeyOf(c) === key);
+      if (existing) {
+        return prev.map((c) => (cartKeyOf(c) === key ? { ...c, quantity: c.quantity + 1 } : c));
+      }
+      return [...prev, { menuItem: item, quantity: 1, categoryName, options }];
     });
   };
 
-  const updateQty = (itemId: number, delta: number) => {
+  const updateQty = (key: string, delta: number) => {
     setCart((prev) =>
-      prev.map((c) => c.menuItem.id === itemId ? { ...c, quantity: c.quantity + delta } : c)
+      prev.map((c) => (cartKeyOf(c) === key ? { ...c, quantity: c.quantity + delta } : c))
         .filter((c) => c.quantity > 0),
     );
   };
 
-  const getQty = (itemId: number) => cart.find((c) => c.menuItem.id === itemId)?.quantity || 0;
+  const getQty = (itemId: number) =>
+    cart.filter((c) => c.menuItem.id === itemId).reduce((s, c) => s + c.quantity, 0);
+
+  const openOptionPicker = (item: MenuItem, categoryName: string) => {
+    const selection: Record<number, number[]> = {};
+    for (const g of item.option_groups || []) {
+      if (g.is_required && !g.allow_multiple) {
+        const def = (g.options || []).find((o) => o.is_default) || (g.options || [])[0];
+        selection[g.id] = def ? [def.id] : [];
+      } else {
+        selection[g.id] = [];
+      }
+    }
+    setPickerItem(item);
+    setPickerCategory(categoryName);
+    setPickerSelection(selection);
+    setPickerError('');
+  };
+
+  const confirmPicker = () => {
+    if (!pickerItem) return;
+    const options: SelectedOption[] = [];
+    for (const g of pickerItem.option_groups || []) {
+      const ids = pickerSelection[g.id] || [];
+      if (g.is_required && !g.allow_multiple && ids.length !== 1) {
+        setPickerError(`Please choose an option for "${g.name}".`);
+        return;
+      }
+      if (!g.allow_multiple && ids.length > 1) {
+        setPickerError(`Only one option can be selected for "${g.name}".`);
+        return;
+      }
+      for (const oid of ids) options.push({ group_id: g.id, option_id: oid });
+    }
+    addToCart(pickerItem, pickerCategory, options);
+    setPickerItem(null);
+  };
 
   const getItemsForCategory = (category: Category): MenuItem[] => {
     if (category.menus && category.menus.length > 0) return category.menus.filter((i) => i.status !== false);
@@ -1253,6 +1795,32 @@ function PublicMenuPageContent() {
           </div>
         </div>
 
+        {/* NOTICES: peak hours + QR location binding */}
+        <div className="max-w-2xl mx-auto px-3 sm:px-4 mt-3 sm:mt-4" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          {restaurant.is_peak_hour && (
+            <div
+              className="flex items-start gap-2.5 rounded-2xl px-3.5 sm:px-4 py-2.5 sm:py-3 text-[11px] sm:text-xs font-medium"
+              style={{ background: '#fdf3e0', border: '1.5px solid #e8cfa0', color: '#8a5a1f' }}
+            >
+              <span aria-hidden>🔥</span>
+              <span>
+                Peak hours{restaurant.peak_hours_summary ? ` (${restaurant.peak_hours_summary})` : ''} — orders may take a little longer.
+              </span>
+            </div>
+          )}
+          {!geoStatus.checking && geoStatus.enabled && !geoStatus.inside && (
+            <div
+              className="flex items-start gap-2.5 rounded-2xl px-3.5 sm:px-4 py-2.5 sm:py-3 text-[11px] sm:text-xs font-medium"
+              style={{ background: '#fdeee8', border: '1.5px solid #e8b7a3', color: '#9a3f1f' }}
+            >
+              <span aria-hidden>📍</span>
+              <span>
+                You appear to be outside the restaurant. QR orders can only be placed from inside the venue — please scan the QR code at your table.
+              </span>
+            </div>
+          )}
+        </div>
+
         {/* SEARCH + CATEGORY NAV */}
         <div
           className="sticky top-0 z-20 border-b"
@@ -1364,16 +1932,27 @@ function PublicMenuPageContent() {
                 <OrnamentDivider />
               </div>
               <div>
-                {items.map((item) => (
-                  <MenuItemCard
-                    key={item.id}
-                    item={item}
-                    categoryName={category.name}
-                    qty={getQty(item.id)}
-                    onAdd={() => addToCart(item, category.name)}
-                    onUpdate={(delta) => updateQty(item.id, delta)}
-                  />
-                ))}
+                {items.map((item) => {
+                  const existing = cart.find((c) => c.menuItem.id === item.id);
+                  return (
+                    <MenuItemCard
+                      key={item.id}
+                      item={item}
+                      categoryName={category.name}
+                      qty={getQty(item.id)}
+                      onAdd={() => {
+                        if (item.option_groups && item.option_groups.length > 0) {
+                          openOptionPicker(item, category.name);
+                        } else {
+                          addToCart(item, category.name, []);
+                        }
+                      }}
+                      onUpdate={(delta) => {
+                        if (existing) updateQty(cartKeyOf(existing), delta);
+                      }}
+                    />
+                  );
+                })}
               </div>
             </div>
           ))}
@@ -1409,6 +1988,17 @@ function PublicMenuPageContent() {
 
       <CartBar cart={cart} onOpen={() => setDrawerOpen(true)} />
 
+      {restaurant && token && !drawerOpen && !pickerItem && (
+        <WaiterCallFab
+          tableLabel={waiterLocation}
+          onCall={handleCallWaiter}
+          calling={waiterCalling}
+          notice={waiterNotice}
+          error={waiterError}
+          lifted={cart.some((c) => c.quantity > 0)}
+        />
+      )}
+
       {drawerOpen && (
         <OrderDrawer
           cart={cart}
@@ -1417,7 +2007,11 @@ function PublicMenuPageContent() {
           onClose={() => setDrawerOpen(false)}
           onUpdateQty={updateQty}
           presetTableNumber={locationFromQR}
+          initialTableNumber={rememberedLocation}
+          onLocationChange={setRememberedLocation}
           isHotel={restaurant.venue_type === 'hotel'}
+          cachedCoords={cachedCoordsRef.current}
+          onCoordsCached={(coords) => { cachedCoordsRef.current = coords; }}
           onSuccess={(tableNum, orderId, token) => {
             setOrderedTable(tableNum);
             setDrawerOpen(false);
@@ -1427,6 +2021,31 @@ function PublicMenuPageContent() {
             // trackingToken is passed through onSuccess below
             if (restaurant?.id) setRecentOrders(getRecentOrders(restaurant.id));
           }}
+        />
+      )}
+
+      {pickerItem && (
+        <OptionPickerModal
+          item={pickerItem}
+          categoryName={pickerCategory}
+          selection={pickerSelection}
+          error={pickerError}
+          onSelectSingle={(groupId, optionId) =>
+            setPickerSelection((s) => ({ ...s, [groupId]: [optionId] }))
+          }
+          onToggleMulti={(groupId, optionId) =>
+            setPickerSelection((s) => {
+              const cur = s[groupId] || [];
+              return {
+                ...s,
+                [groupId]: cur.includes(optionId)
+                  ? cur.filter((x) => x !== optionId)
+                  : [...cur, optionId],
+              };
+            })
+          }
+          onConfirm={confirmPicker}
+          onClose={() => setPickerItem(null)}
         />
       )}
     </>

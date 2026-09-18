@@ -6,6 +6,7 @@ import { useState, useEffect } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { apiFetch } from '@/lib/api';
 import NotificationBell from '@/components/NotificationBell';
+import ThemeToggle from '@/components/ThemeToggle';
 
 interface DashboardHeaderProps {
   title: string;
@@ -67,6 +68,7 @@ export default function DashboardHeader({ title, onMenuClick }: DashboardHeaderP
 
         {/* RIGHT */}
         <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+          <ThemeToggle />
           <NotificationBell />
 
           {/* Profile */}
