@@ -255,8 +255,12 @@ export interface CreditSummary {
   collected_total: string;
   collected_cash_total: string;
   collected_by_method: Record<string, string>;
+  /** Owed *to you* — positive balances only, never netted with advances. */
   outstanding_total: string;
   debtor_count: number;
+  /** Money held for customers who paid past their tab (their overpayment). */
+  advance_total: string;
+  advance_count: number;
   top_debtors: { account_id: number; name: string; outstanding: string }[];
 }
 

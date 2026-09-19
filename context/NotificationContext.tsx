@@ -94,6 +94,9 @@ const STICKY_TOAST_TYPES = new Set([
  */
 const TOAST_FAMILY_BY_TYPE: Record<string, string> = {
   order_escalated: 'escalation',
+  // Every waiter call is one card. The family key below prefers the call id, so
+  // two tables calling at once stay two cards instead of collapsing into one.
+  waiter_called: 'waiter_call',
   order_item_added: 'item_added',
   order_assigned: 'dispatch',
   order_dispatched: 'dispatch',
@@ -104,7 +107,11 @@ const TOAST_FAMILY_BY_TYPE: Record<string, string> = {
 /** Family key: one card per (order, kind of event). */
 function toastFamily(toast: Pick<Notification, 'notification_type' | 'data'>): string {
   const data = toast?.data ?? {};
-  const orderId = data.order_id ?? data.orderId ?? 'no-order';
+  // A waiter call has no order when the guest called from the QR menu before
+  // ordering, so key those on the call itself — otherwise every table call on
+  // the board shares the single 'no-order' family and the newest replaces the
+  // rest, hiding calls nobody has taken.
+  const orderId = data.waiter_call_id ?? data.order_id ?? data.orderId ?? 'no-order';
   const kind = TOAST_FAMILY_BY_TYPE[toast?.notification_type] ?? toast?.notification_type ?? 'info';
   return `${orderId}:${kind}`;
 }

@@ -46,12 +46,16 @@ export default function CreditLedger({
   const [summary, setSummary] = useState<CreditSummary | null>(null);
   const [accounts, setAccounts] = useState<CreditAccountRow[]>([]);
   const [query, setQuery] = useState('');
+  /** Debounced copy of `query` — the list refetches once the cashier pauses. */
+  const [searchTerm, setSearchTerm] = useState('');
   const [openId, setOpenId] = useState<number | null>(null);
   const [detail, setDetail] = useState<CreditAccountDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  /** The completed group is open by default: a tab that vanished once already. */
+  const [showCompleted, setShowCompleted] = useState(true);
 
   // Repayment form (for the account currently open).
   const [payAmount, setPayAmount] = useState('');
@@ -59,11 +63,20 @@ export default function CreditLedger({
   const [payReference, setPayReference] = useState('');
   const [payNote, setPayNote] = useState('');
 
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSearchTerm(query), 300);
+    return () => window.clearTimeout(timer);
+  }, [query]);
+
   const load = useCallback(async () => {
     try {
+      // Deliberately no `outstandingOnly`: a tab that reaches zero must not
+      // disappear from the ledger. The list is split into open and completed
+      // below, so a settled (or overpaid) customer stays findable by name and
+      // phone exactly where the cashier looks for them.
       const [nextSummary, nextAccounts] = await Promise.all([
         fetchCreditSummary({ dateFrom, dateTo }),
-        fetchCreditAccounts({ query, outstandingOnly: !query }),
+        fetchCreditAccounts({ query: searchTerm }),
       ]);
       setSummary(nextSummary);
       setAccounts(nextAccounts);
@@ -73,7 +86,7 @@ export default function CreditLedger({
     } finally {
       setLoading(false);
     }
-  }, [dateFrom, dateTo, query]);
+  }, [dateFrom, dateTo, searchTerm]);
 
   useEffect(() => {
     load();
@@ -83,6 +96,11 @@ export default function CreditLedger({
     setNotice(message);
     window.setTimeout(() => setNotice(''), 5000);
   };
+
+  const outstandingOf = (account: CreditAccountRow) =>
+    parseFloat(account.outstanding || '0') || 0;
+  const openAccounts = accounts.filter((account) => outstandingOf(account) > 0);
+  const completedAccounts = accounts.filter((account) => outstandingOf(account) <= 0);
 
   const toggleOpen = async (account: CreditAccountRow) => {
     if (openId === account.id) {
@@ -180,12 +198,26 @@ export default function CreditLedger({
                 value={`Rs. ${formatMoney(summary.collected_total)}`}
                 tone="text-emerald-700"
               />
+              {/* Paid past the tab: money held for the customer, not a debt.
+                  Kept out of "outstanding" so it cannot hide what others owe. */}
+              {parseFloat(summary.advance_total || '0') > 0 && (
+                <Stat
+                  label={`Advances held (${summary.advance_count})`}
+                  value={`Rs. ${formatMoney(summary.advance_total)}`}
+                  tone="text-sky-700"
+                />
+              )}
             </div>
           )}
 
           <div className="rounded-2xl border border-gray-200/80 bg-white shadow-sm">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 px-4 py-3">
-              <p className="text-sm font-bold text-[#513012]">Credit accounts</p>
+              <p className="text-sm font-bold text-[#513012]">
+                Credit accounts
+                <span className="ml-2 text-[11px] font-semibold text-gray-400">
+                  {openAccounts.length} open · {completedAccounts.length} completed
+                </span>
+              </p>
               <label className="relative block">
                 <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-gray-400" />
                 <Input
@@ -201,11 +233,26 @@ export default function CreditLedger({
               <p className="px-4 py-6 text-center text-xs text-gray-500">
                 {query
                   ? 'No credit account matches that search.'
-                  : 'Nobody owes anything. Credit orders are added to a customer here when they are settled.'}
+                  : 'No credit accounts yet. Settling an order as “Credit (pay later)” adds the customer here.'}
               </p>
             ) : (
+              <>
               <ul className="divide-y divide-gray-100">
-                {accounts.map((account) => {
+                <li className="flex items-center gap-2 bg-gray-50/80 px-4 py-2">
+                  <span className="text-[10px] font-bold uppercase tracking-wide text-gray-500">
+                    Open tabs
+                  </span>
+                  <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
+                    {openAccounts.length}
+                  </span>
+                  <span className="text-[10px] text-gray-400">money still to collect</span>
+                </li>
+                {openAccounts.length === 0 && (
+                  <li className="px-4 py-3 text-xs text-gray-500">
+                    Nothing outstanding{query ? ' for that search' : ''}.
+                  </li>
+                )}
+                {openAccounts.map((account) => {
                   const outstanding = parseFloat(account.outstanding || '0');
                   const isOpen = openId === account.id;
                   return (
@@ -388,6 +435,138 @@ export default function CreditLedger({
                   );
                 })}
               </ul>
+
+              {/* Completed tabs: settled, or paid past what they owed. These
+                  used to be filtered out of the list entirely, so the customer
+                  seemed to have been deleted the moment they paid. They live
+                  here instead, with their full movement history and no payment
+                  form (there is nothing left to collect). */}
+              {completedAccounts.length > 0 && (
+                <ul className="divide-y divide-gray-100 border-t border-gray-100">
+                  <li className="flex flex-wrap items-center gap-2 bg-gray-50/80 px-4 py-2">
+                    <span className="text-[10px] font-bold uppercase tracking-wide text-gray-500">
+                      Completed
+                    </span>
+                    <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
+                      {completedAccounts.length}
+                    </span>
+                    <span className="text-[10px] text-gray-400">
+                      settled, or ahead on a payment — kept for history
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setShowCompleted((value) => !value)}
+                      className="ml-auto text-[10px] font-bold text-gray-500 underline"
+                    >
+                      {showCompleted ? 'Hide' : 'Show'}
+                    </button>
+                  </li>
+                  {showCompleted &&
+                    completedAccounts.map((account) => {
+                      const outstanding = parseFloat(account.outstanding || '0');
+                      const isOpen = openId === account.id;
+                      return (
+                        <li key={account.id}>
+                          <button
+                            type="button"
+                            onClick={() => toggleOpen(account)}
+                            className="flex w-full items-center gap-3 px-4 py-2.5 text-left transition hover:bg-gray-50"
+                          >
+                            {isOpen ? (
+                              <ChevronDown className="h-3.5 w-3.5 text-gray-400" />
+                            ) : (
+                              <ChevronRight className="h-3.5 w-3.5 text-gray-400" />
+                            )}
+                            <span className="min-w-0 flex-1">
+                              <span className="block text-xs font-bold text-[#513012]">
+                                {account.name}
+                              </span>
+                              <span className="block text-[11px] text-gray-500">
+                                {account.phone}
+                                {account.last_activity
+                                  ? ` · last activity ${new Date(account.last_activity).toLocaleDateString()}`
+                                  : ''}
+                              </span>
+                            </span>
+                            <span className="text-right">
+                              <span
+                                className={`block text-xs font-extrabold ${
+                                  outstanding < 0 ? 'text-sky-700' : 'text-gray-400'
+                                }`}
+                              >
+                                {outstanding < 0
+                                  ? `+Rs. ${formatMoney(-outstanding)}`
+                                  : 'Rs. 0.00'}
+                              </span>
+                              <span className="block text-[10px] uppercase tracking-wide text-gray-400">
+                                {outstanding < 0 ? 'advance held' : 'settled'}
+                              </span>
+                            </span>
+                          </button>
+
+                          {isOpen && (
+                            <div className="space-y-2 border-t border-gray-100 bg-gray-50/60 px-4 py-3">
+                              {busy === `open-${account.id}` || !detail ? (
+                                <p className="flex items-center gap-2 text-[11px] text-gray-500">
+                                  <Loader2 className="h-3 w-3 animate-spin" /> Loading history…
+                                </p>
+                              ) : (
+                                <>
+                                  {outstanding < 0 && (
+                                    <p className="rounded-xl border border-sky-200 bg-sky-50 p-2 text-[11px] text-sky-800">
+                                      {account.name} paid Rs. {formatMoney(-outstanding)} more than
+                                      they owed, so this is an advance held for them — it is not
+                                      counted in “Outstanding (owed to you)”.
+                                    </p>
+                                  )}
+                                  <ul className="space-y-1">
+                                    {detail.entries.length === 0 ? (
+                                      <li className="text-[11px] text-gray-500">
+                                        No movements yet.
+                                      </li>
+                                    ) : (
+                                      detail.entries.map((entry) => (
+                                        <li
+                                          key={entry.id}
+                                          className="flex flex-wrap items-center gap-2 text-[11px] text-gray-600"
+                                        >
+                                          <span>
+                                            {new Date(entry.created_on).toLocaleDateString()}
+                                          </span>
+                                          <span className="font-semibold text-gray-700">
+                                            {entry.kind_label}
+                                          </span>
+                                          {entry.order ? <span>#{entry.order}</span> : null}
+                                          {entry.kind === 'payment' && entry.payment_method_label ? (
+                                            <span>{entry.payment_method_label}</span>
+                                          ) : null}
+                                          {entry.recorded_by_name ? (
+                                            <span>by {entry.recorded_by_name}</span>
+                                          ) : null}
+                                          <span
+                                            className={`font-bold ${
+                                              entry.kind === 'charge'
+                                                ? 'text-amber-700'
+                                                : 'text-emerald-700'
+                                            }`}
+                                          >
+                                            {entry.kind === 'charge' ? '+' : '−'}
+                                            {formatMoney(entry.amount)}
+                                          </span>
+                                        </li>
+                                      ))
+                                    )}
+                                  </ul>
+                                </>
+                              )}
+                            </div>
+                          )}
+                        </li>
+                      );
+                    })}
+                </ul>
+              )}
+              </>
             )}
           </div>
         </>
