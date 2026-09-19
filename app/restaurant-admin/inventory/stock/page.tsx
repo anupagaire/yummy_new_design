@@ -17,7 +17,7 @@ import { getList, fmtQty, fmtMoney, fmtDate, TXN_TYPES, StockBalance, Txn, Categ
 
 export default function StockPage() {
   useRequirePermission('inventoryStock');
-  const { currentUser } = useAuth();
+  const { currentUser, canSeePrices } = useAuth();
   const isStaff = currentUser?.role?.toLowerCase() === 'staff';
 
   const [stock, setStock] = useState<StockBalance[]>([]);
@@ -34,8 +34,10 @@ export default function StockPage() {
     try {
       const [s, t, c] = await Promise.all([
         getList<StockBalance>('/api/v1/inventory/stock/'),
-        !isStaff ? getList<Txn>('/api/v1/inventory/transactions/') : Promise.resolve([] as Txn[]),
-        getList<Category>('/api/v1/inventory/categories/'),
+        isStaff ? Promise.resolve([] as Txn[]) : getList<Txn>('/api/v1/inventory/transactions/'),
+        // Categories only power the filter dropdown, so a role without view
+        // access (e.g. the kitchen) must not lose the whole page over it.
+        getList<Category>('/api/v1/inventory/categories/').catch(() => [] as Category[]),
       ]);
       setStock(s); setTxns(t); setCategories(c);
     } catch (e: any) {
@@ -90,7 +92,9 @@ export default function StockPage() {
         <Card><CardContent className="pt-4 sm:pt-5"><p className="text-xs text-gray-500">Items on hand</p><p className="text-xl sm:text-2xl font-bold text-[#513012]">{stock.length}</p></CardContent></Card>
         <Card><CardContent className="pt-4 sm:pt-5"><p className="text-xs text-gray-500">Low stock</p><p className="text-xl sm:text-2xl font-bold text-amber-600">{lowCount}</p></CardContent></Card>
         <Card><CardContent className="pt-4 sm:pt-5"><p className="text-xs text-gray-500">Out of stock</p><p className="text-xl sm:text-2xl font-bold text-red-600">{outCount}</p></CardContent></Card>
-        <Card><CardContent className="pt-4 sm:pt-5"><p className="text-xs text-gray-500">Stock value</p><p className="text-xl sm:text-2xl font-bold text-[#513012]">{fmtMoney(totalValue)}</p></CardContent></Card>
+        {canSeePrices && (
+          <Card><CardContent className="pt-4 sm:pt-5"><p className="text-xs text-gray-500">Stock value</p><p className="text-xl sm:text-2xl font-bold text-[#513012]">{fmtMoney(totalValue)}</p></CardContent></Card>
+        )}
       </div>
 
       <Tabs defaultValue="stock">
@@ -132,14 +136,14 @@ export default function StockPage() {
                         <TableHead className="text-xs">Category</TableHead>
                         <TableHead className="text-right text-xs">Qty</TableHead>
                         <TableHead className="text-xs">Unit</TableHead>
-                        <TableHead className="text-right text-xs">Avg Cost</TableHead>
-                        <TableHead className="text-right text-xs">Value</TableHead>
+                        {canSeePrices && <TableHead className="text-right text-xs">Avg Cost</TableHead>}
+                        {canSeePrices && <TableHead className="text-right text-xs">Value</TableHead>}
                         <TableHead className="text-xs">Status</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
                       {filteredStock.length === 0 ? (
-                        <TableRow><TableCell colSpan={8} className="text-center py-10 text-gray-400 text-sm">No stock found.</TableCell></TableRow>
+                        <TableRow><TableCell colSpan={canSeePrices ? 8 : 6} className="text-center py-10 text-gray-400 text-sm">No stock found.</TableCell></TableRow>
                       ) : filteredStock.map(b => (
                         <TableRow key={b.id} className="hover:bg-gray-50 transition">
                           <TableCell className="font-medium text-sm">{b.item_name}</TableCell>
@@ -147,8 +151,8 @@ export default function StockPage() {
                           <TableCell className="text-gray-600 text-sm">{b.category_name || '—'}</TableCell>
                           <TableCell className={`text-right font-semibold text-sm ${Number(b.quantity) <= 0 ? 'text-red-600' : Number(b.quantity) < Number(b.minimum_stock || b.reorder_level || 0) ? 'text-amber-600' : ''}`}>{fmtQty(b.quantity)}</TableCell>
                           <TableCell className="text-gray-600 text-sm">{b.stock_unit_name}</TableCell>
-                          <TableCell className="text-right text-gray-600 text-sm">{fmtMoney(b.average_cost)}</TableCell>
-                          <TableCell className="text-right text-gray-700 text-sm">{fmtMoney(b.stock_value)}</TableCell>
+                          {canSeePrices && <TableCell className="text-right text-gray-600 text-sm">{fmtMoney(b.average_cost)}</TableCell>}
+                          {canSeePrices && <TableCell className="text-right text-gray-700 text-sm">{fmtMoney(b.stock_value)}</TableCell>}
                           <TableCell>{stockStatus(b)}</TableCell>
                         </TableRow>
                       ))}
@@ -192,8 +196,8 @@ export default function StockPage() {
                         <TableHead className="text-xs">Item</TableHead>
                         <TableHead className="text-xs">Type</TableHead>
                         <TableHead className="text-right text-xs">Qty</TableHead>
-                        <TableHead className="text-right text-xs">Unit Cost</TableHead>
-                        <TableHead className="text-right text-xs">Total</TableHead>
+                        {canSeePrices && <TableHead className="text-right text-xs">Unit Cost</TableHead>}
+                        {canSeePrices && <TableHead className="text-right text-xs">Total</TableHead>}
                         <TableHead className="text-right text-xs">Balance After</TableHead>
                         <TableHead className="text-xs">Actor</TableHead>
                         <TableHead className="text-xs">Batch</TableHead>
@@ -201,15 +205,15 @@ export default function StockPage() {
                     </TableHeader>
                     <TableBody>
                       {filteredTxns.length === 0 ? (
-                        <TableRow><TableCell colSpan={9} className="text-center py-10 text-gray-400 text-sm">No movements recorded yet.</TableCell></TableRow>
+                        <TableRow><TableCell colSpan={canSeePrices ? 9 : 7} className="text-center py-10 text-gray-400 text-sm">No movements recorded yet.</TableCell></TableRow>
                       ) : filteredTxns.map(t => (
                         <TableRow key={t.id} className="hover:bg-gray-50 transition">
                           <TableCell className="text-gray-600 text-xs whitespace-nowrap">{fmtDate(t.created_on)}</TableCell>
                           <TableCell className="font-medium text-sm">{t.item_name}</TableCell>
                           <TableCell><Badge className="bg-blue-100 text-blue-700 text-[10px]">{t.transaction_type_label}</Badge></TableCell>
                           <TableCell className={`text-right font-semibold text-sm ${Number(t.quantity) < 0 ? 'text-red-600' : 'text-green-600'}`}>{Number(t.quantity) > 0 ? '+' : ''}{fmtQty(t.quantity)}</TableCell>
-                          <TableCell className="text-right text-gray-600 text-sm">{fmtMoney(t.unit_cost)}</TableCell>
-                          <TableCell className="text-right text-gray-600 text-sm">{fmtMoney(t.total_cost)}</TableCell>
+                          {canSeePrices && <TableCell className="text-right text-gray-600 text-sm">{fmtMoney(t.unit_cost)}</TableCell>}
+                          {canSeePrices && <TableCell className="text-right text-gray-600 text-sm">{fmtMoney(t.total_cost)}</TableCell>}
                           <TableCell className="text-right text-gray-700 text-sm">{fmtQty(t.balance_after)}</TableCell>
                           <TableCell className="text-gray-600 text-xs">{t.actor_name || '—'}</TableCell>
                           <TableCell className="text-gray-600 text-xs">{t.batch_number || '—'}</TableCell>

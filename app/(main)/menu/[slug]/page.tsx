@@ -4,6 +4,7 @@ import { useParams, useSearchParams } from 'next/navigation';
 import { useState, useEffect, useRef, Suspense } from 'react';
 import Image from 'next/image';
 import { getCaptchaToken, clearCaptchaSession, prefetchCaptchaToken } from '@/lib/captcha';
+import CaptchaField from '@/components/captcha/CaptchaField';
 import { getCustomerCoords, checkQrLocation, type CustomerCoords } from '@/lib/geo';
 import {
   saveOrder, getRecentOrders, saveCustomerDetails, getCustomerDetails, TrackedOrder,
@@ -11,6 +12,7 @@ import {
 } from '@/lib/orderTracking';
 import { VegBadge } from '@/components/menu/menuOptions';
 import { callWaiterForTable } from '@/lib/orderWorkflow';
+import { fetchPublicWaiterCall, type PublicWaiterCall } from '@/lib/waiterCalls';
 interface MenuItem {
   id: number;
   name: string;
@@ -305,6 +307,7 @@ function WaiterCallFab({
   notice,
   error,
   lifted,
+  call,
 }: {
   tableLabel: string | null;
   onCall: () => void;
@@ -312,7 +315,13 @@ function WaiterCallFab({
   notice: string;
   error: string;
   lifted: boolean;
+  /** The guest's own call, followed until somebody answers it. */
+  call: PublicWaiterCall | null;
 }) {
+  // "open" = nobody has taken it yet; "acknowledged" = somebody is on the way.
+  const waiting = call?.status === 'open';
+  const going = call?.status === 'acknowledged';
+  const responder = call?.acknowledged_by_name;
   return (
     <div
       className="fixed right-3 sm:right-5 z-40 flex flex-col items-end gap-2 pointer-events-none"
@@ -330,18 +339,39 @@ function WaiterCallFab({
           {error || notice}
         </div>
       )}
+      {going && (
+        <div
+          role="status"
+          className="pointer-events-auto max-w-[75vw] sm:max-w-xs px-3 py-2 rounded-xl text-[11px] sm:text-xs font-bold shadow-lg"
+          style={{ background: '#065f46', color: '#ecfdf5' }}
+        >
+          ✓ {responder ? `${responder} is on the way` : 'A waiter is on the way'}
+          {call?.place_label ? ` to ${call.place_label}` : ''}
+        </div>
+      )}
+      {waiting && (
+        <div
+          role="status"
+          className="pointer-events-auto max-w-[75vw] sm:max-w-xs px-3 py-2 rounded-xl text-[11px] sm:text-xs font-semibold shadow-lg"
+          style={{ background: '#fef3c7', color: '#92400e' }}
+        >
+          We told the team — waiting for someone to take your call…
+        </div>
+      )}
       <button
         type="button"
         onClick={onCall}
-        disabled={calling}
+        disabled={calling || waiting}
         aria-label={
           tableLabel ? `Call a waiter to ${tableLabel}` : 'Call a waiter'
         }
         className="pointer-events-auto flex items-center gap-2 px-3.5 sm:px-4 py-2.5 sm:py-3 rounded-full font-bold text-xs sm:text-sm shadow-xl transition active:scale-95 disabled:opacity-60"
         style={{ background: '#fffdf8', color: '#513012', border: '1.5px solid rgba(184,147,106,0.5)' }}
       >
-        <span className="text-base leading-none">{calling ? '⏳' : '🔔'}</span>
-        <span className="whitespace-nowrap">{calling ? 'Calling…' : 'Call a Waiter'}</span>
+        <span className="text-base leading-none">{calling ? '⏳' : waiting ? '⏳' : '🔔'}</span>
+        <span className="whitespace-nowrap">
+          {calling ? 'Calling…' : waiting ? 'Waiter requested' : 'Call a Waiter'}
+        </span>
       </button>
     </div>
   );
@@ -992,6 +1022,11 @@ function OrderDrawer({
   </div>
 )}
 
+              {/* Visible Turnstile widget for the order submit (action "order"). */}
+              <div className="mt-3 sm:mt-4 flex justify-center">
+                <CaptchaField action="order" />
+              </div>
+
               <button
                 onClick={handleSubmit}
                 disabled={submitting || cart.length === 0 || !tableNumber}
@@ -1352,6 +1387,30 @@ function PublicMenuPageContent() {
   const [waiterCalling, setWaiterCalling] = useState(false);
   const [waiterNotice, setWaiterNotice] = useState('');
   const [waiterError, setWaiterError] = useState('');
+  // The guest's own waiter call, followed until the team answers it. This is
+  // what turns "A waiter is on the way." from a one-off sentence into the real
+  // answer — the boards claim the call, and the name shows up here.
+  const [waiterCall, setWaiterCall] = useState<PublicWaiterCall | null>(null);
+  const waiterCallStatus = waiterCall?.status ?? '';
+
+  useEffect(() => {
+    if (!waiterCall?.id || waiterCallStatus !== 'open') return;
+    let disposed = false;
+    // Poll only while nobody has taken the call. Once it is answered there is
+    // nothing left to change, so the timer stops instead of running forever.
+    const poll = window.setInterval(async () => {
+      try {
+        const fresh = await fetchPublicWaiterCall(waiterCall.id);
+        if (!disposed) setWaiterCall(fresh);
+      } catch {
+        // Keep the last known state; the next tick retries.
+      }
+    }, 5000);
+    return () => {
+      disposed = true;
+      window.clearInterval(poll);
+    };
+  }, [waiterCall?.id, waiterCallStatus]);
 
   // The table/room this device ordered from last time. When the QR is
   // whole-restaurant (no table param) the order drawer pre-selects it so a
@@ -1401,6 +1460,7 @@ function PublicMenuPageContent() {
         longitude: coords?.longitude ?? null,
       });
       setWaiterNotice(res.detail || 'A waiter is on the way.');
+      setWaiterCall(res.call ?? null);
       window.setTimeout(() => setWaiterNotice(''), 8000);
     } catch (e) {
       setWaiterError(e instanceof Error ? e.message : 'Could not call a waiter.');
@@ -1996,6 +2056,7 @@ function PublicMenuPageContent() {
           notice={waiterNotice}
           error={waiterError}
           lifted={cart.some((c) => c.quantity > 0)}
+          call={waiterCall}
         />
       )}
 

@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import Image from 'next/image';
 import { useAuth } from '@/context/AuthContext';
 import { getCaptchaToken, clearCaptchaSession } from "@/lib/captcha";
+import CaptchaField from "@/components/captcha/CaptchaField";
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL;
 const MAX_DEPTH = 3;
@@ -228,12 +229,21 @@ function EmojiPicker({ onSelect, onClose }: { onSelect: (emoji: string) => void;
 // ── Compose Box (Facebook-style) ──────────────────────────────
 function ComposeBox({
   placeholder, onSubmit, onCancel, showName = false, showRating = false, compact = false,
+  captchaAction,
 }: {
   placeholder: string;
   onSubmit: (data: { name: string; text: string; rating: number; photos: File[] }) => Promise<void>;
   onCancel?: () => void;
   showName?: boolean; showRating?: boolean; compact?: boolean;
+  /**
+   * The captcha action this box's submit uses (`apiPostWithCaptcha`), e.g.
+   * "review_submit" or "review_reply". Renders the visible widget for signed-out
+   * visitors — a signed-in visitor skips the captcha, so a widget would only be
+   * decoration for them.
+   */
+  captchaAction?: string;
 }) {
+  const { token: authToken } = useAuth();
   const [focused, setFocused] = useState(!compact);
   const [name, setName] = useState('');
   const [text, setText] = useState('');
@@ -508,6 +518,11 @@ function ComposeBox({
         </div>
       )}
 
+      {/* Visible widget for the captcha this submit actually sends. */}
+      {captchaAction && !authToken && (
+        <CaptchaField action={captchaAction} className="items-center mt-3" />
+      )}
+
       {/* reCAPTCHA */}
       <p className="text-[10px] text-gray-400 text-center mt-3 leading-relaxed">
         Protected by reCAPTCHA —{" "}
@@ -594,7 +609,7 @@ function ReviewCard({
           <div className="mt-4 pl-2">
             <ComposeBox
               placeholder="Add a reply..." onSubmit={handleReply} onCancel={() => setReplyOpen(false)}
-              showName compact={false}
+              showName compact={false} captchaAction="review_reply"
             />
           </div>
         )}
@@ -687,7 +702,7 @@ export default function ReviewSection({ restaurantId }: Props) {
     <div className="mt-12">
     
       <div className="mb-8">
-        <ComposeBox placeholder="Share your experience..." onSubmit={handleSubmit} showName showRating />
+        <ComposeBox placeholder="Share your experience..." onSubmit={handleSubmit} showName showRating captchaAction="review_submit" />
         {submitted && (
           <p className="text-green-600 text-xs mt-3 font-medium text-center animate-pulse">✓ Review submitted! Thank you!</p>
         )}

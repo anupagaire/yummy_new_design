@@ -9,8 +9,9 @@ import {
 import { useAuth } from '@/context/AuthContext';
 import {
   acceptOrder, assignWaiter, callWaiter, claimOrder, dispatchOrder, fetchBill,
-  fetchPresence, nudgeOrder, setOrderStatus, type PresenceUser,
+  nudgeOrder, setOrderStatus, type PresenceUser,
 } from '@/lib/orderWorkflow';
+import { loadOnDuty } from '@/lib/presenceCache';
 import { printBillSmart } from '@/lib/printing';
 import SettlePanel from './SettlePanel';
 
@@ -122,8 +123,10 @@ export default function DispatchBar({
   const loadWaiters = useCallback(async () => {
     if (!canAssign) return;
     try {
-      const presence = await fetchPresence('waiter');
-      setWaiters(presence.users ?? []);
+      // Cached: every order card renders a DispatchBar, so asking the API from
+      // each one turned one board render into one request per card. The cache
+      // collapses that to a single call per window.
+      setWaiters(await loadOnDuty('waiter'));
     } catch {
       setWaiters([]);
     }

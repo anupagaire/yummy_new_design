@@ -6,7 +6,8 @@ import Image from 'next/image';
 import SearchAndFilterBar from '@/components/SearchCityModal';
 import { useSearchParams } from 'next/navigation';
 // 👇 1. Import shared captcha service
-import { getCaptchaToken, clearCaptchaSession } from "@/lib/captcha"; 
+import { getCaptchaToken, clearCaptchaSession } from "@/lib/captcha";
+import CaptchaField from "@/components/captcha/CaptchaField";
 
 const ITEMS_PER_PAGE = 20;
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL;
@@ -229,6 +230,14 @@ function FloatingRateWidget({ restaurants }: { restaurants: Restaurant[] }) {
                         </button>
                       ))}
                     </div>
+                    {/* Visible widget — one per modal, the only quick rating
+                        form on this page (the inline stars on the cards keep
+                        working in the background, where a widget per card would
+                        be unusable). */}
+                    <div className="mt-3 flex justify-center">
+                      <CaptchaField action="quick_rating" />
+                    </div>
+
                     <button onClick={handleSubmit} disabled={!rating || submitting}
                       className="w-full bg-secondary text-white py-2.5 rounded-xl text-sm font-semibold disabled:opacity-40 hover:bg-[#c62d39] transition-colors">
                       {submitting ? 'Saving...' : 'Submit Rating'}

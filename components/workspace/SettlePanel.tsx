@@ -18,6 +18,7 @@
  */
 
 import { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
 import { Banknote, Loader2, Receipt, Search, ShieldAlert, UserPlus } from 'lucide-react';
 
 import { fetchBill, settleBill } from '@/lib/orderWorkflow';
@@ -297,6 +298,13 @@ export default function SettlePanel({
           <p className="text-[11px] font-semibold text-amber-900">
             Pay later — Rs. {formatMoney(total)} is added to a customer&apos;s credit
             account. No money is collected now and the slip does not enter the drawer.
+          </p>
+          <p className="text-[10px] text-amber-800">
+            Collect it later in{' '}
+            <Link href="/restaurant-admin/credit" className="font-bold underline">
+              Credit / Pay later
+            </Link>
+            , including this customer&apos;s outstanding total.
           </p>
 
           {creditPicked ? (

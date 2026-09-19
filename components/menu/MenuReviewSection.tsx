@@ -15,7 +15,9 @@ import Image from "next/image"
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL || '';
 const MAX_DEPTH = 3;
 import { getCaptchaToken, clearCaptchaSession } from '@/lib/captcha';
+import CaptchaField from '@/components/captcha/CaptchaField';
 import { getErrorMessage } from '@/lib/errors';
+import { getDeviceId } from '@/lib/device';
 interface ReviewUser {
   id: number;
   // Public API never sends the full email — only the local-part alias.
@@ -99,7 +101,7 @@ async function apiLogin(email: string, password: string): Promise<AuthData> {
   const res = await fetch(`${BASE_URL}/api/v1/login/`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email: email.trim(), password }),
+    body: JSON.stringify({ email: email.trim(), password, device_id: getDeviceId() }),
   });
 
   if (!res.ok) {
@@ -408,6 +410,14 @@ function AuthGate({ restaurantId, onAuthenticated }: AuthGateProps) {
           </div>
         )}
       </div>
+
+      {mode === 'register' && (
+        // Visible widget: registering from here is the step that needs the
+        // captcha token (`apiRegister`), so it sits with those fields.
+        <div style={{ marginTop: 12 }}>
+          <CaptchaField action="register" />
+        </div>
+      )}
 
       {mode === 'register' && (
         <p style={{ fontSize: 10.5, color: '#b09080', marginTop: 10, lineHeight: 1.5 }}>

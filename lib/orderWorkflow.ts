@@ -447,9 +447,22 @@ export interface TableWaiterCallResult {
   detail: string;
   order_id?: number;
   table_number?: string | null;
+  room_number?: string | null;
   notified_waiters?: number;
   assigned_waiter_name?: string;
   cooldown_seconds?: number;
+  /** Capability id the guest's page follows this call with. */
+  call_id?: string;
+  /** Guest-facing state of that call (status + who is coming). */
+  call?: {
+    id: string;
+    status: string;
+    place_label: string;
+    acknowledged_by_name: string;
+    acknowledged_at: string | null;
+    expires_at: string | null;
+    created_on: string;
+  };
 }
 
 /**

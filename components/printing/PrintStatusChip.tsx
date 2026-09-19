@@ -7,7 +7,16 @@ import { Printer, PrinterCheck, PrinterX } from 'lucide-react';
 import { useRealtimeStream } from '@/components/restaurant-admin/RealtimeProvider';
 import { fetchPrintStatus, type PrintStatus } from '@/lib/printing';
 
-const POLL_MS = 30000;
+/**
+ * Safety-net poll, not the trigger.
+ *
+ * The server publishes `print_status_changed` on ticket creation, on
+ * acknowledgement and on a printer health flip — the only three things this
+ * chip displays. The poll only exists so a dropped event does not leave a dead
+ * printer looking healthy; it is deliberately slow because the chip is
+ * informational.
+ */
+const FALLBACK_POLL_MS = 300000;
 
 /**
  * "Is the kitchen printer working?" at a glance, for every workspace header.
@@ -29,18 +38,16 @@ export default function PrintStatusChip() {
     }
   }, []);
 
-  const connected = realtime?.connected ?? false;
 
   useEffect(() => {
     load();
-    // Informational chip mounted in every workspace header: back off while SSE
-    // is live (a `print_failed` notification refreshes immediately below) and
-    // skip it entirely while the tab is hidden.
-    const intervalMs = connected ? 180_000 : POLL_MS;
+    // Informational chip mounted in every workspace header: it refreshes on the
+    // published change events and on tab focus, so the poll is only a slow
+    // safety net.
     const interval = window.setInterval(() => {
       if (document.visibilityState !== 'visible') return;
       load();
-    }, intervalMs);
+    }, FALLBACK_POLL_MS);
     const onVisibility = () => {
       if (document.visibilityState === 'visible') load();
     };
@@ -49,7 +56,20 @@ export default function PrintStatusChip() {
       window.clearInterval(interval);
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [load, connected]);
+  }, [load]);
+
+  // A ticket was created/acknowledged or a printer's health flipped.
+  useEffect(() => {
+    if (!realtime) return;
+    const unsubscribe = realtime.subscribe('print_status_changed', load);
+    return () => {
+      try {
+        unsubscribe();
+      } catch {
+        /* noop */
+      }
+    };
+  }, [realtime, load]);
 
   // A ticket failing to print is pushed as a notification; refresh right away.
   useEffect(() => {

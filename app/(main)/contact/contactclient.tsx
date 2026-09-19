@@ -4,6 +4,7 @@ import { Mail, PhoneCall, MapPin, Clock, Send, CheckCircle2, ArrowRight } from "
 import Image from "next/image";
 import { useState } from "react";
 import { getCaptchaToken, clearCaptchaSession } from "@/lib/captcha"; // Adjust path if needed
+import CaptchaField from "@/components/captcha/CaptchaField";
 import { getErrorMessage } from '@/lib/errors';
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL;
 
@@ -664,6 +665,12 @@ const phoneDigits = form.phone.replace(/\D/g, ''); // strip non-digits
     </div>
   </div>
 )}
+
+                  {/* Visible widget — solved before sending, not raced against
+                      a hidden one. */}
+                  <div className="mb-3">
+                    <CaptchaField action="contact" />
+                  </div>
 
                   <button type="submit" className="submit-btn" disabled={loading}>
                     {loading ? (

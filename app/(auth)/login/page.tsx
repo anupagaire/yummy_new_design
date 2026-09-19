@@ -4,6 +4,7 @@ import { Suspense, useState, useEffect } from "react";
 import { apiFetch } from "@/lib/api";
 import { useAuth } from '@/context/AuthContext';
 import { resolvePrimaryRole, workspaceHome, canSeePrices, canSeeRevenue } from '@/lib/roles';
+import { getDeviceId } from '@/lib/device';
 import { Eye, EyeOff, CheckCircle } from 'lucide-react';
 import { useRouter, useSearchParams } from "next/navigation";
 
@@ -79,7 +80,9 @@ function LoginForm() {
       const res = await fetch(`${Base_URL}/api/v1/login/`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password }),
+        // device_id lets the backend tell this browser apart from a new one, so
+        // the "new login" alert only fires the first time we sign in here.
+        body: JSON.stringify({ email, password, device_id: getDeviceId() }),
       });
 
       const data = await res.json();
@@ -153,6 +156,7 @@ function LoginForm() {
       const isAdmin = primaryRole === 'admin';
       const isBranchManager = primaryRole === 'branch_manager';
       const isStaff = primaryRole === 'staff';
+      const isKitchen = primaryRole === 'kitchen';
       const isOperational = ['admin', 'branch_manager', 'staff', 'kitchen', 'waiter', 'billing']
         .includes(primaryRole);
 
@@ -180,11 +184,13 @@ function LoginForm() {
           inventorySuppliers: isAdmin,
           inventoryPurchaseOrders: isAdmin || isBranchManager,
           inventoryReceiving: isAdmin,
-          inventoryRecipes: isAdmin,
-          inventoryWastage: isAdmin || isBranchManager || isStaff,
-          inventoryStockCounts: isAdmin || isBranchManager || isStaff,
+          // Kitchen's narrow slice (read stock/recipes, record wastage, run
+          // counts) must match `AuthContext.buildUserFromProfile`.
+          inventoryRecipes: isAdmin || isKitchen,
+          inventoryWastage: isAdmin || isBranchManager || isStaff || isKitchen,
+          inventoryStockCounts: isAdmin || isBranchManager || isStaff || isKitchen,
           inventoryTransfers: isAdmin || isBranchManager || isStaff,
-          inventoryStock: isAdmin || isBranchManager || isStaff,
+          inventoryStock: isAdmin || isBranchManager || isStaff || isKitchen,
           inventoryAlerts: isAdmin || isBranchManager || isStaff,
           inventoryValuation: isAdmin,
           inventoryReports: isAdmin,

@@ -16,7 +16,16 @@ import WorkforceSidebar, { type WorkforceRole } from '@/components/workforce/Wor
 import { fetchPresence, sendPresenceHeartbeat, type PresenceResponse } from '@/lib/orderWorkflow';
 import { ROLE_LABEL, WORKSPACE_GROUP } from '@/lib/roles';
 
-const HEARTBEAT_MS = 30000;
+/**
+ * Presence heartbeat interval.
+ *
+ * This is a *write*, not a poll: it refreshes `User.last_seen_at`, which is what
+ * keeps this user visible to the auto-assignment balancer. It is deliberately
+ * kept on a timer rather than tied to the SSE connection so that "who is on
+ * duty" keeps working when the realtime stream is down — and the backend's
+ * presence window is sized to match (see `PRESENCE_WINDOW_SECONDS`).
+ */
+const HEARTBEAT_MS = 60000;
 
 type RefreshHandler = () => void | Promise<void>;
 
@@ -46,6 +55,16 @@ interface WorkforceLayoutProps {
   subtitle?: string;
   /** Show the online-staff counters in the header. */
   showPresence?: boolean;
+  /**
+   * Mount the printing widgets — the header status chip and the browser print
+   * queue.
+   *
+   * ON for the order boards: that is where tickets must come out. OFF for
+   * screens that only read data (the kitchen inventory pages), because the
+   * queue polls `printing/jobs/outbox/` every 4 seconds and a page that never
+   * prints a ticket is pure load.
+   */
+  showPrinting?: boolean;
   onRefresh?: () => void;
   children: ReactNode;
 }
@@ -66,6 +85,7 @@ export default function WorkforceLayout({
   title,
   subtitle,
   showPresence = true,
+  showPrinting = true,
   onRefresh,
   children,
 }: WorkforceLayoutProps) {
@@ -195,7 +215,7 @@ export default function WorkforceLayout({
               </div>
             )}
 
-            <PrintStatusChip />
+            {showPrinting && <PrintStatusChip />}
 
             <div className="flex items-center gap-2">
               <ThemeToggle />
@@ -247,10 +267,13 @@ export default function WorkforceLayout({
         <main className="flex-1 overflow-y-auto px-3 py-4 sm:px-6 sm:py-6">
           <div className="mx-auto w-full max-w-7xl">
             {/* Zero-install printing: tickets for "Browser print" printers are
-                printed from this tab, everywhere on the counter. */}
-            <div className="mb-3 empty:hidden">
-              <BrowserPrintQueue />
-            </div>
+                printed from this tab, everywhere on the counter. Screens that
+                pass `showPrinting={false}` opt out — they only read data. */}
+            {showPrinting && (
+              <div className="mb-3 empty:hidden">
+                <BrowserPrintQueue />
+              </div>
+            )}
             <WorkspaceRefreshContext.Provider value={refreshContextValue}>
               {children}
             </WorkspaceRefreshContext.Provider>

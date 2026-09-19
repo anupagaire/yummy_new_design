@@ -404,6 +404,21 @@ export async function fetchBrowserOutbox(): Promise<PrintJob[]> {
   return res.json();
 }
 
+/**
+ * Claim a browser ticket *before* printing it.
+ *
+ * Returns true only for the tab that won the claim, so any number of open
+ * kitchen tabs print one ticket exactly once. A 409 means another tab got there
+ * first — that is a normal outcome, not an error, so it returns false rather
+ * than throwing and the caller skips the ticket silently.
+ */
+export async function claimBrowserJob(id: number): Promise<boolean> {
+  const res = await apiFetch(`/api/v1/printing/jobs/${id}/claim/`, { method: 'POST' });
+  if (res.status === 409) return false;
+  if (!res.ok) throw new Error(await errorMessage(res, 'Could not claim the ticket.'));
+  return true;
+}
+
 export async function ackBrowserJob(id: number, ok = true, error = ''): Promise<PrintJob> {
   const res = await apiFetch(`/api/v1/printing/jobs/${id}/ack/`, {
     method: 'POST',

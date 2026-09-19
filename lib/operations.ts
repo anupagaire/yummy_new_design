@@ -23,6 +23,13 @@ export interface OperationsSettings {
   serve_alert_minutes: number;
   bill_alert_minutes: number;
   escalation_repeat_minutes: number;
+  // Automated email notifications (owner-managed). Security/account emails are
+  // never gated by these.
+  email_admin_subscription: boolean;
+  email_admin_monthly_report: boolean;
+  email_customer_order_confirmation: boolean;
+  email_customer_status_update: boolean;
+  email_customer_review_reply: boolean;
 }
 
 export type OperationsSettingsPatch = Partial<OperationsSettings>;

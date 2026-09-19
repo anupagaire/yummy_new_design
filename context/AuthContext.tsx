@@ -152,11 +152,14 @@ function buildUserFromProfile(me: any): CurrentUser {
       inventorySuppliers:     isOwnerOrAdmin,
       inventoryPurchaseOrders: isOwnerOrAdmin || isBranchManager || hasPerm('view_purchaseorder'),
       inventoryReceiving:     isOwnerOrAdmin || hasPerm('receive_purchaseorder'),
-      inventoryRecipes:       isOwnerOrAdmin,
-      inventoryWastage:       invOperational || hasPerm('view_wastage'),
-      inventoryStockCounts:   invOperational || hasPerm('view_stockcount'),
+      // Kitchen gets a narrow slice: read stock/ledger (cost-free), record
+      // wastage, run counts, and read recipes. Its own workspace renders these
+      // under /kitchen/inventory/*, never the admin pages.
+      inventoryRecipes:       isOwnerOrAdmin || isKitchen || hasPerm('view_recipe'),
+      inventoryWastage:       invOperational || isKitchen || hasPerm('view_wastage'),
+      inventoryStockCounts:   invOperational || isKitchen || hasPerm('view_stockcount'),
       inventoryTransfers:     invOperational || hasPerm('view_stocktransfer'),
-      inventoryStock:         invOperational || hasPerm('view_stockbalance'),
+      inventoryStock:         invOperational || isKitchen || hasPerm('view_stockbalance'),
       inventoryAlerts:        invOperational || hasPerm('view_stockbalance'),
       inventoryValuation:     isOwnerOrAdmin || hasPerm('view_valuation'),
       inventoryReports:       isOwnerOrAdmin || hasPerm('view_valuation'),

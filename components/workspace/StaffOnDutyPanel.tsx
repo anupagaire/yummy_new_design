@@ -7,7 +7,8 @@ import CoverageBanner from '@/components/workspace/CoverageBanner';
 import { useRealtimeStream } from '@/components/restaurant-admin/RealtimeProvider';
 import { useCoverage } from '@/hooks/useCoverage';
 import { useWorkspaceOrders } from '@/hooks/useWorkspaceOrders';
-import { dispatchOrdersBulk, fetchPresence, type PresenceUser, type WorkflowOrder } from '@/lib/orderWorkflow';
+import { dispatchOrdersBulk, type PresenceUser, type WorkflowOrder } from '@/lib/orderWorkflow';
+import { loadOnDuty } from '@/lib/presenceCache';
 import { WORKSPACE_GROUP } from '@/lib/roles';
 
 const ROLE_ICON: Record<string, typeof ChefHat> = {
@@ -36,7 +37,6 @@ function minutesAgo(iso?: string | null): string {
 export default function StaffOnDutyPanel({ orders }: { orders?: WorkflowOrder[] }) {
   const { coverage, duty, reload } = useCoverage();
   const realtime = useRealtimeStream();
-  const connected = realtime?.connected ?? false;
   // The panel can own its queue (any board can drop it in) or use the caller's
   // for the bulk "send the waiting orders to this role" actions. When the
   // caller passes one, this hook must not fetch it a second time — the billing
@@ -54,39 +54,34 @@ export default function StaffOnDutyPanel({ orders }: { orders?: WorkflowOrder[] 
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
 
-  const loadUsers = useCallback(async () => {
+  // `fresh` bypasses the shared cache: on a presence event the whole point is
+  // that the roster just changed, so a cached answer would be wrong.
+  const loadUsers = useCallback(async (fresh = false) => {
     try {
-      const presence = await fetchPresence();
-      setUsers(presence.users ?? []);
+      setUsers(await loadOnDuty(undefined, fresh ? 0 : undefined));
     } catch {
       setUsers([]);
     }
   }, []);
 
-  // `presence_changed` arrives over SSE (who came on/off duty), so this list no
-  // longer depends on a fast poll. The interval is a safety net, backs off
-  // while the stream is live, and pauses entirely on a hidden tab.
+  // `presence_changed` arrives over SSE (who came on/off duty), so this list has
+  // no polling interval. Refetching when the tab is shown again covers anything
+  // missed while it was hidden or while the stream was reconnecting.
   useEffect(() => {
     loadUsers();
-    const intervalMs = connected ? 180_000 : 60_000;
-    const interval = window.setInterval(() => {
-      if (document.visibilityState !== 'visible') return;
-      loadUsers();
-    }, intervalMs);
     const onVisibility = () => {
-      if (document.visibilityState === 'visible') loadUsers();
+      if (document.visibilityState === 'visible') loadUsers(true);
     };
     document.addEventListener('visibilitychange', onVisibility);
     return () => {
-      window.clearInterval(interval);
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [loadUsers, connected]);
+  }, [loadUsers]);
 
   // Somebody coming on or off duty refreshes the member list immediately.
   useEffect(() => {
     if (!realtime) return;
-    const unsubscribe = realtime.subscribe('presence_changed', () => loadUsers());
+    const unsubscribe = realtime.subscribe('presence_changed', () => loadUsers(true));
     return () => {
       try {
         unsubscribe();

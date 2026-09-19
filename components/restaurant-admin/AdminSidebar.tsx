@@ -45,6 +45,7 @@ import {
   Cctv,
   Banknote,
   Percent,
+  Wallet,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useNotifications } from '@/context/NotificationContext';
@@ -181,6 +182,14 @@ const menuItems: MenuItem[] = [
     icon: Banknote,
     // Shift reconciliation: starting/ending cash, cash vs online takings and
     // the variance report. Owner/admin/branch manager territory.
+    permissionKey: 'operationsSettings',
+  },
+  { 
+    title: 'Credit / Pay later', 
+    href: '/restaurant-admin/credit', 
+    icon: Wallet,
+    // Who owes on credit tabs, every movement, and where a shift collects a
+    // repayment. It used to be buried at the bottom of the cash-drawer page.
     permissionKey: 'operationsSettings',
   },
   { 
@@ -441,6 +450,128 @@ const WORKFORCE_HREFS = [
   '/restaurant-admin/discounts',
 ];
 
+/**
+ * Inventory sub-groups.
+ *
+ * Inventory is by far the biggest section in this sidebar (sixteen pages), and
+ * one flat list buries everything below the first screen. These six groups keep
+ * related pages together and let each one fold away.
+ *
+ * The lists hold *hrefs*, not items: an item a role may not see simply leaves
+ * its group empty (and an empty group renders nothing), so permission filtering
+ * stays exactly where it was — in `visibleMenuItems`.
+ */
+interface InventorySubGroupSpec {
+  /** Header text; also the fold key, namespaced by INVENTORY_GROUP_PREFIX. */
+  label: string;
+  /**
+   * Show this group expanded before the user has ever folded it — used by the
+   * one-item Overview group so the inventory dashboard stays one click away.
+   * Everything else follows the route: open only while you are inside it.
+   */
+  defaultOpen?: boolean;
+  /** Menu item hrefs, in display order. */
+  hrefs: string[];
+}
+
+/** Namespaces sub-group fold keys, so a group named "Stock" cannot collide
+ *  with a top-level section that happens to share its name. */
+const INVENTORY_GROUP_PREFIX = 'inventory/';
+
+const INVENTORY_SUB_GROUPS: InventorySubGroupSpec[] = [
+  {
+    label: 'Overview',
+    defaultOpen: true,
+    hrefs: ['/restaurant-admin/inventory'],
+  },
+  {
+    label: 'Stock',
+    hrefs: [
+      '/restaurant-admin/inventory/stock',
+      '/restaurant-admin/inventory/alerts',
+      '/restaurant-admin/inventory/stock-counts',
+      '/restaurant-admin/inventory/transfers',
+    ],
+  },
+  {
+    label: 'Purchasing',
+    hrefs: [
+      '/restaurant-admin/inventory/purchase-orders',
+      '/restaurant-admin/inventory/receiving',
+      '/restaurant-admin/inventory/suppliers',
+    ],
+  },
+  {
+    label: 'Operations',
+    hrefs: [
+      '/restaurant-admin/inventory/wastage',
+      '/restaurant-admin/inventory/recipes',
+    ],
+  },
+  {
+    label: 'Catalog',
+    hrefs: [
+      '/restaurant-admin/inventory/items',
+      '/restaurant-admin/inventory/categories',
+      '/restaurant-admin/inventory/units',
+    ],
+  },
+  {
+    label: 'Insights',
+    hrefs: [
+      '/restaurant-admin/inventory/reports',
+      '/restaurant-admin/inventory/valuation',
+      '/restaurant-admin/inventory/audit',
+    ],
+  },
+];
+
+/** A built inventory sub-group: its fold key plus the items this role can see. */
+interface InventoryGroup {
+  key: string;
+  label: string;
+  defaultOpen: boolean;
+  items: MenuItem[];
+}
+
+/**
+ * Attach the visible inventory items to their sub-groups.
+ *
+ * A visible item none of the specs list would otherwise vanish from the sidebar
+ * (its group would render nothing), so those land in a trailing "More" group:
+ * forgetting to file a new page degrades to an extra header rather than an
+ * unreachable route.
+ */
+function buildInventoryGroups(visibleItems: MenuItem[]): InventoryGroup[] {
+  const byHref = new Map(visibleItems.map((item) => [item.href, item]));
+  const placed = new Set<string>();
+
+  const groups: InventoryGroup[] = INVENTORY_SUB_GROUPS.map((spec) => {
+    const items = spec.hrefs
+      .map((href) => byHref.get(href))
+      .filter((item): item is MenuItem => item !== undefined);
+    items.forEach((item) => placed.add(item.href));
+    return {
+      key: INVENTORY_GROUP_PREFIX + spec.label,
+      label: spec.label,
+      defaultOpen: spec.defaultOpen === true,
+      items,
+    };
+  });
+
+  const unlisted = visibleItems.filter((item) => !placed.has(item.href));
+  if (unlisted.length > 0) {
+    groups.push({
+      key: INVENTORY_GROUP_PREFIX + 'More',
+      label: 'More',
+      defaultOpen: false,
+      items: unlisted,
+    });
+  }
+
+  return groups;
+}
+
 interface AdminSidebarProps {
   isOpen: boolean;
   onClose: () => void;
@@ -585,7 +716,21 @@ export default function AdminSidebar({ isOpen, onClose, collapsed = false, onTog
     }
     
     if (item.featureKey && Object.keys(planFeatures).length > 0 && !planHasFeature(item.featureKey)) return false;
-    
+
+    // Inventory is a paid module (Yearly / Premium/Enterprise only). Gating by
+    // href prefix instead of adding `featureKey` to all sixteen inventory items
+    // means a page added later cannot ship visible on a plan that does not pay
+    // for it. An empty `planFeatures` (endpoint still loading, or it failed)
+    // keeps the previous visible-by-default behaviour; the API rejects those
+    // requests regardless, so the nav is a convenience, not the enforcement.
+    if (
+      item.href.startsWith('/restaurant-admin/inventory') &&
+      Object.keys(planFeatures).length > 0 &&
+      !planHasFeature('inventory_enabled')
+    ) {
+      return false;
+    }
+
     // Staff see Orders/Notifications/Support plus their branch inventory
     // pages (Stock, Alerts, Wastage, Stock Counts, Transfers, Receiving).
     if (userRole === 'staff') {
@@ -647,6 +792,12 @@ export default function AdminSidebar({ isOpen, onClose, collapsed = false, onTog
     ),
   };
 
+  // Inventory is grouped rather than flat (see INVENTORY_SUB_GROUPS). The flat
+  // list is derived from the groups so the icon rail shows the same pages in
+  // the same order as the expanded nav.
+  const inventoryGroups = buildInventoryGroups(groupedItems.inventory);
+  const inventoryItems = inventoryGroups.flatMap((group) => group.items);
+
   const isItemActive = (item: MenuItem) => {
     if (item.exact) {
       return pathname === item.href;
@@ -671,7 +822,7 @@ export default function AdminSidebar({ isOpen, onClose, collapsed = false, onTog
     );
   };
 
-  const renderNavItem = (item: MenuItem, section: string) => {
+  const renderNavItem = (item: MenuItem, section: string, compact = false) => {
     const isActive = isItemActive(item);
     // Show Pro tag when: (a) item is marked premium AND
     // (b) if it has a featureKey, the plan doesn't include it; otherwise always show
@@ -685,15 +836,20 @@ export default function AdminSidebar({ isOpen, onClose, collapsed = false, onTog
           href={item.href}
           onClick={onClose}
           title={collapsed ? item.title : undefined}
-          className={`group relative flex items-center gap-3 rounded-xl text-sm font-medium transition-colors ${
-            collapsed ? 'justify-center p-2.5' : 'px-4 py-3'
+          // `compact` is the nested style used inside a sub-group: a smaller icon
+          // and a tighter row, so the group's own label stays the visual parent
+          // instead of looking like a caption above full-size buttons.
+          className={`group relative flex items-center font-medium transition-colors ${
+            compact
+              ? 'gap-2.5 rounded-lg px-3 py-2 text-[13px]'
+              : `gap-3 rounded-xl text-sm ${collapsed ? 'justify-center p-2.5' : 'px-4 py-3'}`
           } ${
             isActive
               ? 'bg-primary text-white'
               : 'text-gray-700 hover:bg-primary/5 hover:text-primary'
           }`}
         >
-          <item.icon className="h-5 w-5 shrink-0" />
+          <item.icon className={`shrink-0 ${compact ? 'h-4 w-4' : 'h-5 w-5'}`} />
           
           {!collapsed && <span className="flex-1 truncate">{item.title}</span>}
           
@@ -742,13 +898,62 @@ export default function AdminSidebar({ isOpen, onClose, collapsed = false, onTog
   };
 
   /**
+   * One foldable sub-group of a section.
+   *
+   * Deliberately lighter than `renderSection`: no card of its own and a smaller
+   * header, so a section that folds into groups reads as a hierarchy instead of
+   * two competing rows of chevrons.
+   *
+   * Only called while the sidebar is expanded — the icon rail has no room for
+   * headers and renders the section's flat item list instead.
+   */
+  const renderSubGroup = (group: InventoryGroup) => {
+    if (group.items.length === 0) return null;
+
+    const expanded = openGroups[group.key]
+      ?? (group.defaultOpen || group.items.some((item) => isItemActive(item)));
+
+    return (
+      <li key={group.key}>
+        <button
+          type="button"
+          onClick={() => writeGroupOpen(group.key, !expanded)}
+          aria-expanded={expanded}
+          className="flex w-full items-center gap-1.5 rounded-lg px-3 py-2 text-left transition-colors hover:bg-primary/5"
+        >
+          <ChevronRight
+            className={`h-3.5 w-3.5 shrink-0 text-gray-400 transition-transform ${expanded ? 'rotate-90' : ''}`}
+          />
+          <span className="flex-1 truncate text-xs font-semibold uppercase tracking-wider text-gray-500">
+            {group.label}
+          </span>
+          {/* While folded, the count stands in for the rows the user cannot
+              see, so a group never looks empty. */}
+          {!expanded && (
+            <span className="shrink-0 rounded-full bg-gray-100 px-1.5 py-0.5 text-[11px] font-semibold text-gray-500">
+              {group.items.length}
+            </span>
+          )}
+        </button>
+        {expanded && (
+          // Nested rows are indented and compact (see renderNavItem's `compact`)
+          // so the label above them reads as their parent, not a sibling.
+          <ul className="mt-0.5 space-y-0.5 pl-2">
+            {group.items.map((item) => renderNavItem(item, group.label, true))}
+          </ul>
+        )}
+      </li>
+    );
+  };
+
+  /**
    * A nav group: a bordered card whose header toggles its items, matching the
    * super-admin sidebar so the two consoles read the same.
    *
    * The icon rail has no room for a header, so there the items always show —
    * folding them would leave those pages unreachable.
    */
-  const renderSection = (title: string, items: MenuItem[]) => {
+  const renderSection = (title: string, items: MenuItem[], groups?: InventoryGroup[]) => {
     if (items.length === 0) return null;
 
     // Named `expanded` so it cannot be confused with the drawer's `isOpen` prop.
@@ -800,9 +1005,17 @@ export default function AdminSidebar({ isOpen, onClose, collapsed = false, onTog
           </button>
         )}
         {expanded && (
-          <ul className={collapsed ? 'space-y-0.5' : 'space-y-1 p-2'}>
-            {items.map(item => renderNavItem(item, title))}
-          </ul>
+          // Sub-groups instead of a flat list, but never in the icon rail:
+          // there the flat `items` keep every page reachable.
+          groups && !collapsed ? (
+            <ul className="space-y-0.5 p-2">
+              {groups.map(renderSubGroup)}
+            </ul>
+          ) : (
+            <ul className={collapsed ? 'space-y-0.5' : 'space-y-1 p-2'}>
+              {items.map(item => renderNavItem(item, title))}
+            </ul>
+          )
         )}
       </div>
     );
@@ -880,9 +1093,10 @@ export default function AdminSidebar({ isOpen, onClose, collapsed = false, onTog
             {renderSection('Content', groupedItems.content)}
             {renderSection('Locations', groupedItems.location)}
             {renderSection('Workforce', groupedItems.workforce)}
-            {/* Inventory is a standard collapsible group, same card and header
-                as Overview / Workforce, so all the sections read alike. */}
-            {renderSection('Inventory', groupedItems.inventory)}
+            {/* Inventory is a standard collapsible card, same header as
+                Overview / Workforce, but its body is six foldable sub-groups
+                so sixteen pages never land in one flat list. */}
+            {renderSection('Inventory', inventoryItems, inventoryGroups)}
             {renderSection('Website', groupedItems.website)}
             {renderSection('Help & Support', groupedItems.support)}
             {renderSection('Account', groupedItems.account)}

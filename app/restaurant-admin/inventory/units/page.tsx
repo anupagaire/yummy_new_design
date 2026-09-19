@@ -149,7 +149,7 @@ export default function UnitsPage() {
       </div>
 
       <Dialog open={unitOpen} onOpenChange={setUnitOpen}>
-        <DialogContent>
+        <DialogContent aria-describedby={undefined}>
           <DialogHeader><DialogTitle>{editingUnit ? 'Edit Unit' : 'Add Unit'}</DialogTitle></DialogHeader>
           <div className="space-y-3">
             <div><Label>Name *</Label><Input value={unitForm.name} onChange={e => setUnitForm({ ...unitForm, name: e.target.value })} placeholder="Kilogram" /></div>
@@ -163,19 +163,19 @@ export default function UnitsPage() {
       </Dialog>
 
       <Dialog open={convOpen} onOpenChange={setConvOpen}>
-        <DialogContent>
+        <DialogContent aria-describedby={undefined}>
           <DialogHeader><DialogTitle>Add Conversion</DialogTitle></DialogHeader>
           <div className="space-y-3">
             <div className="grid grid-cols-[1fr_auto_1fr] gap-2 items-end">
               <div><Label>From</Label>
-                <Select value={convForm.from_unit || undefined} onValueChange={v => setConvForm({ ...convForm, from_unit: v })}>
+                <Select value={convForm.from_unit} onValueChange={v => setConvForm({ ...convForm, from_unit: v })}>
                   <SelectTrigger><SelectValue placeholder="Unit" /></SelectTrigger>
                   <SelectContent>{units.map(u => <SelectItem key={u.id} value={String(u.id)}>{u.abbreviation}</SelectItem>)}</SelectContent>
                 </Select>
               </div>
               <div className="pb-2 text-gray-400">=</div>
               <div><Label>To</Label>
-                <Select value={convForm.to_unit || undefined} onValueChange={v => setConvForm({ ...convForm, to_unit: v })}>
+                <Select value={convForm.to_unit} onValueChange={v => setConvForm({ ...convForm, to_unit: v })}>
                   <SelectTrigger><SelectValue placeholder="Unit" /></SelectTrigger>
                   <SelectContent>{units.map(u => <SelectItem key={u.id} value={String(u.id)}>{u.abbreviation}</SelectItem>)}</SelectContent>
                 </Select>

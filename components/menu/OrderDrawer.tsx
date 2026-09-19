@@ -8,6 +8,8 @@ import {
   User, Phone, FileText, Loader2,
 } from 'lucide-react';
 import { getCaptchaToken } from '@/lib/captcha'; // Adjust path as needed
+import CaptchaField from '@/components/captcha/CaptchaField';
+import { getDeviceId } from '@/lib/device';
 import { SelectedOption, lineTotalExVat, orderTotals, lineKeyOf, optionsLabel } from '@/components/menu/menuOptions';
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL || '';
@@ -196,24 +198,27 @@ export default function OrderDrawer({
         setSubmitStep('logging_in');
         const loginRes = await fetch(`${BASE_URL}/api/v1/login/`, {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email: email.trim(), password }),
+          body: JSON.stringify({ email: email.trim(), password, device_id: getDeviceId() }),
         });
         if (!loginRes.ok) { const err = await loginRes.json().catch(() => ({})); throw new Error(err.detail || 'Login failed'); }
         const loginData = await loginRes.json();
         currentAuth = { access: loginData.access, refresh: loginData.refresh, email: email.trim() };
         onAuthChange(currentAuth);
       }
-            // ✅ STEP 3: Get CAPTCHA token for order placement (if needed by backend)
+            // ✅ STEP 3: Get CAPTCHA token for order placement
       setSubmitStep('placing');
-      
-      // Some backends require CAPTCHA for order placement too
+
+      // The order endpoint is captcha-protected for anonymous callers. The
+      // visible widget in the delivery step owns the "order" action; by the time
+      // we get here the caller has signed in (so the server would skip it), but
+      // we exchange the token anyway so a lapsed guest session is never refused.
       let orderCaptchaToken = '';
       try {
-        // If your backend requires CAPTCHA for orders, uncomment this
-        // orderCaptchaToken = await getCaptchaToken('order');
+        orderCaptchaToken = await getCaptchaToken('order');
       } catch (captchaErr) {
-        console.warn('Order CAPTCHA failed:', captchaErr);
-        // Continue without CAPTCHA if not required
+        // Authenticated callers do not need it, and a no-provider install must
+        // still be able to place the order — never block on this.
+        console.warn('Order CAPTCHA unavailable:', captchaErr);
       }
 
       const orderRes = await fetch(`${BASE_URL}/api/v1/orders/`, {
@@ -439,6 +444,10 @@ export default function OrderDrawer({
                         {confirmPassword && password !== confirmPassword && (
                           <p className="text-xs text-red-500">Passwords don&apos;t match</p>
                         )}
+                        {/* Registration is the step that needs a CAPTCHA token
+                            (`getCaptchaToken('register')` in handleSubmit), so
+                            the visible widget sits with the fields it guards. */}
+                        <CaptchaField action="register" />
                       </>
                     )}
                   </div>
@@ -496,6 +505,12 @@ export default function OrderDrawer({
                   placeholder="Any special instructions? (optional)"
                   rows={2}
                   className="w-full px-4 py-3 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-amber-100 focus:border-amber-300 transition-all resize-none" />
+              </div>
+
+              {/* Visible Turnstile widget for the order submit (action "order") —
+                  matches `getCaptchaToken('order')` in handleSubmit. */}
+              <div className="flex justify-center">
+                <CaptchaField action="order" />
               </div>
             </div>
           )}

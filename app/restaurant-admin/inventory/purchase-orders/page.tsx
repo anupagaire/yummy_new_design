@@ -173,11 +173,11 @@ export default function PurchaseOrdersPage() {
 
       {/* Create */}
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto">
+        <DialogContent aria-describedby={undefined} className="max-h-[90vh] overflow-y-auto">
           <DialogHeader><DialogTitle>New Purchase Order</DialogTitle></DialogHeader>
           <div className="space-y-3">
             <div><Label>Supplier *</Label>
-              <Select value={form.supplier || undefined} onValueChange={v => setForm({ ...form, supplier: v })}>
+              <Select value={form.supplier} onValueChange={v => setForm({ ...form, supplier: v })}>
                 <SelectTrigger><SelectValue placeholder="Select supplier" /></SelectTrigger>
                 <SelectContent>{suppliers.filter(s => s.is_active).map(s => <SelectItem key={s.id} value={String(s.id)}>{s.name}</SelectItem>)}</SelectContent>
               </Select>
@@ -190,7 +190,7 @@ export default function PurchaseOrdersPage() {
                 {lines.map((l, idx) => (
                   <div key={idx} className="grid grid-cols-12 gap-2 items-center">
                     <div className="col-span-5">
-                      <Select value={l.item || undefined} onValueChange={v => setLine(idx, { item: v })}>
+                      <Select value={l.item} onValueChange={v => setLine(idx, { item: v })}>
                         <SelectTrigger><SelectValue placeholder="Item" /></SelectTrigger>
                         <SelectContent>{items.filter(i => i.is_active).map(i => <SelectItem key={i.id} value={String(i.id)}>{i.name} ({i.purchase_unit_name})</SelectItem>)}</SelectContent>
                       </Select>
@@ -218,7 +218,7 @@ export default function PurchaseOrdersPage() {
 
       {/* Detail */}
       <Dialog open={!!detail} onOpenChange={o => !o && setDetail(null)}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto">
+        <DialogContent aria-describedby={undefined} className="max-h-[90vh] overflow-y-auto">
           {detail && (
             <>
               <DialogHeader>

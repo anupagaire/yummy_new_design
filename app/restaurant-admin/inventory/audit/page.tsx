@@ -135,7 +135,7 @@ export default function AuditPage() {
       </Card>
 
       <Dialog open={!!detail} onOpenChange={o => !o && setDetail(null)}>
-        <DialogContent>
+        <DialogContent aria-describedby={undefined}>
           <DialogHeader><DialogTitle>Audit Entry</DialogTitle></DialogHeader>
           {detail && (
             <div className="space-y-2 text-sm">

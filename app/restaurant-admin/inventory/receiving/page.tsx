@@ -136,7 +136,7 @@ export default function ReceivingPage() {
       </Card>
 
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto">
+        <DialogContent aria-describedby={undefined} className="max-h-[90vh] overflow-y-auto">
           <DialogHeader><DialogTitle className="flex items-center gap-2"><Truck className="w-4 h-4" /> Receive Goods</DialogTitle></DialogHeader>
           <div className="space-y-3">
             <div><Label>Purchase Order *</Label>

@@ -188,11 +188,11 @@ export default function TransfersPage() {
       </Card>
 
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto">
+        <DialogContent aria-describedby={undefined} className="max-h-[90vh] overflow-y-auto">
           <DialogHeader><DialogTitle className="flex items-center gap-2"><ArrowLeftRight className="w-4 h-4" /> Request Transfer</DialogTitle></DialogHeader>
           <div className="space-y-3">
             <div><Label>Destination branch *</Label>
-              <Select value={destination || undefined} onValueChange={setDestination}>
+              <Select value={destination} onValueChange={setDestination}>
                 <SelectTrigger><SelectValue placeholder="Select branch" /></SelectTrigger>
                 <SelectContent>{branches.map(b => <SelectItem key={b.id} value={String(b.id)}>{b.name}</SelectItem>)}</SelectContent>
               </Select>
@@ -203,7 +203,7 @@ export default function TransfersPage() {
               <div className="space-y-2 mt-1">
                 {lines.map((l, idx) => (
                   <div key={idx} className="grid grid-cols-[1fr_100px_auto] gap-2">
-                    <Select value={l.item || undefined} onValueChange={v => updateLine(idx, { item: v })}>
+                    <Select value={l.item} onValueChange={v => updateLine(idx, { item: v })}>
                       <SelectTrigger><SelectValue placeholder="Item" /></SelectTrigger>
                       <SelectContent>{items.map(i => <SelectItem key={i.id} value={String(i.id)}>{i.name}</SelectItem>)}</SelectContent>
                     </Select>
@@ -223,7 +223,7 @@ export default function TransfersPage() {
       </Dialog>
 
       <Dialog open={!!active} onOpenChange={o => { if (!o) setActive(null); }}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto">
+        <DialogContent aria-describedby={undefined} className="max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{active?.transfer_number} — {active?.source_name} → {active?.destination_name}</DialogTitle>
           </DialogHeader>
@@ -253,7 +253,7 @@ export default function TransfersPage() {
       </Dialog>
 
       <Dialog open={!!cancelling} onOpenChange={o => { if (!o) setCancelling(null); }}>
-        <DialogContent>
+        <DialogContent aria-describedby={undefined}>
           <DialogHeader><DialogTitle>Reject transfer</DialogTitle></DialogHeader>
           <div><Label>Reason</Label><Input value={cancelReason} onChange={e => setCancelReason(e.target.value)} placeholder="Required" /></div>
           <DialogFooter>

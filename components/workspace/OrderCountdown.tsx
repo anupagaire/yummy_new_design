@@ -11,6 +11,15 @@ interface OrderCountdownProps {
   className?: string;
 }
 
+/**
+ * Statuses where the kitchen clock no longer applies.
+ *
+ * `abandoned` is terminal like `cancelled` (see `stale_orders.py`), but it used
+ * to be missing here: an auto-closed order kept ticking on the board because the
+ * countdown only short-circuited ready/delivered/cancelled.
+ */
+const TERMINAL_STATUSES = new Set(['ready', 'delivered', 'cancelled', 'abandoned']);
+
 function formatDuration(totalSeconds: number): string {
   const s = Math.abs(Math.round(totalSeconds));
   const h = Math.floor(s / 3600);
@@ -40,7 +49,7 @@ export default function OrderCountdown({
   );
 
   useEffect(() => {
-    if (status === 'ready' || status === 'delivered' || status === 'cancelled') {
+    if (TERMINAL_STATUSES.has(status)) {
       setRemaining(null);
       return;
     }
@@ -65,6 +74,11 @@ export default function OrderCountdown({
 
   if (status === 'cancelled') {
     return <span className={`text-sm font-bold text-rose-600 ${className}`}>Cancelled</span>;
+  }
+  if (status === 'abandoned') {
+    // The order was auto-closed by the stale-order sweep; there is no ETA left
+    // to count down to.
+    return <span className={`text-sm font-bold text-gray-500 ${className}`}>Closed</span>;
   }
   if (status === 'delivered') {
     return (

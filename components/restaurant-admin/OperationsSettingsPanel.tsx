@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  AlertCircle, Building2, CheckCircle2, ChefHat, HandPlatter, Loader2, ReceiptText,
+  AlertCircle, Building2, CheckCircle2, ChefHat, HandPlatter, Loader2, Mail, ReceiptText,
   RefreshCw, Save, ShieldCheck, Timer,
 } from 'lucide-react';
 
@@ -132,6 +132,34 @@ const SWEEP_NUMBERS: NumericField[] = [
     min: 0,
     max: 72,
     unit: 'h',
+  },
+];
+
+const EMAIL_TOGGLES: ToggleField[] = [
+  {
+    key: 'email_admin_subscription',
+    label: 'Plan and trial emails to admins',
+    help: 'When your subscription or free trial is activated. Turn off if billing email feels like noise.',
+  },
+  {
+    key: 'email_admin_monthly_report',
+    label: 'Monthly performance report',
+    help: 'A once-a-month summary of orders, revenue and reviews emailed to your admins.',
+  },
+  {
+    key: 'email_customer_order_confirmation',
+    label: 'Order confirmation to the customer',
+    help: 'Sent when a customer places an order and has an email address on file.',
+  },
+  {
+    key: 'email_customer_status_update',
+    label: 'Order status updates to the customer',
+    help: 'Sent as the order moves through confirmed, preparing, ready and delivered.',
+  },
+  {
+    key: 'email_customer_review_reply',
+    label: 'Review reply notification to the reviewer',
+    help: 'Sent when you reply to a customer review so they know you answered.',
   },
 ];
 
@@ -445,6 +473,20 @@ export default function OperationsSettingsPanel() {
               </h2>
             </div>
             <div className="mt-3">{numericBlock(GUEST_NUMBERS)}</div>
+          </section>
+
+          <section className="rounded-2xl border border-gray-100 bg-white p-4 sm:p-5">
+            <div className="flex items-center gap-2">
+              <Mail className="h-4 w-4 text-primary" />
+              <h2 className="text-sm font-bold uppercase tracking-wide text-secondary">
+                Email notifications
+              </h2>
+            </div>
+            <p className="mt-1 text-[11px] leading-relaxed text-gray-500">
+              Choose which automated email this outlet sends. Account and security email
+              (welcome, login alerts, password reset, bill receipts) is always sent.
+            </p>
+            <div className="mt-3">{toggleBlock(EMAIL_TOGGLES)}</div>
           </section>
 
           <section className="rounded-2xl border border-gray-100 bg-white p-4 sm:p-5">

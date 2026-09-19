@@ -1,6 +1,8 @@
 'use client';
 
 import { usePathname } from 'next/navigation';
+import { Toaster as HotToaster } from 'react-hot-toast';
+import { Toaster as SonnerToaster } from 'sonner';
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import { AuthProvider } from "@/context/AuthContext";
@@ -86,6 +88,12 @@ export default function ClientLayout({
               {children}
               {!shouldHideFooter && <Footer data={footerData} />}
               <NotificationToastContainer />
+              {/* Both toast libraries are used by feature pages (react-hot-toast in the
+                  inventory + staffs screens, sonner in the menu builder). Without a
+                  mounted <Toaster/> every toast.* call is a silent no-op, which made
+                  failed saves look like the buttons did nothing. */}
+              <HotToaster position="top-right" />
+              <SonnerToaster position="top-right" richColors />
             </NotificationSoundProvider>
           </NotificationProvider>
         </RealtimeProvider>

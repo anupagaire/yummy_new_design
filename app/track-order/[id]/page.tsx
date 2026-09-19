@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useParams, useSearchParams } from 'next/navigation';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { getCaptchaToken, clearCaptchaSession } from '@/lib/captcha';
+import CaptchaField from '@/components/captcha/CaptchaField';
 import { getCustomerDetails, getMenuUrl } from '@/lib/orderTracking';
 import { resolveGoSSEBase } from '@/lib/sse';
 import OrderCountdown from '@/components/workspace/OrderCountdown';
@@ -54,6 +55,18 @@ interface TrackOrder {
   can_cancel_reason?: string;
   can_call_waiter?: boolean;
   can_call_waiter_reason?: string;
+  /** The guest's live waiter call, once they raise one (who is coming). */
+  waiter_call?: TrackWaiterCall | null;
+}
+
+interface TrackWaiterCall {
+  id: number;
+  status: string;
+  place_label: string;
+  acknowledged_by_name: string;
+  acknowledged_at: string | null;
+  expires_at: string | null;
+  created_on: string;
 }
 
 const STATUS_STEPS: { key: string; label: string; emoji: string }[] = [
@@ -301,6 +314,11 @@ export default function TrackOrderPage() {
         if (!disposed) fetchStatus(trackingToken);
       });
 
+      // Somebody took the waiter call: re-read so the page can say who is coming.
+      source.addEventListener('waiter_call_updated', () => {
+        if (!disposed) fetchStatus(trackingToken);
+      });
+
       // NOTE: EventSource auto-reconnects on its own. We only intercept
       // to switch from Go → Django after multiple consecutive failures.
       source.onerror = () => {
@@ -431,9 +449,39 @@ export default function TrackOrderPage() {
   };
 
   const showCallWaiter = Boolean(order?.can_call_waiter);
+  // The answer to "did anybody see my call?" — the server tracks the call the
+  // boards claim, so this page can name whoever is on their way.
+  const liveCall = order?.waiter_call ?? null;
+  const waiterWaiting = liveCall?.status === 'open';
+  const waiterGoing = liveCall?.status === 'acknowledged';
+
+  // While the call is still unclaimed, poll it faster than the 30s fallback
+  // above — somebody may take it any second, and the point of the whole queue
+  // is that the guest learns who is coming.
+  useEffect(() => {
+    if (!waiterWaiting) return;
+    const id = window.setInterval(() => {
+      if (document.visibilityState === 'visible') fetchStatus(trackingToken);
+    }, 5000);
+    return () => window.clearInterval(id);
+  }, [waiterWaiting, fetchStatus, trackingToken]);
   const showOrderMore = Boolean(order?.restaurant_name) && !isTerminal;
   const showCancel = Boolean(order?.can_cancel);
   const hasActions = showCallWaiter || showOrderMore || showCancel;
+
+  // The call's live state, shown with the actions so the guest sees the answer
+  // wherever they pressed the button from (rail on desktop, bottom bar on
+  // mobile), and never twice.
+  const callStatusLine = (waiterWaiting || waiterGoing) && (
+    <p
+      className="text-[11px] text-center font-bold"
+      style={{ color: waiterGoing ? '#15803d' : '#92400e' }}
+    >
+      {waiterGoing
+        ? `✓ ${liveCall?.acknowledged_by_name || 'A waiter'} is on the way`
+        : 'We told the team — waiting for someone to take your call…'}
+    </p>
+  );
 
   /**
    * One action set rendered twice: a sticky bottom bar below `lg` (phone +
@@ -448,7 +496,7 @@ export default function TrackOrderPage() {
       <button
         type="button"
         onClick={handleCallWaiter}
-        disabled={callingWaiter}
+        disabled={callingWaiter || waiterWaiting}
         className={
           compact
             ? 'flex-1 flex items-center justify-center gap-1.5 px-3 py-3 rounded-xl text-xs font-bold transition disabled:opacity-50'
@@ -456,8 +504,10 @@ export default function TrackOrderPage() {
         }
         style={{ background: '#513012', color: '#fff' }}
       >
-        <span>{callingWaiter ? '⏳' : '🔔'}</span>
-        <span className="whitespace-nowrap">{callingWaiter ? 'Calling…' : 'Call a Waiter'}</span>
+        <span>{callingWaiter || waiterWaiting ? '⏳' : '🔔'}</span>
+        <span className="whitespace-nowrap">
+          {callingWaiter ? 'Calling…' : waiterWaiting ? 'Waiter requested' : 'Call a Waiter'}
+        </span>
       </button>
     );
 
@@ -933,6 +983,12 @@ export default function TrackOrderPage() {
                   <p className="text-[10px] sm:text-xs mt-2" style={{ color: '#c0392b' }}>{reviewError}</p>
                 )}
 
+                {/* Visible widget — this review is submitted with a captcha
+                    token (`getCaptchaToken('review_submit')`). */}
+                <div className="mt-3 sm:mt-4">
+                  <CaptchaField action="review_submit" />
+                </div>
+
                 <button
                   onClick={submitReview}
                   disabled={submittingReview}
@@ -971,7 +1027,7 @@ export default function TrackOrderPage() {
                   {renderActions('rail')}
                   {showCallWaiter && (
                     <p className="text-[11px] px-1" style={{ color: '#9a7458' }}>
-                      Need the bill or anything else? A waiter will come to your table.
+                      {callStatusLine || 'Need the bill or anything else? A waiter will come to your table.'}
                     </p>
                   )}
                 </div>
@@ -998,6 +1054,9 @@ export default function TrackOrderPage() {
             <p className="text-[11px] mb-2 text-center" style={{ color: cancelError ? '#b91c1c' : '#15803d' }}>
               {cancelError || waiterNotice}
             </p>
+          )}
+          {!waiterNotice && !cancelError && callStatusLine && (
+            <div className="mb-2">{callStatusLine}</div>
           )}
           {renderActions('bar')}
         </div>

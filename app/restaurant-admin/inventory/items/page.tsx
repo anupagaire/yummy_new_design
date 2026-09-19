@@ -219,8 +219,13 @@ export default function ItemsPage() {
 
       {/* Create / edit */}
       <Dialog open={modalOpen} onOpenChange={setModalOpen}>
-        <DialogContent>
+        <DialogContent aria-describedby={undefined}>
           <DialogHeader><DialogTitle>{editing ? 'Edit Item' : 'Add Item'}</DialogTitle></DialogHeader>
+          {units.length === 0 && (
+            <p className="rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-700">
+              No stock units exist yet — add one under Inventory → Units before saving an item.
+            </p>
+          )}
           <div className="space-y-3">
             <div><Label>Name *</Label><Input value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="Chicken breast" /></div>
             <div className="grid grid-cols-2 gap-3">
@@ -228,20 +233,20 @@ export default function ItemsPage() {
               <div><Label>Barcode</Label><Input value={form.barcode} onChange={e => setForm({ ...form, barcode: e.target.value })} /></div>
             </div>
             <div><Label>Category</Label>
-              <Select value={form.category || undefined} onValueChange={v => setForm({ ...form, category: v })}>
+              <Select value={form.category} onValueChange={v => setForm({ ...form, category: v })}>
                 <SelectTrigger><SelectValue placeholder="Select category" /></SelectTrigger>
                 <SelectContent>{categories.map(c => <SelectItem key={c.id} value={String(c.id)}>{c.name}</SelectItem>)}</SelectContent>
               </Select>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div><Label>Stock Unit *</Label>
-                <Select value={form.stock_unit || undefined} onValueChange={v => setForm({ ...form, stock_unit: v })}>
+                <Select value={form.stock_unit} onValueChange={v => setForm({ ...form, stock_unit: v })}>
                   <SelectTrigger><SelectValue placeholder="Unit" /></SelectTrigger>
                   <SelectContent>{units.map(u => <SelectItem key={u.id} value={String(u.id)}>{u.abbreviation}</SelectItem>)}</SelectContent>
                 </Select>
               </div>
               <div><Label>Purchase Unit</Label>
-                <Select value={form.purchase_unit || undefined} onValueChange={v => setForm({ ...form, purchase_unit: v })}>
+                <Select value={form.purchase_unit} onValueChange={v => setForm({ ...form, purchase_unit: v })}>
                   <SelectTrigger><SelectValue placeholder="Same as stock" /></SelectTrigger>
                   <SelectContent>{units.map(u => <SelectItem key={u.id} value={String(u.id)}>{u.abbreviation}</SelectItem>)}</SelectContent>
                 </Select>
@@ -270,7 +275,7 @@ export default function ItemsPage() {
 
       {/* Adjust stock */}
       <Dialog open={!!adjustItem} onOpenChange={o => !o && setAdjustItem(null)}>
-        <DialogContent>
+        <DialogContent aria-describedby={undefined}>
           <DialogHeader><DialogTitle>Adjust Stock — {adjustItem?.name}</DialogTitle></DialogHeader>
           <AdjustForm onSave={adjust} onCancel={() => setAdjustItem(null)} saving={saving} unit={adjustItem?.stock_unit_name} />
         </DialogContent>

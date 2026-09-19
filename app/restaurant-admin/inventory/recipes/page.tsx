@@ -13,6 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useRequirePermission } from '@/hooks/usePermission';
+import { useAuth } from '@/context/AuthContext';
 
 import toast from 'react-hot-toast';
 import { getList, postJson, patchJson, fmtQty, InventoryItem, Recipe, MenuBrief } from '@/lib/inventory';
@@ -44,6 +45,11 @@ function describeAmount(quantity: string, stockUnit: string): string {
 
 export default function RecipesPage() {
   useRequirePermission('inventoryRecipes');
+  const { currentUser } = useAuth();
+  // Kitchen reads recipes but never edits them; editing stays admin-family.
+  const canEdit = ['owner', 'admin', 'super_admin'].includes(
+    currentUser?.role?.toLowerCase() ?? '',
+  );
   const [rows, setRows] = useState<Recipe[]>([]);
   const [items, setItems] = useState<InventoryItem[]>([]);
   const [menus, setMenus] = useState<MenuBrief[]>([]);
@@ -60,7 +66,9 @@ export default function RecipesPage() {
       const [r, i, m] = await Promise.all([
         getList<Recipe>('/api/v1/inventory/recipes/'),
         getList<InventoryItem>('/api/v1/inventory/items/'),
-        getList<MenuBrief>('/api/v1/menu/'),
+        // The menu list only feeds the create/edit form. A role without menu
+        // access (e.g. the kitchen) must still be able to read recipes.
+        getList<MenuBrief>('/api/v1/menu/').catch(() => [] as MenuBrief[]),
       ]);
       setRows(r);
       setItems(i);
@@ -145,9 +153,11 @@ export default function RecipesPage() {
             when an order is paid or the kitchen confirms it.
           </p>
         </div>
-        <Button onClick={openCreate} className="bg-[#513012] hover:bg-[#3f250e] text-white w-full sm:w-auto">
-          <Plus className="w-4 h-4" /> Add Recipe
-        </Button>
+        {canEdit && (
+          <Button onClick={openCreate} className="bg-[#513012] hover:bg-[#3f250e] text-white w-full sm:w-auto">
+            <Plus className="w-4 h-4" /> Add Recipe
+          </Button>
+        )}
       </div>
 
       <Card>
@@ -161,27 +171,31 @@ export default function RecipesPage() {
                     <TableHead className="text-xs">Menu Item</TableHead>
                     <TableHead className="text-xs">Uses per 1 plate / unit</TableHead>
                     <TableHead className="text-xs">Status</TableHead>
-                    <TableHead className="text-right text-xs">Actions</TableHead>
+                    {canEdit && <TableHead className="text-right text-xs">Actions</TableHead>}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {rows.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={4} className="text-center py-10 text-gray-400 text-sm">
+                      <TableCell colSpan={canEdit ? 4 : 3} className="text-center py-10 text-gray-400 text-sm">
                         No recipes yet — link a menu item to the ingredients one plate uses.
                       </TableCell>
                     </TableRow>
                   ) : rows.map(r => (
                     <TableRow key={r.id} className="hover:bg-gray-50 transition">
                       <TableCell className="font-medium text-sm">
-                        <Link
-                          href="/restaurant-admin/menu"
-                          className="inline-flex items-center gap-1 hover:text-[#513012] hover:underline"
-                          title="Open Menu Management"
-                        >
-                          {r.menu_name}
-                          <ExternalLink className="w-3 h-3 text-gray-300" />
-                        </Link>
+                        {canEdit ? (
+                          <Link
+                            href="/restaurant-admin/menu"
+                            className="inline-flex items-center gap-1 hover:text-[#513012] hover:underline"
+                            title="Open Menu Management"
+                          >
+                            {r.menu_name}
+                            <ExternalLink className="w-3 h-3 text-gray-300" />
+                          </Link>
+                        ) : (
+                          r.menu_name
+                        )}
                       </TableCell>
                       <TableCell className="text-xs text-gray-600">
                         {r.items.length === 0 ? '—' : r.items.map(it => (
@@ -195,12 +209,14 @@ export default function RecipesPage() {
                         ))}
                       </TableCell>
                       <TableCell><Badge className={r.is_active ? 'bg-green-100 text-green-700 text-[10px]' : 'bg-gray-100 text-gray-500 text-[10px]'}>{r.is_active ? 'Active' : 'Inactive'}</Badge></TableCell>
-                      <TableCell className="text-right">
-                        <div className="flex justify-end gap-1">
-                          <Button variant="ghost" size="sm" className="h-7 w-7 p-0 text-[#513012] hover:bg-[#513012]/10" onClick={() => openEdit(r)}><Pencil className="h-3.5 w-3.5" /></Button>
-                          {r.is_active && <Button variant="ghost" size="sm" className="h-7 w-7 p-0 text-red-600 hover:bg-red-50" onClick={() => deactivate(r)}><Trash2 className="h-3.5 w-3.5" /></Button>}
-                        </div>
-                      </TableCell>
+                      {canEdit && (
+                        <TableCell className="text-right">
+                          <div className="flex justify-end gap-1">
+                            <Button variant="ghost" size="sm" className="h-7 w-7 p-0 text-[#513012] hover:bg-[#513012]/10" onClick={() => openEdit(r)}><Pencil className="h-3.5 w-3.5" /></Button>
+                            {r.is_active && <Button variant="ghost" size="sm" className="h-7 w-7 p-0 text-red-600 hover:bg-red-50" onClick={() => deactivate(r)}><Trash2 className="h-3.5 w-3.5" /></Button>}
+                          </div>
+                        </TableCell>
+                      )}
                     </TableRow>
                   ))}
                 </TableBody>
@@ -210,14 +226,15 @@ export default function RecipesPage() {
         </CardContent>
       </Card>
 
+      {canEdit && (
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto">
+        <DialogContent aria-describedby={undefined} className="max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{editing ? `Edit recipe — ${editing.menu_name}` : 'Add recipe'}</DialogTitle>
           </DialogHeader>
           <div className="space-y-3">
             <div><Label>Menu Item *</Label>
-              <Select value={menu || undefined} onValueChange={setMenu} disabled={Boolean(editing)}>
+              <Select value={menu} onValueChange={setMenu} disabled={Boolean(editing)}>
                 <SelectTrigger><SelectValue placeholder="Select menu item" /></SelectTrigger>
                 <SelectContent>
                   {selectableMenus.length === 0 ? (
@@ -243,7 +260,7 @@ export default function RecipesPage() {
                   return (
                     <div key={idx} className="grid grid-cols-12 gap-2 items-start">
                       <div className="col-span-6">
-                        <Select value={l.item || undefined} onValueChange={v => setLine(idx, { item: v })}>
+                        <Select value={l.item} onValueChange={v => setLine(idx, { item: v })}>
                           <SelectTrigger><SelectValue placeholder="Ingredient" /></SelectTrigger>
                           <SelectContent>
                             {activeItems.map(i => (
@@ -304,6 +321,7 @@ export default function RecipesPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      )}
     </div>
   );
 }

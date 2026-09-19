@@ -4,8 +4,8 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname } from 'next/navigation';
 import {
-  Bell, ChefHat, ClipboardList, Clock, HandPlatter, LogOut, PanelLeftClose, PanelLeftOpen,
-  ReceiptText, UserRound, X,
+  Bell, Boxes, ChefHat, ClipboardCheck, ClipboardList, Clock, HandPlatter, LogOut,
+  PanelLeftClose, PanelLeftOpen, ReceiptText, Trash2, UserRound, X,
 } from 'lucide-react';
 
 import { useAuth } from '@/context/AuthContext';
@@ -94,17 +94,48 @@ export default function WorkforceSidebar({
         : WORKSPACE_BOARD_LABEL[key].board,
       covering: index > 0,
     })),
+    // Kitchen-only inventory slice. These live under /kitchen so a cook never
+    // needs the admin panel; the backend enforces what each page may do, and
+    // costs are stripped server-side for this role.
+    ...(ownRole === 'kitchen'
+      ? [
+          { href: '/kitchen/inventory/stock', label: 'Stock & Ledger', icon: Boxes, covering: false },
+          { href: '/kitchen/inventory/wastage', label: 'Wastage', icon: Trash2, covering: false },
+          { href: '/kitchen/inventory/stock-counts', label: 'Stock Counts', icon: ClipboardCheck, covering: false },
+          { href: '/kitchen/inventory/recipes', label: 'Recipes', icon: ChefHat, covering: false },
+        ]
+      : []),
     { href: '/notifications', label: 'Notifications', icon: Bell, covering: false },
     { href: '/profile/attendance', label: 'My attendance', icon: Clock, covering: false },
     { href: '/profile', label: 'My profile', icon: UserRound, covering: false },
   ];
 
-  // `/profile` must match exactly, otherwise it would also light up while the
-  // user is on `/profile/attendance`.
-  const isActive = (href: string) =>
+  /**
+   * Whether a route "owns" the current path.
+   *
+   * `/profile` must match exactly, otherwise it would also light up while the
+   * user is on `/profile/attendance`.
+   */
+  const matchesPath = (href: string) =>
     href === '/profile'
       ? pathname === '/profile'
       : pathname === href || pathname.startsWith(`${href}/`);
+
+  /**
+   * Only the **most specific** match is active.
+   *
+   * Every board root is a prefix of the pages under it (`/kitchen` also matches
+   * `/kitchen/inventory/stock`), so a plain `startsWith` test lit up both the
+   * board link and the inventory page at once. Picking the longest matching
+   * href keeps exactly one entry highlighted, and stays correct for deeper
+   * routes without special-casing each pair.
+   */
+  const activeHref = items
+    .map((item) => item.href)
+    .filter(matchesPath)
+    .sort((a, b) => b.length - a.length)[0];
+
+  const isActive = (href: string) => href === activeHref;
 
   return (
     <>

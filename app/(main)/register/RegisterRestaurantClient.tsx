@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { getCaptchaToken } from "@/lib/captcha";
+import CaptchaField from "@/components/captcha/CaptchaField";
 import { getErrorMessage } from '@/lib/errors';
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL;
 import HelpCard from '@/components/HelpCard'
@@ -296,6 +297,10 @@ const RegisterRestaurant = () => {
     </div>
   </div>
 )}
+
+              {/* Visible widget beside the actions, so the applicant can solve
+                  it before submitting instead of racing a hidden one. */}
+              <CaptchaField action="register_restaurant" />
 
               <div className="flex flex-col-reverse sm:flex-row justify-end gap-3 pt-2">
                 <button

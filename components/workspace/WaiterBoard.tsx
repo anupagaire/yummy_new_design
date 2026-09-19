@@ -10,6 +10,7 @@ import DispatchBar from '@/components/workspace/DispatchBar';
 import NewOrderButton from '@/components/workspace/NewOrderButton';
 import OrderCard from '@/components/workspace/OrderCard';
 import OrderTimeline from '@/components/workspace/OrderTimeline';
+import WaiterCallsPanel from '@/components/workspace/WaiterCallsPanel';
 import StatusPill from '@/components/workspace/StatusPill';
 import { useHighlightedOrder } from '@/components/workspace/useHighlightedOrder';
 import { useWorkspaceRefresh } from '@/components/workforce/WorkforceLayout';
@@ -101,6 +102,13 @@ export default function WaiterBoard({
   return (
     <>
       <CoverageBanner duty="waiter" state={waiterState} coverage={coverage} />
+
+      {/* Guest "call a waiter" requests, with the claim button. Every board
+          shows the same queue, so the second person to look knows somebody is
+          already going. */}
+      <div className="mb-4">
+        <WaiterCallsPanel />
+      </div>
 
       {calledMessage && (
         <div className="mb-4 flex items-center gap-2 rounded-xl border border-accent/30 bg-accent/10 px-3 py-2 text-sm font-semibold text-primary">

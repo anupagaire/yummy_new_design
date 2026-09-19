@@ -1,11 +1,12 @@
 'use client';
 
-import { useEffect, useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { ArrowLeft, Bell, CheckCheck } from 'lucide-react';
+import { ArrowLeft, Bell, CheckCheck, HandPlatter, Loader2 } from 'lucide-react';
 
 import { useNotifications, type Notification } from '@/context/NotificationContext';
+import { useRealtimeStream } from '@/components/restaurant-admin/RealtimeProvider';
 import { useNotificationSoundContext } from '@/context/NotificationSoundContext';
 import { useAuth } from '@/context/AuthContext';
 import { SOUND_CHOICES } from '@/lib/userPreferences';
@@ -15,6 +16,7 @@ import {
   WORKSPACE_PRIORITY_TYPES,
 } from '@/lib/notificationRoutes';
 import { isWorkforceRole, type WorkforceRole } from '@/lib/roles';
+import { acknowledgeWaiterCall, responderLabel, type WaiterCall } from '@/lib/waiterCalls';
 
 function timeAgo(iso: string): string {
   const diff = Math.max(0, Date.now() - new Date(iso).getTime());
@@ -120,18 +122,34 @@ function SoundSettings() {
 function NotificationRow({
   n,
   onOpen,
+  onTakeCall,
+  takingCallId,
+  resolvedLine,
 }: {
   n: Notification;
   onOpen: (n: Notification) => void;
+  onTakeCall: (n: Notification, callId: number) => void;
+  takingCallId: number | null;
+  resolvedLine: string;
 }) {
+  // A waiter call is the one notification you can *act* on from the list: the
+  // row carries the shared call id, so "Got it — going" works here exactly as
+  // it does on the popup. Rows are a div (not a button) so the action can be a
+  // real button of its own — a button inside a button is invalid HTML and the
+  // inner click never fires reliably.
+  const callId = Number(n.data?.waiter_call_id) || null;
+  const canTake = Boolean(callId) && n.notification_type === 'waiter_called' && !resolvedLine;
   return (
-    <button
-      type="button"
-      onClick={() => onOpen(n)}
-      className={`flex w-full items-start gap-3 border-b border-primary/5 px-4 py-3 text-left transition hover:bg-primary/[0.03] ${
+    <div
+      className={`flex w-full items-start gap-3 border-b border-primary/5 px-4 py-3 transition ${
         n.is_read ? 'bg-white' : 'bg-accent/[0.06]'
       }`}
     >
+      <button
+        type="button"
+        onClick={() => onOpen(n)}
+        className="flex min-w-0 flex-1 items-start gap-3 text-left"
+      >
       <span
         className={`mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ${
           n.is_read ? 'bg-primary/15' : 'bg-accent'
@@ -155,9 +173,31 @@ function NotificationRow({
         {n.body ? (
           <span className="mt-0.5 block text-xs text-primary/60">{n.body}</span>
         ) : null}
+        {resolvedLine && (
+          <span className="mt-1 block text-[11px] font-bold text-emerald-700">
+            ✓ {resolvedLine}
+          </span>
+        )}
         <span className="mt-1 block text-[11px] text-primary/40">{timeAgo(n.created_on)}</span>
       </span>
-    </button>
+      </button>
+
+      {canTake && callId && (
+        <button
+          type="button"
+          onClick={() => onTakeCall(n, callId)}
+          disabled={takingCallId === callId}
+          className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-accent px-3 py-2 text-[11px] font-bold text-white transition hover:bg-accent/90 disabled:opacity-50"
+        >
+          {takingCallId === callId ? (
+            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+          ) : (
+            <HandPlatter className="h-3.5 w-3.5" />
+          )}
+          Got it — going
+        </button>
+      )}
+    </div>
   );
 }
 
@@ -183,6 +223,44 @@ export default function NotificationCenterPage() {
 
   const role = (currentUser?.role ?? '').toLowerCase();
   const priorityKey = (WORKSPACE_PRIORITY_TYPES[role] ?? []).join(',');
+  const realtime = useRealtimeStream();
+  /** waiter_call_id → "X is on the way" for a call somebody else took. */
+  const [resolved, setResolved] = useState<Record<number, string>>({});
+  const [takingCallId, setTakingCallId] = useState<number | null>(null);
+
+  // A call taken on another dashboard must stop looking open here too.
+  useEffect(() => {
+    if (!realtime) return;
+    const unsubscribe = realtime.subscribe<WaiterCall>('waiter_call_updated', (call) => {
+      if (!call || call.status === 'open') return;
+      setResolved((prev) =>
+        prev[call.id]
+          ? prev
+          : {
+              ...prev,
+              [call.id]: `${responderLabel(call)} is on the way to ${call.place_label}`,
+            },
+      );
+    });
+    return () => unsubscribe();
+  }, [realtime]);
+
+  /** Claim a waiter call from the list, then mark its notification read. */
+  const takeCall = useCallback(
+    async (n: Notification, callId: number) => {
+      setTakingCallId(callId);
+      try {
+        const result = await acknowledgeWaiterCall(callId);
+        setResolved((prev) => ({ ...prev, [callId]: result.detail }));
+        if (!n.is_read) await markAsRead(n.id).catch(() => {});
+      } catch {
+        // The action can be retried; the toast/board surfaces the reason.
+      } finally {
+        setTakingCallId(null);
+      }
+    },
+    [markAsRead],
+  );
 
   // The provider keeps the live list in sync over SSE; pull once on mount so a
   // freshly opened page is never stale.
@@ -248,9 +326,19 @@ export default function NotificationCenterPage() {
           </div>
         ) : (
           <div>
-            {visible.map((n) => (
-              <NotificationRow key={n.id} n={n} onOpen={openNotification} />
-            ))}
+            {visible.map((n) => {
+              const callId = Number(n.data?.waiter_call_id) || null;
+              return (
+                <NotificationRow
+                  key={n.id}
+                  n={n}
+                  onOpen={openNotification}
+                  onTakeCall={takeCall}
+                  takingCallId={takingCallId}
+                  resolvedLine={callId ? resolved[callId] ?? '' : ''}
+                />
+              );
+            })}
           </div>
         )}
       </div>

@@ -14,6 +14,8 @@ import {
 import { Badge } from '@/components/ui/badge';
 import MenuModal from '@/components/restaurant-admin/MenuModal';
 import { apiFetch } from '@/lib/api';
+import { fetchCreditSummary } from '@/lib/billing';
+import WaiterCallsPanel from '@/components/workspace/WaiterCallsPanel';
 import { useAuth } from '@/context/AuthContext';
 import SubscriptionBanner from '@/components/restaurant-admin/SubscriptionBanner';
 import AttendanceSummaryCard from '@/components/attendance/AttendanceSummaryCard';
@@ -65,6 +67,8 @@ export default function RestaurantAdminDashboard() {
   const [editingItem, setEditingItem] = useState<MenuItem | null>(null);
   const [orders, setOrders] = useState<any[]>([]);
   const [branches, setBranches] = useState<{id: number; name: string}[]>([]);
+  /** Outstanding credit (pay later) across the outlet — links to the ledger. */
+  const [creditOwed, setCreditOwed] = useState<number | null>(null);
 
   const [locationUpdated, setLocationUpdated] = useState(false);
 
@@ -123,6 +127,18 @@ useEffect(() => {
       }
     })();
   }, [profile?.restaurant, orders.length]);
+
+  useEffect(() => {
+    if (!profile?.restaurant) return;
+    (async () => {
+      try {
+        const summary = await fetchCreditSummary();
+        setCreditOwed(Number(summary.outstanding_total) || 0);
+      } catch {
+        // Credit reporting is management-only; a role without it just sees no card.
+      }
+    })();
+  }, [profile?.restaurant]);
 
   const monthlyRevenue = monthlySummary ? Number(monthlySummary.total_revenue) : clientMonthlyRevenue;
   const monthlyPaidCount = monthlySummary ? monthlySummary.revenue_orders : monthlyPaidOrders.length;
@@ -423,6 +439,31 @@ useEffect(() => {
             </p>
           </CardContent>
         </Card>
+
+        {/* Credit (pay later) — money owed must not look like takings. Links to
+            the ledger where a repayment is recorded. */}
+        <Link href="/restaurant-admin/credit" className="block">
+          <Card className="shadow-sm hover:shadow-md transition-shadow border-l-4 border-l-amber-500 h-full">
+            <CardHeader className="pb-1 sm:pb-2 px-3 sm:px-4 pt-3 sm:pt-4">
+              <CardTitle className="text-[10px] sm:text-xs font-medium text-gray-500 flex items-center gap-1.5">
+                <CreditCard className="h-3 w-3 sm:h-4 sm:w-4 text-amber-500" /> Credit Owed
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="px-3 sm:px-4 pb-3 sm:pb-4">
+              <p className="text-xl sm:text-2xl md:text-3xl font-bold text-amber-600">
+                Rs. {(creditOwed ?? 0).toFixed(0)}
+              </p>
+              <p className="text-[10px] sm:text-xs text-gray-400 mt-0.5">pay later · collect →</p>
+            </CardContent>
+          </Card>
+        </Link>
+      </div>
+
+      {/* Guest "call a waiter" requests. The owner sees the same queue the floor
+          does, so they can take one when nobody is on it — and can see that a
+          call has already been taken by somebody. */}
+      <div className="mb-6 sm:mb-8">
+        <WaiterCallsPanel />
       </div>
 
       {/* Quick Actions */}

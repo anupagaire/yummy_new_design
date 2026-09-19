@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Eye, EyeOff } from "lucide-react";
-import { getCaptchaToken, clearCaptchaSession } from "@/lib/captcha"; 
+import { getCaptchaToken, clearCaptchaSession } from "@/lib/captcha";
+import CaptchaField from "@/components/captcha/CaptchaField";
 import { getErrorMessage } from '@/lib/errors';
 
 const Base_URL = process.env.NEXT_PUBLIC_API_URL;
@@ -208,6 +209,9 @@ export default function RegisterPage() {
   &amp;{" "}
   <a href="https://policies.google.com/terms" target="_blank" rel="noopener noreferrer" className="underline hover:text-gray-700">Terms</a> apply.
 </p>
+        {/* Visible on purpose: the visitor can see what is being asked and
+            solve it before submitting (no invisible 15-second race). */}
+        <CaptchaField action="register" className="items-center mt-2" />
         <button
           type="submit"
           disabled={loading}

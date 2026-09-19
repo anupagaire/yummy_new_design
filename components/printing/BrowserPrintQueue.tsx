@@ -3,14 +3,25 @@
 import { useEffect, useRef, useState } from 'react';
 import { Printer, TriangleAlert } from 'lucide-react';
 
+import { useRealtimeStream } from '@/components/restaurant-admin/RealtimeProvider';
 import {
   ackBrowserJob,
+  claimBrowserJob,
   fetchBrowserOutbox,
   printTicketHtml,
+  retryPrintJob,
   type PrintJob,
 } from '@/lib/printing';
 
-const POLL_MS = 4000;
+/**
+ * Safety-net poll, not the trigger.
+ *
+ * The server publishes `browser_print_queued` the moment a browser ticket is
+ * created, so printing is immediate. This poll only exists so a dropped SSE
+ * event delays a ticket instead of losing it — which is why it is a slow
+ * fallback (60s) rather than the old 4s sweep.
+ */
+const FALLBACK_POLL_MS = 60000;
 
 /**
  * Prints tickets for printers configured as **Browser print** — the path for an
@@ -25,6 +36,13 @@ const POLL_MS = 4000;
 export default function BrowserPrintQueue({ enabled = true }: { enabled?: boolean }) {
   const running = useRef(false);
   const [stuck, setStuck] = useState<PrintJob[]>([]);
+  const realtime = useRealtimeStream();
+
+  /**
+   * Kept in a ref so the interval and the SSE subscription share one function
+   * without re-subscribing on every render.
+   */
+  const runRef = useRef<(() => Promise<void>) | null>(null);
 
   useEffect(() => {
     if (!enabled || typeof window === 'undefined') return;
@@ -39,6 +57,19 @@ export default function BrowserPrintQueue({ enabled = true }: { enabled?: boolea
 
         const notPrinted: PrintJob[] = [];
         for (const job of jobs) {
+          // Claim FIRST, print second. Every open tab polls the same outbox, so
+          // printing before claiming let two kitchen tabs print one ticket
+          // twice. The loser of the claim gets false and skips it silently.
+          let claimed = false;
+          try {
+            claimed = await claimBrowserJob(job.id);
+          } catch {
+            // Could not reach the server: do NOT print, or we may duplicate a
+            // ticket another tab is handling. Retried on the next tick.
+            continue;
+          }
+          if (!claimed) continue;
+
           let started = false;
           try {
             started = printTicketHtml(job.payload?.html ?? '');
@@ -48,16 +79,22 @@ export default function BrowserPrintQueue({ enabled = true }: { enabled?: boolea
           if (!started) {
             // Nothing was handed to the printer — a payload with no rendered
             // HTML, or a browser that refused the iframe. Acknowledging this as
-            // printed would lose the ticket silently, so it stays queued and is
-            // surfaced below instead.
+            // printed would lose the ticket silently, so hand the claim back
+            // (the queue stays visible below) instead of leaving it stuck.
             notPrinted.push(job);
+            try {
+              await retryPrintJob(job.id);
+            } catch {
+              /* the stale-claim sweep will release it */
+            }
             continue;
           }
           try {
             await ackBrowserJob(job.id, true);
           } catch {
             // It printed but could not be acknowledged (offline). Reporting it
-            // is better than a silent retry that prints a duplicate.
+            // is better than a silent retry that prints a duplicate; the
+            // stale-claim sweep releases it again after a while.
             notPrinted.push(job);
           }
         }
@@ -69,18 +106,36 @@ export default function BrowserPrintQueue({ enabled = true }: { enabled?: boolea
       }
     };
 
+    runRef.current = run;
     run();
-    const interval = window.setInterval(run, POLL_MS);
+    const interval = window.setInterval(run, FALLBACK_POLL_MS);
     const onVisible = () => {
+      // A hidden tab may have missed events; catch up the moment it is shown.
       if (document.visibilityState === 'visible') run();
     };
     document.addEventListener('visibilitychange', onVisible);
     return () => {
       cancelled = true;
+      runRef.current = null;
       window.clearInterval(interval);
       document.removeEventListener('visibilitychange', onVisible);
     };
   }, [enabled]);
+
+  // The fast path: a ticket was queued for a browser printer, so print it now.
+  useEffect(() => {
+    if (!enabled || !realtime) return;
+    const unsubscribe = realtime.subscribe('browser_print_queued', () => {
+      void runRef.current?.();
+    });
+    return () => {
+      try {
+        unsubscribe();
+      } catch {
+        /* noop */
+      }
+    };
+  }, [enabled, realtime]);
 
   if (stuck.length === 0) return null;
 

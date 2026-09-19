@@ -1,5 +1,7 @@
 // ─── Shared types for the inventory module (backend: /api/v1/inventory/*) ───
 
+import { getErrorMessage } from './errors';
+
 export interface Unit {
   id: number;
   name: string;
@@ -380,7 +382,7 @@ export async function getList<T>(path: string, params: Record<string, string | n
   qs.set('page_size', '100');
   const url = `${path}${path.includes('?') ? '&' : '?'}${qs.toString()}`;
   const res = await fetchApi(url);
-  if (!res.ok) throw new Error((await safeJson(res))?.detail ?? `Request failed (${res.status})`);
+  if (!res.ok) throw new Error(await errorMessage(res));
   const data = await res.json();
   return data.results ?? data;
 }
@@ -390,7 +392,7 @@ export async function postJson<T = any>(path: string, body?: unknown): Promise<T
     method: 'POST',
     body: body === undefined ? undefined : JSON.stringify(body),
   });
-  if (!res.ok) throw new Error((await safeJson(res))?.detail ?? `Request failed (${res.status})`);
+  if (!res.ok) throw new Error(await errorMessage(res));
   return res.json();
 }
 
@@ -399,7 +401,7 @@ export async function patchJson<T = any>(path: string, body?: unknown): Promise<
     method: 'PATCH',
     body: body === undefined ? undefined : JSON.stringify(body),
   });
-  if (!res.ok) throw new Error((await safeJson(res))?.detail ?? `Request failed (${res.status})`);
+  if (!res.ok) throw new Error(await errorMessage(res));
   return res.json();
 }
 
@@ -411,6 +413,47 @@ async function fetchApi(path: string, options: RequestInit = {}) {
 
 async function safeJson(res: Response): Promise<any | null> {
   try { return await res.json(); } catch { return null; }
+}
+
+const GENERIC_ERROR = 'Something went wrong. Please try again.';
+
+/**
+ * Turn a failed response into something worth showing the user.
+ *
+ * Every DRF error is reshaped by ``mainapp.exceptions`` as
+ * ``{success, message, errors}``. `message` holds only the `detail` string, so a
+ * field-level validation failure (no `detail`) read as the generic "Request
+ * failed (400)" and named no cause — which is why a rejected save looked like a
+ * dead button.
+ */
+async function errorMessage(res: Response): Promise<string> {
+  const data = (await safeJson(res)) as { message?: unknown; errors?: unknown } | null;
+  if (data) {
+    const fieldErrors = describeFieldErrors(data.errors);
+    if (fieldErrors) return fieldErrors;
+    const message = getErrorMessage(data);
+    if (message && message !== GENERIC_ERROR) return message;
+    if (typeof data.message === 'string' && data.message.trim()) {
+      return `${data.message} (${res.status})`;
+    }
+  }
+  return `Request failed (${res.status})`;
+}
+
+/** ``{phone: ["Not valid."]}`` -> ``phone: Not valid.``, skipping the `detail`
+ * key because the wrapper already mirrors it into `message`. */
+function describeFieldErrors(errors: unknown): string {
+  if (!errors || typeof errors !== 'object' || Array.isArray(errors)) return '';
+  return Object.entries(errors as Record<string, unknown>)
+    .flatMap(([field, value]) => {
+      const text = Array.isArray(value)
+        ? value.filter((v): v is string => typeof v === 'string').join(' ')
+        : typeof value === 'string'
+          ? value
+          : '';
+      return field === 'detail' || !text.trim() ? [] : [`${field}: ${text}`];
+    })
+    .join('\n');
 }
 
 export function fmtQty(v: string | number | null | undefined): string {

@@ -15,7 +15,7 @@ import { useRequirePermission } from '@/hooks/usePermission';
 
 import { useAuth } from '@/context/AuthContext';
 import toast from 'react-hot-toast';
-import { getList, postJson, fmtQty, fmtDate, statusColor, WASTAGE_STATUS, WASTAGE_REASONS, Wastage, InventoryItem } from '@/lib/inventory';
+import { getList, postJson, fmtQty, fmtDate, statusColor, WASTAGE_STATUS, WASTAGE_REASONS, Wastage, InventoryItem, StockBalance } from '@/lib/inventory';
 
 export default function WastagePage() {
   useRequirePermission('inventoryWastage');
@@ -23,6 +23,8 @@ export default function WastagePage() {
   const isAdmin = ['owner', 'admin', 'super_admin'].includes(currentUser?.role?.toLowerCase() ?? '');
 
   const [items, setItems] = useState<InventoryItem[]>([]);
+  /** Stock on hand per item id — the picker only offers items with stock. */
+  const [balances, setBalances] = useState<Record<number, number>>({});
   const [wastages, setWastages] = useState<Wastage[]>([]);
   const [loading, setLoading] = useState(true);
   const [open, setOpen] = useState(false);
@@ -37,12 +39,16 @@ export default function WastagePage() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [w, i] = await Promise.all([
+      const [w, i, s] = await Promise.all([
         getList<Wastage>('/api/v1/inventory/wastage/'),
         getList<InventoryItem>('/api/v1/inventory/items/?is_active=true'),
+        getList<StockBalance>('/api/v1/inventory/stock/'),
       ]);
       setWastages(w);
       setItems(i);
+      setBalances(
+        Object.fromEntries(s.map(b => [b.item, Number(b.quantity) || 0])),
+      );
     } catch (e: any) { toast.error(e.message || 'Failed to load wastage'); }
     finally { setLoading(false); }
   }, []);
@@ -54,6 +60,10 @@ export default function WastagePage() {
   const submit = async () => {
     if (!item) { toast.error('Select an item.'); return; }
     if (!Number(quantity) || Number(quantity) <= 0) { toast.error('Enter a valid quantity.'); return; }
+    if (Number(quantity) > (balances[Number(item)] ?? 0)) {
+      toast.error(`Only ${fmtQty(balances[Number(item)] ?? 0)} ${items.find(i => i.id === Number(item))?.stock_unit_name ?? 'units'} in stock.`);
+      return;
+    }
     setSaving(true);
     try {
       await postJson('/api/v1/inventory/wastage/', { item: Number(item), quantity, reason, note });
@@ -141,17 +151,30 @@ export default function WastagePage() {
       </Card>
 
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent>
+        <DialogContent aria-describedby={undefined}>
           <DialogHeader><DialogTitle className="flex items-center gap-2"><Trash2 className="w-4 h-4" /> Log Wastage</DialogTitle></DialogHeader>
           <div className="space-y-3">
             <div><Label>Item *</Label>
-              <Select value={item || undefined} onValueChange={setItem}>
-                <SelectTrigger><SelectValue placeholder="Select item" /></SelectTrigger>
-                <SelectContent>{items.map(i => <SelectItem key={i.id} value={String(i.id)}>{i.name} ({i.stock_unit_name})</SelectItem>)}</SelectContent>
+              <Select value={item} onValueChange={setItem}>
+                <SelectTrigger><SelectValue placeholder="Select item in stock" /></SelectTrigger>
+                <SelectContent>{items.filter(i => (balances[i.id] ?? 0) > 0).map(i => (
+                  <SelectItem key={i.id} value={String(i.id)}>
+                    {i.name} ({i.stock_unit_name}) · {fmtQty(balances[i.id])} in stock
+                  </SelectItem>
+                ))}</SelectContent>
               </Select>
+              {items.length > 0 && items.every(i => (balances[i.id] ?? 0) <= 0) && (
+                <p className="text-[11px] text-amber-700 mt-1">No items currently have stock to waste.</p>
+              )}
             </div>
             <div className="grid grid-cols-2 gap-3">
-              <div><Label>Quantity ({items.find(i => i.id === Number(item))?.stock_unit_name ?? 'units'}) *</Label><Input type="number" step="0.001" value={quantity} onChange={e => setQuantity(e.target.value)} /></div>
+              <div>
+                <Label>Quantity ({items.find(i => i.id === Number(item))?.stock_unit_name ?? 'units'}) *</Label>
+                <Input type="number" step="0.001" value={quantity} onChange={e => setQuantity(e.target.value)} />
+                {item && (
+                  <p className="text-[11px] text-gray-500 mt-1">Available: {fmtQty(balances[Number(item)] ?? 0)} {items.find(i => i.id === Number(item))?.stock_unit_name ?? 'units'}</p>
+                )}
+              </div>
               <div><Label>Reason *</Label>
                 <Select value={reason} onValueChange={setReason}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
@@ -169,7 +192,7 @@ export default function WastagePage() {
       </Dialog>
 
       <Dialog open={!!rejecting} onOpenChange={o => { if (!o) setRejecting(null); }}>
-        <DialogContent>
+        <DialogContent aria-describedby={undefined}>
           <DialogHeader><DialogTitle>Reject wastage</DialogTitle></DialogHeader>
           <div><Label>Reason</Label><Input value={rejectReason} onChange={e => setRejectReason(e.target.value)} placeholder="Required" /></div>
           <DialogFooter>

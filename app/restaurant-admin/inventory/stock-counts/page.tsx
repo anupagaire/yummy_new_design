@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { ClipboardList, Plus, Check, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -15,6 +15,14 @@ import { useRequirePermission } from '@/hooks/usePermission';
 import { useAuth } from '@/context/AuthContext';
 import toast from 'react-hot-toast';
 import { getList, postJson, fmtQty, fmtDate, statusColor, STOCK_COUNT_STATUS, StockCount, StockCountItem, InventoryItem } from '@/lib/inventory';
+
+// Statuses a count can still be worked on in. The same item must not sit on two
+// of these at once (the API enforces it too), so the new-count dialog flags and
+// disables items already being counted rather than letting the save fail.
+const OPEN_STATUSES = ['draft', 'counting', 'submitted', 'review'];
+
+/** All item names on a count, for the list cell's tooltip. */
+const itemNames = (c: StockCount) => c.items.map(it => it.item_name).join(', ');
 
 export default function StockCountsPage() {
   useRequirePermission('inventoryStockCounts');
@@ -47,6 +55,16 @@ export default function StockCountsPage() {
   }, []);
 
   useEffect(() => { load(); }, [load]);
+
+  // item id -> count number of the open count it already belongs to.
+  const openCountByItem = useMemo(() => {
+    const map: Record<number, string> = {};
+    counts.forEach(c => {
+      if (!OPEN_STATUSES.includes(c.status)) return;
+      c.items.forEach(it => { map[it.item] = c.count_number; });
+    });
+    return map;
+  }, [counts]);
 
   const openNew = () => { setNote(''); setSelectedItems([]); setOpen(true); };
 
@@ -152,7 +170,12 @@ export default function StockCountsPage() {
                   ) : counts.map(c => (
                     <TableRow key={c.id} className="hover:bg-gray-50 transition">
                       <TableCell className="font-medium text-sm">{c.count_number}</TableCell>
-                      <TableCell className="text-gray-600 text-sm">{c.items.length} item{c.items.length === 1 ? '' : 's'}</TableCell>
+                      <TableCell className="text-gray-600 text-sm max-w-[320px]">
+                        <span className="truncate block" title={itemNames(c)}>
+                          <span className="font-medium text-gray-800">{c.items.length}</span>
+                          {' · '}{itemNames(c)}
+                        </span>
+                      </TableCell>
                       <TableCell><Badge className={statusColor(c.status)}>{STOCK_COUNT_STATUS[c.status] ?? c.status}</Badge></TableCell>
                       <TableCell className="text-gray-600 text-sm">{c.created_by_name || '—'}</TableCell>
                       <TableCell className="text-gray-600 text-sm">{fmtDate(c.created_on)}</TableCell>
@@ -181,20 +204,26 @@ export default function StockCountsPage() {
       </Card>
 
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto">
+        <DialogContent aria-describedby={undefined} className="max-h-[90vh] overflow-y-auto">
           <DialogHeader><DialogTitle className="flex items-center gap-2"><ClipboardList className="w-4 h-4" /> New Stock Count</DialogTitle></DialogHeader>
           <div className="space-y-3">
             <div><Label>Note</Label><Input value={note} onChange={e => setNote(e.target.value)} placeholder="Optional" /></div>
             <div>
               <Label>Items to count *</Label>
               <div className="mt-1 max-h-64 overflow-y-auto border border-gray-100 rounded-lg divide-y divide-gray-50">
-                {items.map(i => (
-                  <label key={i.id} className="flex items-center gap-2 px-3 py-2 text-sm cursor-pointer hover:bg-gray-50">
-                    <input type="checkbox" checked={selectedItems.includes(i.id)} onChange={() => toggleItem(i.id)} className="accent-[#513012]" />
-                    <span className="font-medium">{i.name}</span>
-                    <span className="text-gray-400 text-xs ml-auto">{i.stock_unit_name}</span>
-                  </label>
-                ))}
+                {items.map(i => {
+                  const openIn = openCountByItem[i.id];
+                  return (
+                    <label key={i.id} className={`flex items-center gap-2 px-3 py-2 text-sm ${openIn ? 'cursor-not-allowed opacity-60' : 'cursor-pointer hover:bg-gray-50'}`}>
+                      <input type="checkbox" disabled={!!openIn} checked={selectedItems.includes(i.id)} onChange={() => toggleItem(i.id)} className="accent-[#513012]" />
+                      <span className="font-medium">{i.name}</span>
+                      {openIn && (
+                        <span className="rounded-full bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-600">In {openIn}</span>
+                      )}
+                      <span className="text-gray-400 text-xs ml-auto">{i.stock_unit_name}</span>
+                    </label>
+                  );
+                })}
               </div>
             </div>
           </div>
@@ -206,7 +235,7 @@ export default function StockCountsPage() {
       </Dialog>
 
       <Dialog open={!!active} onOpenChange={o => { if (!o) setActive(null); }}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto">
+        <DialogContent aria-describedby={undefined} className="max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>
               {active?.count_number} — <Badge className={statusColor(active?.status ?? '')}>{active ? STOCK_COUNT_STATUS[active.status] ?? active.status : ''}</Badge>
@@ -249,7 +278,7 @@ export default function StockCountsPage() {
       </Dialog>
 
       <Dialog open={!!rejecting} onOpenChange={o => { if (!o) setRejecting(null); }}>
-        <DialogContent>
+        <DialogContent aria-describedby={undefined}>
           <DialogHeader><DialogTitle>Reject stock count</DialogTitle></DialogHeader>
           <div><Label>Reason</Label><Input value={rejectReason} onChange={e => setRejectReason(e.target.value)} placeholder="Required" /></div>
           <DialogFooter>
