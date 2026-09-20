@@ -332,44 +332,50 @@ export default function RestaurantAdminDashboard() {
     return <DashboardSkeleton />;
   }
 
-  /** One headline number on the KPI row. */
   const statCard = ({
-    label,
-    value,
-    hint,
-    icon: Icon,
-    tone,
-    href,
-  }: {
-    label: string;
-    value: string;
-    hint?: string;
-    icon: React.ComponentType<{ className?: string }>;
-    tone: string;
-    href: string;
-  }) => (
-    <Link href={href} className="block">
-      <Card className={`h-full shadow-sm transition-shadow hover:shadow-md border-l-4 ${tone}`}>
-        <CardHeader className="pb-1 sm:pb-2 px-3 sm:px-4 pt-3 sm:pt-4">
-          <CardTitle className="text-[10px] sm:text-xs font-medium text-gray-500 flex items-center gap-1.5">
-            <Icon className="h-3 w-3 sm:h-4 sm:w-4" /> {label}
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="px-3 sm:px-4 pb-3 sm:pb-4">
-          <p className="text-xl sm:text-2xl md:text-3xl font-bold text-gray-800">{value}</p>
-          {hint && <p className="mt-0.5 text-[10px] sm:text-xs text-gray-400">{hint}</p>}
-        </CardContent>
-      </Card>
-    </Link>
-  );
+  label,
+  value,
+  hint,
+  icon: Icon,
+  tone,
+  href,
+}: {
+  label: string;
+  value: string;
+  hint?: string;
+  icon: React.ComponentType<{ className?: string }>;
+  tone: string;
+  href: string;
+}) => (
+  <Link href={href} className="block">
+    <Card
+      className={`h-full shadow-sm transition-shadow hover:shadow-md border-l-4 ${tone} bg-white dark:bg-gray-800 dark:border-gray-700`}
+    >
+      <CardHeader className="pb-1 px-2.5 sm:px-3 pt-2.5 sm:pt-3">
+        <CardTitle className="text-[10px] sm:text-[11px] font-medium text-gray-500 dark:text-gray-400 flex items-center gap-1.5">
+          <Icon className="h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0" />
+          <span className="truncate">{label}</span>
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="px-2.5 sm:px-3 pb-2.5 sm:pb-3">
+        <p className="text-lg sm:text-xl md:text-2xl font-bold text-[#513012] dark:text-amber-300 leading-tight">
+          {value}
+        </p>
+        {hint && (
+          <p className="mt-0.5 text-[10px] sm:text-[11px] text-gray-400 dark:text-gray-500 truncate">
+            {hint}
+          </p>
+        )}
+      </CardContent>
+    </Card>
+  </Link>
+);
 
   const recentOrders = orders.slice(0, 5);
 
   return (
     <div className="px-3 sm:px-4 md:px-6 lg:px-8 py-4 sm:py-6 md:py-8 max-w-7xl mx-auto">
-      {/* Welcome Header. The buttons here are the actions an owner takes from
-          the dashboard; everything else is a destination, and destinations live
-          in the hub below. */}
+  
       <div className="flex flex-col sm:flex-row justify-between sm:items-start gap-4 mb-6 sm:mb-8">
         <div>
           <h1 className="text-xl sm:text-2xl md:text-3xl lg:text-4xl font-bold text-[#513012] dark:text-white">
@@ -379,6 +385,7 @@ export default function RestaurantAdminDashboard() {
             {restaurant?.name || "Manage your restaurant efficiently"}
           </p>
         </div>
+        
         <div className="flex flex-wrap gap-2">
           {canManageMenu && (
             <Button
@@ -415,7 +422,18 @@ export default function RestaurantAdminDashboard() {
 
       {error && <p className="text-red-500 mb-4 sm:mb-6 text-sm">{error}</p>}
       <SubscriptionBanner />
-
+  {(isBrandOwner || !profile?.onboarding_completed) && (
+        <div className="mb-6 sm:mb-8">
+          <HelpCard
+            variant="compact"
+            videoId="x9RMbKLDQfM"
+            title="New to the dashboard?"
+            subtitle="Watch how to manage menu, QR codes, and orders"
+            href="/help"
+            helpLabel="Read Guide"
+          />
+        </div>
+      )}
       {/* What needs a decision or a hand, before any statistics. */}
       {pendingRequests.length > 0 && (
         <div className="rounded-2xl p-4 mb-6 flex items-start gap-3"
@@ -458,17 +476,12 @@ export default function RestaurantAdminDashboard() {
 
       <AttendanceSummaryCard />
 
-      {/* Guest "call a waiter" requests. The owner sees the same queue the floor
-          does, so they can take one when nobody is on it — and can see that a
-          call has already been taken by somebody. */}
+ 
       <div className="mb-6 sm:mb-8">
         <WaiterCallsPanel />
       </div>
 
-      {/* Today at a glance — four numbers, each one a door into the page that
-          explains it. Analytics keeps its own page, so revenue links there
-          instead of being re-charted here. */}
-      <div className={`grid grid-cols-2 gap-3 sm:gap-4 md:gap-6 mb-6 sm:mb-8 ${canSeeCredit ? 'lg:grid-cols-4' : 'lg:grid-cols-3'}`}>
+     <div className={`grid grid-cols-2 gap-2 sm:gap-3 mb-4 sm:mb-6 ${canSeeCredit ? 'lg:grid-cols-4' : 'lg:grid-cols-3'}`}>
         {canViewOrders && statCard({
           label: 'Pending orders',
           value: pendingOrders === null ? '—' : String(pendingOrders),
@@ -508,18 +521,7 @@ export default function RestaurantAdminDashboard() {
       {/* Every page this role may open, filtered by the plan, in one place. */}
       <DashboardHub badges={{ orders: pendingOrders ?? 0 }} />
 
-      {(isBrandOwner || !profile?.onboarding_completed) && (
-        <div className="mb-6 sm:mb-8">
-          <HelpCard
-            variant="compact"
-            videoId="x9RMbKLDQfM"
-            title="New to the dashboard?"
-            subtitle="Watch how to manage menu, QR codes, and orders"
-            href="/help"
-            helpLabel="Read Guide"
-          />
-        </div>
-      )}
+    
 
       {/* Branch Overview for Brand Owners */}
       {isBrandOwner && branches.length > 0 && (

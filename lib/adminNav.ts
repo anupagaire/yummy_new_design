@@ -444,16 +444,7 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
 
 // ── Sections ────────────────────────────────────────────────────────────────
 
-/**
- * One heading in the nav, and on the dashboard hub.
- *
- * The membership lists hold *hrefs*, not items: an item a role may not see
- * simply leaves its section empty (and an empty section renders nothing), so
- * permission filtering stays in `resolveAdminNav` and this stays a layout
- * concern. Anything not filed here still reaches the user through the trailing
- * "More" section, so forgetting to file a new page degrades to an extra heading
- * rather than an unreachable route.
- */
+
 export interface AdminNavSection {
   key: string;
   /** Header text; also the sidebar fold key (stored in localStorage). */

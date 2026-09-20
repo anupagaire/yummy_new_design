@@ -124,6 +124,7 @@ export default function RolesPermissionsPage() {
   const [newRoleDesc, setNewRoleDesc] = useState("");
   const [newRoleParentId, setNewRoleParentId] = useState<string>("");
   const [newRoleError, setNewRoleError] = useState("");
+  const [showSelected, setShowSelected] = useState(falseestaurant-admin);
 
   const selectedRole = roles.find((r) => r.id === selectedId) ?? null;
   const isSuperAdminRole = selectedRole?.name === SUPER_ADMIN_ROLE;
@@ -204,7 +205,15 @@ export default function RolesPermissionsPage() {
     if (selectedRole) setChecked(new Set(selectedRole.permissions.map((p) => p.id)));
     else setChecked(new Set());
   }, [selectedId, roles]); // eslint-disable-line react-hooks/exhaustive-deps
-
+const selectedPermissions = useMemo(() => {
+  return permissions
+    .filter((p) => p.id != null && checked.has(p.id))
+    .sort((a, b) => {
+      const ak = `${a.app}.${a.model}.${a.codename}`;
+      const bk = `${b.app}.${b.model}.${b.codename}`;
+      return ak.localeCompare(bk);
+    });
+}, [permissions, checked]);
   const grouped = useMemo<AppGroup[]>(() => {
     const q = search.trim().toLowerCase();
     const filtered = q
@@ -463,10 +472,54 @@ export default function RolesPermissionsPage() {
                 </CardDescription>
               </div>
               {!isLocked && (
+                <>
                 <Button onClick={save} disabled={saving || !dirty} size="sm">
                   <Save className="mr-2 h-4 w-4" />
                   {saving ? "Saving..." : "Save Changes"}
                 </Button>
+                {selectedPermissions.length > 0 && (
+  <div className="rounded-lg border bg-muted/30">
+    <button
+      type="button"
+      onClick={() => setShowSelected((v) => !v)}
+      className="w-full flex items-center justify-between px-3 py-2 text-sm font-medium"
+    >
+      <span className="flex items-center gap-2">
+        <CheckSquare className="h-4 w-4 text-primary" />
+        Selected ({selectedPermissions.length})
+      </span>
+      <span className="text-xs text-muted-foreground">
+        {showSelected ? "Hide" : "Show"}
+      </span>
+    </button>
+
+    {showSelected && (
+      <div className="px-3 pb-3 flex flex-wrap gap-1.5 max-h-40 overflow-y-auto">
+        {selectedPermissions.map((p) => (
+          <span
+            key={permKey(p)}
+            className="inline-flex items-center gap-1 text-xs px-2 py-1 rounded-md border bg-background hover:border-destructive/50 group"
+            title={`${p.app}.${p.model} — ${p.name}`}
+          >
+            <code className="font-medium">{p.codename}</code>
+            <span className="text-muted-foreground">
+              ({p.app}.{p.model})
+            </span>
+            <button
+              type="button"
+              onClick={() => p.id != null && toggle(p.id)}
+              className="ml-0.5 rounded hover:bg-destructive/10 hover:text-destructive p-0.5"
+              aria-label={`Remove ${p.codename}`}
+            >
+              ×
+            </button>
+          </span>
+        ))}
+      </div>
+    )}
+  </div>
+)}
+                </>
               )}
             </div>
             {!isLocked && (
