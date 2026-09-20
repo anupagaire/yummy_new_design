@@ -391,7 +391,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // devLog(`⏱️ Token expires in ${Math.round(minutesLeft)} min`);
 
       if (minutesLeft < 2) {
-        devLog('🔄 Proactive token refresh...');
         const refresh = localStorage.getItem('refresh_token');
         if (!refresh) return;
 
@@ -402,7 +401,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         });
 
         if (!res.ok) {
-          devLog('❌ Proactive refresh failed');
           return;
         }
 

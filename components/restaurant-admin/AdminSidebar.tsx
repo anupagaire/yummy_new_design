@@ -266,16 +266,6 @@ export default function AdminSidebar({ isOpen, onClose, collapsed = false }: Adm
     );
   };
 
-  /**
-   * One foldable sub-group of a section.
-   *
-   * Deliberately lighter than `renderSection`: no card of its own and a smaller
-   * header, so a section that folds into groups reads as a hierarchy instead of
-   * two competing rows of chevrons.
-   *
-   * Only called while the sidebar is expanded — the icon rail has no room for
-   * headers and renders the section's flat item list instead.
-   */
   const renderSubGroup = (group: InventoryGroup) => {
     if (group.items.length === 0) return null;
 
