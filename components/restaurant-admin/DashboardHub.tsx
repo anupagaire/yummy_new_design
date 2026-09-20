@@ -19,21 +19,7 @@ import {
 } from '@/lib/adminNav';
 import { usePlanLimits } from '@/lib/planFeatures';
 
-/**
- * "Everything in one place" — every page this user may open, on the dashboard.
- *
- * The sidebar already lists all of them, but it is a long scroll with most
- * sections folded, so the dashboard is where an owner actually looks for a page
- * they use rarely (stock counts, discount caps, custom domain). This renders the
- * same model, so a page can never be in one and missing from the other.
- *
- * Three groups matter here:
- *  - pages this user can open (role, brand and plan all pass) — full tiles;
- *  - pages only the *plan* blocks — summarised in an upgrade strip, and only for
- *    the brand owner, because a branch manager cannot change the plan;
- *  - pages the role may not see at all — not rendered anywhere, so nobody is
- *    advertised a door they cannot walk through.
- */
+
 
 /** Human names for the plan features an item can be gated on. */
 const FEATURE_LABELS: Record<string, string> = {
@@ -175,8 +161,7 @@ export default function DashboardHub({ badges = {} }: { badges?: Record<string, 
                 <p className="text-[11px] text-gray-400">{section.blurb}</p>
               </div>
 
-              {/* Inventory is too big for one grid, so it keeps the sidebar's
-                  sub-groups (Stock, Purchasing, …) as labelled blocks. */}
+        
               {section.groups ? (
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
                   {section.groups
@@ -193,7 +178,7 @@ export default function DashboardHub({ badges = {} }: { badges?: Record<string, 
                     ))}
                 </div>
               ) : (
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                   {section.items.map(renderTile)}
                 </div>
               )}

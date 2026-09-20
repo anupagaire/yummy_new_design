@@ -180,8 +180,9 @@ function InvoicePreview({ payment, restaurant }: {
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div>
             <h1 className="text-2xl sm:text-3xl font-bold text-white tracking-wide">INVOICE</h1>
-            <p className="text-accent-200 mt-0.5 text-xs sm:text-sm">{invoiceNo}</p>
-          </div>
+<p className="text-accent-200 dark:text-white mt-0.5 text-xs sm:text-sm">
+  {invoiceNo}
+</p>          </div>
           <div className="text-left sm:text-right">
             <div className="flex items-center justify-end gap-2">
               <div className="relative w-8 h-8 sm:w-10 sm:h-10">
@@ -377,8 +378,9 @@ function VerifyModal({ payment, action, onClose, onDone }: {
             <div className="grid grid-cols-2 gap-2">
               <div>
                 <p className="text-[10px] sm:text-xs text-gray-500">Invoice</p>
-                <p className="font-mono font-bold text-xs sm:text-sm" style={{ color: '#513012' }}>INV-{String(payment.id).padStart(5, '0')}</p>
-              </div>
+<p className="font-mono font-bold text-xs sm:text-sm text-[#513012] dark:text-white">
+  INV-{String(payment.id).padStart(5, '0')}
+</p>              </div>
               <div>
                 <p className="text-[10px] sm:text-xs text-gray-500">Restaurant</p>
                 <p className="font-semibold text-xs sm:text-sm">{payment.restaurant_name ?? `#${payment.restaurant}`}</p>
@@ -630,11 +632,11 @@ function SendInvoiceModal({ payment, restaurant, onClose }: {
         ) : (
           <>
             <h2 className="font-bold text-lg sm:text-xl mb-2 text-gray-500">Download Invoice</h2>
-            <p className="text-xs sm:text-sm text-gray-500 mb-4 sm:mb-6">
-              Download invoice <strong>INV-{String(payment.id).padStart(5, '0')}</strong> for{' '}
-              <strong>{restaurant?.name ?? `Restaurant #${payment.restaurant}`}</strong>.
-              Open and print it or send via email.
-            </p>
+           <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 mb-4 sm:mb-6">
+  Download invoice <strong className="text-gray-700 dark:text-white">INV-{String(payment.id).padStart(5, '0')}</strong> for{' '}
+  <strong className="text-gray-700 dark:text-white">{restaurant?.name ?? `Restaurant #${payment.restaurant}`}</strong>.
+  Open and print it or send via email.
+</p>
             <div className="flex gap-3">
               <button onClick={onClose}
                 className="flex-1 py-2.5 sm:py-3 rounded-2xl text-xs sm:text-sm font-semibold border border-gray-200 text-gray-600">
@@ -748,9 +750,9 @@ export default function SuperAdminInvoicePage() {
       {previewPayment && (
         <div className="space-y-3 sm:space-y-4">
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-            <h2 className="font-bold text-sm sm:text-lg" style={{ color: '#513012' }}>
-              Invoice Preview — INV-{String(previewPayment.id).padStart(5, '0')}
-            </h2>
+         <h2 className="font-bold text-sm sm:text-lg text-[#513012] dark:text-white">
+  Invoice Preview — INV-{String(previewPayment.id).padStart(5, '0')}
+</h2>
             <div className="flex gap-2 w-full sm:w-auto">
               <button onClick={() => setSendPayment(previewPayment)}
                 className="flex-1 sm:flex-none items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-bold flex"

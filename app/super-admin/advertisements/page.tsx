@@ -8,20 +8,17 @@ const API = process.env.NEXT_PUBLIC_API_URL || "";
 const ADVERTISER_ENDPOINT = "/api/v1/advertiser/";
 const ILLUSTRATION_ENDPOINT = "/api/v1/illustration/";
 
-const ENABLED_FIELD = "enabled";
-
 async function apiFetch(path: string, options: RequestInit = {}) {
   const token = typeof window !== "undefined" ? localStorage.getItem("access_token") : "";
 
   const isFormData = options.body instanceof FormData;
 
- 
-const headers: Record<string, string> = {
-  Authorization: `Bearer ${token}`,
-  ...(options.headers instanceof Headers
-    ? Object.fromEntries(options.headers.entries())
-    : (options.headers as Record<string, string> || {})),
-};
+  const headers: Record<string, string> = {
+    Authorization: `Bearer ${token}`,
+    ...(options.headers instanceof Headers
+      ? Object.fromEntries(options.headers.entries())
+      : (options.headers as Record<string, string>) || {}),
+  };
   if (!isFormData) {
     headers["Content-Type"] = "application/json";
   }
@@ -41,8 +38,9 @@ const headers: Record<string, string> = {
       console.error("❌ API Error Details (JSON):", errorData);
       errorMessage =
         errorData.message ||
-        errorData.errors?.detail ||
         errorData.detail ||
+        errorData.errors?.detail ||
+        Object.values(errorData.errors || {})?.flat()?.join(" ") ||
         JSON.stringify(errorData) ||
         errorMessage;
     } catch (e) {
@@ -87,71 +85,108 @@ interface Illustration {
   updated_on?: string;
 }
 
-function Toast({ message, type, onClose }: { message: string; type: "success" | "error"; onClose: () => void }) {
+// ─────────────────────────────────────────────────────────────────────────────
+// Toast
+// ─────────────────────────────────────────────────────────────────────────────
+function Toast({
+  message,
+  type,
+  onClose,
+}: {
+  message: string;
+  type: "success" | "error";
+  onClose: () => void;
+}) {
   useEffect(() => {
     const t = setTimeout(onClose, 4000);
     return () => clearTimeout(t);
   }, [onClose]);
 
   return (
-    <div style={{
-      position: "fixed", bottom: 24, right: 24, zIndex: 1000,
-      background: type === "error" ? "#fee2e2" : "#dcfce7",
-      color: type === "error" ? "#991b1b" : "#166534",
-      border: `1px solid ${type === "error" ? "#fca5a5" : "#86efac"}`,
-      borderRadius: 10, padding: "14px 24px", fontSize: 14, fontWeight: 500,
-      boxShadow: "0 4px 12px rgba(0,0,0,0.15)",
-      maxWidth: 480,
-      whiteSpace: "pre-wrap",
-      wordBreak: "break-word",
-    }}>
+    <div
+      className={`fixed bottom-6 right-6 z-[1000] max-w-md px-6 py-3.5 rounded-[10px] text-sm font-medium whitespace-pre-wrap break-words shadow-lg ${
+        type === "error"
+          ? "bg-red-50 dark:bg-red-950/50 text-red-800 dark:text-red-200 border border-red-300 dark:border-red-800"
+          : "bg-green-50 dark:bg-green-950/50 text-green-800 dark:text-green-200 border border-green-300 dark:border-green-800"
+      }`}
+    >
       {message}
     </div>
   );
 }
-function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Modal
+// ─────────────────────────────────────────────────────────────────────────────
+function Modal({
+  title,
+  onClose,
+  children,
+}: {
+  title: string;
+  onClose: () => void;
+  children: React.ReactNode;
+}) {
   return (
-    <div style={{
-      position: "fixed", inset: 0, zIndex: 500, background: "rgba(15,23,42,0.45)",
-      display: "flex", alignItems: "center", justifyContent: "center", padding: 16,
-    }} onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <div style={{
-        background: "#fff", borderRadius: 14, width: "100%", maxWidth: 520,
-        boxShadow: "0 20px 60px rgba(0,0,0,0.18)", overflow: "hidden",
-      }}>
-        <div style={{
-          display: "flex", alignItems: "center", justifyContent: "space-between",
-          padding: "18px 24px", borderBottom: "1px solid #e2e8f0",
-        }}>
-          <h3 style={{ margin: 0, fontSize: 16, fontWeight: 600, color: "#0f172a" }}>{title}</h3>
-          <button onClick={onClose} style={{ background: "none", border: "none", cursor: "pointer", fontSize: 20, color: "#94a3b8", lineHeight: 1, padding: 4 }}>×</button>
+    <div
+      className="fixed inset-0 z-[500] bg-slate-900/45 flex items-center justify-center p-4"
+      onClick={(e) => e.target === e.currentTarget && onClose()}
+    >
+      <div className="bg-white dark:bg-slate-800 rounded-[14px] w-full max-w-[520px] shadow-2xl overflow-hidden">
+        <div className="flex items-center justify-between px-6 py-[18px] border-b border-slate-200 dark:border-slate-700">
+          <h3 className="m-0 text-base font-semibold text-slate-900 dark:text-slate-100">
+            {title}
+          </h3>
+          <button
+            onClick={onClose}
+            className="bg-transparent border-none cursor-pointer text-xl text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 leading-none p-1 transition-colors"
+            aria-label="Close"
+          >
+            ×
+          </button>
         </div>
-        <div style={{ padding: "24px" }}>{children}</div>
+        <div className="p-6">{children}</div>
       </div>
     </div>
   );
 }
 
-function ToggleSwitch({ checked, onChange, disabled }: { checked: boolean; onChange: () => void; disabled?: boolean }) {
+// ─────────────────────────────────────────────────────────────────────────────
+// Toggle Switch
+// ─────────────────────────────────────────────────────────────────────────────
+function ToggleSwitch({
+  checked,
+  onChange,
+  disabled,
+}: {
+  checked: boolean;
+  onChange: () => void;
+  disabled?: boolean;
+}) {
   return (
     <button
       type="button"
       onClick={onChange}
       disabled={disabled}
-      style={{
-        width: 42, height: 24, borderRadius: 999, border: "none",
-        background: checked ? "#22c55e" : "#cbd5e1",
-        position: "relative", cursor: disabled ? "not-allowed" : "pointer",
-        transition: "background 0.2s", flexShrink: 0, padding: 0,
-        opacity: disabled ? 0.6 : 1,
-      }}
+      className={`w-[42px] h-6 rounded-full relative flex-shrink-0 p-0 border-none transition-colors ${
+        checked
+          ? "bg-green-500 dark:bg-green-600"
+          : "bg-slate-300 dark:bg-slate-600"
+      } ${disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer"}`}
       aria-label={checked ? "Enabled" : "Disabled"}
     >
-      
+      <span
+        className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow-md transition-transform ${
+          checked ? "translate-x-[22px]" : "translate-x-0.5"
+        }`}
+      />
     </button>
   );
 }
 
+// ─────────────────────────────────────────────────────────────────────────────
+// Illustration Form
+// ─────────────────────────────────────────────────────────────────────────────
 function IllustrationForm({
   initial,
   advertisers,
@@ -189,7 +224,7 @@ function IllustrationForm({
       setError("Image size should be less than 5MB");
       return;
     }
-    if (!file.type.startsWith('image/')) {
+    if (!file.type.startsWith("image/")) {
       setError("Please select an image file");
       return;
     }
@@ -223,6 +258,13 @@ function IllustrationForm({
       formData.append("external_link", externalLink);
       formData.append("advertiser", advertiserId);
 
+      // ✅ NEW: Enabled by default on create; preserve on edit
+      if (initial) {
+        formData.append("enabled", String(initial.enabled ?? true));
+      } else {
+        formData.append("enabled", "true");
+      }
+
       if (initial) {
         await apiFetch(`${ILLUSTRATION_ENDPOINT}${initial.id}/`, {
           method: "PUT",
@@ -244,70 +286,71 @@ function IllustrationForm({
     }
   };
 
-  const inputStyle: CSSProperties = {
-    width: "100%",
-    padding: "10px 14px",
-    border: "1px solid #e2e8f0",
-    borderRadius: 8,
-    fontSize: 14,
-    color: "#0f172a",
-    background: "#f8fafc",
-    outline: "none",
-    boxSizing: "border-box",
-  };
+  const inputClass =
+    "w-full px-3.5 py-2.5 border border-slate-200 dark:border-slate-600 rounded-lg text-sm text-slate-900 dark:text-slate-100 bg-slate-50 dark:bg-slate-900 outline-none box-border focus:border-slate-400 dark:focus:border-slate-500 transition-colors";
+
+  const labelClass =
+    "block text-[13px] font-medium text-slate-700 dark:text-slate-300 mb-1.5";
 
   return (
     <div>
       {error && (
-        <div style={{
-          padding: "12px 16px", background: "#fee2e2", color: "#991b1b",
-          borderRadius: 8, marginBottom: 16, fontSize: 13, border: "1px solid #fecaca",
-          whiteSpace: "pre-wrap", wordBreak: "break-word", maxHeight: 200, overflowY: "auto",
-        }}>
+        <div className="px-4 py-3 bg-red-50 dark:bg-red-950/40 text-red-800 dark:text-red-200 rounded-lg mb-4 text-[13px] border border-red-200 dark:border-red-900 whitespace-pre-wrap break-words max-h-[200px] overflow-y-auto">
           ⚠️ {error}
         </div>
       )}
 
-      <div style={{ marginBottom: 18 }}>
-        <label style={{ display: "block", fontSize: 13, fontWeight: 500, color: "#374151", marginBottom: 6 }}>
+      <div className="mb-[18px]">
+        <label className={labelClass}>
           {initial ? "Replace Image (optional)" : "Image *"}
         </label>
         <div
           onClick={() => fileRef.current?.click()}
-          style={{
-            border: `2px dashed ${preview ? "#22c55e" : "#e2e8f0"}`,
-            borderRadius: 10, padding: 20, textAlign: "center", cursor: "pointer",
-            background: preview ? "#f0fdf4" : "#f8fafc", minHeight: 120,
-            display: "flex", alignItems: "center", justifyContent: "center",
-          }}
+          className={`border-2 border-dashed rounded-[10px] p-5 text-center cursor-pointer min-h-[120px] flex items-center justify-center transition-colors ${
+            preview
+              ? "border-green-500 dark:border-green-600 bg-green-50 dark:bg-green-950/30"
+              : "border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 hover:border-slate-300 dark:hover:border-slate-500"
+          }`}
         >
           {preview ? (
-            <Image src={preview}
-             width={200}
-            height={200} alt="preview" style={{ maxHeight: 140, maxWidth: "100%", borderRadius: 6, objectFit: "contain" }} />
+            <Image
+              src={preview}
+              width={200}
+              height={200}
+              alt="preview"
+              className="max-h-[140px] max-w-full rounded-md object-contain"
+            />
           ) : (
-            <div style={{ color: "#94a3b8", fontSize: 13 }}>
-              <div style={{ fontSize: 32, marginBottom: 8 }}>📷</div>
+            <div className="text-slate-400 dark:text-slate-500 text-[13px]">
+              <div className="text-[32px] mb-2">📷</div>
               Click to select an image
             </div>
           )}
         </div>
-        <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/gif,image/webp" style={{ display: "none" }} onChange={handleFileChange} />
-        <p style={{ margin: "6px 0 0", fontSize: 12, color: "#94a3b8" }}>
+        <input
+          ref={fileRef}
+          type="file"
+          accept="image/jpeg,image/png,image/gif,image/webp"
+          className="hidden"
+          onChange={handleFileChange}
+        />
+        <p className="mt-1.5 text-xs text-slate-400 dark:text-slate-500">
           JPG, PNG, GIF, WebP • Max 5MB
-          {preview && !initial && <span style={{ color: "#22c55e", marginLeft: 8 }}>✓ Image selected</span>}
+          {preview && !initial && (
+            <span className="text-green-500 dark:text-green-400 ml-2">
+              ✓ Image selected
+            </span>
+          )}
         </p>
       </div>
 
-      <div style={{ marginBottom: 18 }}>
-        <label style={{ display: "block", fontSize: 13, fontWeight: 500, color: "#374151", marginBottom: 6 }}>
-          Advertiser *
-        </label>
+      <div className="mb-[18px]">
+        <label className={labelClass}>Advertiser *</label>
         <select
           value={advertiserId}
           onChange={(e) => setAdvertiserId(e.target.value)}
           disabled={advertisersLoading}
-          style={inputStyle}
+          className={inputClass}
         >
           <option value="">
             {advertisersLoading ? "Loading advertisers..." : "Select an advertiser"}
@@ -319,41 +362,48 @@ function IllustrationForm({
           ))}
         </select>
         {!advertisersLoading && advertisers.length === 0 && (
-          <p style={{ margin: "6px 0 0", fontSize: 12, color: "#dc2626" }}>
-            No advertisers yet. Switch to the &quot;Advertisers&ldquo; tab to add one first.
+          <p className="mt-1.5 text-xs text-red-600 dark:text-red-400">
+            No advertisers yet. Switch to the &quot;Advertisers&quot; tab to add one first.
           </p>
         )}
       </div>
 
-      <div style={{ marginBottom: 18 }}>
-        <label style={{ display: "block", fontSize: 13, fontWeight: 500, color: "#374151", marginBottom: 6 }}>
-          Alt Text
-        </label>
-        <input style={inputStyle} value={alt} onChange={(e) => setAlt(e.target.value)} placeholder="e.g. Summer sale banner" />
+      <div className="mb-[18px]">
+        <label className={labelClass}>Alt Text</label>
+        <input
+          className={inputClass}
+          value={alt}
+          onChange={(e) => setAlt(e.target.value)}
+          placeholder="e.g. Summer sale banner"
+        />
       </div>
 
-      <div style={{ marginBottom: 18 }}>
-        <label style={{ display: "block", fontSize: 13, fontWeight: 500, color: "#374151", marginBottom: 6 }}>
-          External Link URL
-        </label>
-        <input style={inputStyle} value={externalLink} onChange={(e) => setExternalLink(e.target.value)} placeholder="https://example.com" type="url" />
+      <div className="mb-[18px]">
+        <label className={labelClass}>External Link URL</label>
+        <input
+          className={inputClass}
+          value={externalLink}
+          onChange={(e) => setExternalLink(e.target.value)}
+          placeholder="https://example.com"
+          type="url"
+        />
       </div>
 
-      <div style={{ display: "flex", gap: 10, justifyContent: "flex-end", borderTop: "1px solid #f1f5f9", paddingTop: 20 }}>
+      <div className="flex gap-2.5 justify-end border-t border-slate-100 dark:border-slate-700 pt-5">
         <button
           onClick={onClose}
-          style={{ padding: "10px 24px", border: "1px solid #e2e8f0", borderRadius: 8, background: "#fff", cursor: "pointer", fontSize: 14, color: "#374151" }}
+          className="px-6 py-2.5 border border-slate-200 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-800 cursor-pointer text-sm text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
         >
           Cancel
         </button>
         <button
           onClick={handleSubmit}
           disabled={saving}
-          style={{
-            padding: "10px 28px", border: "none", borderRadius: 8,
-            background: saving ? "#94a3b8" : "#1e293b", color: "#fff",
-            cursor: saving ? "not-allowed" : "pointer", fontSize: 14, fontWeight: 500,
-          }}
+          className={`px-7 py-2.5 border-none rounded-lg text-sm font-medium transition-colors ${
+            saving
+              ? "bg-slate-400 dark:bg-slate-600 cursor-not-allowed text-white"
+              : "bg-slate-800 dark:bg-slate-700 hover:bg-slate-900 dark:hover:bg-slate-600 text-white cursor-pointer"
+          }`}
         >
           {saving ? "Saving..." : initial ? "Update Banner" : "Create Banner"}
         </button>
@@ -361,7 +411,19 @@ function IllustrationForm({
     </div>
   );
 }
-function AdvertiserForm({ initial, onSave, onClose }: { initial: Advertiser | null; onSave: () => void; onClose: () => void }) {
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Advertiser Form
+// ─────────────────────────────────────────────────────────────────────────────
+function AdvertiserForm({
+  initial,
+  onSave,
+  onClose,
+}: {
+  initial: Advertiser | null;
+  onSave: () => void;
+  onClose: () => void;
+}) {
   const [titleEn, setTitleEn] = useState(initial?.title_en || "");
   const [titleNe, setTitleNe] = useState(initial?.title_ne || "");
   const [saving, setSaving] = useState(false);
@@ -396,38 +458,52 @@ function AdvertiserForm({ initial, onSave, onClose }: { initial: Advertiser | nu
     }
   };
 
-  const inputStyle: CSSProperties = {
-    width: "100%", padding: "10px 14px", border: "1px solid #e2e8f0", borderRadius: 8,
-    fontSize: 14, color: "#0f172a", background: "#f8fafc", outline: "none", boxSizing: "border-box",
-  };
+  const inputClass =
+    "w-full px-3.5 py-2.5 border border-slate-200 dark:border-slate-600 rounded-lg text-sm text-slate-900 dark:text-slate-100 bg-slate-50 dark:bg-slate-900 outline-none box-border focus:border-slate-400 dark:focus:border-slate-500 transition-colors";
+
+  const labelClass =
+    "block text-[13px] font-medium text-slate-700 dark:text-slate-300 mb-1.5";
 
   return (
     <div>
       {error && (
-        <div style={{ padding: "12px 16px", background: "#fee2e2", color: "#991b1b", borderRadius: 8, marginBottom: 16, fontSize: 13, border: "1px solid #fecaca" }}>
+        <div className="px-4 py-3 bg-red-50 dark:bg-red-950/40 text-red-800 dark:text-red-200 rounded-lg mb-4 text-[13px] border border-red-200 dark:border-red-900">
           ⚠️ {error}
         </div>
       )}
-      <div style={{ marginBottom: 18 }}>
-        <label style={{ display: "block", fontSize: 13, fontWeight: 500, color: "#374151", marginBottom: 6 }}>
-          Title (English) *
-        </label>
-        <input style={inputStyle} value={titleEn} onChange={(e) => setTitleEn(e.target.value)} placeholder="e.g. Coca-Cola" />
+      <div className="mb-[18px]">
+        <label className={labelClass}>Title (English) *</label>
+        <input
+          className={inputClass}
+          value={titleEn}
+          onChange={(e) => setTitleEn(e.target.value)}
+          placeholder="e.g. Coca-Cola"
+        />
       </div>
-      <div style={{ marginBottom: 24 }}>
-        <label style={{ display: "block", fontSize: 13, fontWeight: 500, color: "#374151", marginBottom: 6 }}>
-          Title (Nepali)
-        </label>
-        <input style={inputStyle} value={titleNe} onChange={(e) => setTitleNe(e.target.value)} placeholder="e.g. कोका-कोला" />
+      <div className="mb-6">
+        <label className={labelClass}>Title (Nepali)</label>
+        <input
+          className={inputClass}
+          value={titleNe}
+          onChange={(e) => setTitleNe(e.target.value)}
+          placeholder="e.g. कोका-कोला"
+        />
       </div>
-      <div style={{ display: "flex", gap: 10, justifyContent: "flex-end", borderTop: "1px solid #f1f5f9", paddingTop: 20 }}>
-        <button onClick={onClose} style={{ padding: "10px 24px", border: "1px solid #e2e8f0", borderRadius: 8, background: "#fff", cursor: "pointer", fontSize: 14, color: "#374151" }}>
+      <div className="flex gap-2.5 justify-end border-t border-slate-100 dark:border-slate-700 pt-5">
+        <button
+          onClick={onClose}
+          className="px-6 py-2.5 border border-slate-200 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-800 cursor-pointer text-sm text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
+        >
           Cancel
         </button>
         <button
           onClick={handleSubmit}
           disabled={saving}
-          style={{ padding: "10px 28px", border: "none", borderRadius: 8, background: saving ? "#94a3b8" : "#1e293b", color: "#fff", cursor: saving ? "not-allowed" : "pointer", fontSize: 14, fontWeight: 500 }}
+          className={`px-7 py-2.5 border-none rounded-lg text-sm font-medium transition-colors ${
+            saving
+              ? "bg-slate-400 dark:bg-slate-600 cursor-not-allowed text-white"
+              : "bg-slate-800 dark:bg-slate-700 hover:bg-slate-900 dark:hover:bg-slate-600 text-white cursor-pointer"
+          }`}
         >
           {saving ? "Saving..." : initial ? "Update Advertiser" : "Create Advertiser"}
         </button>
@@ -436,10 +512,12 @@ function AdvertiserForm({ initial, onSave, onClose }: { initial: Advertiser | nu
   );
 }
 
+// ─────────────────────────────────────────────────────────────────────────────
+// Main Page
+// ─────────────────────────────────────────────────────────────────────────────
 export default function AdminIllustrationsPage() {
   const [tab, setTab] = useState<"banners" | "advertisers">("banners");
 
-  
   const [illustrations, setIllustrations] = useState<Illustration[]>([]);
   const [loading, setLoading] = useState(true);
   const [modalMode, setModalMode] = useState<"create" | "edit" | null>(null);
@@ -453,31 +531,39 @@ export default function AdminIllustrationsPage() {
   const [advDeleteTarget, setAdvDeleteTarget] = useState<Advertiser | null>(null);
 
   const [toast, setToast] = useState<{ message: string; type: "success" | "error" } | null>(null);
-  const showToast = (message: string, type: "success" | "error" = "success") => setToast({ message, type });
+  const showToast = (message: string, type: "success" | "error" = "success") =>
+    setToast({ message, type });
 
   const loadIllustrations = async () => {
     setLoading(true);
     try {
       const data = await apiFetch(`${ILLUSTRATION_ENDPOINT}?page_size=100`);
-      setIllustrations(data?.results || data || []);
+      // Handle both paginated and array responses
+      const list = Array.isArray(data) ? data : data?.results || [];
+      setIllustrations(list);
+      console.log("📸 Illustrations loaded:", list);
     } catch (err: any) {
+      console.error("❌ Load illustrations error:", err);
       showToast(err.message || "Failed to load illustrations", "error");
     } finally {
       setLoading(false);
     }
   };
 
-  const loadAdvertisers = async () => {
-    setAdvertisersLoading(true);
-    try {
-      const data = await apiFetch(`${ADVERTISER_ENDPOINT}?page_size=200`);
-      setAdvertisers(data?.results || data || []);
-    } catch (err: any) {
-      showToast(err.message || "Failed to load advertisers", "error");
-    } finally {
-      setAdvertisersLoading(false);
-    }
-  };
+const loadAdvertisers = async () => {
+  setAdvertisersLoading(true);
+  try {
+    // ✅ page_size हटाऊ — default backend pagination use गर
+    const data = await apiFetch(`${ADVERTISER_ENDPOINT}`);
+    const list = Array.isArray(data) ? data : data?.results || [];
+    setAdvertisers(list);
+    console.log("📢 Advertisers loaded:", list);
+  } catch (err: any) {
+    showToast(err.message || "Failed to load advertisers", "error");
+  } finally {
+    setAdvertisersLoading(false);
+  }
+};
 
   useEffect(() => {
     loadIllustrations();
@@ -504,7 +590,28 @@ export default function AdminIllustrationsPage() {
       setAdvDeleteTarget(null);
       loadAdvertisers();
     } catch (err: any) {
-      showToast(err.message || "Failed to delete advertiser (it may still be used by a banner)", "error");
+      showToast(
+        err.message || "Failed to delete advertiser (it may still be used by a banner)",
+        "error"
+      );
+    }
+  };
+
+  // ✅ NEW: Toggle enabled state inline
+  const handleToggleEnabled = async (item: Illustration) => {
+    try {
+      await apiFetch(`${ILLUSTRATION_ENDPOINT}${item.id}/`, {
+        method: "PATCH",
+        body: JSON.stringify({ enabled: !item.enabled }),
+      });
+      // Optimistic update
+      setIllustrations((prev) =>
+        prev.map((x) => (x.id === item.id ? { ...x, enabled: !x.enabled } : x))
+      );
+      showToast(`Banner ${!item.enabled ? "enabled" : "disabled"}`);
+    } catch (err: any) {
+      showToast(err.message || "Failed to toggle", "error");
+      loadIllustrations(); // Revert
     }
   };
 
@@ -515,54 +622,23 @@ export default function AdminIllustrationsPage() {
     return found ? found.title_en : `#${adv}`;
   };
 
-  const styles = {
-    page: { minHeight: "100vh", background: "#f8fafc", fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" },
-    container: { maxWidth: 1000, margin: "0 auto", padding: "40px 20px" },
-    header: { display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 24, flexWrap: "wrap", gap: 16 },
-    title: { margin: 0, fontSize: 24, fontWeight: 700, color: "#0f172a" },
-    subtitle: { margin: "4px 0 0", fontSize: 14, color: "#64748b" },
-    addButton: { display: "flex", alignItems: "center", gap: 8, padding: "10px 24px", background: "#1e293b", color: "#fff", border: "none", borderRadius: 10, fontSize: 14, fontWeight: 500, cursor: "pointer" },
-    tabs: { display: "flex", gap: 4, marginBottom: 24, background: "#f1f5f9", padding: 4, borderRadius: 10, width: "fit-content" },
-    tabButton: (active: boolean): CSSProperties => ({
-      padding: "8px 20px", borderRadius: 8, border: "none", fontSize: 14, fontWeight: 500, cursor: "pointer",
-      background: active ? "#fff" : "transparent", color: active ? "#0f172a" : "#64748b",
-      boxShadow: active ? "0 1px 3px rgba(0,0,0,0.1)" : "none",
-    }),
-    card: { background: "#fff", borderRadius: 12, border: "1px solid #e2e8f0", overflow: "hidden", boxShadow: "0 1px 3px rgba(0,0,0,0.05)" },
-    row: { display: "flex", alignItems: "center", gap: 16, padding: "16px 20px", borderBottom: "1px solid #f1f5f9" },
-    thumbnail: { width: 100, height: 56, objectFit: "cover", borderRadius: 6, background: "#f1f5f9", flexShrink: 0 },
-    info: { flex: 1, minWidth: 0 },
-    altText: { margin: 0, fontSize: 14, fontWeight: 500, color: "#0f172a", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" },
-    link: { margin: "2px 0 0", fontSize: 12, color: "#94a3b8", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" },
-    metaRow: { margin: "2px 0 0", fontSize: 12, color: "#94a3b8", display: "flex", gap: 10, flexWrap: "wrap" },
-    actions: { display: "flex", gap: 8, alignItems: "center", flexShrink: 0 },
-    actionButton: (color?: "red") => ({
-      padding: "6px 14px", border: `1px solid ${color === "red" ? "#fecaca" : "#e2e8f0"}`, borderRadius: 6,
-      background: color === "red" ? "#fef2f2" : "#f8fafc", 
-      color: color === "red" ? "#dc2626" : "#374151",
-      fontSize: 12,
-       fontWeight: 500, 
-      cursor: "pointer",
-    }),
-    badge: (on: boolean): CSSProperties => ({
-      fontSize: 11, fontWeight: 600, padding: "2px 8px", borderRadius: 999,
-      background: on ? "#dcfce7" : "#f1f5f9", color: on ? "#166534" : "#64748b",
-    }),
-    empty: { padding: 60, textAlign: "center", color: "#94a3b8", fontSize: 14 },
-  };
-
   return (
-    <div style={styles.page as CSSProperties}>
-      <div style={styles.container as CSSProperties}>
-        <div style={styles.header as CSSProperties}>
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950">
+      <div className="max-w-[1000px] mx-auto px-5 py-10">
+        {/* Header */}
+        <div className="flex items-center justify-between mb-6 flex-wrap gap-4">
           <div>
-            <h1 style={styles.title as CSSProperties}>{tab === "banners" ? "Illustrations" : "Advertisers"}</h1>
-            <p style={styles.subtitle as CSSProperties}>
-              {tab === "banners" ? "Manage banner images for your homepage" : "Manage advertiser records used by banners"}
+            <h1 className="m-0 text-2xl font-bold text-slate-900 dark:text-slate-100">
+              {tab === "banners" ? "Illustrations" : "Advertisers"}
+            </h1>
+            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+              {tab === "banners"
+                ? "Manage banner images for your homepage"
+                : "Manage advertiser records used by banners"}
             </p>
           </div>
           <button
-            style={styles.addButton as CSSProperties}
+            className="flex items-center gap-2 px-6 py-2.5 bg-slate-800 dark:bg-slate-700 hover:bg-slate-900 dark:hover:bg-slate-600 text-white border-none rounded-[10px] text-sm font-medium cursor-pointer transition-colors"
             onClick={() => {
               if (tab === "banners") {
                 setSelectedItem(null);
@@ -573,48 +649,107 @@ export default function AdminIllustrationsPage() {
               }
             }}
           >
-            <span style={{ fontSize: 18 }}>+</span> {tab === "banners" ? "Add Banner" : "Add Advertiser"}
+            <span className="text-lg leading-none">+</span>
+            {tab === "banners" ? "Add Banner" : "Add Advertiser"}
           </button>
         </div>
 
-        <div style={styles.tabs as CSSProperties}>
-          <button style={styles.tabButton(tab === "banners")} onClick={() => setTab("banners")}>Banners</button>
-          <button style={styles.tabButton(tab === "advertisers")} onClick={() => setTab("advertisers")}>Advertisers</button>
+        {/* Tabs */}
+        <div className="flex gap-1 mb-6 bg-slate-100 dark:bg-slate-800 p-1 rounded-[10px] w-fit">
+          <button
+            className={`px-5 py-2 rounded-lg border-none text-sm font-medium cursor-pointer transition-colors ${
+              tab === "banners"
+                ? "bg-white dark:bg-slate-700 text-slate-900 dark:text-slate-100 shadow-sm"
+                : "bg-transparent text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+            }`}
+            onClick={() => setTab("banners")}
+          >
+            Banners
+          </button>
+          <button
+            className={`px-5 py-2 rounded-lg border-none text-sm font-medium cursor-pointer transition-colors ${
+              tab === "advertisers"
+                ? "bg-white dark:bg-slate-700 text-slate-900 dark:text-slate-100 shadow-sm"
+                : "bg-transparent text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+            }`}
+            onClick={() => setTab("advertisers")}
+          >
+            Advertisers
+          </button>
         </div>
 
+        {/* Content */}
         {tab === "banners" ? (
           loading ? (
-            <div style={styles.empty as CSSProperties}>Loading...</div>
+            <div className="p-15 text-center text-slate-400 dark:text-slate-500 text-sm py-[60px]">
+              Loading...
+            </div>
           ) : (
-            <div style={styles.card as CSSProperties}>
+            <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-sm">
               {illustrations.length === 0 ? (
-                <div style={styles.empty as CSSProperties}>
-                  <div style={{ fontSize: 48, marginBottom: 16 }}>🖼️</div>
-                  <p style={{ margin: 0 }}>No banners yet. Click &ldquo;Add Banner&quot; to create one.</p>
+                <div className="p-[60px] text-center text-slate-400 dark:text-slate-500 text-sm">
+                  <div className="text-5xl mb-4">🖼️</div>
+                  <p className="m-0">
+                    No banners yet. Click &ldquo;Add Banner&rdquo; to create one.
+                  </p>
                 </div>
               ) : (
                 illustrations.map((item) => (
-                  <div key={item.id} style={styles.row as CSSProperties}>
+                  <div
+                    key={item.id}
+                    className="flex items-center gap-4 px-5 py-4 border-b border-slate-100 dark:border-slate-800 last:border-b-0"
+                  >
                     <Image
-                      src={`${item.image}${item.image.includes("?") ? "&" : "?"}v=${encodeURIComponent(item.updated_on || String(item.id))}`}
+                      src={`${item.image}${
+                        item.image.includes("?") ? "&" : "?"
+                      }v=${encodeURIComponent(item.updated_on || String(item.id))}`}
                       alt={item.alt || "banner"}
-                       width={200}   // Adjust these values based on your design
-  height={150} 
-                      style={styles.thumbnail as CSSProperties}
+                      width={200}
+                      height={150}
+                      className="w-[100px] h-[56px] object-cover rounded-md bg-slate-100 dark:bg-slate-800 flex-shrink-0"
                     />
-                    <div style={styles.info as CSSProperties}>
-                      <p style={styles.altText as CSSProperties}>{item.alt || "Untitled banner"}</p>
-                      {item.external_link && <p style={styles.link as CSSProperties}>{item.external_link}</p>}
-                      <div style={styles.metaRow as CSSProperties}>
+                    <div className="flex-1 min-w-0">
+                      <p className="m-0 text-sm font-medium text-slate-900 dark:text-slate-100 truncate">
+                        {item.alt || "Untitled banner"}
+                      </p>
+                      {item.external_link && (
+                        <p className="mt-0.5 text-xs text-slate-400 dark:text-slate-500 truncate">
+                          {item.external_link}
+                        </p>
+                      )}
+                      <div className="mt-0.5 text-xs text-slate-400 dark:text-slate-500 flex gap-2.5 flex-wrap">
                         <span>ID: {item.id}</span>
                         <span>Advertiser: {advertiserLabel(item.advertiser)}</span>
+                        <span
+                          className={`font-semibold ${
+                            item.enabled
+                              ? "text-green-600 dark:text-green-400"
+                              : "text-slate-400 dark:text-slate-500"
+                          }`}
+                        >
+                          {item.enabled ? "● Enabled" : "○ Disabled"}
+                        </span>
                       </div>
                     </div>
-                    <div style={styles.actions as CSSProperties}>
-                      <button style={styles.actionButton()} onClick={() => { setSelectedItem(item); setModalMode("edit"); }}>
+                    <div className="flex gap-2 items-center flex-shrink-0">
+                      {/* Toggle */}
+                      <ToggleSwitch
+                        checked={item.enabled ?? false}
+                        onChange={() => handleToggleEnabled(item)}
+                      />
+                      <button
+                        className="px-3.5 py-1.5 border border-slate-200 dark:border-slate-700 rounded-md bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-medium cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors"
+                        onClick={() => {
+                          setSelectedItem(item);
+                          setModalMode("edit");
+                        }}
+                      >
                         Edit
                       </button>
-                      <button style={styles.actionButton("red")} onClick={() => setDeleteTarget(item)}>
+                      <button
+                        className="px-3.5 py-1.5 border border-red-200 dark:border-red-900 rounded-md bg-red-50 dark:bg-red-950/40 text-red-600 dark:text-red-400 text-xs font-medium cursor-pointer hover:bg-red-100 dark:hover:bg-red-950/60 transition-colors"
+                        onClick={() => setDeleteTarget(item)}
+                      >
                         Delete
                       </button>
                     </div>
@@ -624,27 +759,51 @@ export default function AdminIllustrationsPage() {
             </div>
           )
         ) : advertisersLoading ? (
-          <div style={styles.empty as CSSProperties}>Loading...</div>
+          <div className="p-[60px] text-center text-slate-400 dark:text-slate-500 text-sm">
+            Loading...
+          </div>
         ) : (
-          <div style={styles.card as CSSProperties}>
+          <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-sm">
             {advertisers.length === 0 ? (
-              <div style={styles.empty as CSSProperties}>
-                <div style={{ fontSize: 48, marginBottom: 16 }}>📢</div>
-                <p style={{ margin: 0 }}>No advertisers yet. Click &quot;Add Advertiser&quot; to create one.</p>
+              <div className="p-[60px] text-center text-slate-400 dark:text-slate-500 text-sm">
+                <div className="text-5xl mb-4">📢</div>
+                <p className="m-0">
+                  No advertisers yet. Click &quot;Add Advertiser&quot; to create one.
+                </p>
               </div>
             ) : (
               advertisers.map((adv) => (
-                <div key={adv.id} style={styles.row as CSSProperties}>
-                  <div style={styles.info as CSSProperties}>
-                    <p style={styles.altText as CSSProperties}>{adv.title_en}</p>
-                    {adv.title_ne && <p style={styles.link as CSSProperties}>{adv.title_ne}</p>}
-                    <p style={styles.metaRow as CSSProperties}>ID: {adv.id}</p>
+                <div
+                  key={adv.id}
+                  className="flex items-center gap-4 px-5 py-4 border-b border-slate-100 dark:border-slate-800 last:border-b-0"
+                >
+                  <div className="flex-1 min-w-0">
+                    <p className="m-0 text-sm font-medium text-slate-900 dark:text-slate-100 truncate">
+                      {adv.title_en}
+                    </p>
+                    {adv.title_ne && (
+                      <p className="mt-0.5 text-xs text-slate-400 dark:text-slate-500 truncate">
+                        {adv.title_ne}
+                      </p>
+                    )}
+                    <p className="mt-0.5 text-xs text-slate-400 dark:text-slate-500">
+                      ID: {adv.id}
+                    </p>
                   </div>
-                  <div style={styles.actions as CSSProperties}>
-                    <button style={styles.actionButton()} onClick={() => { setSelectedAdvertiser(adv); setAdvModalMode("edit"); }}>
+                  <div className="flex gap-2 items-center flex-shrink-0">
+                    <button
+                      className="px-3.5 py-1.5 border border-slate-200 dark:border-slate-700 rounded-md bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-medium cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors"
+                      onClick={() => {
+                        setSelectedAdvertiser(adv);
+                        setAdvModalMode("edit");
+                      }}
+                    >
                       Edit
                     </button>
-                    <button style={styles.actionButton("red")} onClick={() => setAdvDeleteTarget(adv)}>
+                    <button
+                      className="px-3.5 py-1.5 border border-red-200 dark:border-red-900 rounded-md bg-red-50 dark:bg-red-950/40 text-red-600 dark:text-red-400 text-xs font-medium cursor-pointer hover:bg-red-100 dark:hover:bg-red-950/60 transition-colors"
+                      onClick={() => setAdvDeleteTarget(adv)}
+                    >
                       Delete
                     </button>
                   </div>
@@ -659,7 +818,10 @@ export default function AdminIllustrationsPage() {
       {modalMode && (
         <Modal
           title={modalMode === "create" ? "Create New Banner" : "Edit Banner"}
-          onClose={() => { setModalMode(null); setSelectedItem(null); }}
+          onClose={() => {
+            setModalMode(null);
+            setSelectedItem(null);
+          }}
         >
           <IllustrationForm
             initial={selectedItem}
@@ -671,7 +833,10 @@ export default function AdminIllustrationsPage() {
               showToast(selectedItem ? "Banner updated!" : "Banner created!");
               loadIllustrations();
             }}
-            onClose={() => { setModalMode(null); setSelectedItem(null); }}
+            onClose={() => {
+              setModalMode(null);
+              setSelectedItem(null);
+            }}
           />
         </Modal>
       )}
@@ -680,18 +845,25 @@ export default function AdminIllustrationsPage() {
       {deleteTarget && (
         <Modal title="Confirm Delete" onClose={() => setDeleteTarget(null)}>
           <div>
-            <p style={{ margin: "0 0 20px", fontSize: 14, color: "#374151" }}>
-              Are you sure you want to delete &quot;<strong>{deleteTarget.alt || "Untitled"}</strong>&quot;?
+            <p className="m-0 mb-5 text-sm text-slate-700 dark:text-slate-300">
+              Are you sure you want to delete &quot;
+              <strong>{deleteTarget.alt || "Untitled"}</strong>&quot;?
               <br />
-              <span style={{ color: "#94a3b8", fontSize: 13 }}>
+              <span className="text-slate-400 dark:text-slate-500 text-[13px]">
                 This removes it from the homepage immediately and cannot be undone.
               </span>
             </p>
-            <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}>
-              <button onClick={() => setDeleteTarget(null)} style={{ padding: "10px 20px", border: "1px solid #e2e8f0", borderRadius: 8, background: "#fff", cursor: "pointer", fontSize: 14 }}>
+            <div className="flex gap-2.5 justify-end">
+              <button
+                onClick={() => setDeleteTarget(null)}
+                className="px-5 py-2.5 border border-slate-200 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-800 cursor-pointer text-sm text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
+              >
                 Cancel
               </button>
-              <button onClick={handleDelete} style={{ padding: "10px 24px", border: "none", borderRadius: 8, background: "#dc2626", color: "#fff", cursor: "pointer", fontSize: 14, fontWeight: 500 }}>
+              <button
+                onClick={handleDelete}
+                className="px-6 py-2.5 border-none rounded-lg bg-red-600 hover:bg-red-700 text-white cursor-pointer text-sm font-medium transition-colors"
+              >
                 Delete Permanently
               </button>
             </div>
@@ -703,7 +875,10 @@ export default function AdminIllustrationsPage() {
       {advModalMode && (
         <Modal
           title={advModalMode === "create" ? "Add Advertiser" : "Edit Advertiser"}
-          onClose={() => { setAdvModalMode(null); setSelectedAdvertiser(null); }}
+          onClose={() => {
+            setAdvModalMode(null);
+            setSelectedAdvertiser(null);
+          }}
         >
           <AdvertiserForm
             initial={selectedAdvertiser}
@@ -713,7 +888,10 @@ export default function AdminIllustrationsPage() {
               showToast(selectedAdvertiser ? "Advertiser updated!" : "Advertiser created!");
               loadAdvertisers();
             }}
-            onClose={() => { setAdvModalMode(null); setSelectedAdvertiser(null); }}
+            onClose={() => {
+              setAdvModalMode(null);
+              setSelectedAdvertiser(null);
+            }}
           />
         </Modal>
       )}
@@ -722,18 +900,25 @@ export default function AdminIllustrationsPage() {
       {advDeleteTarget && (
         <Modal title="Confirm Delete" onClose={() => setAdvDeleteTarget(null)}>
           <div>
-            <p style={{ margin: "0 0 20px", fontSize: 14, color: "#374151" }}>
-              Are you sure you want to delete &quot;<strong>{advDeleteTarget.title_en}</strong>&quot;?
+            <p className="m-0 mb-5 text-sm text-slate-700 dark:text-slate-300">
+              Are you sure you want to delete &quot;
+              <strong>{advDeleteTarget.title_en}</strong>&quot;?
               <br />
-              <span style={{ color: "#94a3b8", fontSize: 13 }}>
+              <span className="text-slate-400 dark:text-slate-500 text-[13px]">
                 This will fail if any banner still uses this advertiser.
               </span>
             </p>
-            <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}>
-              <button onClick={() => setAdvDeleteTarget(null)} style={{ padding: "10px 20px", border: "1px solid #e2e8f0", borderRadius: 8, background: "#fff", cursor: "pointer", fontSize: 14 }}>
+            <div className="flex gap-2.5 justify-end">
+              <button
+                onClick={() => setAdvDeleteTarget(null)}
+                className="px-5 py-2.5 border border-slate-200 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-800 cursor-pointer text-sm text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
+              >
                 Cancel
               </button>
-              <button onClick={handleDeleteAdvertiser} style={{ padding: "10px 24px", border: "none", borderRadius: 8, background: "#dc2626", color: "#fff", cursor: "pointer", fontSize: 14, fontWeight: 500 }}>
+              <button
+                onClick={handleDeleteAdvertiser}
+                className="px-6 py-2.5 border-none rounded-lg bg-red-600 hover:bg-red-700 text-white cursor-pointer text-sm font-medium transition-colors"
+              >
                 Delete Permanently
               </button>
             </div>
