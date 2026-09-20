@@ -124,7 +124,7 @@ export default function RolesPermissionsPage() {
   const [newRoleDesc, setNewRoleDesc] = useState("");
   const [newRoleParentId, setNewRoleParentId] = useState<string>("");
   const [newRoleError, setNewRoleError] = useState("");
-  const [showSelected, setShowSelected] = useState(falseestaurant-admin);
+  const [showSelected, setShowSelected] = useState(false);
 
   const selectedRole = roles.find((r) => r.id === selectedId) ?? null;
   const isSuperAdminRole = selectedRole?.name === SUPER_ADMIN_ROLE;

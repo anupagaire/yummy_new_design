@@ -20,6 +20,12 @@ import {
   type TicketPayload,
 } from '@/lib/printing';
 
+// The API base URL the Print Bridge agent authenticates against. In production
+// this is a *different host* from the dashboard (site: yourdomain.com, API:
+// api.yourdomain.com), and the most common install failure is typing the
+// dashboard's own address here. So show the real value at pairing time.
+const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL ?? '').replace(/\/+$/, '');
+
 type Tab = 'printers' | 'agents' | 'rules' | 'queue';
 
 interface PrinterDraft {
@@ -806,6 +812,15 @@ export default function PrintersPage() {
               your router. Prefer no install? Choose <strong>Browser print</strong> for a printer
               instead: the counter page prints it while the tab is open.
             </p>
+            {API_BASE_URL && (
+              <p className="mt-2">
+                The installer asks for the <strong>API base URL</strong> — that is{' '}
+                <code className="rounded bg-gray-100 px-1 py-0.5 text-[11px] text-[#513012]">
+                  {API_BASE_URL}
+                </code>
+                , not this dashboard&apos;s address.
+              </p>
+            )}
           </div>
 
           {newToken && (
@@ -835,6 +850,31 @@ export default function PrintersPage() {
                   Done
                 </Button>
               </div>
+
+              {API_BASE_URL && (
+                <div className="mt-3 border-t border-emerald-200 pt-3">
+                  <p className="text-[11px] text-emerald-800">
+                    The installer also asks for the <strong>API base URL</strong>. Use this exact
+                    value — it is the API server, not this dashboard&apos;s address. No trailing
+                    slash, and no <code>/api</code> at the end.
+                  </p>
+                  <div className="mt-1 flex items-center gap-2">
+                    <code className="min-w-0 flex-1 truncate rounded-lg bg-white px-3 py-2 text-[11px] text-emerald-900">
+                      {API_BASE_URL}
+                    </code>
+                    <Button
+                      variant="outline"
+                      className="text-xs"
+                      onClick={() => {
+                        navigator.clipboard?.writeText(API_BASE_URL);
+                        flash('API base URL copied.');
+                      }}
+                    >
+                      <Copy className="h-3.5 w-3.5" /> Copy
+                    </Button>
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
