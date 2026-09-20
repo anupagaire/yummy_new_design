@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  AlertCircle, CheckCircle2, Copy, Loader2, Printer as PrinterIcon, RefreshCw,
+  Activity, AlertCircle, CheckCircle2, Copy, Loader2, Printer as PrinterIcon, RefreshCw,
   RotateCw, ScanLine, Trash2, TriangleAlert, Zap,
 } from 'lucide-react';
 
@@ -14,8 +14,8 @@ import { useRequirePermission } from '@/hooks/usePermission';
 import {
   ackBrowserJob, cancelPrintJob, createAgent, createPrinter, deletePrinter, DRIVER_META,
   fetchAgents, fetchPrinters, fetchPrintJobs, fetchPrintSettings, previewPrinter,
-  printTicketHtml, retryPrintJob, revokeAgent, rotateAgentToken, testPrinter,
-  updatePrinter, updatePrintSettings,
+  printTicketHtml, purgeAgent, requestAgentStatus, restartAgent, retryPrintJob, revokeAgent,
+  rotateAgentToken, testPrinter, updatePrinter, updatePrintSettings,
   type PrintAgent, PrintJob, PrintPolicy, Printer, PrinterDriver, PrinterStation,
   type TicketPayload,
 } from '@/lib/printing';
@@ -118,6 +118,24 @@ function targetKeyFor(driver: PrinterDriver): string | undefined {
   return DRIVER_META[driver]?.targetKey;
 }
 
+/** "40 s ago" / "3 min ago" — how old the agent's status report is. */
+function agoLabel(iso: string | null): string {
+  if (!iso) return 'never';
+  const seconds = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 1000));
+  if (seconds < 60) return `${seconds} s ago`;
+  if (seconds < 3600) return `${Math.round(seconds / 60)} min ago`;
+  return `${Math.round(seconds / 3600)} h ago`;
+}
+
+/** "2 h 5 min" — how long that agent process has been up. */
+function uptimeLabel(seconds?: number): string {
+  if (seconds == null) return '—';
+  if (seconds < 60) return `${seconds} s`;
+  if (seconds < 3600) return `${Math.round(seconds / 60)} min`;
+  const minutes = Math.round((seconds % 3600) / 60);
+  return `${Math.floor(seconds / 3600)} h ${minutes} min`;
+}
+
 export default function PrintersPage() {
   useRequirePermission('operationsSettings');
 
@@ -159,22 +177,32 @@ export default function PrintersPage() {
     load();
   }, [load]);
 
-  // The unprinted queue is the "did it actually come out of the printer?" board.
+  // Live board: the unprinted queue ("did it actually come out of the printer?"),
+  // plus agents and printers — an agent's presence flips on its own heartbeat and
+  // the list was previously only read once on mount, so a machine that came up
+  // after the page loaded stayed "Offline" until a manual reload.
   // Polling pauses on a hidden tab and catches up the moment it is shown again.
   useEffect(() => {
-    const refreshJobs = async () => {
+    const refreshLive = async () => {
       try {
-        setJobs(await fetchPrintJobs({ unprinted: true }));
+        const [nextPrinters, nextAgents, nextJobs] = await Promise.all([
+          fetchPrinters(),
+          fetchAgents(),
+          fetchPrintJobs({ unprinted: true }),
+        ]);
+        setPrinters(nextPrinters);
+        setAgents(nextAgents);
+        setJobs(nextJobs);
       } catch {
         /* ignore — the next tick retries */
       }
     };
     const interval = window.setInterval(() => {
       if (document.visibilityState !== 'visible') return;
-      refreshJobs();
+      refreshLive();
     }, 15000);
     const onVisibility = () => {
-      if (document.visibilityState === 'visible') refreshJobs();
+      if (document.visibilityState === 'visible') refreshLive();
     };
     document.addEventListener('visibilitychange', onVisibility);
     return () => {
@@ -361,6 +389,72 @@ export default function PrintersPage() {
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not revoke the agent.');
+    }
+  };
+
+  /**
+   * Delete a revoked agent for good.
+   *
+   * Revoking stops its token working, which is what you want while you check
+   * that printing really stopped — so the row stays until you say otherwise.
+   * Without this step a machine that was repaired or replaced leaves a dead
+   * agent in this list forever.
+   */
+  /**
+   * Ask a counter PC to reload itself.
+   *
+   * There is no remote control here: the agent only makes outbound calls, so the
+   * request waits on the server and is handed over on the agent's next heartbeat
+   * (~30 s). That is also why the button is honest about a machine that is
+   * switched off — nothing can reach it, and it will pick the request up when it
+   * comes back, however long that is.
+   */
+  const restartAgentNow = async (agent: PrintAgent) => {
+    setBusy(true);
+    setError('');
+    try {
+      const updated = await restartAgent(agent.id);
+      flash(updated.detail || 'Restart requested.');
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not restart the agent.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  /** Get a fresh report now instead of waiting for the next heartbeat. */
+  const checkAgentStatus = async (agent: PrintAgent) => {
+    setBusy(true);
+    setError('');
+    try {
+      const updated = await requestAgentStatus(agent.id);
+      flash(updated.detail || 'Status check requested.');
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not request the status.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const purge = async (agent: PrintAgent) => {
+    if (
+      !window.confirm(
+        `Delete "${agent.name}" for good? Its printers stay in the list but are switched off, and the tickets it printed keep their history.`,
+      )
+    ) {
+      return;
+    }
+    setBusy(true);
+    try {
+      await purgeAgent(agent.id);
+      flash('Agent deleted.');
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not delete the agent.');
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -921,8 +1015,26 @@ export default function PrintersPage() {
                   )}
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  {agent.is_active && (
+                  {agent.is_active ? (
                     <>
+                      <Button
+                        variant="outline"
+                        className="text-xs"
+                        onClick={() => restartAgentNow(agent)}
+                        disabled={busy}
+                        title="Re-reads config.json on that PC, reconnects and re-checks every printer. Nothing is lost — its spool is replayed."
+                      >
+                        <RefreshCw className="h-3.5 w-3.5" /> Restart agent
+                      </Button>
+                      <Button
+                        variant="outline"
+                        className="text-xs"
+                        onClick={() => checkAgentStatus(agent)}
+                        disabled={busy}
+                        title="Ask that machine to report what it sees right now."
+                      >
+                        <Activity className="h-3.5 w-3.5" /> Check status
+                      </Button>
                       <Button variant="outline" className="text-xs" onClick={() => rotate(agent)}>
                         <RotateCw className="h-3.5 w-3.5" /> New token
                       </Button>
@@ -930,8 +1042,69 @@ export default function PrintersPage() {
                         Revoke
                       </Button>
                     </>
+                  ) : (
+                    <Button
+                      variant="outline"
+                      className="text-xs text-rose-700"
+                      onClick={() => purge(agent)}
+                      disabled={busy}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" /> Delete
+                    </Button>
                   )}
                 </div>
+
+                {agent.is_active && agent.pending_command && (
+                  <p className="flex w-full items-center gap-1.5 text-[11px] font-semibold text-amber-700">
+                    <Loader2 className="h-3 w-3 animate-spin" />
+                    {agent.pending_command === 'restart'
+                      ? 'Restart requested — the machine picks it up on its next check-in (about 30 s if it is online).'
+                      : 'Status check requested — the machine picks it up on its next check-in.'}
+                  </p>
+                )}
+
+                {/*
+                  What the PC last said about itself. Shown always, not only after
+                  pressing Check status: an old report that stops updating is the
+                  most useful signal there is, so its age has to be visible.
+                */}
+                {agent.is_active && Object.keys(agent.reported_status ?? {}).length > 0 && (
+                  <div className="w-full rounded-xl bg-gray-50 px-3 py-2">
+                    <p className="text-[11px] font-semibold text-gray-500">
+                      Report from that PC —{' '}
+                      <span className={agent.status_is_fresh ? 'text-emerald-700' : 'text-amber-700'}>
+                        {agent.status_is_fresh
+                          ? `current (${agoLabel(agent.reported_status_at)})`
+                          : `stale, nothing since ${agoLabel(agent.reported_status_at)}`}
+                      </span>
+                    </p>
+                    <p className="mt-1 text-[11px] text-gray-600">
+                      {[
+                        `${agent.reported_status.spool_pending ?? 0} ticket(s) waiting on its disk`,
+                        `${agent.reported_status.printers_configured ?? agent.printer_count} printer(s) configured`,
+                        agent.reported_status.version ? `agent v${agent.reported_status.version}` : null,
+                        agent.reported_status.uptime_seconds != null
+                          ? `running ${uptimeLabel(agent.reported_status.uptime_seconds)}`
+                          : null,
+                        agent.reported_status.pid != null ? `pid ${agent.reported_status.pid}` : null,
+                        agent.reported_status.log_level ? `log level ${agent.reported_status.log_level}` : null,
+                        agent.reported_status.printing_enabled === false
+                          ? 'automatic printing is OFF for this outlet'
+                          : null,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </p>
+                    {agent.reported_status.log_file && (
+                      <p
+                        className="mt-1 truncate text-[11px] text-gray-500"
+                        title={`Log on that PC: ${agent.reported_status.log_file}`}
+                      >
+                        log: {agent.reported_status.log_file}
+                      </p>
+                    )}
+                  </div>
+                )}
               </article>
             ))
           )}

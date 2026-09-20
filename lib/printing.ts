@@ -68,6 +68,26 @@ export interface DiscoveredPrinter {
   [key: string]: unknown;
 }
 
+/**
+ * What the agent last reported about its own machine.
+ *
+ * This is the part the server cannot know by itself — how much is queued on that
+ * disk, which folder the log is really in, whether the token on that PC still
+ * sees printing as enabled. Every field is optional: an older agent reports less.
+ */
+export interface AgentStatusReport {
+  version?: string;
+  pid?: number;
+  uptime_seconds?: number;
+  spool_pending?: number;
+  spool_dir?: string;
+  log_file?: string;
+  config_file?: string;
+  log_level?: string;
+  printing_enabled?: boolean | null;
+  printers_configured?: number;
+}
+
 export interface PrintAgent {
   id: number;
   name: string;
@@ -80,11 +100,21 @@ export interface PrintAgent {
   is_online: boolean;
   seconds_since_seen: number | null;
   is_active: boolean;
+  revoked_at: string | null;
   printer_count: number;
   branch_name: string;
+  /** 'status' | 'restart' while one is waiting for the agent's next heartbeat. */
+  pending_command: string;
+  command_requested_at: string | null;
+  reported_status: AgentStatusReport;
+  reported_status_at: string | null;
+  /** False when the report above is older than the freshness window. */
+  status_is_fresh: boolean;
   /** Only present on create / rotate — it is never readable again. */
   token?: string;
   install_hint?: string;
+  /** Human sentence explaining what a queued command will do. */
+  detail?: string;
 }
 
 /** Outlet policy: what prints when. */
@@ -340,6 +370,40 @@ export async function rotateAgentToken(id: number): Promise<PrintAgent> {
 export async function revokeAgent(id: number): Promise<void> {
   const res = await apiFetch(`/api/v1/printing/agents/${id}/`, { method: 'DELETE' });
   if (!res.ok) throw new Error(await errorMessage(res, 'Could not revoke the agent.'));
+}
+
+/**
+ * Delete a revoked agent for good.
+ *
+ * Revoking only stops the token working; the row stays so you can see what it
+ * printed. Without this the list grows one dead agent per re-pairing for the
+ * life of the restaurant. Only a revoked agent can be deleted — the server
+ * refuses a live one, because that would stop printing silently.
+ */
+export async function purgeAgent(id: number): Promise<void> {
+  const res = await apiFetch(`/api/v1/printing/agents/${id}/purge/`, { method: 'DELETE' });
+  if (!res.ok) throw new Error(await errorMessage(res, 'Could not delete the agent.'));
+}
+
+/**
+ * Ask one agent to reload config and reconnect.
+ *
+ * Asynchronous by necessity: the agent only makes outbound calls, so nothing can
+ * dial into a counter PC. The request waits on the server and is delivered on the
+ * agent's next heartbeat (~30 s) — which is also why this is not a lie when the
+ * machine is briefly offline. Allowed from the agent card only.
+ */
+export async function restartAgent(id: number): Promise<PrintAgent> {
+  const res = await apiFetch(`/api/v1/printing/agents/${id}/restart/`, { method: 'POST' });
+  if (!res.ok) throw new Error(await errorMessage(res, 'Could not restart the agent.'));
+  return res.json();
+}
+
+/** Ask one agent to report what it sees right now, instead of waiting a beat. */
+export async function requestAgentStatus(id: number): Promise<PrintAgent> {
+  const res = await apiFetch(`/api/v1/printing/agents/${id}/status/`, { method: 'POST' });
+  if (!res.ok) throw new Error(await errorMessage(res, 'Could not request the status.'));
+  return res.json();
 }
 
 // ── jobs ──────────────────────────────────────────────────────────────────
