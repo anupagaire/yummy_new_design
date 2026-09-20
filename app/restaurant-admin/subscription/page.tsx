@@ -91,6 +91,9 @@ interface CurrentSub {
   latest_subscription: {
     id: number;
     status: string;
+    start_date: string;
+    end_date: string | null;
+    plan: { name: string; code: string };
   } | null;
   // True once the restaurant has ever been granted a trial (backend-driven).
   trial_used?: boolean;
@@ -117,6 +120,11 @@ function durationLabel(days: number) {
   if (days <= 186) return '6 Months';
   if (days <= 370) return '1 Year';
   return `${days} Days`;
+}
+
+/** A plan whose term hasn't begun yet — its dates are still in the future. */
+function startsLater(d?: string | null) {
+  return !!d && new Date(d).getTime() > Date.now();
 }
 function fmtDate(d: string | null) {
   if (!d) return '—';
@@ -647,6 +655,20 @@ function CurrentSubCard({ data, onRefresh }: { data: CurrentSub; onRefresh: () =
   const sub = data.current_subscription;
   const latest = data.latest_subscription;
 
+  /**
+   * The paid plan that is queued after the current one, if any.
+   *
+   * Upgrading or renewing early queues the new term to start where the old one
+   * ends (no paid time is lost), so `current_subscription` can itself be a plan
+   * that hasn't started. Saying so outright stops the dates reading as if the
+   * upgrade took effect today.
+   */
+  const queued = latest && latest.id !== sub?.id && startsLater(latest.start_date)
+    ? latest
+    : sub && startsLater(sub.start_date)
+      ? sub
+      : null;
+
   const STATUS: Record<string, { bg: string; color: string; icon: React.ReactNode; label: string }> = {
     trialing:  { bg: '#eff6ff', color: '#1d4ed8', icon: <Clock size={13} />,        label: 'Trialing'  },
     active:    { bg: '#f0faf4', color: '#16a34a', icon: <CheckCircle2 size={13} />, label: 'Active'    },
@@ -655,7 +677,9 @@ function CurrentSubCard({ data, onRefresh }: { data: CurrentSub; onRefresh: () =
     pending:   { bg: '#fef3e2', color: '#b45309', icon: <Clock size={13} />,        label: 'Pending'   },
   };
 
-  const cfg = STATUS[sub?.status ?? 'expired'] ?? STATUS.expired;
+  const cfg = queued
+    ? { bg: '#eff6ff', color: '#1d4ed8', icon: <Clock size={13} />, label: 'Queued' }
+    : STATUS[sub?.status ?? 'expired'] ?? STATUS.expired;
 
   if (!sub) return null;
 
@@ -682,7 +706,7 @@ function CurrentSubCard({ data, onRefresh }: { data: CurrentSub; onRefresh: () =
           </span>
         </div>
         <div>
-          <p className="text-xs text-secondary mb-1">Start Date</p>
+          <p className="text-xs text-secondary mb-1">{startsLater(sub.start_date) ? 'Starts' : 'Start Date'}</p>
           <p className="font-semibold text-sm text-gray-800">{fmtDate(sub.start_date)}</p>
         </div>
         <div>
@@ -690,6 +714,15 @@ function CurrentSubCard({ data, onRefresh }: { data: CurrentSub; onRefresh: () =
           <p className="font-semibold text-sm text-gray-800">{fmtDate(sub.end_date)}</p>
         </div>
       </div>
+
+      {queued && (
+        <div className="mt-4 rounded-xl p-3 text-xs"
+          style={{ background: '#eff6ff', color: '#1d4ed8', border: '1px solid rgba(29,78,216,0.15)' }}>
+          🕓 <span className="font-semibold">{queued.plan.name}</span> starts{' '}
+          {fmtDate(queued.start_date)} — queued behind the plan running now, so none of the
+          time you have already paid for is lost.
+        </div>
+      )}
     </div>
   );
 }

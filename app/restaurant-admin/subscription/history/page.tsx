@@ -36,6 +36,24 @@ interface PaymentRecord {
   verified_at: string | null;
   admin_notes: string;
   created_on: string;
+  /** The subscription this payment produced, once approved. */
+  subscription?: SubscriptionInfo | null;
+}
+
+/** The dates the plan an approved payment produced actually runs for. */
+interface SubscriptionInfo {
+  id: number;
+  status: string;
+  plan_name: string;
+  start_date: string;
+  end_date: string | null;
+}
+
+/** Server-side totals — the record list is paginated, so it cannot be summed here. */
+interface PaymentSummary {
+  total_requests: number;
+  approved_count: number;
+  total_paid: string;
 }
 
 const STATUS_CFG = {
@@ -62,6 +80,18 @@ function durationLabel(days: number) {
   if (days <= 186) return '6 Months';
   if (days <= 370) return '1 Year';
   return `${days} Days`;
+}
+
+/**
+ * True when a paid plan hasn't started yet: upgrading or renewing early queues
+ * the new plan after the current one, so no paid time is ever lost.
+ */
+function isQueued(sub?: SubscriptionInfo | null) {
+  return !!sub && new Date(sub.start_date).getTime() > Date.now();
+}
+
+function coverageRange(sub: SubscriptionInfo) {
+  return `${fmtDate(sub.start_date)} → ${sub.end_date ? fmtDate(sub.end_date) : 'Unlimited'}`;
 }
 
 // Mobile Card Component
@@ -113,6 +143,19 @@ function PaymentMobileCard({ record }: { record: PaymentRecord }) {
 
       {expanded && (
         <div className="mt-2 pt-2 border-t border-gray-100 space-y-1.5 text-xs">
+          {record.subscription && (
+            <div className="flex justify-between items-start gap-2">
+              <span className="text-gray-500 shrink-0">Coverage</span>
+              <span className="text-gray-600 text-right">
+                {coverageRange(record.subscription)}
+                {isQueued(record.subscription) && (
+                  <span className="block text-[10px]" style={{ color: '#b45309' }}>
+                    Queued — starts when your current plan ends, so no paid time is lost.
+                  </span>
+                )}
+              </span>
+            </div>
+          )}
           <div className="flex justify-between items-start gap-2">
             <span className="text-gray-500 shrink-0">TXN Reference</span>
             <span className="font-mono text-gray-600 break-all text-right">{record.transaction_reference || '—'}</span>
@@ -194,6 +237,17 @@ function PaymentRow({ record }: { record: PaymentRecord }) {
                 <p className="text-xs font-bold uppercase tracking-widest mb-1 text-gray-500">TXN Reference</p>
                 <p className="font-mono text-xs text-gray-600 break-all">{record.transaction_reference || '—'}</p>
               </div>
+              {record.subscription && (
+                <div>
+                  <p className="text-xs font-bold uppercase tracking-widest mb-1 text-gray-500">Coverage</p>
+                  <p className="text-xs text-gray-600">{coverageRange(record.subscription)}</p>
+                  {isQueued(record.subscription) && (
+                    <p className="text-[10px] mt-0.5" style={{ color: '#b45309' }}>
+                      Queued — starts when your current plan ends, so no paid time is lost.
+                    </p>
+                  )}
+                </div>
+              )}
               <div>
                 <p className="text-xs font-bold uppercase tracking-widest mb-1 text-gray-500">Uploaded At</p>
                 <p className="text-xs text-gray-600">{fmtDate(record.uploaded_at)}</p>
@@ -236,16 +290,23 @@ export default function PaymentHistoryPage() {
   const [refreshing, setRefreshing] = useState(false);
   const [page,       setPage]       = useState(1);
   const [total,      setTotal]      = useState(0);
+  const [summary,    setSummary]    = useState<PaymentSummary | null>(null);
   const PAGE_SIZE = 10;
 
   const load = useCallback(async (manual = false) => {
     if (manual) setRefreshing(true); else setLoading(true);
     try {
-      const data = await get<{ count: number; results: PaymentRecord[] }>(
-        `/api/v1/subscription/payments/status/?page=${page}&page_size=${PAGE_SIZE}&ordering=-created_on`,
-      );
+      // Totals come from their own endpoint: the list is paginated, so summing
+      // the loaded page would understate what the restaurant has actually paid.
+      const [data, totals] = await Promise.all([
+        get<{ count: number; results: PaymentRecord[] }>(
+          `/api/v1/subscription/payments/status/?page=${page}&page_size=${PAGE_SIZE}&ordering=-created_on`,
+        ),
+        get<PaymentSummary>('/api/v1/subscription/payments/summary/'),
+      ]);
       setRecords(data.results ?? []);
       setTotal(data.count ?? 0);
+      setSummary(totals);
       setError('');
     } catch (e: any) {
       setError(e.message || 'Failed to load payment history.');
@@ -257,9 +318,8 @@ export default function PaymentHistoryPage() {
 
   useEffect(() => { load(); }, [load]);
 
-  const totalPaid = records
-    .filter(r => r.status === 'approved')
-    .reduce((sum, r) => sum + parseFloat(r.final_amount || '0'), 0);
+  const totalPaid = parseFloat(summary?.total_paid ?? '0');
+  const approvedCount = summary?.approved_count ?? 0;
 
   return (
     <div className="px-3 sm:px-4 md:px-6 lg:px-8 py-4 sm:py-6 md:py-8 max-w-5xl mx-auto">
@@ -291,8 +351,8 @@ export default function PaymentHistoryPage() {
       ) : (
         <div className="grid grid-cols-3 gap-2 sm:gap-4 mb-4 sm:mb-6">
           {[
-            { label: 'Total Requests', value: total, color: '#513012', icon: <CreditCard className="w-3 h-3 sm:w-4 sm:h-4" /> },
-            { label: 'Approved', value: records.filter(r => r.status === 'approved').length, color: '#16a34a', icon: <CheckCircle2 className="w-3 h-3 sm:w-4 sm:h-4" /> },
+            { label: 'Total Requests', value: summary?.total_requests ?? total, color: '#513012', icon: <CreditCard className="w-3 h-3 sm:w-4 sm:h-4" /> },
+            { label: 'Approved', value: approvedCount, color: '#16a34a', icon: <CheckCircle2 className="w-3 h-3 sm:w-4 sm:h-4" /> },
             { label: 'Total Paid', value: `Rs. ${totalPaid.toLocaleString()}`, color: '#7e22ce', icon: <TrendingUp className="w-3 h-3 sm:w-4 sm:h-4" /> },
           ].map(({ label, value, color, icon }) => (
             <div key={label} className="bg-white rounded-xl sm:rounded-2xl p-3 sm:p-4 border border-gray-100 shadow-sm text-center hover:shadow-md transition-shadow">

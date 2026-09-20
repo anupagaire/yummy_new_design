@@ -340,7 +340,7 @@ export default function AdminSidebar({ isOpen, onClose, collapsed = false }: Adm
       .filter((entry) => entry.count > 0);
 
     return (
-      <div className={collapsed ? '' : 'overflow-hidden rounded-xl border border-primary/10'}>
+      <div key={title} className={collapsed ? '' : 'overflow-hidden rounded-xl border border-primary/10'}>
         {!collapsed && (
           <button
             type="button"
