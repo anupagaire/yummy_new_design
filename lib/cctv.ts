@@ -179,23 +179,45 @@ export async function deleteCamera(id: number): Promise<void> {
   await requestJson(`/api/v1/cctv/cameras/${id}/`, { method: 'DELETE' });
 }
 
+export interface CameraCheckResult {
+  id: number;
+  ok: boolean;
+  error: string;
+  status: string;
+}
+
+/** What one `check-all` run reports, delivered on the realtime stream. */
+export interface CameraCheckDone {
+  checked: number;
+  online: number;
+  results: CameraCheckResult[];
+}
+
 /** Probe one camera; the backend records the result. */
-export async function checkCamera(id: number): Promise<{
-  id: number; ok: boolean; error: string; status: string;
-}> {
+export async function checkCamera(id: number): Promise<CameraCheckResult> {
   const data = await requestJson(`/api/v1/cctv/cameras/${id}/check/`, { method: 'POST' });
   return unwrap(data);
 }
 
-export async function checkAllCameras(): Promise<{
-  checked: number; online: number; results: { id: number; ok: boolean; error: string }[];
-}> {
+/**
+ * Queue a probe of every camera.
+ *
+ * Returns as soon as the probes are *started* — a slow camera used to hold this
+ * request open for its full timeout, one after another, so "Test all" on ten
+ * cameras could sit on a spinner for forty seconds. The tally arrives on the
+ * realtime stream as `camera_check_done` (see `CameraCheckDone`).
+ */
+export async function checkAllCameras(): Promise<{ queued: number; detail: string }> {
   const data = await requestJson('/api/v1/cctv/cameras/check-all/', { method: 'POST' });
   return unwrap(data);
 }
 
 /**
  * Fetch one frame from the authenticated snapshot proxy.
+ *
+ * The backend shares a frame between viewers for a moment and collapses
+ * simultaneous misses into a single camera request, so several boards looking at
+ * the same camera do not multiply the load on it.
  *
  * Returns a blob object URL — the caller must `URL.revokeObjectURL` it once the
  * frame is replaced, or the tab leaks memory across a live view.

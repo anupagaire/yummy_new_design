@@ -14,11 +14,34 @@ import {
 } from '@/components/ui/table';
 import { Loader2, ScanLine, Trash2, Plus, ImageIcon, X, Clock, Check } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
+import { useRealtimeStream } from '@/components/restaurant-admin/RealtimeProvider';
 
 interface WebImage {
   url: string;
   thumbnail: string;
   source_name: string;
+}
+
+/** One dish's search result, pushed as it lands. */
+interface MenuImageFound {
+  batch_id: string;
+  query: string;
+  status: 'ok' | 'unavailable';
+  results?: WebImage[];
+  reason?: string | null;
+  retry_after_seconds?: number | null;
+}
+
+/** The closing tally for one batch. */
+interface MenuImageSearchDone {
+  batch_id: string;
+  queries: string[];
+  total: number;
+  ok: number;
+  unavailable: number;
+  all_unavailable: boolean;
+  reason?: string;
+  retry_after_seconds?: number | null;
 }
 
 interface Category {
@@ -103,15 +126,67 @@ export default function BulkMenuOcrModal({
   const [imageCountdown, setImageCountdown] = useState(0);
   const [imagePickerRow, setImagePickerRow] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  /**
+   * Dish names whose photo search is still in flight.
+   *
+   * Keyed by name, not by batch id, on purpose: the search runs in the
+   * background and reports per dish, so a result can land on the stream before
+   * the POST that started it has even returned its batch id. The dish name is
+   * known *before* the request, which makes this race-free.
+   */
+  const pendingNamesRef = useRef<Set<string>>(new Set());
+  const realtime = useRealtimeStream();
 
   const defaultCategoryId = categories[0]?.id || 0;
 
-  // Search the web for the best-matching photo of each target row, batched
-  // into one request. Rate limits report "paused" (not errors) so the import
-  // always proceeds — items simply import without photos.
+  /**
+   * Patch every row carrying this dish name with the photo that came back.
+   *
+   * Matched by name (not row id) because the server reports per *dish*, and a
+   * real menu repeats names across categories — every copy gets the photo.
+   */
+  const applyFound = (query: string, entry: MenuImageFound) => {
+    const opts = entry.status === 'ok' ? entry.results || [] : [];
+    setRows((prev) =>
+      prev.map((r) => {
+        if (r.name.trim() !== query) return r;
+        return {
+          ...r,
+          imageLoading: false,
+          // A provider that is switched off is neither an error nor a pause —
+          // the feature is simply unavailable, so the row just has no photo.
+          imageStatus:
+            entry.status === 'ok'
+              ? 'ok'
+              : entry.reason === 'rate_limit'
+                ? 'paused'
+                : entry.reason === 'provider_disabled'
+                  ? 'ok'
+                  : 'error',
+          imageUrl: opts[0]?.url || null,
+          imageOptions: opts,
+        };
+      })
+    );
+  };
+
+  /**
+   * Ask the server to find a photo for each row.
+   *
+   * This **queues** the search: the batch runs on the server's own pool and
+   * reports one `menu_image_found` per dish over the realtime stream, so photos
+   * appear one by one instead of a spinner sitting still for the better part of
+   * a minute (50 dish names, two provider requests at a time). Rate limits
+   * still report "paused" and never an error, so the import always proceeds.
+   */
   const searchImagesForRows = async (targets: { id: string; name: string }[]) => {
-    const names = targets.map((t) => t.name.trim()).filter(Boolean);
+    const names = Array.from(new Set(targets.map((t) => t.name.trim()).filter(Boolean)));
     if (!names.length) return;
+
+    // Registered *before* the request: a result can land on the stream before
+    // this POST's response arrives, and the dish name is the only thing known
+    // up front. Gating on a batch id here would lose those early results.
+    names.forEach((name) => pendingNamesRef.current.add(name));
 
     setRows((prev) =>
       prev.map((r) => (targets.some((t) => t.id === r.id) ? { ...r, imageLoading: true } : r))
@@ -122,76 +197,10 @@ export default function BulkMenuOcrModal({
         method: 'POST',
         body: JSON.stringify({ queries: names }),
       });
-      const data = await res.json();
-
-      if (data.status === 'unavailable') {
-        // Feature disabled entirely (kill-switch / no API key) -> no banner,
-        // rows just show the dashed "search" placeholder.
-        if (data.reason === 'provider_disabled') {
-          setRows((prev) =>
-            prev.map((r) =>
-              targets.some((t) => t.id === r.id)
-                ? { ...r, imageLoading: false, imageStatus: 'ok', imageUrl: null, imageOptions: [] }
-                : r
-            )
-          );
-          return;
-        }
-        const retryAfter = data.retry_after_seconds || 60;
-        setImagePaused({ retryAfter });
-        setImageCountdown(retryAfter);
-        setRows((prev) =>
-          prev.map((r) =>
-            targets.some((t) => t.id === r.id)
-              ? { ...r, imageLoading: false, imageStatus: 'paused', imageUrl: null, imageOptions: [] }
-              : r
-          )
-        );
-        return;
-      }
-
-      const results = data.results || {};
-      let sawRateLimit = false;
-      let maxRetry = 0;
-      for (const t of targets) {
-        const entry = results[t.name];
-        if (entry && entry.status !== 'ok' && entry.reason === 'rate_limit') {
-          sawRateLimit = true;
-          maxRetry = Math.max(maxRetry, entry.retry_after_seconds || 60);
-        }
-      }
-
-      setRows((prev) =>
-        prev.map((r) => {
-          const t = targets.find((x) => x.id === r.id);
-          if (!t) return r;
-          const entry = results[t.name];
-          if (!entry || entry.status !== 'ok') {
-            const reason = entry?.reason;
-            return {
-              ...r,
-              imageLoading: false,
-              imageStatus: reason === 'rate_limit' ? 'paused' : 'error',
-              imageUrl: null,
-              imageOptions: [],
-            };
-          }
-          const opts = entry.results || [];
-          return {
-            ...r,
-            imageLoading: false,
-            imageStatus: 'ok',
-            imageOptions: opts,
-            imageUrl: opts[0]?.url || null,
-          };
-        })
-      );
-
-      if (sawRateLimit) {
-        setImagePaused({ retryAfter: maxRetry });
-        setImageCountdown(maxRetry);
-      }
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      // Nothing left to read: the results are already on their way over SSE.
     } catch {
+      names.forEach((name) => pendingNamesRef.current.delete(name));
       setRows((prev) =>
         prev.map((r) =>
           targets.some((t) => t.id === r.id)
@@ -201,6 +210,56 @@ export default function BulkMenuOcrModal({
       );
     }
   };
+
+  /**
+   * Photos arrive on the shared realtime stream, one event per dish.
+   *
+   * The stream is the caller's own channel, so two admins importing a menu at
+   * the same time never see each other's rows — the pending-name set is what
+   * decides whether an event is ours.
+   */
+  useEffect(() => {
+    if (!realtime) return;
+
+    const found = realtime.subscribe<MenuImageFound>('menu_image_found', (payload) => {
+      if (!payload?.query) return;
+      if (!pendingNamesRef.current.has(payload.query)) return;
+      pendingNamesRef.current.delete(payload.query);
+      applyFound(payload.query, payload);
+
+      if (payload.status !== 'ok' && payload.reason === 'rate_limit') {
+        // Per-dish rate limit: pause the whole search and resume it when the
+        // provider's window resets. Paused is not an error — never alert.
+        const retryAfter = payload.retry_after_seconds || 60;
+        setImagePaused((prev) => ({
+          retryAfter: Math.max(prev?.retryAfter ?? 0, retryAfter),
+        }));
+        setImageCountdown((prev) => Math.max(prev, retryAfter));
+      }
+    });
+
+    const done = realtime.subscribe<MenuImageSearchDone>('menu_image_search_done', (payload) => {
+      // A safety net only: every dish always produces exactly one `found` event,
+      // so anything still pending here means that event was dropped. Scoped to
+      // the batch's own dish names, because a search started while this one was
+      // still running must not be finalised by it.
+      const mine = (payload?.queries || []).filter((q) => pendingNamesRef.current.has(q));
+      if (!mine.length) return;
+      mine.forEach((q) => pendingNamesRef.current.delete(q));
+      setRows((prev) =>
+        prev.map((r) =>
+          mine.includes(r.name.trim()) && r.imageLoading
+            ? { ...r, imageLoading: false, imageStatus: 'error' }
+            : r
+        )
+      );
+    });
+
+    return () => {
+      found();
+      done();
+    };
+  }, [realtime]);
 
   // Keep a fresh retry function (current rows) for the countdown + Retry button.
   const retrySearchRef = useRef<() => void>(() => {});

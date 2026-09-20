@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
+import { useRealtimeStream } from '@/components/restaurant-admin/RealtimeProvider';
 import { useRequirePermission } from '@/hooks/usePermission';
 import {
   ackBrowserJob, cancelPrintJob, createAgent, createPrinter, deletePrinter, DRIVER_META,
@@ -25,6 +26,16 @@ import {
 // api.yourdomain.com), and the most common install failure is typing the
 // dashboard's own address here. So show the real value at pairing time.
 const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL ?? '').replace(/\/+$/, '');
+
+/**
+ * Safety-net poll, not the trigger.
+ *
+ * The page refreshes on the server's `print_status_changed` event; this only
+ * exists so an event dropped while the SSE stream was reconnecting heals itself.
+ * One minute because the agent badges are time-based (an agent is offline 90 s
+ * after its last heartbeat, with no event to announce it).
+ */
+const FALLBACK_POLL_MS = 60000;
 
 type Tab = 'printers' | 'agents' | 'rules' | 'queue';
 
@@ -138,6 +149,7 @@ function uptimeLabel(seconds?: number): string {
 
 export default function PrintersPage() {
   useRequirePermission('operationsSettings');
+  const realtime = useRealtimeStream();
 
   const [policy, setPolicy] = useState<PrintPolicy | null>(null);
   const [printers, setPrinters] = useState<Printer[]>([]);
@@ -177,30 +189,40 @@ export default function PrintersPage() {
     load();
   }, [load]);
 
-  // Live board: the unprinted queue ("did it actually come out of the printer?"),
-  // plus agents and printers — an agent's presence flips on its own heartbeat and
-  // the list was previously only read once on mount, so a machine that came up
-  // after the page loaded stayed "Offline" until a manual reload.
-  // Polling pauses on a hidden tab and catches up the moment it is shown again.
+  /**
+   * Live board: the unprinted queue ("did it actually come out of the printer?"),
+   * plus agents and printers.
+   *
+   * This used to poll every 15 seconds from every open tab, which is three list
+   * endpoints per admin — the busiest thing printing did, and it scaled with the
+   * number of people watching rather than with the work. The server already
+   * publishes `print_status_changed` when a ticket is created or acknowledged and
+   * when a printer's health actually moves (see `notify_print_status_changed`),
+   * so the page subscribes to that and keeps a slow poll as a safety net for a
+   * dropped event. Presence is the exception the poll exists for: an agent going
+   * offline is time-based, not an event, so a minute is the longest the badge may
+   * be wrong by.
+   */
+  const refreshLive = useCallback(async () => {
+    try {
+      const [nextPrinters, nextAgents, nextJobs] = await Promise.all([
+        fetchPrinters(),
+        fetchAgents(),
+        fetchPrintJobs({ unprinted: true }),
+      ]);
+      setPrinters(nextPrinters);
+      setAgents(nextAgents);
+      setJobs(nextJobs);
+    } catch {
+      /* ignore — the next tick retries */
+    }
+  }, []);
+
   useEffect(() => {
-    const refreshLive = async () => {
-      try {
-        const [nextPrinters, nextAgents, nextJobs] = await Promise.all([
-          fetchPrinters(),
-          fetchAgents(),
-          fetchPrintJobs({ unprinted: true }),
-        ]);
-        setPrinters(nextPrinters);
-        setAgents(nextAgents);
-        setJobs(nextJobs);
-      } catch {
-        /* ignore — the next tick retries */
-      }
-    };
     const interval = window.setInterval(() => {
       if (document.visibilityState !== 'visible') return;
       refreshLive();
-    }, 15000);
+    }, FALLBACK_POLL_MS);
     const onVisibility = () => {
       if (document.visibilityState === 'visible') refreshLive();
     };
@@ -209,7 +231,39 @@ export default function PrintersPage() {
       window.clearInterval(interval);
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, []);
+  }, [refreshLive]);
+
+  // A ticket appeared, was printed or dropped, or a printer's health moved.
+  useEffect(() => {
+    if (!realtime) return;
+    const unsubscribe = realtime.subscribe('print_status_changed', refreshLive);
+    return () => {
+      try {
+        unsubscribe();
+      } catch {
+        /* noop */
+      }
+    };
+  }, [realtime, refreshLive]);
+
+  // "This ticket never printed" arrives as a notification, not a status change.
+  useEffect(() => {
+    if (!realtime) return;
+    const unsubscribe = realtime.subscribe(
+      'notification',
+      (payload: { notification_type?: string; type?: string }) => {
+        const kind = payload?.notification_type || payload?.type;
+        if (kind === 'print_failed') refreshLive();
+      },
+    );
+    return () => {
+      try {
+        unsubscribe();
+      } catch {
+        /* noop */
+      }
+    };
+  }, [realtime, refreshLive]);
 
   const flash = (message: string) => {
     setNotice(message);

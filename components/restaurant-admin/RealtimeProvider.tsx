@@ -31,7 +31,15 @@ const RealtimeContext = createContext<RealtimeContextValue | null>(null);
 // cache should be invalidated. Heartbeats (and comments) must NOT bust the
 // cache — on the Django fallback stream a heartbeat arrives every ~2s and
 // would otherwise wipe the 5s GET cache constantly, causing a request storm.
-const CACHE_BUSTING_EVENTS = new Set(['notification', 'order_created', 'order_updated']);
+const CACHE_BUSTING_EVENTS = new Set([
+  'notification',
+  'order_created',
+  'order_updated',
+  // A finished "Test all" has just written every camera's last_ok/last_error, so
+  // the refetch the handler kicks off must not be answered from the 5s GET cache
+  // with the pre-check statuses.
+  'camera_check_done',
+]);
 
 /**
  * One shared Server-Sent Events connection for the whole app.

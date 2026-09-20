@@ -4,7 +4,8 @@ import { useEffect, useState, useCallback } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { RefreshCw, LayoutDashboard, Cpu, HardDrive, Database, Server, AlertTriangle, ChevronDown } from 'lucide-react';
+import { RefreshCw, LayoutDashboard, Cpu, HardDrive, Database, Server, AlertTriangle, ChevronDown, X } from 'lucide-react';
+import { useRealtimeStream } from '@/components/restaurant-admin/RealtimeProvider';
 
 import OverviewTab from '@/components/monitoring/OverviewTab';
 import CpuMemoryTab from '@/components/monitoring/CpuMemoryTab';
@@ -25,6 +26,18 @@ async function fetchMonitor(path: string) {
   });
   if (!res.ok) throw new Error(`${res.status}`);
   return res.json();
+}
+
+/** Payload of the `alert_raised` event published by the metrics beat task. */
+interface AlertRaisedEvent {
+  id: number;
+  metric_name: string;
+  label?: string;
+  severity: 'warning' | 'critical';
+  message: string;
+  current_value: number;
+  threshold_value: number;
+  created_at: string;
 }
 
 function Badge({ ok, label }: { ok: boolean; label: string }) {
@@ -63,6 +76,12 @@ export default function MonitoringDashboard() {
   const [loading, setLoading] = useState(true);
   const [lastRefresh, setLastRefresh] = useState<Date | null>(null);
   const [activeTab, setActiveTab] = useState('overview');
+
+  // Live alerts: the 2-minute metrics beat task publishes `alert_raised` to each
+  // super admin's stream, so a new alert shows up here the moment it fires
+  // instead of waiting for the next 10s poll. Stream is shared by RealtimeProvider.
+  const realtime = useRealtimeStream();
+  const [liveAlert, setLiveAlert] = useState<AlertRaisedEvent | null>(null);
 
   const fetchRealtime = useCallback(async () => {
     try {
@@ -164,6 +183,16 @@ export default function MonitoringDashboard() {
     };
   }, [fetchAll, fetchRealtime, fetchHistory]);
 
+  // A raised alert refreshes the dashboard the moment the beat task fires it.
+  // Merged into the existing stream rather than a new EventSource.
+  useEffect(() => {
+    if (!realtime) return;
+    return realtime.subscribe<AlertRaisedEvent>('alert_raised', (ev) => {
+      setLiveAlert(ev);
+      fetchRealtime();
+    });
+  }, [realtime, fetchRealtime]);
+
   const allHealthy = [services, redis, database, sse, celery, postfix]
     .filter(Boolean)
     .every((d) => d.healthy !== false);
@@ -180,6 +209,23 @@ export default function MonitoringDashboard() {
         </div>
         <div className="flex items-center gap-3">
           <Badge ok={allHealthy} label={allHealthy ? 'All Systems Operational' : 'Issues Detected'} />
+          <span
+            className={`inline-flex items-center gap-1 text-xs ${
+              realtime?.connected ? 'text-green-600' : 'text-gray-400'
+            }`}
+            title={
+              realtime?.connected
+                ? 'Live alert stream connected'
+                : 'Live stream offline — polling only'
+            }
+          >
+            <span
+              className={`h-1.5 w-1.5 rounded-full ${
+                realtime?.connected ? 'animate-pulse bg-green-500' : 'bg-gray-300'
+              }`}
+            />
+            Live
+          </span>
           {lastRefresh && (
             <span className="text-xs text-gray-400">
               Updated {lastRefresh.toLocaleTimeString()}
@@ -190,6 +236,48 @@ export default function MonitoringDashboard() {
           </Button>
         </div>
       </div>
+
+      {/* Live alert pushed over SSE — the Alerts tab holds the full history. */}
+      {liveAlert && (
+        <div
+          className={`flex items-start gap-3 rounded-xl border-l-4 p-3 ${
+            liveAlert.severity === 'critical'
+              ? 'border-l-red-500 bg-red-50'
+              : 'border-l-yellow-500 bg-yellow-50'
+          }`}
+        >
+          <AlertTriangle
+            className={`mt-0.5 h-4 w-4 shrink-0 ${
+              liveAlert.severity === 'critical' ? 'text-red-500' : 'text-yellow-600'
+            }`}
+          />
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-2">
+              <span
+                className={`rounded px-1.5 py-0.5 text-xs font-bold uppercase ${
+                  liveAlert.severity === 'critical'
+                    ? 'bg-red-200 text-red-700'
+                    : 'bg-yellow-200 text-yellow-700'
+                }`}
+              >
+                {liveAlert.severity}
+              </span>
+              <span className="text-sm font-semibold">
+                {liveAlert.label || liveAlert.metric_name}
+              </span>
+            </div>
+            <p className="mt-1 text-xs text-gray-600">{liveAlert.message}</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setLiveAlert(null)}
+            className="shrink-0 rounded p-1 text-gray-400 transition-colors hover:bg-white/60 hover:text-gray-600"
+            aria-label="Dismiss alert"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      )}
 
       {/* Tabs — Mobile: dropdown select, Desktop: horizontal tabs */}
       <Tabs value={activeTab} onValueChange={setActiveTab}>

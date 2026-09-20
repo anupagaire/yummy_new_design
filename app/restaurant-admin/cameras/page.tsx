@@ -10,10 +10,12 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { CameraTile } from '@/components/workspace/CameraPanel';
+import { useRealtimeStream } from '@/components/restaurant-admin/RealtimeProvider';
 import { useRequirePermission } from '@/hooks/usePermission';
 import {
   CAMERA_SOURCES, CAMERA_ZONES, checkAllCameras, checkCamera, createCamera, deleteCamera,
-  fetchCameras, updateCamera, type Camera, type CameraSourceType, type CameraZone,
+  fetchCameras, updateCamera, type Camera, type CameraCheckDone, type CameraSourceType,
+  type CameraZone,
 } from '@/lib/cctv';
 
 /** Sensible placeholder per source type — the URL shape is the hard part. */
@@ -66,6 +68,7 @@ const STATUS_META: Record<string, { label: string; cls: string }> = {
 
 export default function CamerasPage() {
   useRequirePermission('operationsSettings');
+  const realtime = useRealtimeStream();
 
   const [cameras, setCameras] = useState<Camera[]>([]);
   const [loading, setLoading] = useState(true);
@@ -88,6 +91,31 @@ export default function CamerasPage() {
   useEffect(() => {
     load();
   }, [load]);
+
+  /**
+   * "Test all" answers in two steps now.
+   *
+   * The POST only *starts* the probes (202): every camera is fetched in parallel
+   * in the background, so the request no longer blocks for the slowest one. The
+   * tally comes back here on the same SSE stream the rest of the dashboard uses,
+   * which is also what makes the result visible even if the manager has navigated
+   * away and back while the cameras were answering.
+   */
+  useEffect(() => {
+    if (!realtime) return;
+    const unsubscribe = realtime.subscribe<CameraCheckDone>('camera_check_done', (payload) => {
+      if (!payload) return;
+      flash(`${payload.online}/${payload.checked} cameras answered.`);
+      load();
+    });
+    return () => {
+      try {
+        unsubscribe();
+      } catch {
+        /* noop */
+      }
+    };
+  }, [realtime, load]);
 
   const flash = (message: string) => {
     setNotice(message);
@@ -153,8 +181,9 @@ export default function CamerasPage() {
     setError('');
     try {
       const result = await checkAllCameras();
-      flash(`${result.online}/${result.checked} cameras answered.`);
-      await load();
+      // Only "queued" is known yet; the tally arrives on the SSE stream above,
+      // and `load()` there refreshes the statuses.
+      flash(result.detail || `Checking ${result.queued} camera(s)…`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not run the checks.');
     } finally {
