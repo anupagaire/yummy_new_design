@@ -14,7 +14,7 @@ import { callWaiterAsCustomer, cancelMyOrder } from '@/lib/orderWorkflow';
 import Image from 'next/image';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useMarkNotificationsRead } from '@/hooks/useMarkNotificationsRead';
-
+import Swal from 'sweetalert2';
 interface MenuPhoto {
   id: number;
   photo_url: string;
@@ -144,21 +144,65 @@ function OrderCard({ order, onCancelled }: { order: Order; onCancelled?: () => v
     }
   };
 
-  const handleCancel = async () => {
-    if (typeof window !== 'undefined' && !window.confirm('Cancel this order? This cannot be undone.')) {
-      return;
-    }
-    setCancelling(true);
-    setCancelError('');
-    try {
-      await cancelMyOrder(order.id, 'Cancelled by customer');
-      onCancelled?.();
-    } catch (err) {
-      setCancelError(err instanceof Error ? err.message : 'Could not cancel this order.');
-    } finally {
-      setCancelling(false);
-    }
-  };
+ 
+
+const handleCancel = async () => {
+  const result = await Swal.fire({
+    title: 'Cancel this order?',
+    text: 'This action cannot be undone.',
+    icon: 'warning',
+    showCancelButton: true,
+    confirmButtonColor: '#dc2626',
+    cancelButtonColor: '#6b7280',
+    confirmButtonText: 'Yes, Cancel Order',
+    cancelButtonText: 'No, Keep It',
+    reverseButtons: true,
+    customClass: {
+      popup: 'rounded-2xl',
+      confirmButton: 'rounded-lg px-5 py-2.5 font-semibold',
+      cancelButton: 'rounded-lg px-5 py-2.5 font-semibold',
+    },
+  });
+
+  if (!result.isConfirmed) return;
+
+  setCancelling(true);
+  setCancelError('');
+
+  try {
+    await cancelMyOrder(order.id, 'Cancelled by customer');
+    
+    // Success toast
+    Swal.fire({
+      icon: 'success',
+      title: 'Order Cancelled',
+      text: 'Your order has been cancelled successfully.',
+      timer: 2000,
+      showConfirmButton: false,
+      customClass: {
+        popup: 'rounded-2xl',
+      },
+    });
+
+    onCancelled?.();
+  } catch (err) {
+    setCancelError(err instanceof Error ? err.message : 'Could not cancel this order.');
+    
+    // Error alert
+    Swal.fire({
+      icon: 'error',
+      title: 'Oops...',
+      text: err instanceof Error ? err.message : 'Could not cancel this order.',
+      confirmButtonColor: '#513012',
+      customClass: {
+        popup: 'rounded-2xl',
+        confirmButton: 'rounded-lg px-5 py-2.5 font-semibold',
+      },
+    });
+  } finally {
+    setCancelling(false);
+  }
+};
 
   // Fetch active menu token for active orders
   useEffect(() => {

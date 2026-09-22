@@ -111,43 +111,82 @@ export default function OrderReviewModal({
     }));
   };
 
-  const handleSubmit = async () => {
-    const reviewsArray = Object.values(reviews).filter(r => r.rating > 0);
+ const handleSubmit = async () => {
+  const reviewsArray = Object.values(reviews).filter(r => r.rating > 0);
 
-    if (reviewsArray.length === 0) {
-      setError('Please rate at least one item.');
-      return;
+  if (reviewsArray.length === 0) {
+    setError('Please rate at least one item.');
+    return;
+  }
+
+  setSubmitting(true);
+  setError('');
+
+  try {
+    const res = await apiFetch('/api/v1/menu-reviews/from-order/', {
+      method: 'POST',
+      body: JSON.stringify({
+        order_id: orderId,
+        reviews: reviewsArray,
+      }),
+    });
+
+    const data = await res.json().catch(() => ({}));
+
+    // ✅ Check for errors even when res.ok is true
+    // Backend returns 200 with { created: 0, errors: [...] } when reviews already exist
+    const hasErrors = Array.isArray(data?.errors) && data.errors.length > 0;
+    const nothingCreated = data?.created === 0;
+if (!res.ok || hasErrors || (nothingCreated && reviewsArray.length > 0)) {
+  let errorMessage = 'Failed to submit reviews.';
+
+  if (hasErrors) {
+    // Map menu_id → item name for better UX
+    const errorDetails = data.errors
+      .map((e: any) => {
+        const menuId = e?.menu_id;
+        const item = items.find(i => {
+          const itemMenuId = typeof i.menu === 'object' && i.menu?.name
+            ? (i.menu as any).id
+            : typeof i.menu === 'number'
+              ? i.menu
+              : i.id;
+          return itemMenuId === menuId;
+        });
+        const itemName = item ? getItemName(item) : `Item #${menuId}`;
+        return `${itemName}: ${e?.error || 'Failed'}`;
+      })
+      .filter(Boolean);
+
+    errorMessage = errorDetails.join(' · ');
+  } else if (data?.detail) {
+    errorMessage = data.detail;
+  } else if (data?.error) {
+    errorMessage = data.error;
+  } else if (data?.message) {
+    errorMessage = data.message;
+  }
+
+  setError(errorMessage);
+  return;
+}
+    // Success — all reviews created
+    if (data?.created > 0) {
+      setSubmitted(true);
+      setTimeout(() => {
+        onSuccess?.();
+        onClose();
+      }, 2000);
+    } else if (reviewsArray.length > 0) {
+      // Nothing created and no errors — odd case, show generic message
+      setError('No reviews were submitted. Please try again.');
     }
-
-    setSubmitting(true);
-    setError('');
-
-    try {
-      const res = await apiFetch('/api/v1/menu-reviews/from-order/', {
-        method: 'POST',
-        body: JSON.stringify({
-          order_id: orderId,
-          reviews: reviewsArray,
-        }),
-      });
-
-      if (res.ok) {
-        setSubmitted(true);
-        setTimeout(() => {
-          onSuccess?.();
-          onClose();
-        }, 2000);
-      } else {
-        const data = await res.json();
-        setError(data.error || 'Failed to submit reviews.');
-      }
-    } catch (err) {
-      setError('Network error. Please try again.');
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
+  } catch (err) {
+    setError('Network error. Please try again.');
+  } finally {
+    setSubmitting(false);
+  }
+};
   const handleClose = () => {
     setReviews({});
     setHoveredRatings({});
@@ -308,13 +347,28 @@ export default function OrderReviewModal({
           })}
         </div>
 
-        {/* Error */}
-        {error && (
-          <div className="mx-6 p-3 bg-red-50 border border-red-200 rounded-xl">
-            <p className="text-red-600 text-sm font-medium">{error}</p>
+      {error && (
+  <div className="mx-6 animate-in slide-in-from-top-2 duration-300">
+    <div className="relative px-4 py-3 rounded-xl border-2 border-red-500/50 bg-red-50 shadow-lg shadow-red-500/10">
+      <div className="flex items-start gap-3">
+        <div className="flex-shrink-0 mt-0.5">
+          <div className="w-5 h-5 rounded-full bg-red-500 flex items-center justify-center">
+            <svg className="w-3 h-3 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
           </div>
-        )}
-
+        </div>
+        <p className="flex-1 text-sm font-medium text-red-800">{error}</p>
+        <button
+          onClick={() => setError('')}
+          className="flex-shrink-0 p-1 rounded-lg hover:bg-red-100 transition-colors"
+        >
+          <X className="w-4 h-4 text-red-600" />
+        </button>
+      </div>
+    </div>
+  </div>
+)}
         {/* Footer */}
         <div className="sticky bottom-0 bg-white border-t border-gray-100 px-6 py-4">
           <div className="flex items-center justify-between gap-4">

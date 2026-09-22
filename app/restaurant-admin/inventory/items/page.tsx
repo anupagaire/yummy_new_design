@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
-import { PackagePlus, Plus, Pencil, Trash2, SlidersHorizontal, ChevronLeft, ChevronRight, Boxes, Tag, Hash, Layers } from 'lucide-react';
+import { PackagePlus, Plus, Pencil, Trash2, SlidersHorizontal, ChevronLeft, ChevronRight, Boxes,  Hash, Layers } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -15,7 +15,7 @@ import { useRequirePermission } from '@/hooks/usePermission';
 
 import { useAuth } from '@/context/AuthContext';
 import toast from 'react-hot-toast';
-import { getList, postJson, patchJson, fmtQty, Unit, Category, InventoryItem } from '@/lib/inventory';
+import { getList, postJson, patchJson,  Unit, Category, InventoryItem } from '@/lib/inventory';
 
 const PAGE_SIZE = 20;
 

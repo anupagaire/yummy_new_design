@@ -1,5 +1,6 @@
 import About from './aboutclient';
 import { getPromoData, getAdBanners } from '@/lib/homeData';
+import WhyMultiCuisine from '@/components/home/WhyMultiCuisine';
 
 export const metadata = {
   title: "About Us - Nepal's Best Restaurant Platform | QR Menu & Ordering",
@@ -37,5 +38,11 @@ export const metadata = {
 
 export default async function Page() {
   const [promos, ads] = await Promise.all([getPromoData(), getAdBanners()]);
-  return <About promos={promos} ads={ads} />;
+  return (
+    <About 
+      promos={promos} 
+      ads={ads}
+      whyMultiCuisineSlot={<WhyMultiCuisine />}
+    />
+  );
 }

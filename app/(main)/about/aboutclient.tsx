@@ -12,7 +12,7 @@ import { Sparkles, Search, QrCode, ShoppingBag, Heart, Store,
 import Link from "next/link";
 import PromoMarquee from '@/components/PromoMarquee'; 
 import type { PromoData, AdBannerData } from '@/lib/homeData';
-import HelpCard from '@/components/HelpCard'
+import HelpCard from '@/components/HelpCard';
 
 const fadeUp: Variants = {
   hidden: {
@@ -37,6 +37,7 @@ const stagger: Variants = {
     },
   },
 };
+
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL;
 
 interface HeroData {
@@ -289,7 +290,13 @@ const stats = [
   { icon: Headphones, value: "24/7", label: "Customer Support", sublabel: "We're Always Here" },
 ];
 
-export default function About({ promos, ads }: { promos: PromoData[]; ads: AdBannerData[] }) {
+interface AboutProps {
+  promos: PromoData[];
+  ads: AdBannerData[];
+  whyMultiCuisineSlot?: React.ReactNode;
+}
+
+export default function About({ promos, ads, whyMultiCuisineSlot }: AboutProps) {
   const [data, setData] = useState<AboutContent | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -634,6 +641,9 @@ export default function About({ promos, ads }: { promos: PromoData[]; ads: AdBan
           </div>
         </section>
 
+        {/* ✅ WhyMultiCuisine passed as slot from Server Component */}
+        {whyMultiCuisineSlot}
+
         <AdBanner ads={ads} />
 
         {/* Vibes Section */}
@@ -695,13 +705,15 @@ export default function About({ promos, ads }: { promos: PromoData[]; ads: AdBan
             </div>
           </section>
         )}
-<HelpCard
-  variant="compact"
-  videoId="x9RMbKLDQfM"
-  title="Want your restaurant here?"
-  subtitle="Watch demo or read guide"
-  helpLabel="Learn More"
-/>
+
+        <HelpCard
+          variant="compact"
+          videoId="x9RMbKLDQfM"
+          title="Want your restaurant here?"
+          subtitle="Watch demo or read guide"
+          helpLabel="Learn More"
+        />
+
         {/* Features Section */}
         {features && features.length > 0 && (
           <section aria-labelledby="features-heading" className="relative py-4 sm:py-6 md:py-8 bg-[#faf7f0] overflow-hidden">

@@ -254,11 +254,6 @@ export default function RestaurantAdminDashboard() {
     setIsModalOpen(true);
   };
 
-  const handleEdit = (item: MenuItem) => {
-    setEditingItem(item);
-    setIsModalOpen(true);
-  };
-
   const handleMenuSubmit = async (payload: any, selectedFile: File | null) => {
     if (profile?.restaurant) {
       await fetchDashboardData(profile.restaurant);

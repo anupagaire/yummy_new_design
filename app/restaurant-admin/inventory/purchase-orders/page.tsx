@@ -20,7 +20,7 @@ import { useRequirePermission } from '@/hooks/usePermission';
 import { useAuth } from '@/context/AuthContext';
 import toast from 'react-hot-toast';
 import Swal from 'sweetalert2';
-import { getList, postJson, fmtQty, fmtMoney, fmtDate, PO_STATUS, statusColor, Unit, Supplier, InventoryItem, PurchaseOrder, POItem } from '@/lib/inventory';
+import { getList, postJson, fmtQty, fmtMoney, fmtDate, PO_STATUS, statusColor,  Supplier, InventoryItem, PurchaseOrder, POItem } from '@/lib/inventory';
 
 interface LineDraft { item: string; quantity: string; unit_cost: string; note: string }
 

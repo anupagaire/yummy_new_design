@@ -133,7 +133,7 @@ function Modal({
       onClick={(e) => e.target === e.currentTarget && onClose()}
     >
       <div className="bg-white dark:bg-slate-800 rounded-[14px] w-full max-w-[520px] shadow-2xl overflow-hidden">
-        <div className="flex items-center justify-between px-6 py-[18px] border-b border-slate-200 dark:border-slate-700">
+        <div className="flex items-center justify-between px-6 py-4.5 border-b border-slate-200 dark:border-slate-700">
           <h3 className="m-0 text-base font-semibold text-slate-900 dark:text-slate-100">
             {title}
           </h3>
@@ -706,7 +706,7 @@ const loadAdvertisers = async () => {
                       alt={item.alt || "banner"}
                       width={200}
                       height={150}
-                      className="w-[100px] h-[56px] object-cover rounded-md bg-slate-100 dark:bg-slate-800 flex-shrink-0"
+                      className="w-25 h-[56px] object-cover rounded-md bg-slate-100 dark:bg-slate-800 flex-shrink-0"
                     />
                     <div className="flex-1 min-w-0">
                       <p className="m-0 text-sm font-medium text-slate-900 dark:text-slate-100 truncate">

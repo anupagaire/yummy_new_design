@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
-import { Trash2, Plus, ChevronLeft, ChevronRight, User, Calendar, Package } from 'lucide-react';
+import { Trash2, Plus, ChevronLeft, ChevronRight, User, Calendar  } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';

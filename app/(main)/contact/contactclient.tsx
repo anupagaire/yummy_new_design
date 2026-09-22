@@ -3,7 +3,7 @@
 import { Mail, PhoneCall, MapPin, Clock, Send, CheckCircle2, ArrowRight } from "lucide-react";
 import Image from "next/image";
 import { useState } from "react";
-import { getCaptchaToken, clearCaptchaSession } from "@/lib/captcha"; // Adjust path if needed
+import { getCaptchaToken, clearCaptchaSession } from "@/lib/captcha"; 
 import CaptchaField from "@/components/captcha/CaptchaField";
 import { getErrorMessage } from '@/lib/errors';
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL;
@@ -715,8 +715,8 @@ const phoneDigits = form.phone.replace(/\D/g, ''); // strip non-digits
 
             <div className="cta-card">
               <div >
-          <h4 className="text-primary font-bold text-sm">Register your restaurant</h4>
-<p className="text-xs">Set up your digital menu in minutes. No technical skills needed.</p>
+          <h4 className="text-white font-bold text-sm">Register your restaurant</h4>
+<p className="text-xs text-white">Set up your digital menu in minutes. No technical skills needed.</p>
               </div>
               <a href="/register" className=" bg-secondary text-white cta-btn">
                 Get started <ArrowRight size={14} />

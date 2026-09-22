@@ -10,6 +10,54 @@ const BASE_URL = process.env.NEXT_PUBLIC_API_URL;
 const ITEMS_PER_PAGE = 12;
 const RADIUS_OPTIONS = [2, 5, 10, 25, 50];
 
+const CITY_ALIASES: Record<string, string> = {
+  ktm: 'Kathmandu',
+  kathmandu: 'Kathmandu',
+  kathmandhu: 'Kathmandu',
+  ktmcity: 'Kathmandu',
+
+  bkt: 'Bhaktapur',
+  bhaktapur: 'Bhaktapur',
+  bhaktpur: 'Bhaktapur',
+  baktapur: 'Bhaktapur',
+
+  ltp: 'Lalitpur',
+  lalitpur: 'Lalitpur',
+  patan: 'Lalitpur',
+
+  pkr: 'Pokhara',
+  pokhara: 'Pokhara',
+  pokhra: 'Pokhara',
+
+  brt: 'Bharatpur',
+  bharatpur: 'Bharatpur',
+  chitwan: 'Chitwan',
+
+  brn: 'Biratnagar',
+  biratnagar: 'Biratnagar',
+
+  brj: 'Birgunj',
+  birgunj: 'Birgunj',
+  birganj: 'Birgunj',
+
+  dhr: 'Dharan',
+  dharan: 'Dharan',
+
+  btl: 'Butwal',
+  butwal: 'Butwal',
+
+  npj: 'Nepalgunj',
+  nepalgunj: 'Nepalgunj',
+
+  itr: 'Itahari',
+  itahari: 'Itahari',
+  htd: 'Hetauda',
+  hetauda: 'Hetauda',
+
+  jnk: 'Janakpur',
+  janakpur: 'Janakpur',
+
+};
 interface Restaurant {
   id: number;
   name: string;
@@ -125,7 +173,35 @@ function RestaurantCard({ restaurant }: { restaurant: Restaurant }) {
     </Link>
   );
 }
+/**
+ * Normalize a raw city string for dedup / comparison.
+ * - trims
+ * - lowercases
+ * - removes spaces, dots, hyphens
+ */
+function normalizeCity(raw: string): string {
+  return raw.trim().toLowerCase().replace(/[\s.\-_]/g, '');
+}
 
+/**
+ * Resolve a user-entered or DB city string to its canonical name.
+ * "bkt" → "Bhaktapur"
+ * "Bhaktapur" → "Bhaktapur"
+ * "bhaktapur" → "Bhaktapur"
+ * "SomeRandomCity" → "SomeRandomCity" (title-cased fallback)
+ */
+function canonicalCity(raw: string): string {
+  if (!raw) return '';
+  const key = normalizeCity(raw);
+  if (CITY_ALIASES[key]) return CITY_ALIASES[key];
+  
+  // Fallback: Title Case (each word capitalized)
+  return raw
+    .trim()
+    .split(/\s+/)
+    .map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
+    .join(' ');
+}
 function SearchPageSkeleton() {
   return (
     <div className="min-h-screen bg-[#FAF9F6]">
@@ -199,31 +275,42 @@ function SearchPageContent() {
   const totalPages = Math.ceil(totalCount / ITEMS_PER_PAGE);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
-    const cached = sessionStorage.getItem('allCities');
-    if (cached) { setAllCities(JSON.parse(cached)); return; }
-    const fetchAllCities = async () => {
-      const citySet = new Set<string>();
-      let url: string | null = `${BASE_URL}/api/v1/restaurant/?status=true&page_size=100`;
-      let pages = 0;
-      try {
-        while (url && pages < 5) {
-          const res: Response = await fetch(url, { cache: 'no-store' });
-          if (!res.ok) break;
-          const data: { results?: Restaurant[]; next?: string | null } = await res.json();
-          (data.results ?? []).forEach((r: Restaurant) => {
-            if (r.city) citySet.add(r.city);
-          });
-          url = data.next ?? null;
-          pages += 1;
-        }
-      } catch {}
-      const sorted = [...citySet].sort();
-      setAllCities(sorted);
-      sessionStorage.setItem('allCities', JSON.stringify(sorted));
-    };
-    fetchAllCities();
-  }, []);
+ useEffect(() => {
+  const cached = sessionStorage.getItem('allCities');
+  if (cached) { setAllCities(JSON.parse(cached)); return; }
+  
+  const fetchAllCities = async () => {
+    const cityMap = new Map<string, string>();
+    let url: string | null = `${BASE_URL}/api/v1/restaurant/?status=true&page_size=100`;
+    let pages = 0;
+    try {
+      while (url && pages < 5) {
+        const res: Response = await fetch(url, { cache: 'no-store' });
+        if (!res.ok) break;
+        const data: { results?: Restaurant[]; next?: string | null } = await res.json();
+        (data.results ?? []).forEach((r: Restaurant) => {
+          if (!r.city) return;
+          const canonical = canonicalCity(r.city);
+          if (!canonical) return;
+          const key = normalizeCity(canonical); // dedup key
+          if (!cityMap.has(key)) {
+            cityMap.set(key, canonical);
+          }
+        });
+        url = data.next ?? null;
+        pages += 1;
+      }
+    } catch {}
+    
+    const sorted = [...cityMap.values()].sort((a, b) =>
+      a.localeCompare(b, undefined, { sensitivity: 'base' })
+    );
+    setAllCities(sorted);
+    sessionStorage.setItem('allCities', JSON.stringify(sorted));
+  };
+  
+  fetchAllCities();
+}, []);
 
   useEffect(() => {
     const q = searchParams.get('q') ?? '';
@@ -232,27 +319,36 @@ function SearchPageContent() {
     setCurrentPage(1);
   }, [searchParams]);
 
-  const fetchResults = useCallback(async () => {
-    const hasProximity = userLat != null && userLng != null;
-    if (!query.trim() && !selectedCity && !hasProximity) {
-      setResults([]);
-      setTotalCount(0);
-      return;
+ const fetchResults = useCallback(async () => {
+  const hasProximity = userLat != null && userLng != null;
+  if (!query.trim() && !selectedCity && !hasProximity) {
+    setResults([]);
+    setTotalCount(0);
+    return;
+  }
+  setLoading(true);
+  try {
+    const params = new URLSearchParams({ status: 'true', page_size: '100' });
+    
+    if (query.trim()) {
+      // ✅ Resolve alias before sending to backend
+      const canonicalQuery = canonicalCity(query.trim());
+      // If it looks like a city alias, search by the canonical name;
+      // otherwise send as-is (could be a restaurant name or cuisine).
+      const isAlias = CITY_ALIASES[normalizeCity(query.trim())] !== undefined;
+      params.set('search', isAlias ? canonicalQuery : query.trim());
     }
-    setLoading(true);
-    try {
-      const params = new URLSearchParams({ status: 'true', page_size: '100' });
-      if (query.trim()) params.set('search', query.trim());
-      if (hasProximity) {
-        params.set('lat', String(userLat));
-        params.set('lng', String(userLng));
-        params.set('radius', String(radius));
-      } else if (selectedCity) {
-        params.set('city', selectedCity);
-      }
+    
+    if (hasProximity) {
+      params.set('lat', String(userLat));
+      params.set('lng', String(userLng));
+      params.set('radius', String(radius));
+    } else if (selectedCity) {
+      params.set('city', selectedCity);
+    }
 
-      const res = await fetch(`${BASE_URL}/api/v1/restaurant/?${params}`, { cache: 'no-store' });
-      if (!res.ok) { setResults([]); setTotalCount(0); return; }
+    const res = await fetch(`${BASE_URL}/api/v1/restaurant/?${params}`, { cache: 'no-store' });
+     if (!res.ok) { setResults([]); setTotalCount(0); return; }
       const data = await res.json();
       let items: Restaurant[] = data.results ?? [];
 
