@@ -475,8 +475,6 @@ function OrderRow({
   onReviewClick,
   onAddItem,
   onRemoveItem,
-  onSendBill,
-  billAlreadySent,
   onWorkflowAction,
   onWorkflowError,
 }: {
@@ -488,8 +486,6 @@ function OrderRow({
   onReviewClick?: (order: Order) => void;
   onAddItem?: (orderId: number) => void;
   onRemoveItem?: (orderId: number) => void;
-  onSendBill?: (orderId: number) => void;
-  billAlreadySent?: boolean;
   onWorkflowAction?: () => void;
   onWorkflowError?: (message: string) => void;
 }) {
@@ -645,8 +641,6 @@ function OrderRow({
               onReviewClick={onReviewClick}
               onAddItem={onAddItem}
               onRemoveItem={onRemoveItem}
-              onSendBill={onSendBill}
-              billAlreadySent={billAlreadySent}
               onWorkflowAction={onWorkflowAction}
               onWorkflowError={onWorkflowError}
             />
@@ -668,8 +662,6 @@ function OrderDetails({
   onReviewClick,
   onAddItem,
   onRemoveItem,
-  onSendBill,
-  billAlreadySent,
   onWorkflowAction,
   onWorkflowError,
 }: {
@@ -681,8 +673,6 @@ function OrderDetails({
   onReviewClick?: (order: Order) => void;
   onAddItem?: (orderId: number) => void;
   onRemoveItem?: (orderId: number) => void;
-  onSendBill?: (orderId: number) => void;
-  billAlreadySent?: boolean;
   onWorkflowAction?: () => void;
   onWorkflowError?: (message: string) => void;
 }) {
@@ -771,29 +761,6 @@ function OrderDetails({
     )}
   {/* </div>
 </div> */}
-
-        {/* Email the bill — item/bill actions live in the shared bar above. */}
-        <div className="flex gap-2 mt-3">
-          {onSendBill && order.customer_email && (
-            <button
-              onClick={(e) => {
-                e.stopPropagation();
-                onSendBill(order.id);
-              }}
-              disabled={billAlreadySent}
-              className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition-all"
-              style={{
-                background: billAlreadySent ? '#f0faf4' : '#eff6ff',
-                color: billAlreadySent ? '#065f46' : '#1d4ed8',
-                border: `1.5px solid ${billAlreadySent ? 'rgba(34,197,94,0.3)' : 'rgba(29,78,216,0.2)'}`,
-                opacity: billAlreadySent ? 0.7 : 1,
-                cursor: billAlreadySent ? 'not-allowed' : 'pointer',
-              }}
-            >
-              {billAlreadySent ? '✅ Sent' : '📧 Send Bill'}
-            </button>
-          )}
-        </div>
 
         {/* Review Button for Delivered Orders — only if there are reviewable menu items */}
         {order.status === 'delivered' && onReviewClick && order.items.some(i => i.menu != null) && (
@@ -886,8 +853,6 @@ function MobileOrderCard({
   onReviewClick,
   onAddItem,
   onRemoveItem,
-  onSendBill,
-  billAlreadySent,
   onWorkflowAction,
   onWorkflowError,
 }: {
@@ -899,8 +864,6 @@ function MobileOrderCard({
   onReviewClick?: (order: Order) => void;
   onAddItem?: (orderId: number) => void;
   onRemoveItem?: (orderId: number) => void;
-  onSendBill?: (orderId: number) => void;
-  billAlreadySent?: boolean;
   onWorkflowAction?: () => void;
   onWorkflowError?: (message: string) => void;
 }) {
@@ -981,8 +944,6 @@ function MobileOrderCard({
             onReviewClick={onReviewClick}
             onAddItem={onAddItem}
             onRemoveItem={onRemoveItem}
-            onSendBill={onSendBill}
-            billAlreadySent={billAlreadySent}
             onWorkflowAction={onWorkflowAction}
             onWorkflowError={onWorkflowError}
           />
@@ -1044,32 +1005,12 @@ function OrdersPageContent() {
   ]);
   const [reviewOrder, setReviewOrder] = useState<Order | null>(null);
 
-  // Staff order, add item, print bill modals
+  // Staff order / add item modals. There is no manual "send bill" here: the
+  // receipt goes out automatically when the order is settled, so the button
+  // only ever duplicated an email the customer had already received.
   const [staffOrderOpen, setStaffOrderOpen] = useState(false);
   const [addItemOrderId, setAddItemOrderId] = useState<number | null>(null);
   const [removeItemOrderId, setRemoveItemOrderId] = useState<number | null>(null);
-  const [sendingBillId, setSendingBillId] = useState<number | null>(null);
-  const [sentBillIds, setSentBillIds] = useState<Set<number>>(new Set());
-
-  const handleSendBill = async (orderId: number) => {
-    setSendingBillId(orderId);
-    try {
-      const res = await apiFetch(`/api/v1/admin/orders/${orderId}/send-bill/`, {
-        method: 'POST',
-      });
-      if (!res.ok) {
-        const errData = await res.json().catch(() => ({}));
-        alert(errData.error || errData.detail || 'Failed to send bill email');
-        return;
-      }
-      setSentBillIds((prev) => new Set(prev).add(orderId));
-      alert('📧 Bill email sent to customer!');
-    } catch {
-      alert('Failed to send bill email');
-    } finally {
-      setSendingBillId(null);
-    }
-  };
 
   useRequirePermission("viewOrders");
   const currentMonth = new Date().getMonth();
@@ -1616,8 +1557,6 @@ if (loading) return (
                           onReviewClick={handleReviewClick}
                           onAddItem={setAddItemOrderId}
                           onRemoveItem={setRemoveItemOrderId}
-                          onSendBill={handleSendBill}
-                          billAlreadySent={sentBillIds.has(order.id)}
                           onWorkflowAction={handleWorkflowAction}
                           onWorkflowError={handleWorkflowError}
                         />
@@ -1639,8 +1578,6 @@ if (loading) return (
                       onReviewClick={handleReviewClick}
                       onAddItem={setAddItemOrderId}
                       onRemoveItem={setRemoveItemOrderId}
-                      onSendBill={handleSendBill}
-                      billAlreadySent={sentBillIds.has(order.id)}
                       onWorkflowAction={handleWorkflowAction}
                       onWorkflowError={handleWorkflowError}
                     />

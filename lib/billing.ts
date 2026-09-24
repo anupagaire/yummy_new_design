@@ -87,6 +87,12 @@ export interface CashDrawerSession {
   notes: string;
   status: 'open' | 'closed';
   status_label: string;
+  /**
+   * Closed by the midnight sweep, not by a person: no counted amount and no
+   * variance. Shown separately so an unreconciled till is never read as one
+   * that balanced.
+   */
+  auto_closed: boolean;
   cash_sales: string;
   non_cash_sales: string;
   /** Cash collected against old credit (pay later) tabs during this shift. */

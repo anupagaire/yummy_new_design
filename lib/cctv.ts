@@ -94,6 +94,13 @@ export interface CameraViewport {
 
 export interface Camera extends CameraViewport {
   restaurant: number;
+  /**
+   * The bridge pinned to fetch this camera, or null for "any bridge at this
+   * outlet". Only meaningful on the `bridge` route — see `CameraDraft`.
+   */
+  bridge_agent: number | null;
+  /** Name of the pinned bridge, for display. Blank when none is pinned. */
+  bridge_agent_name: string;
   stream_url: string;
   snapshot_url: string;
   username: string;
@@ -123,6 +130,12 @@ export interface CameraDraft {
   zone: CameraZone;
   source_type: CameraSourceType;
   route: CameraRoute;
+  /**
+   * Which on-site bridge fetches this camera. `null` leaves it open to every
+   * bridge at the outlet, which is what a single-PC install wants. Only sent on
+   * the `bridge` route.
+   */
+  bridge_agent: number | null;
   stream_url: string;
   snapshot_url: string;
   embed_url: string;
@@ -208,7 +221,7 @@ export const CAMERA_ROUTES: { value: CameraRoute; label: string; help: string }[
   {
     value: 'bridge',
     label: 'Through the on-site bridge (works from anywhere)',
-    help: 'The Print Bridge running on the counter PC fetches each frame from the camera on the restaurant network and sends it to the dashboard, so the camera itself never has to be reachable from the internet. This is the route for a dashboard hosted off-site. It needs the bridge installed and running at this outlet.',
+    help: 'The Print Bridge running on the counter PC fetches each frame from the camera on the restaurant network and sends it to the dashboard, so the camera itself never has to be reachable from the internet. This is the route for a dashboard hosted off-site. It needs the bridge installed and running at this outlet — with more than one bridge here, pick which machine fetches this camera below.',
   },
   {
     value: 'direct',

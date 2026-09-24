@@ -188,9 +188,46 @@ export interface PrintStatus {
   unprinted: { count: number; oldest_created_on: string | null; oldest_age_minutes: number | null };
 }
 
+/**
+ * How a queue-backed printer is sent its ticket.
+ *
+ * `auto` is raw ESC/POS first with plain text as a fallback, which is what a
+ * thermal printer wants. A host-based (GDI) printer — a Canon LBP, most cheap
+ * inkjets — accepts the raw job and renders nothing, so the ticket looks printed
+ * and no paper comes out; those need `text`, which goes through their own
+ * driver. `raw` reports a failure instead of falling back.
+ */
+export type PrintMode = 'auto' | 'raw' | 'text';
+
+export const PRINT_MODE_META: { value: PrintMode; label: string; help: string }[] = [
+  {
+    value: 'auto',
+    label: 'Automatic (recommended)',
+    help: 'Send ESC/POS first, then plain text through the driver if that fails. Right for a thermal receipt printer.',
+  },
+  {
+    value: 'text',
+    label: 'Through the Windows / Linux driver (plain text)',
+    help: 'Choose this for a laser or ordinary office printer (a Canon LBP, an inkjet). Those accept ESC/POS and print nothing, which looks like it worked.',
+  },
+  {
+    value: 'raw',
+    label: 'ESC/POS only (thermal printers)',
+    help: 'Never falls back to the driver, so a printer that cannot read ESC/POS shows an error instead of silently swallowing the ticket.',
+  },
+];
+
 export const DRIVER_META: Record<
   PrinterDriver,
-  { label: string; help: string; needsAgent: boolean; targetLabel?: string; targetKey?: string }
+  {
+    label: string;
+    help: string;
+    needsAgent: boolean;
+    targetLabel?: string;
+    targetKey?: string;
+    /** True when a RAW job can be accepted and quietly discarded. */
+    printMode?: boolean;
+  }
 > = {
   network_raw: {
     label: 'Network printer (raw ESC/POS)',
@@ -205,6 +242,7 @@ export const DRIVER_META: Record<
     needsAgent: true,
     targetLabel: 'Windows printer name',
     targetKey: 'printer_name',
+    printMode: true,
   },
   cups_queue: {
     label: 'Linux / macOS CUPS queue',
@@ -212,6 +250,7 @@ export const DRIVER_META: Record<
     needsAgent: true,
     targetLabel: 'CUPS queue name',
     targetKey: 'queue',
+    printMode: true,
   },
   raw_usb: {
     label: 'USB ESC/POS printer (no driver)',

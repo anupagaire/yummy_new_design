@@ -7,6 +7,11 @@ import {
 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
@@ -20,6 +25,7 @@ import {
   deleteCamera, fetchCameras, probeDirectFrame, updateCamera, type Camera,
   type CameraCheckDone, type CameraRoute, type CameraSourceType, type CameraZone,
 } from '@/lib/cctv';
+import { fetchAgents, type PrintAgent } from '@/lib/printing';
 
 /** Sensible placeholder per source type — the URL shape is the hard part. */
 const URL_PLACEHOLDER: Record<CameraSourceType, string> = {
@@ -36,6 +42,8 @@ interface Draft {
   zone: CameraZone;
   source_type: CameraSourceType;
   route: CameraRoute;
+  /** Which bridge fetches it; null = any bridge at this outlet. */
+  bridge_agent: number | null;
   stream_url: string;
   snapshot_url: string;
   embed_url: string;
@@ -52,6 +60,7 @@ const EMPTY_DRAFT: Draft = {
   zone: 'entrance',
   source_type: 'snapshot',
   route: 'server',
+  bridge_agent: null,
   stream_url: '',
   snapshot_url: '',
   embed_url: '',
@@ -153,6 +162,9 @@ export default function CamerasPage() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [draft, setDraft] = useState<Draft | null>(null);
+  // The outlet's paired bridges, so a camera can be pinned to the machine on
+  // the same LAN when the outlet runs more than one.
+  const [agents, setAgents] = useState<PrintAgent[]>([]);
 
   /**
    * Re-read the list without touching the error banner.
@@ -170,7 +182,14 @@ export default function CamerasPage() {
 
   const load = useCallback(async () => {
     try {
-      setCameras(await fetchCameras());
+      // The bridge list is only needed by the form, so a failure to read it
+      // (no permission, printing app down) must not blank the whole page.
+      const [nextCameras, nextAgents] = await Promise.all([
+        fetchCameras(),
+        fetchAgents().catch(() => [] as PrintAgent[]),
+      ]);
+      setCameras(nextCameras);
+      setAgents(nextAgents);
       setError('');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not load cameras.');
@@ -236,6 +255,7 @@ export default function CamerasPage() {
 
   const meta = CAMERA_SOURCES.find((s) => s.value === (draft?.source_type ?? 'snapshot'))!;
   const routeMeta = CAMERA_ROUTES.find((r) => r.value === (draft?.route ?? 'server'))!;
+  const activeAgents = agents.filter((agent) => agent.is_active);
 
   const submit = async () => {
     if (!draft) return;
@@ -247,6 +267,9 @@ export default function CamerasPage() {
         zone: draft.zone,
         source_type: draft.source_type,
         route: draft.route,
+        // Only meaningful on the bridge route: clearing it elsewhere keeps the
+        // row from carrying a pin that no longer means anything.
+        bridge_agent: draft.route === 'bridge' ? draft.bridge_agent : null,
         stream_url: draft.stream_url.trim(),
         snapshot_url: draft.snapshot_url.trim(),
         embed_url: draft.embed_url.trim(),
@@ -383,7 +406,13 @@ export default function CamerasPage() {
             RTSP camera also needs a JPEG snapshot address.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            className="text-sm gap-2 bg-[#513012] hover:bg-[#3f250e] text-white dark:text-white dark:bg-[#8B5A2B] dark:hover:bg-[#7a4d24] disabled:opacity-50 disabled:text-white/70 dark:disabled:hover:bg-[#8B5A2B]"
+            onClick={() => setDraft({ ...EMPTY_DRAFT })}
+          >
+            <Plus className="h-4 w-4" /> Add a camera
+          </Button>
           <Button variant="outline" onClick={testAll} disabled={busy || cameras.length === 0} className="text-sm">
             <Zap className="h-4 w-4" /> Test all
           </Button>
@@ -406,11 +435,11 @@ export default function CamerasPage() {
         </div>
       )}
 
-      {cameras.length === 0 && !draft && (
+      {cameras.length === 0 && (
         <div className="rounded-xl border border-dashed border-amber-300 bg-amber-50/60 p-4 text-xs text-amber-900">
           <p className="font-bold">No cameras yet</p>
           <p className="mt-1">
-            Add one below with its IP address. If you are unsure which URL to use, pick
+            Add one with its IP address. If you are unsure which URL to use, pick
             <strong> Snapshot images</strong> and try the address your camera app already opens.
           </p>
         </div>
@@ -450,7 +479,9 @@ export default function CamerasPage() {
                     {camera.route === 'direct'
                       ? 'Direct from the board showing it'
                       : camera.route === 'bridge'
-                        ? 'Fetched by the bridge at this outlet'
+                        ? camera.bridge_agent_name
+                          ? `Fetched by ${camera.bridge_agent_name}`
+                          : 'Fetched by any bridge at this outlet'
                         : 'Fetched by the server'}
                   </p>
                   {/* The bridge line already names this failure, with the machine
@@ -476,6 +507,7 @@ export default function CamerasPage() {
                       zone: camera.zone,
                       source_type: camera.source_type,
                       route: camera.route,
+                      bridge_agent: camera.bridge_agent,
                       stream_url: camera.stream_url,
                       snapshot_url: camera.snapshot_url,
                       embed_url: camera.embed_url,
@@ -510,13 +542,31 @@ export default function CamerasPage() {
         })}
       </div>
 
-      {draft ? (
-        <div className="rounded-2xl border border-[#513012]/20 bg-white p-4 shadow-sm">
-          <h2 className="text-sm font-bold text-[#513012]">
-            {draft.id ? 'Edit camera' : 'Add a camera'}
-          </h2>
+      {/*
+        Same as the printer form: a modal, because appending it below the grid
+        meant "Edit" on the first camera opened the fields off-screen, a full
+        page away from the card the operator was working on.
+      */}
+      <Dialog open={draft !== null} onOpenChange={(open) => { if (!open) setDraft(null); }}>
+        <DialogContent
+          aria-describedby={undefined}
+          className="max-h-[92vh] gap-0 overflow-hidden p-0 sm:max-w-2xl"
+        >
+          {draft && (
+            <>
+              <div className="border-b border-gray-100 px-5 py-4">
+                <DialogTitle className="text-base font-bold text-[#513012]">
+                  {draft.id ? 'Edit camera' : 'Add a camera'}
+                </DialogTitle>
+                <p className="mt-0.5 text-[11px] leading-relaxed text-gray-500">
+                  {draft.id
+                    ? 'Leave the password blank to keep the one already saved.'
+                    : 'Snapshot cameras work with almost any model — start there if you are unsure.'}
+                </p>
+              </div>
 
-          <div className="mt-3 grid gap-4 sm:grid-cols-2">
+              <div className="max-h-[62vh] overflow-y-auto px-5 py-4">
+                <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label className="text-xs font-semibold text-gray-700">Name</Label>
               <Input
@@ -575,6 +625,47 @@ export default function CamerasPage() {
                   ))}
                 </select>
                 <p className="text-[11px] text-gray-500">{routeMeta.help}</p>
+                {/* Which bridge fetches the frame. Blank ("Any bridge") is the
+                    right answer for a one-PC outlet, so the choice only has to
+                    be made where a second machine exists. */}
+                {draft.route === 'bridge' && (
+                  <div className="space-y-1.5 sm:col-span-2">
+                    <Label className="text-xs font-semibold text-gray-700">Which bridge fetches it?</Label>
+                    {activeAgents.length === 0 ? (
+                      <p className="rounded-xl border border-amber-200 bg-amber-50 p-2 text-[11px] text-amber-900">
+                        No bridge is paired at this outlet yet. Pair one under
+                        <strong> Settings → Printers → Print Bridge agents</strong>, or use the
+                        server route until then.
+                      </p>
+                    ) : (
+                      <>
+                        <select
+                          value={draft.bridge_agent ?? ''}
+                          onChange={(e) =>
+                            setDraft({
+                              ...draft,
+                              bridge_agent: e.target.value ? Number(e.target.value) : null,
+                            })
+                          }
+                          className="h-9 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm focus:border-[#513012] focus:outline-none"
+                        >
+                          <option value="">Any bridge at this outlet</option>
+                          {activeAgents.map((agent) => (
+                            <option key={agent.id} value={agent.id}>
+                              {agent.name}
+                              {agent.is_online ? ' (online)' : ' (offline)'}
+                            </option>
+                          ))}
+                        </select>
+                        <p className="text-[11px] text-gray-500">
+                          Leave it on “Any bridge” unless the outlet runs more than one — then pick
+                          the machine on the same network as this camera, so a PC that cannot reach
+                          it is never the one asked to fetch it.
+                        </p>
+                      </>
+                    )}
+                  </div>
+                )}
                 {draft.route === 'direct' && typeof window !== 'undefined' && window.location.protocol === 'https:' && (
                   <p className="text-[11px] font-semibold text-amber-700">
                     This dashboard is on https:// — a browser cannot load an http:// camera from
@@ -705,29 +796,33 @@ export default function CamerasPage() {
             </div>
           </div>
 
-          <div className="mt-4 flex items-center gap-2">
-          <Button
-  className="text-sm gap-2 bg-[#513012] hover:bg-[#3f250e] text-white dark:text-white dark:bg-[#8B5A2B] dark:hover:bg-[#7a4d24] disabled:opacity-50 disabled:text-white/70 disabled:hover:bg-[#513012] dark:disabled:hover:bg-[#8B5A2B]"
-  onClick={submit}
-  disabled={busy || !draft.name.trim()}
->
-  {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-  {draft.id ? 'Save camera' : 'Add camera'}
-</Button>
-            <Button variant="outline" className="text-sm" onClick={() => setDraft(null)}>
-              Cancel
-            </Button>
-          </div>
-        </div>
-      ) : (
-        <Button
-          variant="outline"
-          className="text-sm"
-          onClick={() => setDraft({ ...EMPTY_DRAFT })}
-        >
-          <Plus className="h-4 w-4" /> Add a camera
-        </Button>
-      )}
+              </div>
+
+              <div className="flex flex-wrap items-center justify-end gap-2 border-t border-gray-100 bg-gray-50 px-5 py-3">
+                  <span className="mr-auto truncate text-[11px] text-gray-500">
+                    {draft.id ? `Editing “${draft.name || 'camera'}”` : 'Not saved yet'}
+                  </span>
+                  <Button
+                    variant="outline"
+                    className="text-sm"
+                    onClick={() => setDraft(null)}
+                    disabled={busy}
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    className="text-sm gap-2 bg-[#513012] hover:bg-[#3f250e] text-white dark:text-white dark:bg-[#8B5A2B] dark:hover:bg-[#7a4d24] disabled:opacity-50 disabled:text-white/70 dark:disabled:hover:bg-[#8B5A2B]"
+                    onClick={submit}
+                    disabled={busy || !draft.name.trim()}
+                  >
+                    {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+                    {draft.id ? 'Save camera' : 'Add camera'}
+                  </Button>
+                </div>
+              </>
+            )}
+          </DialogContent>
+        </Dialog>
     </div>
   );
 }

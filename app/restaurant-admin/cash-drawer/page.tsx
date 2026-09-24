@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle, Banknote, CheckCircle2, Loader2, RefreshCw,
 } from 'lucide-react';
@@ -17,8 +17,20 @@ import {
 } from '@/lib/billing';
 import CreditLedger from '@/components/restaurant-admin/CreditLedger';
 
+/**
+ * `YYYY-MM-DD` for a date in the viewer's own timezone.
+ *
+ * The API filters shifts by their local calendar day, so using `toISOString()`
+ * here is wrong for this +05:45 outlet: a shift opened at 00:30 local would be
+ * dated to the previous day and vanish from the window.
+ */
+function toDateOnly(date: Date): string {
+  const pad = (value: number) => String(value).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
 function today(): string {
-  return new Date().toISOString().slice(0, 10);
+  return toDateOnly(new Date());
 }
 
 function Stat({ label, value, tone = '' }: { label: string; value: string; tone?: string }) {
@@ -43,6 +55,11 @@ export default function CashDrawerPage() {
 
   const [dateFrom, setDateFrom] = useState(today());
   const [dateTo, setDateTo] = useState(today());
+  // First paint only: point the report window at the day the open shift started,
+  // so an open shift is never hidden behind an empty "today". The check runs off
+  // a ref so a later date change (or a StrictMode remount) cannot clobber dates
+  // the user picked themselves.
+  const bootstrappedWindow = useRef(false);
   const [openingFloat, setOpeningFloat] = useState('');
   const [counted, setCounted] = useState('');
   const [closeNotes, setCloseNotes] = useState('');
@@ -68,7 +85,33 @@ export default function CashDrawerPage() {
   }, [dateFrom, dateTo]);
 
   useEffect(() => {
-    load();
+    let cancelled = false;
+    (async () => {
+      if (!bootstrappedWindow.current) {
+        try {
+          const next = await fetchDrawerCurrent();
+          const openedDate = next.session?.opened_at
+            ? toDateOnly(new Date(next.session.opened_at))
+            : null;
+          if (openedDate && openedDate !== dateFrom) {
+            bootstrappedWindow.current = true;
+            // Setting the dates re-runs this effect, which then loads the shift.
+            setDateFrom(openedDate);
+            setDateTo(openedDate);
+            return;
+          }
+        } catch {
+          // Let load() surface the error in the UI.
+        }
+        bootstrappedWindow.current = true;
+      }
+      if (!cancelled) load();
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // dateFrom is read only for the one-time bootstrap above.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [load]);
 
   const flash = (message: string) => {
@@ -345,6 +388,10 @@ export default function CashDrawerPage() {
         <div className="overflow-hidden rounded-2xl border border-gray-200/80 bg-white shadow-sm">
           <div className="border-b border-gray-100 px-4 py-3">
             <p className="text-sm font-bold text-[#513012]">Shifts</p>
+            <p className="mt-0.5 text-[11px] text-gray-500">
+              A shift nobody closes is closed automatically at midnight. It carries no
+              counted amount — an uncounted drawer is shown as auto-closed, never as balanced.
+            </p>
           </div>
           {sessions.length === 0 ? (
             <p className="px-4 py-6 text-center text-xs text-gray-500">
@@ -398,12 +445,19 @@ export default function CashDrawerPage() {
                         <td className="px-4 py-2">
                           <span
                             className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                              row.status === 'open'
-                                ? 'bg-emerald-100 text-emerald-800'
-                                : 'bg-gray-100 text-gray-600'
+                              row.auto_closed
+                                ? 'bg-amber-100 text-amber-800'
+                                : row.status === 'open'
+                                  ? 'bg-emerald-100 text-emerald-800'
+                                  : 'bg-gray-100 text-gray-600'
                             }`}
+                            title={
+                              row.auto_closed
+                                ? 'Closed by the system at midnight — nobody counted this drawer.'
+                                : undefined
+                            }
                           >
-                            {row.status_label}
+                            {row.auto_closed ? 'Auto-closed' : row.status_label}
                           </span>
                         </td>
                       </tr>

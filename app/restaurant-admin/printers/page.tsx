@@ -2,11 +2,16 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  Activity, AlertCircle, CheckCircle2, Copy, Loader2, Printer as PrinterIcon, RefreshCw,
-  RotateCw, ScanLine, Trash2, TriangleAlert, Zap,
+  Activity, AlertCircle, CheckCircle2, Copy, Loader2, Plus, Printer as PrinterIcon,
+  RefreshCw, RotateCw, ScanLine, Trash2, TriangleAlert, Zap,
 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
@@ -16,8 +21,8 @@ import {
   ackBrowserJob, cancelPrintJob, createAgent, createPrinter, deletePrinter, DRIVER_META,
   fetchAgents, fetchPrinters, fetchPrintJobs, fetchPrintSettings, previewPrinter,
   printTicketHtml, purgeAgent, requestAgentStatus, restartAgent, retryPrintJob, revokeAgent,
-  rotateAgentToken, testPrinter, updatePrinter, updatePrintSettings,
-  type PrintAgent, PrintJob, PrintPolicy, Printer, PrinterDriver, PrinterStation,
+  rotateAgentToken, testPrinter, updatePrinter, updatePrintSettings, PRINT_MODE_META,
+  type PrintAgent, PrintJob, PrintMode, PrintPolicy, Printer, PrinterDriver, PrinterStation,
   type TicketPayload,
 } from '@/lib/printing';
 
@@ -48,6 +53,8 @@ interface PrinterDraft {
   /** The driver's primary target value (IP, printer name, queue, port, address). */
   targetValue: string;
   port: string;
+  /** Only meaningful for queue-backed drivers — see DRIVER_META[d].printMode. */
+  printMode: PrintMode;
   paper_width: '58mm' | '80mm';
   copies: number;
   price_visible: boolean;
@@ -63,6 +70,7 @@ const EMPTY_DRAFT: PrinterDraft = {
   agent: null,
   targetValue: '',
   port: '9100',
+  printMode: 'auto',
   paper_width: '80mm',
   copies: 1,
   price_visible: false,
@@ -127,6 +135,14 @@ const POLICY_TOGGLES: { key: keyof PrintPolicy; label: string; help: string }[] 
 
 function targetKeyFor(driver: PrinterDriver): string | undefined {
   return DRIVER_META[driver]?.targetKey;
+}
+
+/** The print mode a saved printer is using, defaulting to what the agent does. */
+function printModeFor(printer: Printer): PrintMode {
+  const value = String(
+    (printer.driver_options as Record<string, unknown> | null)?.print_mode ?? '',
+  ).trim().toLowerCase();
+  return value === 'raw' || value === 'text' ? value : 'auto';
 }
 
 /** "40 s ago" / "3 min ago" — how old the agent's status report is. */
@@ -302,6 +318,7 @@ export default function PrintersPage() {
       agent: printer.agent,
       targetValue: key ? String((printer.target as Record<string, unknown>)?.[key] ?? '') : '',
       port: String((printer.target as Record<string, unknown>)?.port ?? '9100'),
+      printMode: printModeFor(printer),
       paper_width: printer.paper_width,
       copies: printer.copies,
       price_visible: printer.price_visible,
@@ -330,6 +347,9 @@ export default function PrintersPage() {
         driver: draft.driver,
         agent: meta.needsAgent ? draft.agent : null,
         target,
+        // Only sent for the drivers it applies to: an unrelated printer keeps
+        // whatever it had rather than being given an inert key.
+        ...(meta.printMode ? { driver_options: { print_mode: draft.printMode } } : {}),
         paper_width: draft.paper_width,
         copies: draft.copies,
         price_visible: draft.price_visible,
@@ -575,7 +595,15 @@ export default function PrintersPage() {
             service — whichever account is signed in on the counter PC, printing behaves the same.
           </p>
         </div>
-       
+        {tab === 'printers' && (
+          <Button
+            className="text-sm gap-2 bg-[#513012] hover:bg-[#3f250e] text-white dark:text-white dark:bg-[#8B5A2B] dark:hover:bg-[#7a4d24] disabled:opacity-50 disabled:text-white/70 dark:disabled:hover:bg-[#8B5A2B]"
+            onClick={openNewPrinter}
+            disabled={busy}
+          >
+            <Plus className="h-4 w-4" /> Add a printer
+          </Button>
+        )}
       </header>
 
       {error && (
@@ -627,7 +655,12 @@ export default function PrintersPage() {
          <button
   key={key}
   type="button"
-  onClick={() => setTab(key)}
+  onClick={() => {
+    // The printer form is a modal now: leaving the tab closes it rather than
+    // leaving a half-filled draft hidden somewhere the user cannot see.
+    setTab(key);
+    setDraft(null);
+  }}
   className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
     tab === key
       ? 'bg-[#513012] text-white dark:bg-[#8B5A2B] dark:text-white'
@@ -646,7 +679,7 @@ export default function PrintersPage() {
             <div className="rounded-xl border border-dashed border-amber-300 bg-amber-50/60 p-4 text-xs text-amber-900">
               <p className="font-bold">No kitchen printer yet</p>
               <p className="mt-1">
-                Add one below. If you have not installed anything on the counter PC, choose
+                Use <strong>Add a printer</strong> above. If you have not installed anything on the counter PC, choose
                 <strong> Browser print</strong> — the counter page prints to the printer Windows has
                 set as default, with no setup at all.
               </p>
@@ -724,13 +757,32 @@ export default function PrintersPage() {
             );
           })}
 
-          {draft ? (
-            <div className="rounded-2xl border border-[#513012]/20 bg-white p-4 shadow-sm">
-              <h2 className="text-sm font-bold text-[#513012]">
-                {draft.id ? 'Edit printer' : 'Add a printer'}
-              </h2>
+          {/*
+            The form is a modal, not a block appended below the list: editing the
+            first printer used to drop the form a full page down, so the operator
+            scrolled away from the card they were editing to reach the fields and
+            the Save button.
+          */}
+          <Dialog open={draft !== null} onOpenChange={(open) => { if (!open) setDraft(null); }}>
+            <DialogContent
+              aria-describedby={undefined}
+              className="max-h-[92vh] gap-0 overflow-hidden p-0 sm:max-w-2xl"
+            >
+              {draft && (
+                <>
+                  <div className="border-b border-gray-100 px-5 py-4">
+                    <DialogTitle className="text-base font-bold text-[#513012]">
+                      {draft.id ? 'Edit printer' : 'Add a printer'}
+                    </DialogTitle>
+                    <p className="mt-0.5 text-[11px] leading-relaxed text-gray-500">
+                      {draft.id
+                        ? 'Saved changes apply from the next ticket — send a test print to confirm.'
+                        : 'One printer per station. Send a test print before service.'}
+                    </p>
+                  </div>
 
-              <div className="mt-3 grid gap-4 sm:grid-cols-2">
+                  <div className="max-h-[62vh] overflow-y-auto px-5 py-4">
+                    <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-1.5">
                   <Label className="text-xs font-semibold text-gray-700">Name</Label>
                   <Input
@@ -845,6 +897,30 @@ export default function PrintersPage() {
                   </div>
                 )}
 
+                {DRIVER_META[draft.driver].printMode && (
+                  <div className="space-y-1.5 sm:col-span-2">
+                    <Label className="text-xs font-semibold text-gray-700">
+                      How should the ticket be sent?
+                    </Label>
+                    <select
+                      value={draft.printMode}
+                      onChange={(e) =>
+                        setDraft({ ...draft, printMode: e.target.value as PrintMode })
+                      }
+                      className="h-9 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm focus:border-[#513012] focus:outline-none"
+                    >
+                      {PRINT_MODE_META.map((mode) => (
+                        <option key={mode.value} value={mode.value}>
+                          {mode.label}
+                        </option>
+                      ))}
+                    </select>
+                    <p className="text-[11px] text-gray-500">
+                      {PRINT_MODE_META.find((mode) => mode.value === draft.printMode)?.help}
+                    </p>
+                  </div>
+                )}
+
                 {(draft.driver === 'network_raw' || draft.driver === 'direct_network') && (
                   <div className="space-y-1.5">
                     <Label className="text-xs font-semibold text-gray-700">Port</Label>
@@ -923,28 +999,35 @@ export default function PrintersPage() {
                     }
                   />
                 </div>
-              </div>
+                    </div>
+                  </div>
 
-              <div className="mt-4 flex items-center gap-2">
-                <Button
-                  className="text-sm"
-                  style={{ background: '#513012' }}
-                  onClick={submitDraft}
-                  disabled={busy || !draft.name.trim()}
-                >
-                  {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-                  {draft.id ? 'Save printer' : 'Add printer'}
-                </Button>
-                <Button variant="outline" className="text-sm" onClick={() => setDraft(null)}>
-                  Cancel
-                </Button>
-              </div>
-            </div>
-          ) : (
-            <Button variant="outline" className="text-sm" onClick={openNewPrinter}>
-              + Add a printer
-            </Button>
-          )}
+                  <div className="flex flex-wrap items-center justify-end gap-2 border-t border-gray-100 bg-gray-50 px-5 py-3">
+                    <span className="mr-auto truncate text-[11px] text-gray-500">
+                      {draft.id ? `Editing “${draft.name || 'printer'}”` : 'Not saved yet'}
+                    </span>
+                    <Button
+                      variant="outline"
+                      className="text-sm"
+                      onClick={() => setDraft(null)}
+                      disabled={busy}
+                    >
+                      Cancel
+                    </Button>
+                    <Button
+                      className="text-sm"
+                      style={{ background: '#513012' }}
+                      onClick={submitDraft}
+                      disabled={busy || !draft.name.trim()}
+                    >
+                      {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+                      {draft.id ? 'Save printer' : 'Add printer'}
+                    </Button>
+                  </div>
+                </>
+              )}
+            </DialogContent>
+          </Dialog>
         </section>
       )}
 
