@@ -160,6 +160,16 @@ function parseKeyValuePairs(val: any): { key: string; value: string }[] {
   return [];
 }
 
+/**
+ * Labels for keys whose raw form is not what a customer should read.
+ *
+ * Every other key falls back to title-casing it (`max_tables` → "Max Tables"),
+ * which is fine for a limit but turns a module gate into "Cctv Enabled".
+ */
+const PLAN_LIMIT_LABELS: Record<string, string> = {
+  cctv_enabled: 'CCTV cameras',
+};
+
 function planHighlights(plan: { features: Record<string, any> | string | null; limits: Record<string, any> | string | null }): string[] {
   const result: string[] = [];
 
@@ -171,7 +181,9 @@ function planHighlights(plan: { features: Record<string, any> | string | null; l
   ];
 
   for (const item of all) {
-    const label = item.key.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+    const label =
+      PLAN_LIMIT_LABELS[item.key] ??
+      item.key.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
     const raw = item.value.trim();
     const lower = raw.toLowerCase();
 

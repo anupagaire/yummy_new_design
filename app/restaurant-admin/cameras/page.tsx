@@ -1,8 +1,9 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
 import {
-  AlertCircle, CheckCircle2, Cctv, Loader2, Plus, RefreshCw, Trash2, Zap,
+  AlertCircle, CheckCircle2, Cctv, Crown, Loader2, Plus, RefreshCw, Trash2, Zap,
 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
@@ -12,10 +13,12 @@ import { Switch } from '@/components/ui/switch';
 import { CameraTile } from '@/components/workspace/CameraPanel';
 import { useRealtimeStream } from '@/components/restaurant-admin/RealtimeProvider';
 import { useRequirePermission } from '@/hooks/usePermission';
+import { planHasFeature, planLimitsKnown } from '@/lib/adminNav';
+import { usePlanLimits } from '@/lib/planFeatures';
 import {
-  CAMERA_SOURCES, CAMERA_ZONES, checkAllCameras, checkCamera, createCamera, deleteCamera,
-  fetchCameras, updateCamera, type Camera, type CameraCheckDone, type CameraSourceType,
-  type CameraZone,
+  CAMERA_ROUTES, CAMERA_SOURCES, CAMERA_ZONES, checkAllCameras, checkCamera, createCamera,
+  deleteCamera, fetchCameras, probeDirectFrame, updateCamera, type Camera,
+  type CameraCheckDone, type CameraRoute, type CameraSourceType, type CameraZone,
 } from '@/lib/cctv';
 
 /** Sensible placeholder per source type — the URL shape is the hard part. */
@@ -32,6 +35,7 @@ interface Draft {
   name: string;
   zone: CameraZone;
   source_type: CameraSourceType;
+  route: CameraRoute;
   stream_url: string;
   snapshot_url: string;
   embed_url: string;
@@ -47,6 +51,7 @@ const EMPTY_DRAFT: Draft = {
   name: '',
   zone: 'entrance',
   source_type: 'snapshot',
+  route: 'server',
   stream_url: '',
   snapshot_url: '',
   embed_url: '',
@@ -66,9 +71,81 @@ const STATUS_META: Record<string, { label: string; cls: string }> = {
   unknown: { label: 'Not tested', cls: 'bg-gray-100 text-gray-700' },
 };
 
+/** "40 s ago" / "3 min ago" — how old the bridge's last frame is. */
+function agoLabel(iso: string | null | undefined): string {
+  if (!iso) return 'never';
+  const seconds = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 1000));
+  if (seconds < 60) return `${seconds} s ago`;
+  if (seconds < 3600) return `${Math.round(seconds / 60)} min ago`;
+  return `${Math.round(seconds / 3600)} h ago`;
+}
+
+/**
+ * The health of the on-site bridge for one camera, in one line.
+ *
+ * Ordered by what the operator has to do about it: a camera fault is a camera
+ * problem, a machine that stopped reporting is an install problem, and "paused
+ * because nobody is watching" is neither — it is what a quiet outlet is supposed
+ * to look like, so it must not read like a fault. Without this the only way to
+ * tell those three apart was to open Settings → Printers and compare timestamps
+ * by hand.
+ */
+function BridgeHealthLine({ camera }: { camera: Camera }) {
+  const bridge = camera.bridge ?? {};
+  const frames = bridge.frames ?? 0;
+  const since = agoLabel(bridge.at);
+  const machine = bridge.agent || 'the on-site bridge';
+  const rate = frames === 1 ? '1 frame' : `${frames} frames`;
+
+  if (bridge.error) {
+    return (
+      <p className="mt-1 text-[11px] font-semibold text-rose-700">
+        {machine}: {bridge.error}
+        {bridge.at ? ` (last frame ${since})` : ''}
+      </p>
+    );
+  }
+  if (!bridge.agent && !bridge.at) {
+    return (
+      <p className="mt-1 text-[11px] font-semibold text-amber-700">
+        No frame has arrived from the bridge yet. Check it is running on this
+        outlet&apos;s counter PC (Settings → Printers → Agents).
+      </p>
+    );
+  }
+  if (bridge.agent_online === false) {
+    return (
+      <p className="mt-1 text-[11px] font-semibold text-rose-700">
+        {machine} has stopped reporting (last frame {since}) — the bridge looks
+        stopped on that PC.
+      </p>
+    );
+  }
+  if (bridge.watched === false) {
+    return (
+      <p className="mt-1 text-[11px] text-gray-500">
+        Paused — nobody has this camera open, so the bridge is not fetching it.
+        Fetching resumes as soon as a board shows it.
+        {frames > 0 ? ` ${rate} in the last 15 min.` : ''}
+      </p>
+    );
+  }
+  return (
+    <p className="mt-1 text-[11px] font-semibold text-emerald-700">
+      Via {machine} · last frame {since} · {rate} in the last 15 min
+    </p>
+  );
+}
+
 export default function CamerasPage() {
   useRequirePermission('operationsSettings');
   const realtime = useRealtimeStream();
+  const { limits: planLimits } = usePlanLimits();
+  // Only gate once the limits have actually loaded: an empty object means the
+  // fetch failed, and an upsell shown to a Yearly customer after a network blip
+  // would be worse than showing them the page. The API enforces the same flag.
+  const lockedByPlan =
+    planLimitsKnown(planLimits) && !planHasFeature(planLimits, 'cctv_enabled');
 
   const [cameras, setCameras] = useState<Camera[]>([]);
   const [loading, setLoading] = useState(true);
@@ -76,6 +153,20 @@ export default function CamerasPage() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [draft, setDraft] = useState<Draft | null>(null);
+
+  /**
+   * Re-read the list without touching the error banner.
+   *
+   * Used by the bridge-health poll: a network blip must not replace a good list
+   * with an error card the operator has to dismiss.
+   */
+  const refreshQuietly = useCallback(async () => {
+    try {
+      setCameras(await fetchCameras());
+    } catch {
+      /* keep showing the last known cameras */
+    }
+  }, []);
 
   const load = useCallback(async () => {
     try {
@@ -89,8 +180,14 @@ export default function CamerasPage() {
   }, []);
 
   useEffect(() => {
+    // A camera list from a plan that does not include CCTV can only come back
+    // 403, so there is nothing to fetch while the upsell is on screen.
+    if (lockedByPlan) {
+      setLoading(false);
+      return;
+    }
     load();
-  }, [load]);
+  }, [load, lockedByPlan]);
 
   /**
    * "Test all" answers in two steps now.
@@ -117,12 +214,28 @@ export default function CamerasPage() {
     };
   }, [realtime, load]);
 
+  /**
+   * Keep bridge health current while this page is open.
+   *
+   * The line is only worth having if it is live — "last frame 2 s ago" means
+   * nothing if the page has been sitting there for an hour — and it must also
+   * keep the cameras *watched*, which is what the tiles below do. Polled slowly,
+   * and only when an outlet actually has a bridge camera.
+   */
+  const hasBridgeCamera = cameras.some((camera) => camera.route === 'bridge');
+  useEffect(() => {
+    if (lockedByPlan || !hasBridgeCamera) return;
+    const timer = window.setInterval(refreshQuietly, 15000);
+    return () => window.clearInterval(timer);
+  }, [lockedByPlan, hasBridgeCamera, refreshQuietly]);
+
   const flash = (message: string) => {
     setNotice(message);
     window.setTimeout(() => setNotice(''), 5000);
   };
 
   const meta = CAMERA_SOURCES.find((s) => s.value === (draft?.source_type ?? 'snapshot'))!;
+  const routeMeta = CAMERA_ROUTES.find((r) => r.value === (draft?.route ?? 'server'))!;
 
   const submit = async () => {
     if (!draft) return;
@@ -133,6 +246,7 @@ export default function CamerasPage() {
         name: draft.name.trim(),
         zone: draft.zone,
         source_type: draft.source_type,
+        route: draft.route,
         stream_url: draft.stream_url.trim(),
         snapshot_url: draft.snapshot_url.trim(),
         embed_url: draft.embed_url.trim(),
@@ -166,6 +280,19 @@ export default function CamerasPage() {
     setBusy(true);
     setError('');
     try {
+      // A direct camera is fetched by the browser, from a network the server is
+      // usually not on — so probing it here would report a failure no board ever
+      // sees. Test it the way it is actually used instead.
+      if (camera.route === 'direct' && camera.direct_snapshot_url) {
+        try {
+          await probeDirectFrame(camera.direct_snapshot_url);
+          flash(`"${camera.name}" answered this browser directly.`);
+        } catch (err) {
+          const reason = err instanceof Error ? err.message : 'no answer';
+          setError(`"${camera.name}": ${reason}`);
+        }
+        return;
+      }
       const result = await checkCamera(camera.id);
       flash(result.ok ? `"${camera.name}" answered.` : `"${camera.name}": ${result.error}`);
       await load();
@@ -210,6 +337,29 @@ export default function CamerasPage() {
       setError(err instanceof Error ? err.message : 'Could not update the camera.');
     }
   };
+
+  if (lockedByPlan) {
+    return (
+      <div className="mx-auto w-full max-w-3xl space-y-5">
+        <h1 className="flex items-center gap-2 text-lg font-bold text-[#513012]">
+          <Cctv className="h-5 w-5" /> Cameras
+        </h1>
+        <div className="rounded-xl border border-amber-300 bg-amber-50/60 p-4 text-amber-900">
+          <p className="flex items-center gap-1.5 text-sm font-bold">
+            <Crown className="h-4 w-4" /> CCTV cameras are not in your current plan
+          </p>
+          <p className="mt-1 text-xs leading-relaxed">
+            Watching the counter, kitchen and entrance from the boards your staff already use
+            is part of the Yearly and Enterprise plans. Upgrade and this section — and the
+            camera tiles on those boards — switch on with your existing cameras.
+          </p>
+          <Button asChild size="sm" className="mt-3 bg-[#513012] text-white hover:bg-[#3f250e]">
+            <Link href="/restaurant-admin/subscription">See plans</Link>
+          </Button>
+        </div>
+      </div>
+    );
+  }
 
   if (loading) {
     return (
@@ -296,8 +446,21 @@ export default function CamerasPage() {
                     {camera.source_label}
                     {camera.has_password ? ' · password saved' : ''}
                   </p>
-                  {camera.last_error && (
-                    <p className="mt-1 text-[11px] font-semibold text-rose-700">{camera.last_error}</p>
+                  <p className="mt-1 text-[10px] font-semibold text-gray-400">
+                    {camera.route === 'direct'
+                      ? 'Direct from the board showing it'
+                      : camera.route === 'bridge'
+                        ? 'Fetched by the bridge at this outlet'
+                        : 'Fetched by the server'}
+                  </p>
+                  {/* The bridge line already names this failure, with the machine
+                      that saw it — a second copy here would only be noise. */}
+                  {camera.route === 'bridge' ? (
+                    <BridgeHealthLine camera={camera} />
+                  ) : (
+                    camera.last_error && (
+                      <p className="mt-1 text-[11px] font-semibold text-rose-700">{camera.last_error}</p>
+                    )
                   )}
                 </div>
                 <div className="flex flex-wrap gap-2">
@@ -312,6 +475,7 @@ export default function CamerasPage() {
                       name: camera.name,
                       zone: camera.zone,
                       source_type: camera.source_type,
+                      route: camera.route,
                       stream_url: camera.stream_url,
                       snapshot_url: camera.snapshot_url,
                       embed_url: camera.embed_url,
@@ -382,7 +546,12 @@ export default function CamerasPage() {
                 value={draft.source_type}
                 onChange={(e) => {
                   const source_type = e.target.value as CameraSourceType;
-                  setDraft({ ...draft, source_type });
+                  // Only a still-image source is ever fetched by the browser, so
+                  // the route falls back to the server when the source cannot
+                  // use it — otherwise a stale 'direct' would follow the camera
+                  // into a source where it means nothing.
+                  const needsStill = CAMERA_SOURCES.find((s) => s.value === source_type)?.needsSnapshot;
+                  setDraft({ ...draft, source_type, route: needsStill ? draft.route : 'server' });
                 }}
                 className="h-9 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm focus:border-[#513012] focus:outline-none"
               >
@@ -392,6 +561,29 @@ export default function CamerasPage() {
               </select>
               <p className="text-[11px] text-gray-500">{meta.help}</p>
             </div>
+
+            {meta.needsSnapshot && (
+              <div className="space-y-1.5 sm:col-span-2">
+                <Label className="text-xs font-semibold text-gray-700">Who fetches the picture?</Label>
+                <select
+                  value={draft.route}
+                  onChange={(e) => setDraft({ ...draft, route: e.target.value as CameraRoute })}
+                  className="h-9 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm focus:border-[#513012] focus:outline-none"
+                >
+                  {CAMERA_ROUTES.map((route) => (
+                    <option key={route.value} value={route.value}>{route.label}</option>
+                  ))}
+                </select>
+                <p className="text-[11px] text-gray-500">{routeMeta.help}</p>
+                {draft.route === 'direct' && typeof window !== 'undefined' && window.location.protocol === 'https:' && (
+                  <p className="text-[11px] font-semibold text-amber-700">
+                    This dashboard is on https:// — a browser cannot load an http:// camera from
+                    here. Boards will fall back to the server route until the camera has an https
+                    address or the board is opened over http://.
+                  </p>
+                )}
+              </div>
+            )}
 
             {draft.source_type !== 'embed' && (
               <div className="space-y-1.5 sm:col-span-2">

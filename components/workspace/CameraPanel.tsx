@@ -15,10 +15,29 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Cctv, RefreshCw, WifiOff } from 'lucide-react';
 
-import { fetchCameraFrame, fetchWorkspaceCameras, type Camera } from '@/lib/cctv';
+import {
+  directFrameUrl, fetchCameraFrame, fetchWorkspaceCameras, type Camera,
+} from '@/lib/cctv';
 
 /** Used when a camera arrives without the server's own interval. */
 const POLL_MS = 3000;
+
+/**
+ * Would the browser refuse this address on the page as served?
+ *
+ * An http:// subresource inside an https:// page is mixed content: Chrome, Edge
+ * and Safari block it outright, with no prompt and no way for the page to tell
+ * the difference between "blocked" and "camera off". Detecting it up front is
+ * what lets the tile fall back to the server route instead of showing a broken
+ * image and a misleading error.
+ */
+function isBlockedAsMixedContent(url: string): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    window.location.protocol === 'https:' &&
+    url.toLowerCase().startsWith('http://')
+  );
+}
 
 export function CameraTile({ camera }: { camera: Camera }) {
   const [frame, setFrame] = useState<string | null>(null);
@@ -27,10 +46,36 @@ export function CameraTile({ camera }: { camera: Camera }) {
   /** One frame in flight at a time — see the poll effect. */
   const inFlight = useRef(false);
 
-  const isProxied = camera.source_type === 'snapshot' || camera.source_type === 'rtsp';
+  const isStill = camera.source_type === 'snapshot' || camera.source_type === 'rtsp';
+  // The operator asked for the camera itself, and the API sent us an address to
+  // use. Whether this page is *allowed* to load it is decided next.
+  const wantsDirect = camera.route === 'direct' && Boolean(camera.direct_snapshot_url);
+  /**
+   * Where this tile gets its picture:
+   *
+   * `direct` — this browser is the client of the camera,
+   * `proxy`  — the server proxy is, and the tile shows the frame it returns,
+   * `none`   — the source is not a still image at all (embed / hls / mjpeg).
+   */
+  const stillMode: 'direct' | 'proxy' | 'none' = !isStill
+    ? 'none'
+    : wantsDirect && !isBlockedAsMixedContent(camera.direct_snapshot_url)
+      ? 'direct'
+      : 'proxy';
+  // Chosen direct, but this https:// board cannot load an http:// camera — the
+  // tile keeps working over the proxy, and says why it is not direct.
+  const directBlocked = wantsDirect && stillMode === 'proxy';
 
   const loadFrame = useCallback(async () => {
     try {
+      if (stillMode === 'direct') {
+        // No request of ours to make: the camera IS the source. Setting the
+        // address is the whole load, and the cache buster is what keeps it a
+        // live view rather than one picture repeated.
+        setFrame(directFrameUrl(camera.direct_snapshot_url));
+        setError('');
+        return;
+      }
       // Guard rail: a snapshot camera with no proxy path used to reach the fetch
       // helper as `undefined` and take the whole board down with a TypeError.
       if (!camera.snapshot_path) {
@@ -47,10 +92,10 @@ export function CameraTile({ camera }: { camera: Camera }) {
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Camera unavailable.');
     }
-  }, [camera.snapshot_path]);
+  }, [camera.snapshot_path, camera.direct_snapshot_url, stillMode]);
 
   useEffect(() => {
-    if (!isProxied) return;
+    if (stillMode === 'none') return;
     let cancelled = false;
     const tick = () => {
       // A camera that is slow or off holds its request until the proxy times
@@ -91,7 +136,7 @@ export function CameraTile({ camera }: { camera: Camera }) {
       if (objectUrl.current) URL.revokeObjectURL(objectUrl.current);
       objectUrl.current = null;
     };
-  }, [isProxied, loadFrame, camera.snapshot_interval_ms]);
+  }, [stillMode, loadFrame, camera.snapshot_interval_ms]);
 
   // A frame was shown at some point but the latest poll failed: the picture is
   // frozen, not live. Rendering it as if it were live is the one thing a
@@ -108,14 +153,36 @@ export function CameraTile({ camera }: { camera: Camera }) {
             className="h-full w-full border-0"
             allow="fullscreen"
           />
-        ) : isProxied ? (
+        ) : stillMode !== 'none' ? (
           frame ? (
             <>
               <img
                 src={frame}
                 alt={camera.name}
                 className={`h-full w-full object-cover ${lostSignal ? 'opacity-60' : ''}`}
+                // Only the direct route can fail here: a proxied frame either
+                // arrives as a blob or throws where it is fetched.
+                onError={
+                  stillMode === 'direct'
+                    ? () => setError(
+                        'This browser could not load the camera directly. Check the ' +
+                        'address, and that this device is on the camera network.',
+                      )
+                    : undefined
+                }
               />
+              {directBlocked && !lostSignal && (
+                <span
+                  title={
+                    'This board is served over https://, so the browser is not allowed to load '
+                    + 'an http:// camera directly. Showing the server route instead — use the '
+                    + 'camera\'s https address or open the dashboard over http:// to go direct.'
+                  }
+                  className="absolute left-1.5 top-1.5 inline-flex items-center gap-1 rounded-full bg-black/70 px-2 py-0.5 text-[10px] font-bold text-amber-300"
+                >
+                  Server route
+                </span>
+              )}
               {lostSignal && (
                 <span
                   title={error}

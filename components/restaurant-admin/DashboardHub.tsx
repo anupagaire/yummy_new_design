@@ -24,6 +24,7 @@ import { usePlanLimits } from '@/lib/planFeatures';
 /** Human names for the plan features an item can be gated on. */
 const FEATURE_LABELS: Record<string, string> = {
   inventory_enabled: 'Inventory management',
+  cctv_enabled: 'CCTV cameras',
   hero_slider: 'Hero slider',
   custom_domain_enabled: 'Custom domain',
   max_branches: 'Multiple branches',

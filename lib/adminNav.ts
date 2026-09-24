@@ -209,6 +209,10 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
     // CCTV: counter/kitchen/entrance cameras shown on the boards the staff
     // already use. Same audience and outlet scoping as Printers.
     permissionKey: 'operationsSettings',
+    // CCTV is a paid module (Yearly and Premium/Enterprise). The API enforces
+    // the same flag, so hiding this entry is a courtesy, not the guard.
+    premium: true,
+    featureKey: 'cctv_enabled',
     description: 'CCTV feeds for the boards',
   },
   {
