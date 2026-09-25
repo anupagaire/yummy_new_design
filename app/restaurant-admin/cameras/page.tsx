@@ -17,7 +17,7 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { CameraTile } from '@/components/workspace/CameraPanel';
 import { useRealtimeStream } from '@/components/restaurant-admin/RealtimeProvider';
-import { useRequirePermission } from '@/hooks/usePermission';
+import { useRequireAdmin, useRequirePermission } from '@/hooks/usePermission';
 import { planHasFeature, planLimitsKnown } from '@/lib/adminNav';
 import { usePlanLimits } from '@/lib/planFeatures';
 import {
@@ -147,6 +147,11 @@ function BridgeHealthLine({ camera }: { camera: Camera }) {
 }
 
 export default function CamerasPage() {
+  // Owner/admin only, which `operationsSettings` alone does not express — a
+  // branch manager passes that key. The API answers 403 for them, so the guard
+  // sits ahead of the fetches rather than letting the page load a wall of
+  // failures.
+  useRequireAdmin();
   useRequirePermission('operationsSettings');
   const realtime = useRealtimeStream();
   const { limits: planLimits } = usePlanLimits();

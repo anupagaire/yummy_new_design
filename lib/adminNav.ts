@@ -85,6 +85,15 @@ export interface AdminNavItem {
   /** When true, only the brand owner (user on the brand row) sees this item.
    *  Branch managers and staff never see brand-only pages. */
   brandOnly?: boolean;
+  /**
+   * Owner and admin only — narrower than the permission key it sits beside.
+   *
+   * The permission keys are outlet-policy keys, and a branch manager passes
+   * every one of them. CCTV is the exception the shop asked for: the camera
+   * wall shows the counter, the till and the safe, so it stays with the owner
+   * and the admins they appoint. The API enforces the same rule.
+   */
+  adminOnly?: boolean;
   /** Subscription plan feature key — the item is hidden when the current plan
    *  doesn't include this feature, and shows a Pro tag when it's premium. */
   featureKey?: string;
@@ -206,9 +215,10 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
     title: 'Cameras',
     href: '/restaurant-admin/cameras',
     icon: Cctv,
-    // CCTV: counter/kitchen/entrance cameras shown on the boards the staff
-    // already use. Same audience and outlet scoping as Printers.
+    // CCTV: counter/kitchen/entrance cameras. Owner and admin only — a branch
+    // manager can configure everything else at the outlet, but not this.
     permissionKey: 'operationsSettings',
+    adminOnly: true,
     // CCTV is a paid module (Yearly and Premium/Enterprise). The API enforces
     // the same flag, so hiding this entry is a courtesy, not the guard.
     premium: true,
@@ -720,6 +730,17 @@ function passesRoleAccess(
   // showed every brand-only page to non-brand-owners while it loaded.
   if (item.brandOnly && !isBrandOwner) {
     if (userRole !== 'owner' && userRole !== 'admin' && userRole !== 'super_admin') return false;
+  }
+
+  // Owner/admin only, whatever a permission key would say. Checked before the
+  // staff list below so no role can reach these items by another route.
+  if (
+    item.adminOnly &&
+    userRole !== 'owner' &&
+    userRole !== 'admin' &&
+    userRole !== 'super_admin'
+  ) {
+    return false;
   }
 
   // Staff see Orders/Notifications/Support plus their branch inventory

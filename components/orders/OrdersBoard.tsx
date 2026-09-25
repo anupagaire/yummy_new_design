@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import Image from "next/image";
 import {
   Clock, User, RefreshCw, AlertCircle, Calendar,
-  Truck, UtensilsCrossed, ChevronDown, ChevronUp, Phone, Mail, FileText, Timer, Star, ShoppingCart,
+  Truck, UtensilsCrossed, ChevronDown, ChevronUp, Phone, Mail, FileText, Timer, ShoppingCart,
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { useRealtimeStream } from "@/components/restaurant-admin/RealtimeProvider";
@@ -14,7 +14,6 @@ import { useMarkNotificationsRead } from '@/hooks/useMarkNotificationsRead';
 import { useRequirePermission } from "@/hooks/usePermission";
 import { useAuth } from '@/context/AuthContext';
 import SubscriptionGuard from '@/components/restaurant-admin/SubscriptionGuard';
-import OrderReviewModal from '@/components/restaurant-admin/OrderReviewModal';
 import StaffOrderModal from '@/components/restaurant-admin/StaffOrderModal';
 import AddItemModal from '@/components/restaurant-admin/AddItemModal';
 import RemoveItemModal from '@/components/restaurant-admin/RemoveItemModal';
@@ -472,7 +471,6 @@ function OrderRow({
   highlighted,
   onToggle,
   onOrderUpdated,
-  onReviewClick,
   onAddItem,
   onRemoveItem,
   onWorkflowAction,
@@ -483,7 +481,6 @@ function OrderRow({
   highlighted: boolean;
   onToggle: (orderId: number) => void;
   onOrderUpdated: (updatedOrder: Order) => void;
-  onReviewClick?: (order: Order) => void;
   onAddItem?: (orderId: number) => void;
   onRemoveItem?: (orderId: number) => void;
   onWorkflowAction?: () => void;
@@ -638,7 +635,6 @@ function OrderRow({
               deliveryAddress={deliveryAddress}
               otherNotes={otherNotes}
               onOrderUpdated={onOrderUpdated}
-              onReviewClick={onReviewClick}
               onAddItem={onAddItem}
               onRemoveItem={onRemoveItem}
               onWorkflowAction={onWorkflowAction}
@@ -659,7 +655,6 @@ function OrderDetails({
   deliveryAddress,
   otherNotes,
   onOrderUpdated,
-  onReviewClick,
   onAddItem,
   onRemoveItem,
   onWorkflowAction,
@@ -670,7 +665,6 @@ function OrderDetails({
   deliveryAddress: string | undefined;
   otherNotes: string;
   onOrderUpdated: (updatedOrder: Order) => void;
-  onReviewClick?: (order: Order) => void;
   onAddItem?: (orderId: number) => void;
   onRemoveItem?: (orderId: number) => void;
   onWorkflowAction?: () => void;
@@ -761,25 +755,6 @@ function OrderDetails({
     )}
   {/* </div>
 </div> */}
-
-        {/* Review Button for Delivered Orders — only if there are reviewable menu items */}
-        {order.status === 'delivered' && onReviewClick && order.items.some(i => i.menu != null) && (
-          <button
-            onClick={(e) => {
-              e.stopPropagation();
-              onReviewClick(order);
-            }}
-            className="mt-3 flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-all"
-            style={{
-              background: '#fef3c7',
-              color: '#b45309',
-              border: '1.5px solid rgba(180,83,9,0.3)',
-            }}
-          >
-            <Star size={14} className="fill-current" />
-            Leave Review
-          </button>
-        )}
       </div>
 
       <div className="space-y-3">
@@ -850,7 +825,6 @@ function MobileOrderCard({
   highlighted,
   onToggle,
   onOrderUpdated,
-  onReviewClick,
   onAddItem,
   onRemoveItem,
   onWorkflowAction,
@@ -861,7 +835,6 @@ function MobileOrderCard({
   highlighted: boolean;
   onToggle: (orderId: number) => void;
   onOrderUpdated: (updatedOrder: Order) => void;
-  onReviewClick?: (order: Order) => void;
   onAddItem?: (orderId: number) => void;
   onRemoveItem?: (orderId: number) => void;
   onWorkflowAction?: () => void;
@@ -941,7 +914,6 @@ function MobileOrderCard({
             deliveryAddress={deliveryAddress}
             otherNotes={otherNotes}
             onOrderUpdated={onOrderUpdated}
-            onReviewClick={onReviewClick}
             onAddItem={onAddItem}
             onRemoveItem={onRemoveItem}
             onWorkflowAction={onWorkflowAction}
@@ -985,9 +957,6 @@ function OrdersPageContent() {
   const [branches, setBranches] = useState<{id: number; name: string}[]>([]);
   const [selectedBranch, setSelectedBranch] = useState<number | null>(null);
   const [branchesLoading, setBranchesLoading] = useState(false);
-  
-  // Review modal state
-  const [reviewModalOpen, setReviewModalOpen] = useState(false);
 
   // Mark order-related notifications as read when visiting this page.
   // ``order_item_added`` covers items appended to an existing order (staff or
@@ -1003,7 +972,6 @@ function OrdersPageContent() {
     'order_nudged',
     'order_escalated',
   ]);
-  const [reviewOrder, setReviewOrder] = useState<Order | null>(null);
 
   // Staff order / add item modals. There is no manual "send bill" here: the
   // receipt goes out automatically when the order is settled, so the button
@@ -1031,11 +999,6 @@ function OrdersPageContent() {
         o.id === updatedOrder.id ? updatedOrder : o
       )
     );
-  }, []);
-
-  const handleReviewClick = useCallback((order: Order) => {
-    setReviewOrder(order);
-    setReviewModalOpen(true);
   }, []);
 
   const toggleExpanded = useCallback((orderId: number) => {
@@ -1554,7 +1517,6 @@ if (loading) return (
                           highlighted={highlightId === String(order.id)}
                           onToggle={toggleExpanded}
                           onOrderUpdated={handleOrderUpdated}
-                          onReviewClick={handleReviewClick}
                           onAddItem={setAddItemOrderId}
                           onRemoveItem={setRemoveItemOrderId}
                           onWorkflowAction={handleWorkflowAction}
@@ -1575,7 +1537,6 @@ if (loading) return (
                       highlighted={highlightId === String(order.id)}
                       onToggle={toggleExpanded}
                       onOrderUpdated={handleOrderUpdated}
-                      onReviewClick={handleReviewClick}
                       onAddItem={setAddItemOrderId}
                       onRemoveItem={setRemoveItemOrderId}
                       onWorkflowAction={handleWorkflowAction}
@@ -1588,23 +1549,6 @@ if (loading) return (
           </CardContent>
         </Card>
       </div>
-
-      {/* Review Modal */}
-      {reviewOrder && (
-        <OrderReviewModal
-          isOpen={reviewModalOpen}
-          onClose={() => {
-            setReviewModalOpen(false);
-            setReviewOrder(null);
-          }}
-          orderId={reviewOrder.id}
-          items={reviewOrder.items}
-          onSuccess={() => {
-            // Refresh orders after review submission
-            fetchOrders(token);
-          }}
-        />
-      )}
 
       {/* Staff Order Modal */}
       <StaffOrderModal

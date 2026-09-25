@@ -204,3 +204,18 @@ export function canSeeRevenue(role: string | undefined | null): boolean {
   if (['kitchen', 'waiter', 'billing'].includes(r)) return false;
   return true;
 }
+
+/**
+ * Who may watch CCTV: the owner and the admins they appoint, nobody else.
+ *
+ * A branch manager passes every outlet-policy check (`operationsSettings`), so
+ * cameras are not a permission key — they are a rule of their own, and the
+ * exception is deliberate: the camera wall shows the counter, the till and the
+ * safe, and the boards are shared screens in the middle of the outlet.
+ *
+ * Mirrors `cctv.views.user_can_view_cameras`, which is the enforcement point;
+ * this only keeps the camera panel off somebody else's board.
+ */
+export function canSeeCameras(role: string | undefined | null): boolean {
+  return ['owner', 'admin', 'super_admin'].includes((role ?? '').toLowerCase());
+}

@@ -15,9 +15,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Cctv, RefreshCw, WifiOff } from 'lucide-react';
 
+import { useAuth } from '@/context/AuthContext';
 import {
   directFrameUrl, fetchCameraFrame, fetchWorkspaceCameras, type Camera,
 } from '@/lib/cctv';
+import { canSeeCameras } from '@/lib/roles';
 
 /** Used when a camera arrives without the server's own interval. */
 const POLL_MS = 3000;
@@ -226,15 +228,25 @@ export function CameraTile({ camera }: { camera: Camera }) {
 interface CameraPanelProps {
   surface: 'billing' | 'kitchen';
   title?: string;
-  /** Hidden entirely when the outlet has no cameras for this surface. */
+  /** Hidden entirely when the viewer may not see cameras, or when the outlet
+   *  has none configured for this surface. */
   className?: string;
 }
 
 export default function CameraPanel({ surface, title = 'Cameras', className = '' }: CameraPanelProps) {
+  // Cameras are the owner's and the admins' alone. The boards belong to the
+  // roles that run the floor, and a live view of the counter is not something
+  // every one of them should be able to pull up — so the check happens before
+  // the fetch, and a staff board never asks for (or receives) a frame. The API
+  // refuses them too: hiding this panel is not the guard.
+  const { currentUser } = useAuth();
+  const allowed = canSeeCameras(currentUser?.role);
+
   const [cameras, setCameras] = useState<Camera[]>([]);
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
+    if (!allowed) return;
     try {
       setCameras(await fetchWorkspaceCameras(surface));
     } catch {
@@ -243,9 +255,10 @@ export default function CameraPanel({ surface, title = 'Cameras', className = ''
     } finally {
       setLoading(false);
     }
-  }, [surface]);
+  }, [allowed, surface]);
 
   useEffect(() => {
+    if (!allowed) return;
     load();
     // A camera added mid-shift should appear without a page reload. No polling
     // on a hidden tab; returning to the board refreshes immediately.
@@ -261,9 +274,9 @@ export default function CameraPanel({ surface, title = 'Cameras', className = ''
       window.clearInterval(interval);
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [load]);
+  }, [allowed, load]);
 
-  if (loading || cameras.length === 0) return null;
+  if (!allowed || loading || cameras.length === 0) return null;
 
   return (
     <section className={`space-y-2 ${className}`}>

@@ -616,6 +616,39 @@
   .dark :where(.focus\:ring-\[\#513012\]\/20):focus { --tw-ring-color: var(--brand-line); }
   .dark :where(.accent-\[\#513012\]) { accent-color: var(--brand-line); }
 
+  /*
+   * Brand *tints* — the same brown at partial opacity. These are different class
+   * names from the solid utilities above (`bg-[#513012]/10` vs `bg-[#513012]`),
+   * so the solid mapping never caught them, and 5-10% of a dark brown over a
+   * dark card is invisible: tinted icon chips lost their background and every
+   * icon-button hover looked dead. Re-pointed at the lifted brand tan so the
+   * wash stays warm and still reads on a dark surface.
+   */
+  .dark :where(.bg-\[\#513012\]\/5) {
+    background-color: color-mix(in oklab, var(--brand-tan-2) 9%, transparent);
+  }
+  .dark :where(.hover\:bg-\[\#513012\]\/5):hover {
+    background-color: color-mix(in oklab, var(--brand-tan-2) 13%, transparent);
+  }
+  .dark :where(.bg-\[\#513012\]\/10) {
+    background-color: color-mix(in oklab, var(--brand-tan-2) 15%, transparent);
+  }
+  .dark :where(.hover\:bg-\[\#513012\]\/10):hover {
+    background-color: color-mix(in oklab, var(--brand-tan-2) 22%, transparent);
+  }
+  .dark :where(.bg-\[\#513012\]\/20) {
+    background-color: color-mix(in oklab, var(--brand-tan-2) 26%, transparent);
+  }
+  .dark :where(.bg-\[\#513012\]\/70) {
+    background-color: color-mix(in oklab, var(--brand-tan-2) 70%, transparent);
+  }
+  .dark :where(.hover\:border-\[\#513012\]\/20):hover {
+    border-color: color-mix(in oklab, var(--brand-line) 45%, transparent);
+  }
+  .dark :where(.hover\:border-\[\#513012\]\/30):hover {
+    border-color: color-mix(in oklab, var(--brand-line) 60%, transparent);
+  }
+
   /* Brand-tinted surfaces (cream) become warm dark surfaces. */
   .dark :where(.bg-\[\#fdf5ec\]) { background-color: var(--brand-soft); }
   .dark :where(.hover\:bg-\[\#fdf5ec\]):hover { background-color: #2C2218; }

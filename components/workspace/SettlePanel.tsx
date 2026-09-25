@@ -106,6 +106,11 @@ export default function SettlePanel({
   const total = parseFloat(String(totalPrice ?? '0')) || 0;
   const paidValue = parseFloat(paid || '0');
   const change = paid.trim() !== '' && paidValue > total ? paidValue - total : 0;
+  // Cash cannot be short of the bill: there is no "change" to give back and the
+  // order would be recorded as paid for less than it cost. The server refuses a
+  // short tender too (see `_settle_bill`), but the counter must never get that
+  // far — hence the button is disabled and the input says by how much.
+  const cashShort = method === 'cash' && paid.trim() !== '' && paidValue < total;
 
   const capValue = cap === null ? null : parseFloat(cap) || 0;
   const discountValue = discount.trim() === '' ? 0 : parseFloat(discount) || 0;
@@ -165,6 +170,10 @@ export default function SettlePanel({
   const doSettle = async (withPrint: boolean) => {
     if (overCap) {
       onError(`Your discount limit is ${cap}%.`);
+      return;
+    }
+    if (cashShort) {
+      onError(`Cash tendered must cover the bill of Rs. ${formatMoney(total)}.`);
       return;
     }
     if (cashNeedsDrawer) {
@@ -261,13 +270,22 @@ export default function SettlePanel({
             <input
               type="number"
               inputMode="decimal"
-              min={0}
+              // The bill is the floor — this is the same rule the server
+              // enforces, offered to the cashier before they press Settle.
+              min={total}
               step="0.01"
               value={paid}
               onChange={(event) => setPaid(event.target.value)}
               placeholder={formatMoney(total)}
-              className={inputClass}
+              aria-invalid={cashShort || undefined}
+              className={`${inputClass} ${cashShort ? 'border-rose-400' : ''}`}
             />
+            {cashShort && (
+              <p className="text-[10px] font-semibold text-rose-600">
+                Short by Rs. {formatMoney(total - paidValue)} — cash must cover the
+                bill of Rs. {formatMoney(total)}.
+              </p>
+            )}
           </label>
           <div className="space-y-1">
             <span className="text-[11px] font-semibold text-primary/60">Change to return</span>
@@ -528,7 +546,7 @@ export default function SettlePanel({
       <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"
-          disabled={busy !== null || overCap || cashNeedsDrawer || creditBlocked}
+          disabled={busy !== null || overCap || cashNeedsDrawer || creditBlocked || cashShort}
           onClick={() => doSettle(true)}
           className={`${chipBase} bg-primary text-white hover:bg-primary/90`}
         >
@@ -537,7 +555,7 @@ export default function SettlePanel({
         </button>
         <button
           type="button"
-          disabled={busy !== null || overCap || cashNeedsDrawer || creditBlocked}
+          disabled={busy !== null || overCap || cashNeedsDrawer || creditBlocked || cashShort}
           onClick={() => doSettle(false)}
           className={`${chipBase} border border-primary/15 bg-white text-primary/70 hover:bg-primary/5`}
         >

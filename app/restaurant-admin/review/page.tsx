@@ -64,10 +64,34 @@ function RestaurantReviewsContent() {
 
   const restaurantId = typeof window !== 'undefined' ? localStorage.getItem('restaurant_id') : null;
 
+  // The outlet's own name is not paged and cannot change while this page is
+  // open, so it is read once. It used to ride `fetchReviews`, which made every
+  // page click three requests (restaurant + reviews + menu reviews).
   useEffect(() => {
-    if (restaurantId) fetchReviews();
-    if (restaurantId) fetchMenuReviews();
-  }, [restaurantId, currentPage]);
+    if (!restaurantId) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await apiFetch(`/api/v1/restaurant/${restaurantId}/`);
+        if (!res.ok || cancelled) return;
+        const data = await res.json();
+        if (!cancelled) setRestaurantName(data.restaurant_name);
+      } catch {
+        // The heading is decoration — the lists below carry the page.
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [restaurantId]);
+
+  // Only the tab that is on screen is loaded. Both lists were requested on every
+  // page change, so half of every pair was for a tab nobody had open.
+  useEffect(() => {
+    if (!restaurantId) return;
+    if (activeTab === 'restaurant') fetchReviews();
+    else fetchMenuReviews();
+  }, [restaurantId, currentPage, activeTab]);
 
   useEffect(() => {
     if (!highlightId) return;
@@ -114,12 +138,6 @@ function RestaurantReviewsContent() {
     try {
       setLoading(true);
       setError('');
-
-      const restRes = await apiFetch(`/api/v1/restaurant/${restaurantId}/`);
-      if (restRes.ok) {
-        const data = await restRes.json();
-        setRestaurantName(data.restaurant_name);
-      }
 
       const res = await apiFetch(
         `/api/v1/restaurant-reviews/?restaurant=${restaurantId}&page=${currentPage}&page_size=${reviewsPerPage}`
@@ -262,7 +280,13 @@ function RestaurantReviewsContent() {
       {/* Tab Navigation */}
       <div className="flex items-center gap-2 mb-6 bg-gray-100 p-1 rounded-xl w-fit">
         <button
-          onClick={() => setActiveTab('restaurant')}
+          // Page 1 on a tab switch: a page number from the other list means
+          // nothing here, and asking for page 4 of a one-page list is an empty
+          // screen the operator has to walk back from.
+          onClick={() => {
+            setActiveTab('restaurant');
+            setCurrentPage(1);
+          }}
           className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all ${
             activeTab === 'restaurant'
               ? 'bg-white text-primary shadow-sm'
@@ -274,7 +298,10 @@ function RestaurantReviewsContent() {
           <span className="text-xs bg-gray-100 px-1.5 py-0.5 rounded-full">{totalReviewCount}</span>
         </button>
         <button
-          onClick={() => setActiveTab('menu')}
+          onClick={() => {
+            setActiveTab('menu');
+            setCurrentPage(1);
+          }}
           className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all ${
             activeTab === 'menu'
               ? 'bg-white text-primary shadow-sm'
