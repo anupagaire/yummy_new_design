@@ -12,7 +12,7 @@ import CaptchaField from "@/components/captcha/CaptchaField";
 const ITEMS_PER_PAGE = 20;
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL;
 
-interface Restaurant {
+export interface Restaurant {
   id: number;
   name: string;
   address: string;
@@ -261,17 +261,130 @@ function FloatingRateWidget({ restaurants }: { restaurants: Restaurant[] }) {
   );
 }
 
-export default function RestaurantsPage() {
-  const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
-  const [search, setSearch] = useState('');
+/**
+ * One results-card placeholder. It mirrors the real card's blocks and spacing
+ * (image, name, city, the rating rows) so switching from the loading grid to
+ * the loaded grid does not change the grid's height.
+ */
+function ResultCardSkeleton() {
+  return (
+    <div className="bg-white rounded-3xl overflow-hidden animate-pulse border border-gray-100">
+      <div className="h-40 bg-gray-200" />
+      <div className="p-3">
+        <div className="h-5 w-3/4 rounded bg-gray-200" />
+        <div className="h-4 w-1/2 rounded bg-gray-200 mt-1" />
+        <div className="mt-2 pt-2 border-t border-gray-100">
+          <div className="h-4 w-1/3 rounded bg-gray-200" />
+        </div>
+        <div className="mt-2 pt-2 border-t border-gray-100 space-y-1">
+          <div className="h-3 w-1/2 rounded bg-gray-200" />
+          <div className="h-4 w-2/3 rounded bg-gray-200" />
+          <div className="h-3 w-1/4 rounded bg-gray-200" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ResultsGridSkeleton() {
+  return (
+    <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 md:gap-6 mt-6">
+      {[...Array(ITEMS_PER_PAGE)].map((_, i) => (
+        <ResultCardSkeleton key={i} />
+      ))}
+    </div>
+  );
+}
+
+/**
+ * Shown while the route's client component resolves its search params.
+ *
+ * `RestaurantsPage` calls `useSearchParams()`, so on a statically rendered
+ * route Next renders the closest Suspense *fallback* into the initial HTML
+ * rather than the page itself. The old fallback was a bare "Loading..." line,
+ * which meant the initial page height was ~24px and the footer sat near the
+ * top of the document; when the real tree mounted, everything below the fold
+ * — footer included — jumped by the full page height (the 0.677 CLS reported
+ * on /restaurants). Mirroring the real shell here keeps that swap near-zero.
+ */
+export function RestaurantsPageFallback() {
+  return (
+    <div className="min-h-screen bg-[#fafafa] py-8 sm:py-10">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 sm:py-12">
+        <div className="text-center mb-8">
+          <span className="inline-block bg-accent/15 text-primary text-xs font-bold tracking-widest uppercase px-4 py-1.5 rounded-full mb-4">
+            🍽️ Explore Nepal
+          </span>
+          <h1 className="text-2xl sm:text-4xl md:text-5xl font-bold text-primary mb-2 leading-tight">
+            All Venues in <span className="text-secondary">Nepal</span>
+          </h1>
+          <p className="text-primary/60 text-sm sm:text-base font-medium">
+            Discover the best venues in Nepal
+          </p>
+        </div>
+
+        <div className="w-full">
+          <div className="flex justify-center mb-4 px-1">
+            <div className="w-full max-w-md h-12 rounded-xl border-2 border-primary/10 bg-white" />
+          </div>
+          <div className="flex flex-wrap justify-center items-center gap-2 mb-3 px-1">
+            <div className="h-11 w-28 shrink-0 rounded-full border-2 border-accent/40 bg-accent/15" />
+            <div className="h-11 w-32 shrink-0 rounded-full border-2 border-primary/15 bg-white" />
+          </div>
+        </div>
+
+        <div className="mt-6 flex items-center justify-between flex-wrap gap-3 sm:gap-4 bg-white border-2 border-primary/5 rounded-2xl px-4 sm:px-5 py-4">
+          <div className="space-y-1.5">
+            <div className="h-4 w-44 rounded bg-gray-100" />
+            <div className="h-3 w-24 rounded bg-gray-100" />
+          </div>
+          <div className="h-11 w-60 rounded-xl bg-primary/5" />
+        </div>
+
+        <ResultsGridSkeleton />
+      </div>
+    </div>
+  );
+}
+
+export interface RestaurantsPageProps {
+  /** First page prefetched on the server so the route renders real results. */
+  initialRestaurants?: Restaurant[];
+  initialTotalCount?: number;
+  initialCity?: string;
+  initialSortBy?: 'default' | 'most_viewed' | 'most_rated';
+  initialSearch?: string;
+}
+
+function buildRatingsMap(list: Restaurant[]): Record<number, { avg: number; count: number }> {
+  const map: Record<number, { avg: number; count: number }> = {};
+  list.forEach((r) => {
+    map[r.id] = { avg: r.rating_average ?? 0, count: r.rating_count ?? 0 };
+  });
+  return map;
+}
+
+export default function RestaurantsPage({
+  initialRestaurants = [],
+  initialTotalCount = 0,
+  initialCity = '',
+  initialSortBy = 'default',
+  initialSearch = '',
+}: RestaurantsPageProps) {
+  const [restaurants, setRestaurants] = useState<Restaurant[]>(initialRestaurants);
+  const [search, setSearch] = useState(initialSearch);
   const [currentPage, setCurrentPage] = useState(1);
-  const [totalCount, setTotalCount] = useState(0);
-  const [loading, setLoading] = useState(true);
+  const [totalCount, setTotalCount] = useState(initialTotalCount);
+  // Populated by the server page, so the first paint is the real grid rather
+  // than a skeleton. Flipped back to true only for client-side filter changes.
+  const [loading, setLoading] = useState(false);
   const [allRestaurants, setAllRestaurants] = useState<Restaurant[]>([]);
-  const [debouncedSearch, setDebouncedSearch] = useState('');
-  const [selectedCity, setSelectedCity] = useState('');
-  const [sortBy, setSortBy] = useState<'default' | 'most_viewed' | 'most_rated'>('default');
-  const [ratingsMap, setRatingsMap] = useState<Record<number, { avg: number; count: number }>>({});
+  const [debouncedSearch, setDebouncedSearch] = useState(initialSearch);
+  const [selectedCity, setSelectedCity] = useState(initialCity);
+  const [sortBy, setSortBy] = useState<'default' | 'most_viewed' | 'most_rated'>(initialSortBy);
+  const [ratingsMap, setRatingsMap] = useState<Record<number, { avg: number; count: number }>>(
+    () => buildRatingsMap(initialRestaurants),
+  );
   const [availableCities, setAvailableCities] = useState<string[]>([]);
   const [locationBanner, setLocationBanner] = useState('');
   const fetchedRef = useRef(false);
@@ -372,7 +485,17 @@ export default function RestaurantsPage() {
     fetchAll();
   }, []);
 
-  useEffect(() => { fetchRestaurants(); }, [fetchRestaurants]);
+  // Skip the mount run when the server already provided the first page. If it
+  // arrived empty (server fetch failed, or the route was prerendered without an
+  // API), fall through and fetch on the client so the page can still recover.
+  const didMountRef = useRef(false);
+  useEffect(() => {
+    if (!didMountRef.current) {
+      didMountRef.current = true;
+      if (initialRestaurants.length > 0 || initialTotalCount > 0) return;
+    }
+    fetchRestaurants();
+  }, [fetchRestaurants, initialRestaurants.length, initialTotalCount]);
 
   // Debounce search so we don't hammer the API on every keystroke
   useEffect(() => {
@@ -462,18 +585,7 @@ export default function RestaurantsPage() {
 
         {/* Grid */}
         {loading ? (
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 md:gap-6 mt-6">
-            {[...Array(10)].map((_, i) => (
-              <div key={i} className="bg-white rounded-3xl overflow-hidden animate-pulse border border-gray-100">
-                <div className="h-40 bg-gray-200" />
-                <div className="p-3 space-y-2">
-                  <div className="h-4 bg-gray-200 rounded w-3/4" />
-                  <div className="h-3 bg-gray-200 rounded w-1/2" />
-                  <div className="h-3 bg-gray-200 rounded w-2/3" />
-                </div>
-              </div>
-            ))}
-          </div>
+          <ResultsGridSkeleton />
         ) : restaurants.length === 0 ? (
           <div className="text-center py-20">
             <p className="text-6xl mb-4">🍽️</p>

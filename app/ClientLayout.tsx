@@ -3,8 +3,6 @@
 import { usePathname } from 'next/navigation';
 import { Toaster as HotToaster } from 'react-hot-toast';
 import { Toaster as SonnerToaster } from 'sonner';
-import Navbar from "@/components/layout/Navbar";
-import Footer from "@/components/layout/Footer";
 import { AuthProvider } from "@/context/AuthContext";
 import { ThemeProvider } from "@/context/ThemeContext";
 import { RealtimeProvider } from '@/components/restaurant-admin/RealtimeProvider';
@@ -28,12 +26,13 @@ const schemaData = {
 
 export default function ClientLayout({
   children,
-  navbarProps,
-  footerData,
+  navbar,
+  footer,
 }: {
   children: React.ReactNode;
-  navbarProps: any;
-  footerData: any;
+  /** Server-rendered site chrome, streamed in via Suspense from the root layout. */
+  navbar: React.ReactNode;
+  footer: React.ReactNode;
 }) {
   const pathname = usePathname();
 
@@ -72,8 +71,6 @@ export default function ClientLayout({
     pathname === '/notifications' ||
     isPublicMenuPage;
 
-  const isHomePage = pathname === '/';
-
   return (
     <ThemeProvider>
       <AuthProvider>
@@ -84,9 +81,9 @@ export default function ClientLayout({
                 type="application/ld+json"
                 dangerouslySetInnerHTML={{ __html: JSON.stringify(schemaData) }}
               />
-              {!shouldHideNavbar && <Navbar {...navbarProps} darkBg={isHomePage} />}
+              {!shouldHideNavbar && navbar}
               {children}
-              {!shouldHideFooter && <Footer data={footerData} />}
+              {!shouldHideFooter && footer}
               <NotificationToastContainer />
               {/* Both toast libraries are used by feature pages (react-hot-toast in the
                   inventory + staffs screens, sonner in the menu builder). Without a

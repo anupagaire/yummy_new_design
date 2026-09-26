@@ -1,6 +1,6 @@
 import { Suspense } from 'react';
 import type { Metadata } from "next";
-import MenuSearchClient from "./MenuSearchClient";
+import MenuSearchClient, { MenuSearchSkeleton } from "./MenuSearchClient";
 
 export const metadata: Metadata = {
   title: "Compare Food Prices & Menus in Nepal | Yummy Nepal",
@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 
 export default function MenuSearchPage() {
   return (
-    <Suspense fallback={<div className="min-h-screen" />}>
+    <Suspense fallback={<MenuSearchSkeleton />}>
       <MenuSearchClient />
     </Suspense>
   );

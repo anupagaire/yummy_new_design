@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Search, Menu, X, PackageSearch,  LogOut,  LayoutDashboard } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
@@ -35,8 +35,9 @@ const DEFAULT_LINKS: NavLink[] = [
   { name: 'Contact', url: '/contact' },
 ];
 
-export default function Navbar({ logo, links, loginBtn, registerBtn, darkBg = false }: NavbarProps) {
+export default function Navbar({ logo, links, loginBtn, registerBtn, darkBg }: NavbarProps) {
   const router = useRouter();
+  const pathname = usePathname();
   const [isOpen, setIsOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [isSearchMobile, setIsSearchMobile] = useState(false);
@@ -54,7 +55,6 @@ export default function Navbar({ logo, links, loginBtn, registerBtn, darkBg = fa
   const trackInputRef = useRef<HTMLInputElement>(null);
   const { currentUser, isAuthenticated, isLoading: isAuthLoading, logout } = useAuth(); 
   const [scrolled, setScrolled] = useState(false);
-  const [isLogoLoaded, setIsLogoLoaded] = useState(false);
   const [userAvatar, setUserAvatar] = useState<string | null>(null);
   const [showUserMenu, setShowUserMenu] = useState(false);
   const userMenuRef = useRef<HTMLDivElement>(null);
@@ -65,7 +65,10 @@ const mobileMenuRef = useRef<HTMLDivElement>(null);
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
-  const isTransparent = darkBg && !scrolled;
+  // The home page uses a transparent navbar over the hero. This used to be
+  // passed in by ClientLayout, but the navbar is now streamed in as a prop, so
+  // it derives the default from the pathname itself.
+  const isTransparent = (darkBg ?? pathname === '/') && !scrolled;
 
   const resolvedLogo = {
     image: logo?.image?.trim() || '/logo/horizontals.svg',
@@ -368,10 +371,10 @@ const mobileMenuRef = useRef<HTMLDivElement>(null);
         {/* DESKTOP */}
         <div className="hidden md:flex h-20 items-center justify-between gap-6 lg:gap-8">
           <Link href="/" className="shrink-0">
+            {/* Rendered visible immediately (no opacity gate): the above-the-fold
+                logo is a common LCP element, and hiding it behind onLoad held up
+                the paint until the image finished decoding. */}
             <div className="relative h-14 w-36 lg:w-40">
-              {!isLogoLoaded && (
-                <div className={`absolute inset-0 animate-pulse rounded-lg ${isTransparent ? 'bg-white/20' : 'bg-gray-200'}`} />
-              )}
               {resolvedLogo.image && (
                 <Image
                   src={resolvedLogo.image}
@@ -380,10 +383,7 @@ const mobileMenuRef = useRef<HTMLDivElement>(null);
                   sizes="160px"
                   loading="eager"
                   priority
-                  className={`object-contain object-left transition-opacity duration-500 ${
-                    isLogoLoaded ? "opacity-100" : "opacity-0"
-                  }`}
-                  onLoad={() => setIsLogoLoaded(true)}
+                  className="object-contain object-left"
                 />
               )}
             </div>

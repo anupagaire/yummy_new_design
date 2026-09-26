@@ -141,7 +141,6 @@ function PhoneScreen() {
         src="/qr_mneu.png"
         alt="YummyNepal QR ordering menu"
         fill
-        priority
         sizes="(max-width: 1024px) 320px, 380px"
         className={`object-cover object-top transition-opacity duration-700 ${
           loaded ? 'opacity-100' : 'opacity-0'

@@ -202,7 +202,7 @@ function canonicalCity(raw: string): string {
     .map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
     .join(' ');
 }
-function SearchPageSkeleton() {
+export function SearchPageSkeleton() {
   return (
     <div className="min-h-screen bg-[#FAF9F6]">
       {/* Hero Skeleton */}

@@ -1,11 +1,12 @@
 'use client';
 
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useDeferredValue } from 'react';
 import { Boxes, Search } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
+import { TablePagination } from '@/components/ui/pagination';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -14,6 +15,8 @@ import { useRequirePermission } from '@/hooks/usePermission';
 import { useAuth } from '@/context/AuthContext';
 import toast from 'react-hot-toast';
 import { getList, fmtQty, fmtMoney, fmtDate, TXN_TYPES, StockBalance, Txn, Category } from '@/lib/inventory';
+
+const PAGE_SIZE = 30;
 
 export default function StockPage() {
   useRequirePermission('inventoryStock');
@@ -28,6 +31,13 @@ export default function StockPage() {
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [txnType, setTxnType] = useState('all');
   const [txnSearch, setTxnSearch] = useState('');
+  const [stockPage, setStockPage] = useState(1);
+  const [txnPage, setTxnPage] = useState(1);
+
+  // Filter on a deferred copy of the search text so a fast typist never blocks
+  // the input on re-filtering (and re-rendering) the table between keystrokes.
+  const deferredStockSearch = useDeferredValue(stockSearch);
+  const deferredTxnSearch = useDeferredValue(txnSearch);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -50,26 +60,46 @@ export default function StockPage() {
   useEffect(() => { load(); }, [load]);
 
   const filteredStock = useMemo(() => {
-    const q = stockSearch.trim().toLowerCase();
+    const q = deferredStockSearch.trim().toLowerCase();
     return stock.filter(b => {
       if (categoryFilter !== 'all' && b.category_name !== categoryFilter) return false;
       if (q && !(`${b.item_name} ${b.sku}`.toLowerCase().includes(q))) return false;
       return true;
     });
-  }, [stock, stockSearch, categoryFilter]);
+  }, [stock, deferredStockSearch, categoryFilter]);
 
   const filteredTxns = useMemo(() => {
-    const q = txnSearch.trim().toLowerCase();
+    const q = deferredTxnSearch.trim().toLowerCase();
     return txns.filter(t => {
       if (txnType !== 'all' && t.transaction_type !== txnType) return false;
       if (q && !(`${t.item_name} ${t.note}`.toLowerCase().includes(q))) return false;
       return true;
     });
-  }, [txns, txnType, txnSearch]);
+  }, [txns, txnType, deferredTxnSearch]);
 
   const lowCount = stock.filter(b => b.is_low).length;
   const outCount = stock.filter(b => Number(b.quantity) <= 0).length;
   const totalValue = stock.reduce((s, b) => s + Number(b.stock_value || 0), 0);
+
+  // A window of rows per tab. The page is clamped so a shorter list (e.g. after
+  // a search) can never leave the table showing an empty slice.
+  const stockViewPage = Math.min(stockPage, Math.max(1, Math.ceil(filteredStock.length / PAGE_SIZE)));
+  const stockTotalPages = Math.max(1, Math.ceil(filteredStock.length / PAGE_SIZE));
+  const stockRangeStart = filteredStock.length === 0 ? 0 : (stockViewPage - 1) * PAGE_SIZE + 1;
+  const stockRangeEnd = Math.min(stockViewPage * PAGE_SIZE, filteredStock.length);
+  const pagedStock = useMemo(
+    () => filteredStock.slice((stockViewPage - 1) * PAGE_SIZE, stockViewPage * PAGE_SIZE),
+    [filteredStock, stockViewPage],
+  );
+
+  const txnViewPage = Math.min(txnPage, Math.max(1, Math.ceil(filteredTxns.length / PAGE_SIZE)));
+  const txnTotalPages = Math.max(1, Math.ceil(filteredTxns.length / PAGE_SIZE));
+  const txnRangeStart = filteredTxns.length === 0 ? 0 : (txnViewPage - 1) * PAGE_SIZE + 1;
+  const txnRangeEnd = Math.min(txnViewPage * PAGE_SIZE, filteredTxns.length);
+  const pagedTxns = useMemo(
+    () => filteredTxns.slice((txnViewPage - 1) * PAGE_SIZE, txnViewPage * PAGE_SIZE),
+    [filteredTxns, txnViewPage],
+  );
 
   const stockStatus = (b: StockBalance) => {
     const qty = Number(b.quantity);
@@ -111,9 +141,9 @@ export default function StockPage() {
                 <div className="flex flex-col sm:flex-row gap-2">
                   <div className="relative">
                     <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-gray-400" />
-                    <Input value={stockSearch} onChange={e => setStockSearch(e.target.value)} placeholder="Search item / SKU…" className="pl-8 h-8 w-full sm:w-52 text-sm" />
+                    <Input value={stockSearch} onChange={e => { setStockSearch(e.target.value); setStockPage(1); }} placeholder="Search item / SKU…" className="pl-8 h-8 w-full sm:w-52 text-sm" />
                   </div>
-                  <Select value={categoryFilter} onValueChange={setCategoryFilter}>
+                  <Select value={categoryFilter} onValueChange={(v) => { setCategoryFilter(v); setStockPage(1); }}>
                     <SelectTrigger className="h-8 w-full sm:w-44 text-sm"><SelectValue placeholder="Category" /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="all">All categories</SelectItem>
@@ -127,6 +157,7 @@ export default function StockPage() {
               {loading ? (
                 <div className="space-y-3">{[...Array(5)].map((_, i) => <Skeleton key={i} className="h-10 w-full" />)}</div>
               ) : (
+                <>
                 <div className="overflow-x-auto">
                   <Table className="min-w-[760px]">
                     <TableHeader>
@@ -144,7 +175,7 @@ export default function StockPage() {
                     <TableBody>
                       {filteredStock.length === 0 ? (
                         <TableRow><TableCell colSpan={canSeePrices ? 8 : 6} className="text-center py-10 text-gray-400 text-sm">No stock found.</TableCell></TableRow>
-                      ) : filteredStock.map(b => (
+                      ) : pagedStock.map(b => (
                         <TableRow key={b.id} className="hover:bg-gray-50 transition">
                           <TableCell className="font-medium text-sm">{b.item_name}</TableCell>
                           <TableCell className="text-gray-600 text-sm">{b.sku || '—'}</TableCell>
@@ -159,6 +190,15 @@ export default function StockPage() {
                     </TableBody>
                   </Table>
                 </div>
+                <TablePagination
+                  page={stockViewPage}
+                  totalPages={stockTotalPages}
+                  totalCount={filteredStock.length}
+                  rangeStart={stockRangeStart}
+                  rangeEnd={stockRangeEnd}
+                  onPage={setStockPage}
+                />
+                </>
               )}
             </CardContent>
           </Card>
@@ -172,9 +212,9 @@ export default function StockPage() {
                 <div className="flex flex-col sm:flex-row gap-2">
                   <div className="relative">
                     <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-gray-400" />
-                    <Input value={txnSearch} onChange={e => setTxnSearch(e.target.value)} placeholder="Search item / note…" className="pl-8 h-8 w-full sm:w-52 text-sm" />
+                    <Input value={txnSearch} onChange={e => { setTxnSearch(e.target.value); setTxnPage(1); }} placeholder="Search item / note…" className="pl-8 h-8 w-full sm:w-52 text-sm" />
                   </div>
-                  <Select value={txnType} onValueChange={setTxnType}>
+                  <Select value={txnType} onValueChange={(v) => { setTxnType(v); setTxnPage(1); }}>
                     <SelectTrigger className="h-8 w-full sm:w-44 text-sm"><SelectValue placeholder="Type" /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="all">All types</SelectItem>
@@ -188,6 +228,7 @@ export default function StockPage() {
               {loading ? (
                 <div className="space-y-3">{[...Array(5)].map((_, i) => <Skeleton key={i} className="h-10 w-full" />)}</div>
               ) : (
+                <>
                 <div className="overflow-x-auto">
                   <Table className="min-w-[860px]">
                     <TableHeader>
@@ -206,7 +247,7 @@ export default function StockPage() {
                     <TableBody>
                       {filteredTxns.length === 0 ? (
                         <TableRow><TableCell colSpan={canSeePrices ? 9 : 7} className="text-center py-10 text-gray-400 text-sm">No movements recorded yet.</TableCell></TableRow>
-                      ) : filteredTxns.map(t => (
+                      ) : pagedTxns.map(t => (
                         <TableRow key={t.id} className="hover:bg-gray-50 transition">
                           <TableCell className="text-gray-600 text-xs whitespace-nowrap">{fmtDate(t.created_on)}</TableCell>
                           <TableCell className="font-medium text-sm">{t.item_name}</TableCell>
@@ -222,6 +263,15 @@ export default function StockPage() {
                     </TableBody>
                   </Table>
                 </div>
+                <TablePagination
+                  page={txnViewPage}
+                  totalPages={txnTotalPages}
+                  totalCount={filteredTxns.length}
+                  rangeStart={txnRangeStart}
+                  rangeEnd={txnRangeEnd}
+                  onPage={setTxnPage}
+                />
+                </>
               )}
             </CardContent>
           </Card>

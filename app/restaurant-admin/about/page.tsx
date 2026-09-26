@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { memo, useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Upload, Loader2, Save, Trash2, Plus, Image as ImageIcon, Globe, Eye, EyeOff } from 'lucide-react';
 import Image from 'next/image';
@@ -76,7 +76,11 @@ interface AboutData {
 }
 
 // Mobile Photo Card Component
-function PhotoMobileCard({
+//
+// Memoized: the parent re-renders on every editor keystroke and on Save, but a
+// photo card holds a next/image and a file input, and none of its props change
+// when the title, content or saving state does.
+const PhotoMobileCard = memo(function PhotoMobileCard({
   photo,
   index,
   uploading,
@@ -155,7 +159,31 @@ onChange={e => onUpdateAlt(index, 'alt', e.target.value)}
       )}
     </div>
   );
-}
+});
+
+/**
+ * The Quill editor is the heaviest node on this page. Its value only changes
+ * when the user edits it, so it lives in its own memoized component: a Save
+ * click (which flips `saving`/`message`) or typing in another field must not
+ * re-render the whole editor subtree on the interaction path.
+ */
+const AboutContentEditor = memo(function AboutContentEditor({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <ReactQuill
+      value={value}
+      onChange={onChange}
+      theme="snow"
+      className="bg-white rounded-lg"
+      placeholder="Write your restaurant's story..."
+    />
+  );
+});
 
 export default function RestaurantAboutAdminPage() {
   const { profile } = useAuth();
@@ -177,12 +205,7 @@ export default function RestaurantAboutAdminPage() {
     photos: [],
   });
 
-  useEffect(() => {
-    if (!profile?.restaurant) return;
-    fetchAboutData();
-  }, [profile]);
-
-  const fetchAboutData = async () => {
+  const fetchAboutData = useCallback(async () => {
     try {
       setLoading(true);
       
@@ -223,9 +246,14 @@ export default function RestaurantAboutAdminPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [profile?.restaurant]);
 
-  const handleImageUpload = async (index: number, e: React.ChangeEvent<HTMLInputElement>) => {
+  useEffect(() => {
+    if (!profile?.restaurant) return;
+    fetchAboutData();
+  }, [profile, fetchAboutData]);
+
+  const handleImageUpload = useCallback(async (index: number, e: React.ChangeEvent<HTMLInputElement>) => {
     const rawFile = e.target.files?.[0];
     if (!rawFile || !profile?.restaurant) return;
 
@@ -269,16 +297,16 @@ export default function RestaurantAboutAdminPage() {
     } finally {
       setUploading(null);
     }
-  };
+  }, [data.id, profile?.restaurant, fetchAboutData]);
 
-  const addPhoto = () => {
+  const addPhoto = useCallback(() => {
     setData(prev => ({
       ...prev,
       photos: [...prev.photos, { photo_url: '', alt: '', purpose: 'about' }],
     }));
-  };
+  }, []);
 
-  const removePhoto = async (index: number) => {
+  const removePhoto = useCallback(async (index: number) => {
     const photo = data.photos[index];
     
     if (photo.id) {
@@ -297,13 +325,19 @@ export default function RestaurantAboutAdminPage() {
       ...prev,
       photos: prev.photos.filter((_, i) => i !== index),
     }));
-  };
+  }, [data.photos]);
 
-  const updatePhoto = (index: number, field: keyof Photo, value: string) => {
-    const updatedPhotos = [...data.photos];
-    updatedPhotos[index] = { ...updatedPhotos[index], [field]: value };
-    setData(prev => ({ ...prev, photos: updatedPhotos }));
-  };
+  const updatePhoto = useCallback((index: number, field: keyof Photo, value: string) => {
+    setData(prev => {
+      const photos = [...prev.photos];
+      photos[index] = { ...photos[index], [field]: value };
+      return { ...prev, photos };
+    });
+  }, []);
+
+  const handleContentChange = useCallback((value: string) => {
+    setData(prev => ({ ...prev, content: value }));
+  }, []);
 
   const handleSave = async () => {
     setSaving(true);
@@ -480,13 +514,7 @@ export default function RestaurantAboutAdminPage() {
         <div className="space-y-1.5">
           <label className="block text-xs sm:text-sm font-medium text-gray-700">Content</label>
           <div className="prose prose-sm max-w-none">
-            <ReactQuill
-              value={data.content}
-              onChange={value => setData(prev => ({ ...prev, content: value }))}
-              theme="snow"
-              className="bg-white rounded-lg"
-              placeholder="Write your restaurant's story..."
-            />
+            <AboutContentEditor value={data.content} onChange={handleContentChange} />
           </div>
         </div>
 

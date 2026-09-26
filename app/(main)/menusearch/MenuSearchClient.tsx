@@ -3,7 +3,7 @@ import { Suspense, useState, useEffect } from 'react';
 import { useSearchParams } from 'next/navigation';
 import MenuComparison from '@/components/home/MenuComparision';
 
-function MenuSearchSkeleton() {
+export function MenuSearchSkeleton() {
   return (
     <div className="min-h-screen bg-[#FAF9F6]">
       <div className="bg-gradient-to-br from-primaryvia-[#132842] to-primarypy-14 px-4">

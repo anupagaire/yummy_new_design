@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useContext, useState, ReactNode, useEffect } from 'react';
+import { createContext, useContext, useState, ReactNode, useEffect, useCallback, useMemo } from 'react';
 import { initPushNotifications, unsubscribePush } from '@/lib/pushNotifications';
 import { dispatchAuthTokensChanged } from '@/lib/authEvents';
 import {
@@ -188,14 +188,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // Branch managers/staff have a parent and thus false.
   const [isBrandOwner, setIsBrandOwner] = useState<boolean>(false);
 
-  const setBranchId = (id: number | null) => {
+  const setBranchId = useCallback((id: number | null) => {
     setBranchIdState(id);
     if (id === null) {
       localStorage.removeItem('branch_id');
     } else {
       localStorage.setItem('branch_id', String(id));
     }
-  };
+  }, []);
 
  useEffect(() => {
     const checkToken = () => {
@@ -211,8 +211,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     
     return () => window.removeEventListener('storage', handleStorageChange);
   }, []);
+  /**
+   * Wipe the cached session and tell same-tab consumers (SSE stream,
+   * notification resync) to react immediately.
+   *
+   * Declared before `fetchProfile` because that callback depends on it, and a
+   * `useCallback` dependency array is evaluated during render — a later
+   * declaration would be a temporal-dead-zone error.
+   */
+  const clearAuthStorage = useCallback(() => {
+    localStorage.removeItem('user');
+    localStorage.removeItem('currentUser');
+    localStorage.removeItem('access_token');
+    localStorage.removeItem('refresh_token');
+    localStorage.removeItem('restaurant_id');
+    localStorage.removeItem('branch_id');
+    // Same-tab consumers (SSE stream, notification resync) must close/re-sync
+    // immediately instead of waiting for a reload.
+    dispatchAuthTokensChanged();
+  }, []);
+
   // ✅ FIXED: fetchProfile - handle errors gracefully
-  const fetchProfile = async () => {
+  const fetchProfile = useCallback(async () => {
   const token = localStorage.getItem('access_token');
   if (!token) {
     setProfileLoading(false);
@@ -333,23 +353,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     }
   } catch (e) {
-    devLog('Profile fetch error:', e);
-  } finally {
-    setProfileLoading(false);
-  }
-};
+    devLog('Profile fetch error:', e);    } finally {
+      setProfileLoading(false);
+    }
+  }, [clearAuthStorage]);
 
-  const clearAuthStorage = () => {
-    localStorage.removeItem('user');
-    localStorage.removeItem('currentUser');
-    localStorage.removeItem('access_token');
-    localStorage.removeItem('refresh_token');
-    localStorage.removeItem('restaurant_id');
-    localStorage.removeItem('branch_id');
-    // Same-tab consumers (SSE stream, notification resync) must close/re-sync
-    // immediately instead of waiting for a reload.
-    dispatchAuthTokensChanged();
-  };
 
  useEffect(() => {
   const initAuth = async () => {
@@ -431,17 +439,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, 60 * 1000); 
 
   return () => clearInterval(interval);
-}, []);
+}, [fetchProfile, clearAuthStorage]);
 
-  const login = (user: CurrentUser) => {
+  const login = useCallback((user: CurrentUser) => {
     setCurrentUser(user);
     setIsAuthenticated(true);
     localStorage.setItem('currentUser', JSON.stringify(user));
     fetchProfile();
     initPushNotifications().catch(console.warn);
-  };
+  }, [fetchProfile]);
 
-  const logout = async () => {
+  const logout = useCallback(async () => {
     try {
       await unsubscribePush();
     } catch (error) {
@@ -483,25 +491,34 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
       }
     }
-  };
+  }, [clearAuthStorage]);
+
+  // A single stable value object. Without this the provider created a new object
+  // on every AuthProvider render, so any session-state change re-rendered every
+  // `useAuth()` consumer in the app. The callbacks above are all `useCallback`d,
+  // so this identity only changes when real session state does.
+  const value = useMemo(() => ({
+    currentUser,
+    profile,
+    profileLoading,
+    login,
+    logout,
+    isAuthenticated,
+    isLoading,
+    refetchProfile: fetchProfile,
+    token,
+    branchId,
+    setBranchId,
+    isBrandOwner,
+    canSeePrices: currentUser?.permissions.viewPrices ?? false,
+    canSeeRevenue: currentUser?.permissions.viewRevenue ?? false,
+  }), [
+    currentUser, profile, profileLoading, login, logout, isAuthenticated,
+    isLoading, fetchProfile, token, branchId, setBranchId, isBrandOwner,
+  ]);
 
   return (
-    <AuthContext.Provider value={{
-      currentUser,
-      profile,
-      profileLoading,
-      login,
-      logout,
-      isAuthenticated,
-      isLoading,
-      refetchProfile: fetchProfile,
-      token,
-      branchId,
-      setBranchId,
-      isBrandOwner,
-      canSeePrices: currentUser?.permissions.viewPrices ?? false,
-      canSeeRevenue: currentUser?.permissions.viewRevenue ?? false,
-    }}>
+    <AuthContext.Provider value={value}>
       {children}
     </AuthContext.Provider>
   );

@@ -926,13 +926,96 @@ function MobileOrderCard({
 }
 
 /**
+ * Loading placeholder shared by the Suspense fallback and the in-component
+ * `loading` state, so the two never disagree about the page's height (the old
+ * fallback was a bare `min-h-screen` div, which let the footer sit in view and
+ * then jump when the real board mounted).
+ */
+function OrdersBoardSkeleton() {
+  return (
+    <SubscriptionGuard>
+      <div className="px-2 sm:px-6 lg:px-8 py-4 sm:py-6 space-y-4 sm:space-y-6 max-w-7xl mx-auto">
+        {/* Header Skeleton */}
+        <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-4">
+          <div>
+            <Skeleton className="h-8 w-64 bg-gray-200" />
+            <Skeleton className="h-4 w-72 mt-2 bg-gray-200" />
+          </div>
+          <div className="flex items-center gap-2 flex-wrap">
+            <Skeleton className="h-10 w-24 bg-gray-200" />
+            <Skeleton className="h-10 w-24 bg-gray-200" />
+            <Skeleton className="h-10 w-28 bg-gray-200" />
+          </div>
+        </div>
+
+        {/* Stats Cards Skeleton */}
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
+          {[...Array(5)].map((_, i) => (
+            <div
+              key={i}
+              className="rounded-2xl p-4 sm:p-5 flex flex-col gap-1"
+              style={{ background: "#fff", border: "1px solid rgba(0,0,0,0.07)" }}
+            >
+              <Skeleton className="h-3 w-20 bg-gray-200" />
+              <Skeleton className="h-8 w-24 bg-gray-200" />
+              <Skeleton className="h-3 w-16 bg-gray-200" />
+            </div>
+          ))}
+        </div>
+
+        <div className="flex gap-1 p-1 rounded-2xl w-fit" style={{ background: "#f3f4f6" }}>
+          {[...Array(3)].map((_, i) => (
+            <Skeleton key={i} className="h-10 w-28 bg-gray-200 rounded-xl" />
+          ))}
+        </div>
+
+        <Card style={{ border: "1px solid rgba(0,0,0,0.07)" }}>
+          <CardHeader>
+            <div className="flex items-center justify-between">
+              <Skeleton className="h-6 w-40 bg-gray-200" />
+              <Skeleton className="h-4 w-48 bg-gray-200" />
+            </div>
+          </CardHeader>
+          <CardContent className="p-0">
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr style={{ borderBottom: "2px solid #f3f4f6" }}>
+                    {[...Array(7)].map((_, i) => (
+                      <th key={i} className="py-3 px-4 text-left">
+                        <Skeleton className="h-3 w-16 bg-gray-200" />
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-50">
+                  {[...Array(5)].map((_, i) => (
+                    <tr key={i}>
+                      {[...Array(7)].map((_, j) => (
+                        <td key={j} className="py-4 px-4">
+                          <Skeleton className="h-5 w-full max-w-[120px] bg-gray-200" />
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    </SubscriptionGuard>
+  );
+}
+
+/**
  * The order board, shared by the admin panel (`/restaurant-admin/orders`) and the
  * staff workspace (`/staff`). It lives outside `app/` so both routes can render
  * the exact same table — the chrome around it is what differs.
  */
 export default function OrdersBoard() {
   return (
-    <Suspense fallback={<div className="min-h-screen" />}>
+    <Suspense fallback={<OrdersBoardSkeleton />}>
       <OrdersPageContent />
     </Suspense>
   );
@@ -1226,80 +1309,7 @@ function OrdersPageContent() {
   const onlineRevenue = revenueOrders.filter(isOnlineOrder).reduce((s, o) => s + parseFloat(o.total_price || "0"), 0);
   const tableRevenue  = revenueOrders.filter((o) => !isOnlineOrder(o)).reduce((s, o) => s + parseFloat(o.total_price || "0"), 0);
 
-if (loading) return (
-  <SubscriptionGuard>
-    <div className="px-2 sm:px-6 lg:px-8 py-4 sm:py-6 space-y-4 sm:space-y-6 max-w-7xl mx-auto">
-      {/* Header Skeleton */}
-      <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-4">
-        <div>
-          <Skeleton className="h-8 w-64 bg-gray-200" />
-          <Skeleton className="h-4 w-72 mt-2 bg-gray-200" />
-        </div>
-        <div className="flex items-center gap-2 flex-wrap">
-          <Skeleton className="h-10 w-24 bg-gray-200" />
-          <Skeleton className="h-10 w-24 bg-gray-200" />
-          <Skeleton className="h-10 w-28 bg-gray-200" />
-        </div>
-      </div>
-
-      {/* Stats Cards Skeleton */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
-        {[...Array(5)].map((_, i) => (
-          <div
-            key={i}
-            className="rounded-2xl p-4 sm:p-5 flex flex-col gap-1"
-            style={{ background: "#fff", border: "1px solid rgba(0,0,0,0.07)" }}
-          >
-            <Skeleton className="h-3 w-20 bg-gray-200" />
-            <Skeleton className="h-8 w-24 bg-gray-200" />
-            <Skeleton className="h-3 w-16 bg-gray-200" />
-          </div>
-        ))}
-      </div>
-
-      <div className="flex gap-1 p-1 rounded-2xl w-fit" style={{ background: "#f3f4f6" }}>
-        {[...Array(3)].map((_, i) => (
-          <Skeleton key={i} className="h-10 w-28 bg-gray-200 rounded-xl" />
-        ))}
-      </div>
-
-      <Card style={{ border: "1px solid rgba(0,0,0,0.07)" }}>
-        <CardHeader>
-          <div className="flex items-center justify-between">
-            <Skeleton className="h-6 w-40 bg-gray-200" />
-            <Skeleton className="h-4 w-48 bg-gray-200" />
-          </div>
-        </CardHeader>
-        <CardContent className="p-0">
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr style={{ borderBottom: "2px solid #f3f4f6" }}>
-                  {[...Array(7)].map((_, i) => (
-                    <th key={i} className="py-3 px-4 text-left">
-                      <Skeleton className="h-3 w-16 bg-gray-200" />
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-50">
-                {[...Array(5)].map((_, i) => (
-                  <tr key={i}>
-                    {[...Array(7)].map((_, j) => (
-                      <td key={j} className="py-4 px-4">
-                        <Skeleton className="h-5 w-full max-w-[120px] bg-gray-200" />
-                      </td>
-                    ))}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </CardContent>
-      </Card>
-    </div>
-  </SubscriptionGuard>
-);
+if (loading) return <OrdersBoardSkeleton />;
 
   return (
     <SubscriptionGuard>

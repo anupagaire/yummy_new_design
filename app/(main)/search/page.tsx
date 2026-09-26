@@ -1,6 +1,6 @@
 import { Suspense } from 'react';
 import type { Metadata } from "next";
-import SearchClient from "./SearchClient";
+import SearchClient, { SearchPageSkeleton } from "./SearchClient";
 
 export const metadata: Metadata = {
   title: "Search Restaurants & Food in Nepal | Yummy Nepal",
@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 
 export default function SearchPage() {
   return (
-    <Suspense fallback={<div className="min-h-screen" />}>
+    <Suspense fallback={<SearchPageSkeleton />}>
       <SearchClient />
     </Suspense>
   );

@@ -17,6 +17,7 @@ const QR_POSTER_W = 600;
 const QR_POSTER_H = 840;
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
+import { TablePagination } from '@/components/ui/pagination';
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 interface DineLocation {
@@ -269,6 +270,7 @@ export default function QRMenuPage() {
   // QR type tabs: tables come first (they are the prerequisite), then the
   // single whole-restaurant code.
   const [qrTab, setQrTab] = useState<'restaurant' | 'tables'>('tables');
+  const [qrGridPage, setQrGridPage] = useState(1);
   // Your-QR-Codes (step 2) tab + table-QR generation controls.
   const [selectedTableIds, setSelectedTableIds] = useState<number[]>([]);
   const [generatingTableQrs, setGeneratingTableQrs] = useState(false);
@@ -719,6 +721,22 @@ const toggleTableSelected = (id: number) =>
 // Search keeps the picker usable for restaurants with many tables/rooms.
 const visibleTables = dineLocations.filter((l) =>
   l.label.toLowerCase().includes(tableSearch.trim().toLowerCase()),
+);
+
+// The generated-QR grid below mounts only a window of cards: each card renders
+// a QR SVG (plus a hidden 400px one), and remounting every table's poster on a
+// tab switch was the click cost.
+/** Generated-table QR cards are heavy (a QR SVG each); mount only a window. */
+const QR_GRID_PAGE_SIZE = 8;
+const generatedTables = visibleTables.filter(hasGeneratedTableQr);
+const generatedTableCount = dineLocations.filter(hasGeneratedTableQr).length;
+const qrGridTotalPages = Math.max(1, Math.ceil(generatedTables.length / QR_GRID_PAGE_SIZE));
+const qrGridViewPage = Math.min(qrGridPage, qrGridTotalPages);
+const qrGridRangeStart = generatedTables.length === 0 ? 0 : (qrGridViewPage - 1) * QR_GRID_PAGE_SIZE + 1;
+const qrGridRangeEnd = Math.min(qrGridViewPage * QR_GRID_PAGE_SIZE, generatedTables.length);
+const pagedGeneratedTables = generatedTables.slice(
+  (qrGridViewPage - 1) * QR_GRID_PAGE_SIZE,
+  qrGridViewPage * QR_GRID_PAGE_SIZE,
 );
 
 const toggleSelectAllTables = () =>
@@ -2191,7 +2209,7 @@ const renderTableQRCard = (location: DineLocation) => {
                         <input
                           type="text"
                           value={tableSearch}
-                          onChange={(e) => setTableSearch(e.target.value)}
+                          onChange={(e) => { setTableSearch(e.target.value); setQrGridPage(1); }}
                           placeholder={`Search ${locationLabelPlural}…`}
                           className="w-full rounded-lg pl-9 pr-3 py-2 text-sm"
   style={{ border: '1px solid rgba(184,147,106,0.4)' }}
@@ -2295,24 +2313,34 @@ const renderTableQRCard = (location: DineLocation) => {
               <Card>
                 <CardHeader>
                   <CardTitle style={{ color: '#513012' }}>
-                    Your {locationLabelCap} QR Codes ({dineLocations.filter(hasGeneratedTableQr).length})
+                    Your {locationLabelCap} QR Codes ({generatedTableCount})
                   </CardTitle>
                 </CardHeader>
                 <CardContent>
-                  {dineLocations.filter(hasGeneratedTableQr).length === 0 ? (
+                  {generatedTableCount === 0 ? (
                     <div className="text-center py-12 text-secondary">
                       <QrCode className="mx-auto mb-3 h-12 w-12 opacity-30" />
                       <p>No {locationLabel} QR codes yet.</p>
                       <p className="text-xs mt-1">Select {locationLabelPlural} above and click Generate.</p>
                     </div>
-                  ) : visibleTables.filter(hasGeneratedTableQr).length === 0 ? (
+                  ) : generatedTables.length === 0 ? (
                     <p className="text-sm text-gray-500 text-center py-8">
                       No generated {locationLabelPlural} match “{tableSearch}”.
                     </p>
                   ) : (
+                    <>
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 max-h-[600px] overflow-y-auto overscroll-contain pr-1 pb-1">
-                      {visibleTables.filter(hasGeneratedTableQr).map(renderTableQRCard)}
+                      {pagedGeneratedTables.map(renderTableQRCard)}
                     </div>
+                    <TablePagination
+                      page={qrGridViewPage}
+                      totalPages={qrGridTotalPages}
+                      totalCount={generatedTables.length}
+                      rangeStart={qrGridRangeStart}
+                      rangeEnd={qrGridRangeEnd}
+                      onPage={setQrGridPage}
+                    />
+                    </>
                   )}
                 </CardContent>
               </Card>

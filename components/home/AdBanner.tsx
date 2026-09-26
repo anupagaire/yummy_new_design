@@ -40,7 +40,6 @@ export default function AdBanner({ ads }: { ads: AdBannerData[] }) {
           width={800}
           height={100}
           className="w-full h-32 md:h-44 lg:h-100 object-cover"
-          priority
         />
       </Wrapper>
     );
@@ -70,7 +69,6 @@ export default function AdBanner({ ads }: { ads: AdBannerData[] }) {
                   width={800}
                   height={100}
                   className="w-full h-32 md:h-44 lg:h-160 object-cover"
-                  priority={i === 0}
                 />
               </Wrapper>
             </div>

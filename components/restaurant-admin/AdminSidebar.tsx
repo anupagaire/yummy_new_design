@@ -185,8 +185,15 @@ export default function AdminSidebar({ isOpen, onClose, collapsed = false }: Adm
 
   // The items, sections and role/plan rules live in lib/adminNav, so the
   // dashboard hub lists exactly the same pages this sidebar does.
-  const { visible } = resolveAdminNav({ currentUser, isBrandOwner, isLoading, planLimits });
-  const sections = buildAdminNavSections(visible);
+  //
+  // Both derivations build maps/arrays over the whole nav, and the sidebar
+  // re-renders on every badge/notification/fold change — memoize them so an
+  // unrelated re-render does not re-walk the nav on the interaction path.
+  const { visible } = useMemo(
+    () => resolveAdminNav({ currentUser, isBrandOwner, isLoading, planLimits }),
+    [currentUser, isBrandOwner, isLoading, planLimits],
+  );
+  const sections = useMemo(() => buildAdminNavSections(visible), [visible]);
 
   const handleLogout = async () => {
     await logout();

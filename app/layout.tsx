@@ -1,8 +1,11 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import "./globals.css";
 import { getWebsiteContent } from "@/lib/websiteContent";
 import Script from "next/script";
 import ClientLayout from "./ClientLayout";
+import Navbar from "@/components/layout/Navbar";
+import Footer from "@/components/layout/Footer";
 import WhatsAppButton from '@/components/common/WhatsAppButton';
 
 export const metadata: Metadata = {
@@ -33,22 +36,47 @@ export const metadata: Metadata = {
 };
 
 
-export default async function RootLayout({ children }: { children: React.ReactNode }) {
+/**
+ * The site chrome (navbar links/logo, footer columns) comes from an external
+ * website-content API. Awaiting it in RootLayout itself blocked the first byte
+ * of *every* route on that API — up to its 8s abort timeout when the backend
+ * was slow, which is a large share of an LCP budget.
+ *
+ * Fetching it here, inside Suspense boundaries, lets Next stream the shell
+ * immediately: the default navbar and a footer skeleton render on first paint,
+ * and the API-backed version swaps in when the fetch resolves. The content is
+ * cached (`revalidate: 3600`) so this is only a cold-cache concern.
+ */
+async function SiteNavbar() {
   const content = await getWebsiteContent();
+  return (
+    <Navbar
+      logo={content?.site_settings?.logo}
+      links={content?.navbar?.links}
+      loginBtn={content?.navbar?.buttons?.login}
+      registerBtn={content?.navbar?.buttons?.register_restaurant}
+    />
+  );
+}
 
-  const navbarProps = {
-    logo: content?.site_settings?.logo,
-    links: content?.navbar?.links,
-    loginBtn: content?.navbar?.buttons?.login,
-    registerBtn: content?.navbar?.buttons?.register_restaurant,
-  };
+async function SiteFooter() {
+  const content = await getWebsiteContent();
+  return (
+    <Footer
+      data={
+        content
+          ? {
+              brand: content.brand,
+              columns: content.columns,
+              socials: content.socials,
+            }
+          : null
+      }
+    />
+  );
+}
 
-  const footerData = content ? {
-    brand: content.brand,
-    columns: content.columns,
-    socials: content.socials,
-  } : null;
-
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
   <html lang="en" data-scroll-behavior="smooth" suppressHydrationWarning>
     <body className="antialiased">
@@ -63,8 +91,16 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         }}
       />
       <ClientLayout
-        navbarProps={navbarProps}
-        footerData={footerData}
+        navbar={
+          <Suspense fallback={<Navbar />}>
+            <SiteNavbar />
+          </Suspense>
+        }
+        footer={
+          <Suspense fallback={<Footer loading />}>
+            <SiteFooter />
+          </Suspense>
+        }
       >
         {children}
       </ClientLayout>

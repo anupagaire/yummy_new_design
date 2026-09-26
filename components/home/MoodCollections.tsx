@@ -112,7 +112,6 @@ function MoodCard({ mood, data, index }: { mood: (typeof MOODS)[number]; data: M
             <Image src={photo} alt={mood.query}
               width={200}
               height={200}
-              priority
               className="w-full h-full object-cover" />
           </div>
         )}

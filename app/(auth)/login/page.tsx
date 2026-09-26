@@ -216,8 +216,11 @@ function LoginForm() {
   return (
     <div className="min-h-screen flex items-center justify-center bg-[#FAF9F6] relative overflow-hidden px-4 sm:px-6">
       {/* Background Blobs */}
-      <div className="absolute top-0 right-0 w-80 sm:w-100 md:w-125 h-80 sm:h-100 md:h-125 bg-accent/10 rounded-full blur-[120px] -translate-y-1/2 translate-x-1/4" />
-      <div className="absolute bottom-0 left-0 w-80 sm:w-100 md:w-125 h-80 sm:h-100 md:h-125 bg-secondary/10 rounded-full blur-[120px] translate-y-1/2 -translate-x-1/4" />
+      {/* Decorative only. A 120px blur is expensive to rasterise, so promote
+          each blob to its own layer (`willChange`) — otherwise every keystroke
+          in the form can re-rasterise the blurs and delay the next paint. */}
+      <div className="pointer-events-none absolute top-0 right-0 w-80 sm:w-100 md:w-125 h-80 sm:h-100 md:h-125 bg-accent/10 rounded-full blur-[120px] -translate-y-1/2 translate-x-1/4" style={{ willChange: 'filter' }} />
+      <div className="pointer-events-none absolute bottom-0 left-0 w-80 sm:w-100 md:w-125 h-80 sm:h-100 md:h-125 bg-secondary/10 rounded-full blur-[120px] translate-y-1/2 -translate-x-1/4" style={{ willChange: 'filter' }} />
 
       <form
         onSubmit={handleLogin}

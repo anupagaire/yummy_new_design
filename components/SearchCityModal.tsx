@@ -25,6 +25,7 @@ function CityPickerModal({
   open,
   onClose,
   onOpen,
+  disabled = false,
 }: {
   cities: string[];
   selectedCity: string;
@@ -33,6 +34,7 @@ function CityPickerModal({
   open: boolean;
   onClose: () => void;
   onOpen: () => void;
+  disabled?: boolean;
 }) {
   const [query, setQuery] = useState('');
 
@@ -44,7 +46,8 @@ function CityPickerModal({
     <>
       <button
         onClick={onOpen}
-        className="flex items-center gap-2 px-4 py-2.5 rounded-full border-2 border-primary/15 text-primary text-sm font-medium hover:border-primary/40 transition-all bg-white shrink-0"
+        disabled={disabled}
+        className="flex items-center gap-2 px-4 py-2.5 rounded-full border-2 border-primary/15 text-primary text-sm font-medium hover:border-primary/40 transition-all bg-white shrink-0 disabled:opacity-50 disabled:cursor-not-allowed"
       >
         <MapPin size={14} className="text-secondary" />
         <span className="truncate max-w-25 sm:max-w-none">
@@ -235,20 +238,22 @@ export default function SearchAndFilterBar({
           {detecting ? 'Detecting...' : 'Near Me'}
         </button>
 
-        {availableCities.length > 0 && (
-          <CityPickerModal
-            cities={availableCities}
-            selectedCity={selectedCity}
-            onSelect={handleCitySelect}
-            onClear={() => {
-              onClear();
-              onLocationBannerChange?.('');
-            }}
-            open={cityModalOpen}
-            onClose={() => setCityModalOpen(false)}
-            onOpen={() => setCityModalOpen(true)}
-          />
-        )}
+        {/* Rendered unconditionally (disabled until the city list arrives):
+            conditionally mounting it made the filter row grow after the
+            restaurants loaded, shifting the results grid and the footer. */}
+        <CityPickerModal
+          cities={availableCities}
+          selectedCity={selectedCity}
+          onSelect={handleCitySelect}
+          onClear={() => {
+            onClear();
+            onLocationBannerChange?.('');
+          }}
+          open={cityModalOpen}
+          onClose={() => setCityModalOpen(false)}
+          onOpen={() => setCityModalOpen(true)}
+          disabled={availableCities.length === 0}
+        />
       </div>
 
       {nearMeActive && (

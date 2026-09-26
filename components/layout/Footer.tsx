@@ -1,3 +1,5 @@
+'use client';
+
 import { sanitizeHTML } from "@/lib/sanitize";
 import Link from 'next/link';
 import { Phone, Mail, MapPin, Facebook, Instagram, Twitter, Linkedin,Youtube } from 'lucide-react';
@@ -121,24 +123,29 @@ function SkeletonSocialIcon() {
 }
 
 function SkeletonFooter() {
+  // Same outer box as the real footer (border, inner padding, no extra outer
+  // padding) so the streamed swap from skeleton to content does not shift the
+  // page — this renders as the Suspense fallback in the root layout.
   return (
-    <footer className="py-6 sm:py-10">
-      <div className="max-w-7xl mx-auto rounded-3xl bg-black/[0.02] px-5 sm:px-8 lg:px-10 py-6 sm:py-8 lg:py-10">
-        <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6 lg:gap-8">
-          <div className="col-span-2 sm:col-span-2 lg:col-span-1">
-            <SkeletonBrandSection />
+    <footer>
+      <div className="relative overflow-hidden border-t border-black/5">
+        <div className="relative z-10 max-w-7xl mx-auto px-5 sm:px-8 lg:px-10 py-6 sm:py-8 lg:py-10">
+          <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6 lg:gap-8">
+            <div className="col-span-2 sm:col-span-2 lg:col-span-1">
+              <SkeletonBrandSection />
+            </div>
+            <SkeletonLinksColumn />
+            <SkeletonLinksColumn />
+            <SkeletonContactColumn />
           </div>
-          <SkeletonLinksColumn />
-          <SkeletonLinksColumn />
-          <SkeletonContactColumn />
-        </div>
 
-        <div className="border-t border-black/10 mt-5 sm:mt-8 pt-3 sm:pt-5 flex flex-col sm:flex-row items-center justify-between gap-3 text-[10px] sm:text-xs">
-          <div className="h-2.5 w-36 sm:w-48 bg-black/10 rounded-full animate-pulse" />
-          <div className="flex items-center gap-2 sm:gap-3">
-            {[...Array(3)].map((_, i) => (
-              <SkeletonSocialIcon key={i} />
-            ))}
+          <div className="border-t border-black/10 mt-5 sm:mt-8 pt-3 sm:pt-5 flex flex-col sm:flex-row items-center justify-between gap-3 text-[10px] sm:text-xs">
+            <div className="h-2.5 w-36 sm:w-48 bg-black/10 rounded-full animate-pulse" />
+            <div className="flex items-center gap-2 sm:gap-3">
+              {[...Array(3)].map((_, i) => (
+                <SkeletonSocialIcon key={i} />
+              ))}
+            </div>
           </div>
         </div>
       </div>

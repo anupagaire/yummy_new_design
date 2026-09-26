@@ -15,6 +15,7 @@ import { fetchBranches, updateBranch, type Branch } from '@/lib/branches';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { TablePagination } from '@/components/ui/pagination';
 import {
   AttendanceRecord, AttendanceSettings, FaceAttemptRecord, FaceProfileRecord,
   StaffDeviceRecord,
@@ -35,6 +36,14 @@ const TABS: { key: Tab; label: string; icon: any }[] = [
   { key: 'faces', label: 'Faces', icon: ScanFace },
   { key: 'policy', label: 'Policy', icon: ShieldCheck },
 ];
+
+/**
+ * Rows shown per page in the Records list. A month of check-ins runs to
+ * hundreds of rows, and mounting them all was the cost of switching tabs —
+ * each row also runs a Bikram Sambat date conversion and an Intl format. The
+ * list is held in memory, so paging is purely a render-window decision.
+ */
+const RECORDS_PAGE_SIZE = 30;
 
 /**
  * The boolean check-in policy rows, in the order they are shown.
@@ -146,6 +155,7 @@ export default function AdminAttendanceBoard() {
   // Every row attendance can apply to: the main location plus each branch.
   const [branches, setBranches] = useState<Branch[]>([]);
   const [openLocationId, setOpenLocationId] = useState<number | null>(null);
+  const [recordsPage, setRecordsPage] = useState(1);
 
   const range = useMemo(() => scopeRange(scope), [scope]);
 
@@ -409,6 +419,17 @@ export default function AdminAttendanceBoard() {
     return Array.from(map.entries()).map(([user, value]) => ({ user, ...value }));
   }, [records]);
 
+  // Only a window of records is mounted. The page is clamped so a shorter
+  // range (or a switch to Today) can never leave the list showing an empty slice.
+  const recordsTotalPages = Math.max(1, Math.ceil(records.length / RECORDS_PAGE_SIZE));
+  const recordsViewPage = Math.min(recordsPage, recordsTotalPages);
+  const recordsRangeStart = records.length === 0 ? 0 : (recordsViewPage - 1) * RECORDS_PAGE_SIZE + 1;
+  const recordsRangeEnd = Math.min(recordsViewPage * RECORDS_PAGE_SIZE, records.length);
+  const pagedRecords = useMemo(
+    () => records.slice((recordsViewPage - 1) * RECORDS_PAGE_SIZE, recordsViewPage * RECORDS_PAGE_SIZE),
+    [records, recordsViewPage],
+  );
+
   return (
     <div className="space-y-4">
       {/* Header */}
@@ -517,7 +538,7 @@ export default function AdminAttendanceBoard() {
               <button
                 key={key}
                 type="button"
-                onClick={() => setScope(key)}
+                onClick={() => { setScope(key); setRecordsPage(1); }}
                 className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
                   scope === key ? 'border-primary bg-primary text-white' : 'border-primary/15 text-primary/60 hover:bg-primary/5'
                 }`}
@@ -557,7 +578,7 @@ export default function AdminAttendanceBoard() {
               <p className="px-4 py-10 text-center text-xs text-primary/50">No attendance records in this range.</p>
             ) : (
               <ul className="divide-y divide-primary/5">
-                {records.map((record) => {
+                {pagedRecords.map((record) => {
                   const style = attendanceStatusStyle(record.status);
                   const bs = formatBsDate(record.date);
                   const adLabel = new Date(`${record.date}T00:00:00`).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' });
@@ -657,6 +678,15 @@ export default function AdminAttendanceBoard() {
               </ul>
             )}
           </div>
+
+          <TablePagination
+            page={recordsViewPage}
+            totalPages={recordsTotalPages}
+            totalCount={records.length}
+            rangeStart={recordsRangeStart}
+            rangeEnd={recordsRangeEnd}
+            onPage={setRecordsPage}
+          />
         </section>
       )}
 

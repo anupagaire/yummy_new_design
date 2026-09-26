@@ -1346,9 +1346,34 @@ function MenuItemCard({ item, categoryName, qty, onAdd, onUpdate }: {
   );
 }
 
+/**
+ * Centered loading state shared by the Suspense fallback and the in-component
+ * `loading` state. The old fallback was a bare `min-h-screen` div, so the page
+ * flashed blank before the spinner/menu appeared.
+ */
+function PublicMenuSkeleton() {
+  return (
+    <>
+      <meta name="robots" content="noindex, nofollow" />
+      <link rel="preconnect" href="https://fonts.googleapis.com" />
+      <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+      <link
+        rel="stylesheet"
+        href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400&family=Lato:wght@300;400;700&display=swap"
+        media="print"
+        onLoad={(e) => { (e.currentTarget as HTMLLinkElement).media = 'all'; }}
+      />
+      <div className="min-h-screen flex flex-col items-center justify-center gap-4" style={{ background: '#fdf6ec' }}>
+        <div className="w-12 h-12 rounded-full border-4 animate-spin" style={{ borderColor: '#b8936a', borderTopColor: 'transparent' }} />
+        <p style={{ color: '#8a6040', fontSize: 15, fontFamily: 'Lato, sans-serif' }}>Loading menu...</p>
+      </div>
+    </>
+  );
+}
+
 export default function PublicMenuPage() {
   return (
-    <Suspense fallback={<div className="min-h-screen" />}>
+    <Suspense fallback={<PublicMenuSkeleton />}>
       <PublicMenuPageContent />
     </Suspense>
   );
@@ -1651,23 +1676,7 @@ function PublicMenuPageContent() {
     return null;
   }
 
-  if (loading) return (
-    <>
-      <meta name="robots" content="noindex, nofollow" />
-      <link rel="preconnect" href="https://fonts.googleapis.com" />
-      <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-      <link
-        rel="stylesheet"
-        href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400&family=Lato:wght@300;400;700&display=swap"
-        media="print"
-        onLoad={(e) => { (e.currentTarget as HTMLLinkElement).media = 'all'; }}
-      />
-      <div className="min-h-screen flex flex-col items-center justify-center gap-4" style={{ background: '#fdf6ec' }}>
-        <div className="w-12 h-12 rounded-full border-4 animate-spin" style={{ borderColor: '#b8936a', borderTopColor: 'transparent' }} />
-        <p style={{ color: '#8a6040', fontSize: 15, fontFamily: 'Lato, sans-serif' }}>Loading menu...</p>
-      </div>
-    </>
-  );
+  if (loading) return <PublicMenuSkeleton />;
 
   if (error || !restaurant) return (
     <>

@@ -1,6 +1,5 @@
 'use client';
 
-import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Bell, Clock, CheckCircle, AlertCircle, RefreshCw, ChevronLeft, ChevronRight } from 'lucide-react';
@@ -9,7 +8,7 @@ import { getNotificationPath } from '@/lib/notificationRoutes';
 import SubscriptionGuard from '@/components/restaurant-admin/SubscriptionGuard';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useRouter } from 'next/navigation';
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, memo } from 'react';
 import { apiFetch } from '@/lib/api';
 
 const PAGE_SIZE = 10;
@@ -64,7 +63,7 @@ function formatTime(dateStr: string) {
 
 
 // Mobile Card Component
-function NotificationMobileCard({ 
+const NotificationMobileCard = memo(function NotificationMobileCard({ 
   notification, 
   onClick 
 }: { 
@@ -119,7 +118,69 @@ function NotificationMobileCard({
       </div>
     </div>
   );
-}
+});
+
+/**
+ * Desktop list row, memoized with the mobile card: the page re-renders whenever
+ * the shared unread counter changes (SSE/poll), and rebuilding every row's
+ * markup on each of those was pure waste — the rows themselves did not change.
+ */
+const NotificationDesktopCard = memo(function NotificationDesktopCard({
+  notification,
+  onClick,
+}: {
+  notification: Notification;
+  onClick: (n: Notification) => void;
+}) {
+  const style = getNotificationStyle(notification.notification_type);
+
+  return (
+    <div
+      onClick={() => onClick(notification)}
+      className={`rounded-xl sm:rounded-2xl p-3 sm:p-4 border transition-all cursor-pointer ${
+        notification.is_read
+          ? 'bg-white border-gray-100 hover:border-gray-200'
+          : 'bg-white border-[#513012]/20 shadow-sm hover:shadow-md'
+      }`}
+      style={!notification.is_read ? { borderLeft: `3px solid ${style.color}` } : {}}
+    >
+      <div className="flex items-start gap-3 sm:gap-4">
+        <div
+          className="w-8 h-8 sm:w-10 sm:h-10 rounded-lg sm:rounded-xl flex items-center justify-center shrink-0"
+          style={{ background: style.bg, color: style.color }}
+        >
+          {style.icon}
+        </div>
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center gap-2">
+            <p className={`font-semibold text-sm ${notification.is_read ? 'text-gray-600' : 'text-gray-800'}`}>
+              {notification.title}
+            </p>
+            {!notification.is_read && (
+              <span className="w-1.5 h-1.5 rounded-full bg-[#513012] shrink-0" />
+            )}
+          </div>
+          <p className={`text-sm mt-0.5 ${notification.is_read ? 'text-gray-400' : 'text-gray-600'}`}>
+            {notification.body}
+          </p>
+          <div className="flex items-center gap-2 mt-1.5">
+            <span className="flex items-center gap-0.5 text-xs text-gray-400">
+              <Clock size={11} />
+              {formatTime(notification.created_on)}
+            </span>
+            <Badge
+              variant="secondary"
+              className="text-[10px] px-2 py-0.5"
+              style={{ background: style.bg, color: style.color }}
+            >
+              {(notification.notification_type || 'info').replace(/_/g, ' ')}
+            </Badge>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+});
 
 export default function NotificationsPage() {
   const router = useRouter();
@@ -153,7 +214,7 @@ export default function NotificationsPage() {
     loadPage(page);
   }, [page, loadPage]);
 
-  const handleNotificationClick = async (n: Notification) => {
+  const handleNotificationClick = useCallback(async (n: Notification) => {
     if (!n.is_read) {
       await markAsRead(n.id);
       setNotifications(prev => prev.map(x => (x.id === n.id ? { ...x, is_read: true } : x)));
@@ -162,7 +223,7 @@ export default function NotificationsPage() {
     if (path) {
       router.push(path);
     }
-  };
+  }, [markAsRead, router]);
 
   const handleRefresh = () => {
     loadPage(page);
@@ -241,56 +302,13 @@ export default function NotificationsPage() {
             <div className="space-y-2 sm:space-y-3">
               {/* Desktop View */}
               <div className="hidden sm:block space-y-2.5">
-                {notifications.map((notification) => {
-                  const style = getNotificationStyle(notification.notification_type);
-                  return (
-                    <div
-                      key={notification.id}
-                      onClick={() => handleNotificationClick(notification)}
-                      className={`rounded-xl sm:rounded-2xl p-3 sm:p-4 border transition-all cursor-pointer ${
-                        notification.is_read
-                          ? 'bg-white border-gray-100 hover:border-gray-200'
-                          : 'bg-white border-[#513012]/20 shadow-sm hover:shadow-md'
-                      }`}
-                      style={!notification.is_read ? { borderLeft: `3px solid ${style.color}` } : {}}
-                    >
-                      <div className="flex items-start gap-3 sm:gap-4">
-                        <div
-                          className="w-8 h-8 sm:w-10 sm:h-10 rounded-lg sm:rounded-xl flex items-center justify-center shrink-0"
-                          style={{ background: style.bg, color: style.color }}
-                        >
-                          {style.icon}
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center gap-2">
-                            <p className={`font-semibold text-sm ${notification.is_read ? 'text-gray-600' : 'text-gray-800'}`}>
-                              {notification.title}
-                            </p>
-                            {!notification.is_read && (
-                              <span className="w-1.5 h-1.5 rounded-full bg-[#513012] shrink-0" />
-                            )}
-                          </div>
-                          <p className={`text-sm mt-0.5 ${notification.is_read ? 'text-gray-400' : 'text-gray-600'}`}>
-                            {notification.body}
-                          </p>
-                          <div className="flex items-center gap-2 mt-1.5">
-                            <span className="flex items-center gap-0.5 text-xs text-gray-400">
-                              <Clock size={11} />
-                              {formatTime(notification.created_on)}
-                            </span>
-                            <Badge
-                              variant="secondary"
-                              className="text-[10px] px-2 py-0.5"
-                              style={{ background: style.bg, color: style.color }}
-                            >
-                              {(notification.notification_type || 'info').replace(/_/g, ' ')}
-                            </Badge>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
+                {notifications.map((notification) => (
+                  <NotificationDesktopCard
+                    key={notification.id}
+                    notification={notification}
+                    onClick={handleNotificationClick}
+                  />
+                ))}
               </div>
 
               {/* Mobile View */}
