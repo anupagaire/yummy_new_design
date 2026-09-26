@@ -6,7 +6,10 @@ import {
   Plus, RefreshCw, Save, ScanFace, ShieldCheck, Smartphone, Trash2, Unlock, Users,
 } from 'lucide-react';
 
+import CalendarModeToggle from '@/components/attendance/CalendarModeToggle';
 import LocationSettings from '@/components/restaurant-admin/LocationSettings';
+import { useCalendarMode } from '@/hooks/useCalendarMode';
+import { formatBsDate } from '@/lib/nepaliDate';
 import { useRealtimeStream } from '@/components/restaurant-admin/RealtimeProvider';
 import { fetchBranches, updateBranch, type Branch } from '@/lib/branches';
 import { Button } from '@/components/ui/button';
@@ -122,6 +125,7 @@ export default function AdminAttendanceBoard() {
   const realtime = useRealtimeStream();
   const [tab, setTab] = useState<Tab>('live');
   const [scope, setScope] = useState<Scope>('today');
+  const [calendarMode, setCalendarMode] = useCalendarMode();
   const [live, setLive] = useState<AttendanceRecord[]>([]);
   const [records, setRecords] = useState<AttendanceRecord[]>([]);
   const [devices, setDevices] = useState<StaffDeviceRecord[]>([]);
@@ -480,7 +484,7 @@ export default function AdminAttendanceBoard() {
           ) : (
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {live.map((record) => (
-                <div key={record.id} className="rounded-2xl border border-emerald-200 bg-gradient-to-br from-emerald-50 to-white p-4">
+                <div key={record.id} className="rounded-2xl border border-emerald-200 bg-gradient-to-br from-emerald-50 to-card p-4">
                   <div className="flex items-center gap-3">
                     <div className="flex h-10 w-10 items-center justify-center rounded-full bg-emerald-600 text-sm font-bold text-white">
                       {(record.user_name || '?').charAt(0).toUpperCase()}
@@ -521,7 +525,8 @@ export default function AdminAttendanceBoard() {
                 {key === 'today' ? 'Today' : key === 'week' ? 'This week' : 'This month'}
               </button>
             ))}
-            <span className="ml-auto text-[11px] text-primary/45">
+            <CalendarModeToggle mode={calendarMode} onChange={setCalendarMode} className="ml-auto" />
+            <span className="text-[11px] text-primary/45">
               {range.from} → {range.to}
             </span>
           </div>
@@ -554,6 +559,9 @@ export default function AdminAttendanceBoard() {
               <ul className="divide-y divide-primary/5">
                 {records.map((record) => {
                   const style = attendanceStatusStyle(record.status);
+                  const bs = formatBsDate(record.date);
+                  const adLabel = new Date(`${record.date}T00:00:00`).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' });
+                  const showBs = calendarMode === 'bs' && Boolean(bs);
                   return (
                     <li key={record.id} className="px-3 py-3 sm:px-4">
                       <div className="flex flex-wrap items-center gap-3">
@@ -561,10 +569,11 @@ export default function AdminAttendanceBoard() {
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-xs font-bold text-primary">{record.user_name}</p>
                           <p className="text-[11px] text-primary/50">
-                            {new Date(`${record.date}T00:00:00`).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })}
-                            {' · '}{record.check_in_at ? formatClock(record.check_in_at) : '—'}
+                            {showBs && bs ? `${bs.neWithWeekday} · ` : `${adLabel} · `}
+                            {record.check_in_at ? formatClock(record.check_in_at) : '—'}
                             {' → '}{record.check_out_at ? formatClock(record.check_out_at) : record.is_open ? 'on shift' : '—'}
                           </p>
+                          {showBs && <p className="text-[10px] text-primary/40">{adLabel}</p>}
                         </div>
                         <span className="text-xs font-semibold tabular-nums text-primary/70">{formatMinutes(record.worked_minutes)}</span>
                         <span className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${style.className}`}>{style.label}</span>

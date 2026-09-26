@@ -62,8 +62,8 @@ export default function FaceLockRow({ face, onSetup }: FaceLockRowProps) {
           {!available
             ? 'The server has face verification switched off right now, so you can still clock in. Your manager has been told.'
             : enforcementAt && !enforcing
-              ? `Three quick photos now, and you are done. Required from ${enforcementAt.toLocaleDateString()}.`
-              : 'Three quick photos. It stops someone clocking in for you.'}
+              ? `A quick setup now, and you are done. Required from ${enforcementAt.toLocaleDateString()}.`
+              : 'A quick setup. It stops someone clocking in for you.'}
         </p>
       </div>
       <Button

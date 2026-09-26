@@ -436,6 +436,110 @@
 }
 
 /* ======================================================================
+ * Liveness motion guide
+ * ----------------------------------------------------------------------
+ * The check-in liveness step used to be a sentence ("Nod your head once").
+ * These drive an animated face figure that demonstrates the motion instead,
+ * so a staff member who reads Nepali or is in a hurry can copy what they see.
+ * `transform-box: fill-box` makes `transform-origin: center` resolve to the
+ * face group itself rather than the whole SVG viewport.
+ * ==================================================================== */
+.liveness-face {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+/* The features group moves independently of the head, so a turn can slide the
+ * eyes/nose/mouth further than the outline. */
+.liveness-features {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+@keyframes liveness-nod {
+  0%, 100% { transform: translateY(0); }
+  25% { transform: translateY(7px); }
+  50% { transform: translateY(0); }
+  75% { transform: translateY(7px); }
+}
+
+@keyframes liveness-tilt {
+  0%, 100% { transform: rotate(0deg); }
+  25% { transform: rotate(-14deg); }
+  60% { transform: rotate(14deg); }
+}
+
+@keyframes liveness-closer {
+  0%, 100% { transform: scale(0.84); }
+  50% { transform: scale(1.12); }
+}
+
+@keyframes liveness-away {
+  0%, 100% { transform: scale(1.14); }
+  50% { transform: scale(0.84); }
+}
+
+@keyframes liveness-straight {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.04); }
+}
+
+/* A turn narrows the whole head and pushes the features further than the head
+ * outline, so the face reads as rotating away from the camera instead of
+ * sliding sideways. The hold at the extreme keeps the pose long enough to
+ * copy. */
+@keyframes liveness-turn-left {
+  0%, 100% { transform: translateX(-1px) scaleX(0.88); }
+  45%, 62% { transform: translateX(-2px) scaleX(0.66); }
+}
+
+@keyframes liveness-turn-left-features {
+  0%, 100% { transform: translateX(-2px); }
+  45%, 62% { transform: translateX(-5px); }
+}
+
+@keyframes liveness-turn-right {
+  0%, 100% { transform: translateX(1px) scaleX(0.88); }
+  45%, 62% { transform: translateX(2px) scaleX(0.66); }
+}
+
+@keyframes liveness-turn-right-features {
+  0%, 100% { transform: translateX(2px); }
+  45%, 62% { transform: translateX(5px); }
+}
+
+@keyframes liveness-pulse {
+  0%, 100% { opacity: 0.35; }
+  50% { opacity: 1; }
+}
+
+.liveness-nod { animation: liveness-nod 1.9s ease-in-out infinite; }
+.liveness-tilt { animation: liveness-tilt 2.2s ease-in-out infinite; }
+.liveness-closer { animation: liveness-closer 2s ease-in-out infinite; }
+.liveness-away { animation: liveness-away 2s ease-in-out infinite; }
+.liveness-straight { animation: liveness-straight 2s ease-in-out infinite; }
+.liveness-turn-left { animation: liveness-turn-left 2.6s ease-in-out infinite; }
+.liveness-turn-left-features { animation: liveness-turn-left-features 2.6s ease-in-out infinite; }
+.liveness-turn-right { animation: liveness-turn-right 2.6s ease-in-out infinite; }
+.liveness-turn-right-features { animation: liveness-turn-right-features 2.6s ease-in-out infinite; }
+.liveness-arrow { animation: liveness-pulse 2s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .liveness-nod,
+  .liveness-tilt,
+  .liveness-closer,
+  .liveness-away,
+  .liveness-straight,
+  .liveness-turn-left,
+  .liveness-turn-left-features,
+  .liveness-turn-right,
+  .liveness-turn-right-features,
+  .liveness-arrow {
+    animation-duration: 4s;
+  }
+}
+
+/* ======================================================================
  * DARK MODE OVERRIDE LAYER
  * ----------------------------------------------------------------------
  * The dashboard was built with many literal Tailwind palette utilities

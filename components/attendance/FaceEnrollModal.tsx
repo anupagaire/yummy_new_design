@@ -15,9 +15,9 @@ import { AttendanceRequestError, enrollFace } from '@/lib/attendance';
  * of failed enrolments.
  */
 const STEPS = [
-  { prompt: 'Look straight at the camera', angle: 'front' },
-  { prompt: 'Now turn your head a little to one side', angle: 'left' },
-  { prompt: 'Now the other side', angle: 'right' },
+  { prompt: 'Look straight at the camera', angle: 'front', motion: 'front' },
+  { prompt: 'Now turn your head a little to one side', angle: 'left', motion: 'turn_left' },
+  { prompt: 'Now the other side', angle: 'right', motion: 'turn_right' },
 ];
 
 interface FaceEnrollModalProps {
@@ -60,7 +60,13 @@ export default function FaceEnrollModal({ open, onClose, onEnrolled }: FaceEnrol
         onClose={() => setCameraOpen(false)}
         onCapture={submit}
         prompts={STEPS.map((step) => step.prompt)}
+        // Each pose is demonstrated with an animated face rather than only text,
+        // so setup reads like a phone's face lock.
+        motions={STEPS.map((step) => step.motion)}
         title="Set up face lock"
+        // Enrolment is three guided captures: the camera fills the face outline
+        // and shoots each angle on its own, so there is no shutter button to tap.
+        autoCapture
         allowUploadFallback={false}
       />
 
@@ -91,8 +97,8 @@ export default function FaceEnrollModal({ open, onClose, onEnrolled }: FaceEnrol
           </div>
 
           <p className="mt-2 text-xs leading-relaxed text-primary/60">
-            We take three photos now and match them when you clock in. This is what stops someone
-            clocking in for you from their own phone.
+            We set up face lock now. When you clock in, the camera recognises you in about a second —
+            that is what stops someone clocking in for you from their own phone.
           </p>
 
           {error && (
@@ -118,9 +124,9 @@ export default function FaceEnrollModal({ open, onClose, onEnrolled }: FaceEnrol
               <ShieldCheck className="h-3.5 w-3.5" /> What we store
             </p>
             <p className="mt-1 text-[11px] leading-relaxed text-primary/55">
-              A numerical face template (not a photo library) plus the three photos for your manager
-              to review. Face matching is only used for attendance. You can ask your manager to
-              delete it, and it is never shared outside this restaurant.
+              A numerical face template — a set of numbers, not an image. Face matching is used only
+              for attendance. You can ask your manager to delete it, and it is never shared outside
+              this restaurant.
             </p>
           </div>
 
@@ -143,11 +149,11 @@ export default function FaceEnrollModal({ open, onClose, onEnrolled }: FaceEnrol
           >
             {busy
               ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving…</>
-              : <><Camera className="mr-2 h-4 w-4" /> Start three photos</>}
+              : <><Camera className="mr-2 h-4 w-4" /> Start setup</>}
           </Button>
 
           <p className="mt-2 flex items-center justify-center gap-1.5 text-[11px] text-primary/40">
-            <CheckCircle2 className="h-3 w-3" /> Takes about 15 seconds
+            <CheckCircle2 className="h-3 w-3" /> Takes about 20 seconds
           </p>
         </div>
       </div>

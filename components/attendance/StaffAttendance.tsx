@@ -1,17 +1,23 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  AlertCircle, CalendarDays, Camera, CheckCircle2, Clock3, KeyRound, Loader2,
-  LogIn, LogOut, RefreshCw, ShieldCheck, Smartphone, Timer,
+  AlertCircle, CalendarDays, Camera, CheckCircle2, ChevronLeft, ChevronRight, Clock3,
+  KeyRound, Loader2, LogIn, LogOut, RefreshCw, ShieldCheck, Smartphone, Timer,
 } from 'lucide-react';
 
 import { useAuth } from '@/context/AuthContext';
 import { Button } from '@/components/ui/button';
+import CalendarModeToggle from '@/components/attendance/CalendarModeToggle';
 import CameraCapture, { type CapturedFrame } from '@/components/attendance/CameraCapture';
 import FaceEnrollModal from '@/components/attendance/FaceEnrollModal';
 import FaceLockRow from '@/components/attendance/FaceLockRow';
 import LocationStatus from '@/components/attendance/LocationStatus';
+import { useCalendarMode } from '@/hooks/useCalendarMode';
+import {
+  NEPALI_MONTHS_EN, NEPALI_MONTHS_NE, NEPALI_WEEKDAYS_NE_SHORT,
+  bsMonthLength, bsToGregorian, formatBsDate, gregorianToBs, toDevanagari, toIsoDate,
+} from '@/lib/nepaliDate';
 import {
   AttendancePolicy, AttendanceRecord, AttendanceRequestError, FaceStatus,
   LocationReadiness, MyAttendanceResponse, PositionResult,
@@ -33,6 +39,8 @@ interface CapturePlan {
    * check-in directly. Absent for the plain "take a photo first" path.
    */
   challengeId?: string;
+  /** Liveness challenge kind, used to animate the demonstration in the sheet. */
+  motion?: string;
 }
 
 /** Client-side location error codes (see `geoError` in lib/attendance). */
@@ -49,6 +57,9 @@ const MONTH_NAMES = [
   'January', 'February', 'March', 'April', 'May', 'June',
   'July', 'August', 'September', 'October', 'November', 'December',
 ];
+
+/** How many history rows "Recent days" lists before offering "Show more". */
+const RECENT_PAGE = 8;
 
 function Alert({ type, msg }: { type: 'success' | 'error' | 'info'; msg: string }) {
   const styles = {
@@ -110,11 +121,11 @@ function rejectionHint(code: string): string | null {
       return 'Ask your manager to add it in attendance settings.';
     // ── Face lock ──────────────────────────────────────────────────────
     case 'face_enrollment_required':
-      return 'The setup below takes three quick photos.';
+      return 'The setup below takes about a minute.';
     case 'face_mismatch':
       return 'If it keeps failing, ask your manager to reset your face profile.';
     case 'liveness_failed':
-      return 'Follow the on-screen instruction (for example, nod or lean in) and keep your face in the oval.';
+      return 'Copy the animation and keep your face inside the oval.';
     case 'frame_quality_rejected':
       return 'Hold the phone steady.';
     case 'challenge_required':
@@ -154,18 +165,77 @@ export default function StaffAttendance() {
   // Personal check-in PIN, only shown when the outlet's policy asks for one.
   // Never stored client-side: it is sent with the check-in and discarded.
   const [pin, setPin] = useState('');
+  // English (AD) or Nepali (Bikram Sambat) calendar, remembered per device.
+  const [calendarMode, setCalendarMode] = useCalendarMode();
+  // Which month the calendar and Recent days show. 0 = this month, negative
+  // walks back. A BS month does not line up with an AD one, so the step is
+  // applied within whichever calendar is on screen.
+  const [monthOffset, setMonthOffset] = useState(0);
+  // How many history rows are on screen; grown by "Show more".
+  const [recentLimit, setRecentLimit] = useState(RECENT_PAGE);
 
-  const monthKey = useMemo(() => {
-    const d = new Date();
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-  }, []);
+  /** Today's date as `YYYY-MM-DD`, used to ring the current day in the grid. */
+  const todayIso = toIsoDate(new Date());
 
-  const load = useCallback(async () => {
-    setLoading(true);
+  /**
+   * The month the calendar and the history list are showing.
+   *
+   * AD months run 1st-to-end; a BS month has its own length and start weekday,
+   * so the step is applied within the active calendar and mapped back to the AD
+   * dates the records are keyed by. `from`/`to` bound the history request, which
+   * is why a past month is now reachable at all.
+   */
+  const view = useMemo(() => {
+    const base = new Date();
+    if (calendarMode === 'bs') {
+      const todayBs = gregorianToBs({
+        year: base.getFullYear(),
+        month: base.getMonth() + 1,
+        day: base.getDate(),
+      });
+      if (todayBs) {
+        let year = todayBs.year;
+        let month = todayBs.month + monthOffset;
+        while (month < 1) { month += 12; year -= 1; }
+        while (month > 12) { month -= 12; year += 1; }
+        const daysInMonth = bsMonthLength(year, month);
+        const firstAd = bsToGregorian({ year, month, day: 1 });
+        const lastAd = bsToGregorian({ year, month, day: daysInMonth });
+        if (firstAd && lastAd) {
+          return {
+            mode: 'bs' as const,
+            from: toIsoDate(firstAd),
+            to: toIsoDate(lastAd),
+            year,
+            month,
+            daysInMonth,
+            leading: new Date(firstAd.year, firstAd.month - 1, firstAd.day).getDay(),
+          };
+        }
+      }
+    }
+    const first = new Date(base.getFullYear(), base.getMonth() + monthOffset, 1);
+    const last = new Date(base.getFullYear(), base.getMonth() + monthOffset + 1, 0);
+    return {
+      mode: 'ad' as const,
+      from: toIsoDate(first),
+      to: toIsoDate(last),
+      year: first.getFullYear(),
+      month: first.getMonth() + 1,
+      daysInMonth: last.getDate(),
+      leading: first.getDay(),
+    };
+  }, [calendarMode, monthOffset]);
+
+  // A different month starts its history list back at the first page.
+  useEffect(() => { setRecentLimit(RECENT_PAGE); }, [view.from, view.to]);
+
+  const load = useCallback(async (opts?: { silent?: boolean }) => {
+    if (!opts?.silent) setLoading(true);
     try {
       const [todayRes, historyRes, faceRes] = await Promise.all([
         fetchTodayAttendance(),
-        fetchMyAttendance(),
+        fetchMyAttendance(view.from, view.to),
         // Face status is informational — a failure here must not blank the page.
         fetchFaceStatus().catch(() => null),
       ]);
@@ -176,11 +246,17 @@ export default function StaffAttendance() {
     } catch (err: any) {
       setError({ msg: err?.message || 'Could not load your attendance.', hint: null });
     } finally {
-      setLoading(false);
+      if (!opts?.silent) setLoading(false);
     }
-  }, []);
+  }, [view.from, view.to]);
 
-  useEffect(() => { load(); }, [load]);
+  // The first paint shows the skeleton; walking to another month keeps the page
+  // on screen instead of flashing the whole thing away.
+  const firstLoad = useRef(true);
+  useEffect(() => {
+    load(firstLoad.current ? undefined : { silent: true });
+    firstLoad.current = false;
+  }, [load]);
 
   // Preflight the browser's location state so the status chip is accurate
   // before the user taps Clock in. `permissions.query` never prompts.
@@ -344,6 +420,7 @@ export default function StaffAttendance() {
           hint: challenge.label,
           burst: { count: challenge.frames, intervalMs: challenge.interval_ms },
           challengeId: challenge.challenge_id,
+          motion: challenge.challenge,
         });
         setCameraOpen(true);
       } catch (err: any) {
@@ -424,25 +501,48 @@ export default function StaffAttendance() {
 
   const onShift = Boolean(today?.check_in_at && !today?.check_out_at);
   const summary = history?.summary;
-  const records = history?.results ?? [];
+  // Memoised so the month-calendar `useMemo` below does not re-run on every
+  // render just because `?? []` produced a fresh array each time.
+  const records = useMemo(() => history?.results ?? [], [history]);
 
   // ── Month calendar ──────────────────────────────────────────────────
+  // The same attendance records are shown in either the English (AD) or the
+  // Nepali (Bikram Sambat) calendar. A BS month has its own length (29–32 days)
+  // and start weekday, so each cell carries the AD ISO date it maps to — that is
+  // what the records are keyed by.
   const calendar = useMemo(() => {
-    const nowDate = new Date();
-    const year = nowDate.getFullYear();
-    const month = nowDate.getMonth();
-    const first = new Date(year, month, 1);
-    const daysInMonth = new Date(year, month + 1, 0).getDate();
-    const leading = first.getDay();
-    const byDate = new Map(records.map((r) => [r.date, r]));
-    const cells: { day: number | null; record?: AttendanceRecord }[] = [];
-    for (let i = 0; i < leading; i += 1) cells.push({ day: null });
-    for (let day = 1; day <= daysInMonth; day += 1) {
-      const iso = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-      cells.push({ day, record: byDate.get(iso) });
+    const byAdDate = new Map(records.map((r) => [r.date, r]));
+    const cells: { day: number | null; record?: AttendanceRecord; adIso?: string }[] = [];
+
+    for (let i = 0; i < view.leading; i += 1) cells.push({ day: null });
+    for (let day = 1; day <= view.daysInMonth; day += 1) {
+      let adIso = '';
+      if (view.mode === 'bs') {
+        const ad = bsToGregorian({ year: view.year, month: view.month, day });
+        adIso = ad ? toIsoDate(ad) : '';
+      } else {
+        adIso = `${view.year}-${String(view.month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+      }
+      cells.push({ day, adIso, record: byAdDate.get(adIso) });
     }
-    return { label: `${MONTH_NAMES[month]} ${year}`, cells };
-  }, [records]);
+
+    if (view.mode === 'bs') {
+      return {
+        mode: 'bs' as const,
+        label: `${NEPALI_MONTHS_NE[view.month - 1]} ${toDevanagari(view.year)}`,
+        sublabel: `${NEPALI_MONTHS_EN[view.month - 1]} ${view.year}`,
+        weekdayLabels: NEPALI_WEEKDAYS_NE_SHORT,
+        cells,
+      };
+    }
+    return {
+      mode: 'ad' as const,
+      label: `${MONTH_NAMES[view.month - 1]} ${view.year}`,
+      sublabel: '',
+      weekdayLabels: ['S', 'M', 'T', 'W', 'T', 'F', 'S'],
+      cells,
+    };
+  }, [records, view]);
 
   if (loading) {
     return (
@@ -466,6 +566,7 @@ export default function StaffAttendance() {
         hint={capture?.hint ?? 'Hold still and look at the camera'}
         prompts={capture?.prompts}
         burst={capture?.burst}
+        motion={capture?.motion ?? null}
         // Every check-in capture happens right after the staff member tapped
         // Clock in (liveness) or Take photo, so the intent is already stated:
         // start the countdown and shoot rather than asking for a second tap.
@@ -492,7 +593,7 @@ export default function StaffAttendance() {
       {/* ── Clock card ─────────────────────────────────────────────── */}
       <section
         className={`overflow-hidden rounded-2xl border shadow-sm ${
-          onShift ? 'border-emerald-200 bg-gradient-to-br from-emerald-50 to-white' : 'border-primary/10 bg-white'
+          onShift ? 'border-emerald-200 bg-gradient-to-br from-emerald-50 to-card' : 'border-primary/10 bg-white'
         }`}
       >
         <div className="flex flex-col gap-5 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-6">
@@ -505,7 +606,7 @@ export default function StaffAttendance() {
               {onShift ? <Timer className="h-7 w-7 sm:h-8 sm:w-8" /> : <Clock3 className="h-7 w-7 sm:h-8 sm:w-8" />}
             </div>
             <div className="min-w-0">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-primary/40">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-primary/55">
                 {onShift ? 'On shift' : today?.check_out_at ? 'Shift complete' : 'Not checked in'}
               </p>
               <p className="mt-0.5 text-2xl font-extrabold tabular-nums text-primary sm:text-3xl">
@@ -567,7 +668,7 @@ export default function StaffAttendance() {
               // eslint-disable-next-line @next/next/no-img-element
               <img src={preview} alt="Check-in photo preview" className="h-14 w-14 rounded-xl object-cover ring-2 ring-emerald-300" />
             ) : (
-              <div className="flex h-14 w-14 items-center justify-center rounded-xl border-2 border-dashed border-primary/20 text-primary/30">
+              <div className="flex h-14 w-14 items-center justify-center rounded-xl border-2 border-dashed border-primary/20 text-primary/40">
                 <Camera className="h-5 w-5" />
               </div>
             )}
@@ -638,7 +739,7 @@ export default function StaffAttendance() {
           { label: 'Hours worked', value: formatMinutes(summary?.total_worked_minutes ?? 0), tone: 'text-primary' },
         ].map((tile) => (
           <div key={tile.label} className="rounded-xl border border-primary/10 bg-white p-3 shadow-sm">
-            <p className="text-[10px] font-bold uppercase tracking-wider text-primary/40">{tile.label}</p>
+            <p className="text-[10px] font-bold uppercase tracking-wider text-primary/55">{tile.label}</p>
             <p className={`mt-1 text-xl font-extrabold tabular-nums ${tile.tone}`}>{tile.value}</p>
           </div>
         ))}
@@ -651,39 +752,84 @@ export default function StaffAttendance() {
         </p>
       )}
 
-      {/* ── Month calendar ─────────────────────────────────────────── */}
+      {/* ── Month calendar + Recent days, side by side on desktop ─── */}
+      <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
       <section className="rounded-2xl border border-primary/10 bg-white p-4 shadow-sm sm:p-5">
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-sm font-bold text-primary">{calendar.label}</h2>
-          <button
-            type="button"
-            onClick={load}
-            className="inline-flex items-center gap-1.5 rounded-full border border-primary/10 px-3 py-1.5 text-[11px] font-semibold text-primary/60 hover:bg-primary/5"
-          >
-            <RefreshCw className="h-3 w-3" /> Refresh
-          </button>
-        </div>
-        <div className="grid grid-cols-7 gap-1.5 text-center">
-          {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((d, i) => (
-            <span key={`${d}-${i}`} className="text-[10px] font-bold uppercase text-primary/30">{d}</span>
-          ))}
-          {calendar.cells.map((cell, index) => {
-            if (cell.day === null) return <span key={`pad-${index}`} />;
-            const style = cell.record ? attendanceStatusStyle(cell.record.status) : null;
-            const isToday = cell.record?.date === today?.date;
-            return (
-              <div
-                key={cell.day}
-                title={cell.record ? `${cell.record.date} · ${style?.label}` : `${cell.day}`}
-                className={`flex aspect-square flex-col items-center justify-center gap-1 rounded-lg text-xs font-semibold ${
-                  cell.record ? style!.className : 'bg-gray-50 text-primary/25'
-                } ${isToday ? 'ring-2 ring-primary/40' : ''}`}
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div className="min-w-0">
+            <h2 className="text-sm font-bold text-primary">{calendar.label}</h2>
+            {calendar.sublabel && (
+              <p className="text-[11px] text-primary/50">{calendar.sublabel}</p>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex items-center rounded-full border border-primary/10">
+              <button
+                type="button"
+                onClick={() => setMonthOffset((o) => o - 1)}
+                aria-label="Previous month"
+                className="rounded-l-full px-2 py-1.5 text-primary/60 transition hover:bg-primary/5"
               >
-                <span>{cell.day}</span>
-                {cell.record && <span className={`h-1.5 w-1.5 rounded-full ${style!.dot}`} />}
-              </div>
-            );
-          })}
+                <ChevronLeft className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setMonthOffset((o) => Math.min(o + 1, 0))}
+                disabled={monthOffset >= 0}
+                aria-label="Next month"
+                className="rounded-r-full px-2 py-1.5 text-primary/60 transition hover:bg-primary/5 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <ChevronRight className="h-3.5 w-3.5" />
+              </button>
+            </div>
+            {monthOffset !== 0 && (
+              <button
+                type="button"
+                onClick={() => setMonthOffset(0)}
+                className="rounded-full border border-primary/10 px-3 py-1.5 text-[11px] font-semibold text-primary/60 hover:bg-primary/5"
+              >
+                This month
+              </button>
+            )}
+            <CalendarModeToggle mode={calendarMode} onChange={setCalendarMode} />
+            <button
+              type="button"
+              onClick={() => load()}
+              className="inline-flex items-center gap-1.5 rounded-full border border-primary/10 px-3 py-1.5 text-[11px] font-semibold text-primary/60 hover:bg-primary/5"
+            >
+              <RefreshCw className="h-3 w-3" /> Refresh
+            </button>
+          </div>
+        </div>
+        {/* Constrained so a 7-column month does not stretch into giant squares on
+            a wide desktop layout. */}
+        <div className="mx-auto w-full max-w-sm lg:max-w-md">
+          <div className="grid grid-cols-7 gap-1 text-center">
+            {calendar.weekdayLabels.map((d, i) => (
+              <span key={`${d}-${i}`} className="text-[10px] font-bold uppercase text-primary/45">{d}</span>
+            ))}
+            {calendar.cells.map((cell, index) => {
+              if (cell.day === null) return <span key={`pad-${index}`} />;
+              const style = cell.record ? attendanceStatusStyle(cell.record.status) : null;
+              const isToday = cell.adIso === todayIso;
+              const bs = calendarMode === 'bs' && cell.adIso ? formatBsDate(cell.adIso) : null;
+              const title = cell.adIso
+                ? `${cell.adIso}${bs ? ` · ${bs.en}` : ''}${cell.record ? ` · ${style!.label}` : ''}`
+                : undefined;
+              return (
+                <div
+                  key={cell.day}
+                  title={title}
+                  className={`flex aspect-square flex-col items-center justify-center gap-1 rounded-lg text-xs font-semibold ${
+                    cell.record ? style!.className : 'bg-primary/[0.04] text-primary/50'
+                  } ${isToday ? 'ring-2 ring-primary/40' : ''}`}
+                >
+                  <span>{calendarMode === 'bs' ? toDevanagari(cell.day) : cell.day}</span>
+                  {cell.record && <span className={`h-1.5 w-1.5 rounded-full ${style!.dot}`} />}
+                </div>
+              );
+            })}
+          </div>
         </div>
       </section>
 
@@ -691,20 +837,24 @@ export default function StaffAttendance() {
       <section className="rounded-2xl border border-primary/10 bg-white shadow-sm">
         <h2 className="border-b border-primary/10 px-4 py-3 text-sm font-bold text-primary sm:px-5">Recent days</h2>
         {records.length === 0 ? (
-          <p className="px-4 py-8 text-center text-xs text-primary/50 sm:px-5">
-            No attendance yet this month. Clock in to start your record.
+          <p className="px-4 py-8 text-center text-xs text-primary/60 sm:px-5">
+            No attendance recorded in this month.
           </p>
         ) : (
           <ul className="divide-y divide-primary/5">
-            {records.slice(0, 10).map((record) => {
+            {records.slice(0, recentLimit).map((record) => {
               const style = attendanceStatusStyle(record.status);
+              const bs = formatBsDate(record.date);
+              const adLabel = new Date(`${record.date}T00:00:00`).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' });
+              const showBs = calendarMode === 'bs' && Boolean(bs);
               return (
                 <li key={record.id} className="flex items-center gap-3 px-4 py-3 sm:px-5">
                   <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${style.dot}`} />
                   <div className="min-w-0 flex-1">
                     <p className="text-xs font-semibold text-primary">
-                      {new Date(`${record.date}T00:00:00`).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })}
+                      {showBs && bs ? bs.neWithWeekday : adLabel}
                     </p>
+                    {showBs && <p className="text-[10px] text-primary/50">{adLabel}</p>}
                     <p className="text-[11px] text-primary/50">
                       {record.check_in_at ? formatClock(record.check_in_at) : '—'}
                       {' → '}
@@ -721,9 +871,28 @@ export default function StaffAttendance() {
             })}
           </ul>
         )}
+        {records.length > 0 && (
+          <div className="flex items-center justify-between gap-3 border-t border-primary/10 px-4 py-2.5 sm:px-5">
+            <p className="text-[11px] text-primary/50">
+              Showing {Math.min(recentLimit, records.length)} of {records.length} day
+              {records.length === 1 ? '' : 's'}
+            </p>
+            {records.length > recentLimit && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setRecentLimit((limit) => limit + RECENT_PAGE)}
+                className="rounded-lg text-xs"
+              >
+                Show more
+              </Button>
+            )}
+          </div>
+        )}
       </section>
+      </div>
 
-      <p className="px-1 text-[11px] leading-relaxed text-primary/40">
+      <p className="px-1 text-[11px] leading-relaxed text-primary/45">
         Check-in is verified with your location
         {selfieRequired ? ', a selfie' : ''}
         {policy?.require_pin ? ', your personal PIN' : ''} and this device
