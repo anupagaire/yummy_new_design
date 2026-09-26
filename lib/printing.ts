@@ -88,6 +88,27 @@ export interface AgentStatusReport {
   printers_configured?: number;
 }
 
+/**
+ * Whether an agent is behind the published Print Bridge release.
+ *
+ * Computed server-side from the release manifest, so it always agrees with the
+ * offer the machine itself is handed on its heartbeat.
+ */
+export interface AgentUpdateState {
+  /** The published version, or '' when nothing has been published yet. */
+  latest_version: string;
+  available: boolean;
+  /**
+   * Older than the release's `min_from`, so it cannot install the update by
+   * itself and needs the installer run once — the honest answer for anything
+   * older than the first release that shipped an updater.
+   */
+  requires_reinstall: boolean;
+  /** True when updating is switched off server-side. */
+  paused: boolean;
+  mandatory: boolean;
+}
+
 export interface PrintAgent {
   id: number;
   name: string;
@@ -103,13 +124,15 @@ export interface PrintAgent {
   revoked_at: string | null;
   printer_count: number;
   branch_name: string;
-  /** 'status' | 'restart' while one is waiting for the agent's next heartbeat. */
+  /** 'status' | 'restart' | 'update' while one waits for the next heartbeat. */
   pending_command: string;
   command_requested_at: string | null;
   reported_status: AgentStatusReport;
   reported_status_at: string | null;
   /** False when the report above is older than the freshness window. */
   status_is_fresh: boolean;
+  /** Absent only against a server that predates the update offer. */
+  update?: AgentUpdateState;
   /** Only present on create / rotate — it is never readable again. */
   token?: string;
   install_hint?: string;

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  Activity, AlertCircle, CheckCircle2, Copy, Loader2, Plus, Printer as PrinterIcon,
+  Activity, AlertCircle, CheckCircle2, Copy, Download, Loader2, Plus, Printer as PrinterIcon,
   RefreshCw, RotateCw, ScanLine, Trash2, TriangleAlert, Zap,
 } from 'lucide-react';
 
@@ -1053,6 +1053,48 @@ export default function PrintersPage() {
               </p>
             )}
           </div>
+
+          {/*
+            The installer itself. These files are built by `npm run release` in
+            print_bridge/ and served by Nginx straight off the releases/ folder
+            (`print-bridge-latest-<platform>-<arch>.zip`), which is why the URLs
+            never change between releases.
+
+            Each one carries its own Node runtime, so the counter PC needs
+            nothing installed and nothing downloaded at install time. Pair the
+            agent below first — the installer asks for the token it produces.
+          */}
+          {API_BASE_URL && (
+            <div className="rounded-2xl border border-gray-200/80 bg-white p-4 text-xs leading-relaxed text-gray-600 shadow-sm">
+              <p className="font-bold text-[#513012]">Download the installer</p>
+              <p className="mt-1">
+                Pick the machine you are installing on. Every download is the whole agent with
+                its own Node runtime, so the PC needs nothing pre-installed — not even an
+                internet connection while it installs.
+              </p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {[
+                  { label: 'Windows', file: 'print-bridge-latest-win32-x64.zip' },
+                  { label: 'Linux (x64)', file: 'print-bridge-latest-linux-x64.zip' },
+                  { label: 'Linux (ARM)', file: 'print-bridge-latest-linux-arm64.zip' },
+                  { label: 'macOS (Apple silicon)', file: 'print-bridge-latest-darwin-arm64.zip' },
+                  { label: 'macOS (Intel)', file: 'print-bridge-latest-darwin-x64.zip' },
+                ].map((item) => (
+                  <Button key={item.file} asChild variant="outline" className="text-xs">
+                    <a href={`${API_BASE_URL}/releases/${item.file}`}>
+                      <Download className="h-3.5 w-3.5" /> {item.label}
+                    </a>
+                  </Button>
+                ))}
+              </div>
+              <p className="mt-3 text-[11px] text-gray-500">
+                Install it <strong>as the user who will print</strong>. A Windows service runs
+                as LocalSystem, which has its own printer list and cannot see that user&apos;s
+                printers — so a machine-wide install is the one way to break an otherwise
+                working printer.
+              </p>
+            </div>
+          )}
 
           {newToken && (
             <div className="rounded-2xl border border-emerald-300 bg-emerald-50 p-4">
