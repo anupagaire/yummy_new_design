@@ -344,7 +344,7 @@ export default function RestaurantAdminDashboard() {
 }) => (
   <Link href={href} className="block">
     <Card
-      className={`h-full shadow-sm transition-shadow hover:shadow-md border-l-4 ${tone} bg-white dark:bg-gray-800 dark:border-gray-700`}
+      className={`h-full shadow-sm transition-shadow hover:shadow-md border-l-4 ${tone}   dark:border-gray-700`}
     >
       <CardHeader className="pb-1 px-2.5 sm:px-3 pt-2.5 sm:pt-3">
         <CardTitle className="text-[10px] sm:text-[11px] font-medium text-gray-500 dark:text-gray-400 flex items-center gap-1.5">
