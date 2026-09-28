@@ -17,10 +17,10 @@ const TONE_STYLES: Record<Tone, { wrap: string; icon: ReactNode }> = {
     wrap: 'border-sky-200 bg-sky-50 text-sky-900 dark:border-sky-500/40 dark:bg-sky-500/10 dark:text-sky-200',
     icon: <Info className="h-4 w-4 shrink-0" />,
   },
-  ok: {
-    wrap: 'border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-500/40 dark:bg-emerald-500/10 dark:text-emerald-200',
-    icon: <UserCheck className="h-4 w-4 shrink-0" />,
-  },
+ok: {
+  wrap: 'border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-400/90 dark:bg-emerald-500/20 dark:text-white',
+  icon: <UserCheck className="h-4 w-4 shrink-0" />,
+},
   muted: {
     wrap: 'border-primary/10 bg-white text-primary/70 dark:border-white/10 dark:bg-white/5 dark:text-white/70',
     icon: <WifiOff className="h-4 w-4 shrink-0" />,
