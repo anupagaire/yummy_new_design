@@ -23,9 +23,6 @@ export const metadata: Metadata = {
     'order food online',
     'scan QR order food',
   ],
-  alternates: {
-    canonical: '/menu',
-  },
   openGraph: {
     title: 'Menu & Order Online | Yummy Nepal',
     description:

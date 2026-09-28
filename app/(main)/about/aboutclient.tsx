@@ -421,7 +421,7 @@ export default function About({ promos, ads, aboutContent, whyMultiCuisineSlot }
                   ].map((item, i) => (
                     <div
                       key={i}
-                      className="bg-red rounded-xl border border-gray-100 p-3 sm:p-4 hover:shadow-lg transition-shadow duration-300"
+                      className="bg-white rounded-xl border border-gray-100 p-3 sm:p-4 hover:shadow-lg transition-shadow duration-300"
                     >
                       <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-amber-50 flex items-center justify-center mb-2 sm:mb-3 text-xl sm:text-2xl">
                         {typeof item.icon === "string" ? item.icon : <item.icon size={20} className="sm:w-[24px] sm:h-[24px] text-amber-700" />}

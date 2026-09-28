@@ -197,6 +197,10 @@ export default function FAQPage() {
                 className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden transition-all hover:shadow-md"
               >
                 <button
+                  id={`faq-trigger-${index}`}
+                  type="button"
+                  aria-expanded={isOpen}
+                  aria-controls={`faq-panel-${index}`}
                   onClick={() => setOpenIndex(isOpen ? null : index)}
                   className="w-full px-5 sm:px-6 py-4 flex items-start justify-between gap-3 text-left hover:bg-gray-50/50 transition-colors"
                 >
@@ -213,7 +217,12 @@ export default function FAQPage() {
                 </button>
 
                 {isOpen && (
-                  <div className="px-5 sm:px-6 pb-5 pt-1">
+                  <div
+                    id={`faq-panel-${index}`}
+                    role="region"
+                    aria-labelledby={`faq-trigger-${index}`}
+                    className="px-5 sm:px-6 pb-5 pt-1"
+                  >
                     <div className="prose prose-sm max-w-none text-gray-600 border-t border-gray-100 pt-4">
                       {typeof faq.answer === 'string' ? (
                         <p>{faq.answer}</p>

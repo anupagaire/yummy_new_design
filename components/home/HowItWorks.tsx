@@ -116,7 +116,7 @@ export default function HowItWorks({ data }: { data: HowItWorksData | null }) {
                       {/* Step number circle */}
                       <div className="relative mb-3 sm:mb-5">
                         <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-white border border-primary/10 flex items-center justify-center group-hover:border-accent/60 group-hover:shadow-lg transition-all duration-500">
-                          <div className="w-11 h-11 sm:w-14 sm:h-14 rounded-full bg-primaryflex flex-col items-center justify-center group-hover: transition-colors duration-500">
+                          <div className="w-11 h-11 sm:w-14 sm:h-14 rounded-full bg-primary flex flex-col items-center justify-center transition-colors duration-500">
                             <span className="text-[6px] sm:text-[7px] tracking-[0.2em] text-primary uppercase font-light leading-none">
                               Step
                             </span>

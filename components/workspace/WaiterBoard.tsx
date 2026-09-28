@@ -1,7 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { BellRing, HandPlatter, UserPlus, Utensils } from 'lucide-react';
+import Link from 'next/link';
+import { BellRing, HandPlatter, UserPlus, Utensils, Watch } from 'lucide-react';
 
 import AddItemModal from '@/components/restaurant-admin/AddItemModal';
 import { useRealtimeStream } from '@/components/restaurant-admin/RealtimeProvider';
@@ -134,7 +135,19 @@ export default function WaiterBoard({
         </div>
         {/* A waiter takes the guest's order at the table, so "new order" and
             "add item" live here too — without prices, see NewOrderButton. */}
-        <NewOrderButton onCreated={refreshAll} />
+        <div className="flex items-center gap-2">
+          <NewOrderButton onCreated={refreshAll} />
+          {/* Hands-free, one-order view for a phone at the pass or a watch-sized
+              screen (see WaiterGlance). */}
+          <Link
+            href="/waiter/glance"
+            title="One order at a time, sized for a phone or watch"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-primary/15 bg-white px-3 py-2 text-xs font-semibold text-primary/70 transition hover:bg-primary/5"
+          >
+            <Watch className="h-3.5 w-3.5" />
+            Glance
+          </Link>
+        </div>
       </div>
 
       {loading ? (

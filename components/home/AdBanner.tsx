@@ -68,7 +68,7 @@ export default function AdBanner({ ads }: { ads: AdBannerData[] }) {
                   alt={a.alt || "Advertisement"}
                   width={800}
                   height={100}
-                  className="w-full h-32 md:h-44 lg:h-160 object-cover"
+                  className="w-full h-32 md:h-44 lg:h-100 object-cover"
                 />
               </Wrapper>
             </div>

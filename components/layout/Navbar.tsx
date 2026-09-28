@@ -59,6 +59,13 @@ export default function Navbar({ logo, links, loginBtn, registerBtn, darkBg }: N
   const [showUserMenu, setShowUserMenu] = useState(false);
   const userMenuRef = useRef<HTMLDivElement>(null);
 const mobileMenuRef = useRef<HTMLDivElement>(null);
+  // Triggers, so a popover dismissed with Escape hands focus back to the
+  // control that opened it instead of dropping the keyboard user on <body>.
+  const searchBtnRef = useRef<HTMLButtonElement>(null);
+  const mobileSearchBtnRef = useRef<HTMLButtonElement>(null);
+  const trackBtnRef = useRef<HTMLButtonElement>(null);
+  const userMenuBtnRef = useRef<HTMLButtonElement>(null);
+  const mobileMenuBtnRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     const handleScroll = () => setScrolled(window.scrollY > 50);
     window.addEventListener('scroll', handleScroll);
@@ -123,6 +130,21 @@ const mobileMenuRef = useRef<HTMLDivElement>(null);
     }
     return () => document.removeEventListener('mousedown', handler);
   }, [isSearchDesktop, isTrackOpen, showUserMenu, isOpen]);
+
+  // Escape closes whichever of the navbar's popovers is open and restores focus
+  // to its trigger. (Outside-click already handles the pointer path.)
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      if (isSearchDesktop) { setIsSearchDesktop(false); setSuggestions([]); searchBtnRef.current?.focus(); return; }
+      if (isSearchMobile) { setIsSearchMobile(false); mobileSearchBtnRef.current?.focus(); return; }
+      if (isTrackOpen) { setIsTrackOpen(false); trackBtnRef.current?.focus(); return; }
+      if (showUserMenu) { setShowUserMenu(false); userMenuBtnRef.current?.focus(); return; }
+      if (isOpen) { setIsOpen(false); mobileMenuBtnRef.current?.focus(); }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [isSearchDesktop, isSearchMobile, isTrackOpen, showUserMenu, isOpen]);
   useEffect(() => {
     if (isTrackOpen && trackInputRef.current) {
       const t = setTimeout(() => trackInputRef.current?.focus(), 80);
@@ -406,6 +428,10 @@ const mobileMenuRef = useRef<HTMLDivElement>(null);
           <div className="flex items-center gap-2 lg:gap-3">
             <div className="relative" ref={searchRef}>
               <button
+                ref={searchBtnRef}
+                type="button"
+                aria-expanded={isSearchDesktop}
+                aria-controls="desktop-search-panel"
                 onClick={() => { setIsSearchDesktop(!isSearchDesktop); setSearchQuery(''); setSuggestions([]); }}
                 className={`flex items-center gap-2 px-4 py-2 rounded-full border transition text-sm font-medium ${
                   isSearchDesktop
@@ -422,7 +448,8 @@ const mobileMenuRef = useRef<HTMLDivElement>(null);
                   <motion.div
                     initial={{ opacity: 0, y: 8, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 8, scale: 0.97 }}
                     transition={{ duration: 0.18 }}
-                    className="absolute right-0 top-[calc(100%+10px)] w-[340px] bg-[#1A0D06]/95 border border-[#F2E8D5]/10 rounded-2xl p-4 shadow-2xl"
+                    id="desktop-search-panel"
+                    className="absolute right-0 top-[calc(100%+10px)] w-[340px] bg-ink-warm/95 border border-parchment/10 rounded-2xl p-4 shadow-2xl"
                   >
                     <p className="text-xs mb-2 font-medium tracking-wide text-accent uppercase">Search venues</p>
                     {renderSearchBox(true)}
@@ -434,6 +461,10 @@ const mobileMenuRef = useRef<HTMLDivElement>(null);
             {recentOrders.length > 0 && (
               <div className="relative" ref={trackRef}>
                 <button
+                  ref={trackBtnRef}
+                  type="button"
+                  aria-expanded={isTrackOpen}
+                  aria-controls="desktop-track-panel"
                   onClick={() => { setIsTrackOpen(!isTrackOpen); if (isSearchDesktop) setIsSearchDesktop(false); }}
                   className={`flex items-center gap-2 px-4 py-2 rounded-full border transition text-sm font-medium whitespace-nowrap ${
                     isTrackOpen
@@ -450,6 +481,7 @@ const mobileMenuRef = useRef<HTMLDivElement>(null);
                     <motion.div
                       initial={{ opacity: 0, y: 8, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 8, scale: 0.97 }}
                       transition={{ duration: 0.18 }}
+                      id="desktop-track-panel"
                       className="absolute right-0 top-[calc(100%+10px)] bg-white border border-gray-100 rounded-2xl p-4 shadow-2xl"
                       style={{ width: '320px' }}
                     >
@@ -465,6 +497,11 @@ const mobileMenuRef = useRef<HTMLDivElement>(null);
             ) : isAuthenticated && currentUser ? (
               <div className="relative" ref={userMenuRef}>
                 <button
+                  ref={userMenuBtnRef}
+                  type="button"
+                  aria-expanded={showUserMenu}
+                  aria-haspopup="menu"
+                  aria-controls="user-menu-panel"
                   onClick={() => setShowUserMenu(!showUserMenu)}
                   className={`w-9 h-9 rounded-full flex items-center justify-center text-sm font-bold transition-all overflow-hidden ring-2 ring-offset-2 ${
                     isTransparent ? 'ring-white/30 ring-offset-transparent' : 'ring-secondary/20'
@@ -487,6 +524,8 @@ const mobileMenuRef = useRef<HTMLDivElement>(null);
                       animate={{ opacity: 1, y: 0, scale: 1 }}
                       exit={{ opacity: 0, y: 8, scale: 0.97 }}
                       transition={{ duration: 0.18 }}
+                      id="user-menu-panel"
+                      role="menu"
                       className="absolute right-0 top-[calc(100%+8px)] w-56 bg-white border border-gray-100 rounded-2xl shadow-2xl overflow-hidden"
                     >
                       <div className="px-4 py-3 border-b border-gray-100">
@@ -497,6 +536,7 @@ const mobileMenuRef = useRef<HTMLDivElement>(null);
                       </div>
                       <div className="p-1">
                         <button
+                          role="menuitem"
                           onClick={handleProfileClick}
                           className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-gray-700 hover:bg-accent/10 transition-colors"
                         >
@@ -504,6 +544,7 @@ const mobileMenuRef = useRef<HTMLDivElement>(null);
                           Dashboard
                         </button>
                         <button
+                          role="menuitem"
                           onClick={handleLogout}
                           className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-red-600 hover:bg-red-50 transition-colors"
                         >
@@ -563,12 +604,16 @@ const mobileMenuRef = useRef<HTMLDivElement>(null);
                 setSearchQuery('');
                 setSuggestions([]);
               }}
+            ref={mobileSearchBtnRef}
+            type="button"
+            aria-expanded={isSearchMobile}
+            aria-controls="mobile-search-panel"
             className={`flex items-center gap-1.5 px-4 py-2.5 rounded-2xl border-2 text-xs font-bold shadow-md transition-all duration-200 ${
   isSearchMobile
     ? 'bg-secondary border-secondary text-white shadow-secondary/30'
     : isTransparent 
       ? 'border-[#F2E8D5]/50 text-[#F2E8D5] hover:bg-[#F2E8D5]/20' 
-      : 'bg-gradient-to-r from-[#0F172A] to-[#1E293B] text-white border-transparent hover:scale-105'
+      : 'bg-ink-warm text-white border-transparent hover:scale-105'
 }`}
             >
               <Search size={15} />
@@ -599,6 +644,10 @@ const mobileMenuRef = useRef<HTMLDivElement>(null);
                 if (isSearchMobile) setIsSearchMobile(false);
                 if (isTrackOpen) setIsTrackOpen(false);
               }}
+              ref={mobileMenuBtnRef}
+              type="button"
+              aria-expanded={isOpen}
+              aria-controls="mobile-menu-panel"
               className={`flex items-center justify-center w-9 h-9 rounded-full transition ${
                 isTransparent ? 'text-[#F2E8D5] hover:bg-[#F2E8D5]/10' : 'text-[#1A0D06] hover:bg-accent/10'
               }`}
@@ -613,7 +662,8 @@ const mobileMenuRef = useRef<HTMLDivElement>(null);
             <motion.div
               initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }}
               transition={{ duration: 0.25 }}
-              className="md:hidden overflow-visible border-t border-[#1A0D06]/10 px-4 py-4 bg-[#1A0D06]"
+              id="mobile-search-panel"
+              className="md:hidden overflow-visible border-t border-[#1A0D06]/10 px-4 py-4 bg-ink-warm"
             >
               {renderSearchBox(true)}
             </motion.div>
@@ -628,7 +678,8 @@ const mobileMenuRef = useRef<HTMLDivElement>(null);
       animate={{ opacity: 1, y: 0, scale: 1 }} 
       exit={{ opacity: 0, y: -10, scale: 0.98 }}
       transition={{ duration: 0.25 }}
-      className="md:hidden mx-4 mt-2 rounded-3xl overflow-hidden bg-gradient-to-b from-[#0F172A] to-[#1E293B] border border-white/10 shadow-2xl max-h-[calc(100vh-80px)] overflow-y-auto"
+      id="mobile-menu-panel"
+      className="md:hidden mx-4 mt-2 rounded-3xl overflow-hidden bg-ink-warm border border-white/10 shadow-2xl max-h-[calc(100vh-80px)] overflow-y-auto"
     >
       <div className="flex flex-col gap-4 p-6 text-base">
         {/* Links */}

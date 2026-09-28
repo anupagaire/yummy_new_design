@@ -2,6 +2,7 @@ import About, { type AboutContent } from './aboutclient';
 import { getPromoData, getAdBanners } from '@/lib/homeData';
 import { getAboutPageContent } from '@/lib/websiteContent';
 import WhyMultiCuisine from '@/components/home/WhyMultiCuisine';
+import { siteUrl } from '@/lib/seo';
 
 export const metadata = {
   title: "About Us - Nepal's Best Restaurant Platform | QR Menu & Ordering",
@@ -17,7 +18,7 @@ export const metadata = {
   ],
 
   alternates: {
-    canonical: "https://yummynepal.com/about",
+    canonical: siteUrl('/about'),
   },
 
   openGraph: {
