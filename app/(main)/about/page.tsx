@@ -1,5 +1,6 @@
-import About from './aboutclient';
+import About, { type AboutContent } from './aboutclient';
 import { getPromoData, getAdBanners } from '@/lib/homeData';
+import { getAboutPageContent } from '@/lib/websiteContent';
 import WhyMultiCuisine from '@/components/home/WhyMultiCuisine';
 
 export const metadata = {
@@ -37,11 +38,19 @@ export const metadata = {
 };
 
 export default async function Page() {
-  const [promos, ads] = await Promise.all([getPromoData(), getAdBanners()]);
+  // Fetch the About copy on the server alongside the promos/ads already
+  // fetched here, so the page has real content in its initial HTML.
+  const [promos, ads, aboutContent] = await Promise.all([
+    getPromoData(),
+    getAdBanners(),
+    getAboutPageContent(),
+  ]);
+
   return (
-    <About 
-      promos={promos} 
+    <About
+      promos={promos}
       ads={ads}
+      aboutContent={aboutContent as AboutContent | null}
       whyMultiCuisineSlot={<WhyMultiCuisine />}
     />
   );

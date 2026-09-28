@@ -36,14 +36,17 @@ const Contact = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setLoading(true);
     setError(null);
+    // Validate BEFORE flipping the loading state: a bare `return` after
+    // `setLoading(true)` used to leave the submit button spinning forever,
+    // because the reset lives in the try/finally below.
 const phoneDigits = form.phone.replace(/\D/g, ''); // strip non-digits
   // After +977 prefix, expect 10 digits (e.g. 9800000000)
   if (phoneDigits.length !== 13) { // 977 + 10 = 13
     setError('Please enter a valid 10-digit phone number (e.g. 9800000000).');
     return;
   }
+    setLoading(true);
     const submitForm = async (captchaToken: string) => {
       const res = await fetch(`${BASE_URL}/api/v1/contact/`, {
         method: "POST",
@@ -104,7 +107,7 @@ const phoneDigits = form.phone.replace(/\D/g, ''); // strip non-digits
 
   const infoCards = [
     { icon: Clock, label: "Hours", value: "Sun – Fri", sub: "10:00 AM – 6:00 PM" },
-    { icon: PhoneCall, label: "Phone", value: "+977 9800000000", sub: "Call anytime" },
+    { icon: PhoneCall, label: "Phone", value: "+977 9747957999", sub: "Call anytime" },
     { icon: Mail, label: "Email", value: "support@yummynepal.com", sub: "Reply within 24h" },
     { icon: MapPin, label: "Location", value: "Kathmandu, Nepal", sub: "Nationwide service" },
   ];

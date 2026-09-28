@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { X, Plus, Search, UtensilsCrossed, Edit3 } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
+import Modal from '@/components/ui/Modal';
 
 interface MenuItem {
   id: number;
@@ -151,16 +152,16 @@ export default function AddItemModal({
     }
   };
 
-  if (!isOpen) return null;
-
   const customMode = showPrices && isCustom;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background: 'rgba(0,0,0,0.5)' }}>
-      <div
-        className="bg-white rounded-2xl overflow-hidden flex flex-col"
-        style={{ boxShadow: '0 25px 50px rgba(0,0,0,0.25)', width: '100%', maxWidth: 440, maxHeight: '85vh' }}
-      >
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      labelledBy="add-item-title"
+      className="bg-white rounded-2xl overflow-hidden flex flex-col"
+      style={{ boxShadow: '0 25px 50px rgba(0,0,0,0.25)', width: '100%', maxWidth: 440, maxHeight: '85vh' }}
+    >
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100 shrink-0">
           <div className="flex items-center gap-3">
@@ -168,7 +169,7 @@ export default function AddItemModal({
               <Plus size={18} />
             </div>
             <div>
-              <h2 className="text-lg font-bold text-gray-900">Add Item</h2>
+              <h2 id="add-item-title" className="text-lg font-bold text-gray-900">Add Item</h2>
               <p className="text-xs text-gray-400">Order #{orderId}</p>
             </div>
           </div>
@@ -326,7 +327,6 @@ export default function AddItemModal({
             {submitting ? 'Adding...' : 'Add to Order'}
           </button>
         </div>
-      </div>
-    </div>
+    </Modal>
   );
 }

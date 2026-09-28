@@ -123,7 +123,7 @@ function WhyUsSection({ restaurant, isLoading }: { restaurant: { name: string };
           </div>
           <h2
             className="text-3xl sm:text-4xl font-light leading-tight mb-4"
-            style={{ fontFamily: '"Playfair Display", Georgia, serif' }}
+            style={{ fontFamily: 'var(--font-serif)' }}
           >
             More Than a Meal at {restaurant.name}
           </h2>
@@ -221,7 +221,7 @@ export default function RestaurantLocation({ restaurant, branches = [], isLoadin
                 <p className="text-xs font-bold tracking-widest uppercase opacity-50 mb-1">Find Us</p>
                 <h2
                   className="text-3xl sm:text-4xl font-light leading-tight"
-                  style={{ fontFamily: '"Playfair Display", Georgia, serif' }}
+                  style={{ fontFamily: 'var(--font-serif)' }}
                 >
                   Where to Find {restaurant.name}
                 </h2>
@@ -374,7 +374,7 @@ export default function RestaurantLocation({ restaurant, branches = [], isLoadin
               <div>
                 <p className="text-xs font-bold tracking-widest uppercase opacity-50 mb-1">Our Locations</p>
                 <h2 className="text-3xl sm:text-4xl font-light leading-tight"
-                  style={{ fontFamily: '"Playfair Display", Georgia, serif' }}>
+                  style={{ fontFamily: 'var(--font-serif)' }}>
                   Find Us Near You
                 </h2>
               </div>

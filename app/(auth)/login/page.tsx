@@ -47,17 +47,11 @@ function LoginForm() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [showPw, setShowPw] = useState(false);
-  const [initialLoading, setInitialLoading] = useState(true);
   const { login } = useAuth();
   const router = useRouter();
   const { isAuthenticated, isLoading, currentUser } = useAuth();
   const searchParams = useSearchParams();
   const registered = searchParams.get('registered') === '1';
-
-  useEffect(() => {
-    const timer = setTimeout(() => setInitialLoading(false), 500);
-    return () => clearTimeout(timer);
-  }, []);
 
   useEffect(() => {
     if (isLoading) return;
@@ -67,7 +61,7 @@ function LoginForm() {
     router.replace(workspaceHome(currentUser?.role));
   }, [isAuthenticated, isLoading, currentUser, router]);
 
-  if (initialLoading || isLoading || isAuthenticated) {
+  if (isLoading || isAuthenticated) {
     return <LoginSkeleton />;
   }
 

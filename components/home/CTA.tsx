@@ -2,7 +2,6 @@
 
 import Link from 'next/link';
 import { motion } from 'framer-motion';
-import { useEffect, useState } from 'react';
 import { 
   QrCode, 
   Star, 
@@ -130,15 +129,12 @@ function SkeletonButton() {
 }
 
 export default function ListYourRestaurant() {
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    const timer = setTimeout(() => setLoading(false), 1500);
-    return () => clearTimeout(timer);
-  }, []);
+  // The content here is static, so it renders immediately — the skeletons this
+  // used to show were a hard-coded 1.5s delay with nothing to wait for.
+  const loading = false;
 
   return (
-    <section className="relative overflow-hidden py-4 sm:py-6 bg-[#FDF8F0]">
+    <section className="relative overflow-hidden py-4 sm:py-6 bg-cream">
       {/* Background Decorations */}
       <div className="absolute top-0 right-0 w-64 sm:w-96 h-64 sm:h-96 bg-orange-200/20 rounded-full blur-3xl -translate-y-1/2 translate-x-1/4" />
       <div className="absolute bottom-0 left-0 w-64 sm:w-96 h-64 sm:h-96 bg-red-200/20 rounded-full blur-3xl translate-y-1/2 -translate-x-1/4" />

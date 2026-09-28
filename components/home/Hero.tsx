@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
@@ -31,14 +31,6 @@ export default function HeroSection() {
   const router = useRouter();
   const [query, setQuery] = useState("");
   const [location, setLocation] = useState("");
-
-  const [entered, setEntered] = useState(false);
-  const [menuOpen, setMenuOpen] = useState(false);
-
-  useEffect(() => {
-    const t = setTimeout(() => setEntered(true), 80);
-    return () => clearTimeout(t);
-  }, []);
 
   const handleSearch = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -84,47 +76,33 @@ export default function HeroSection() {
       <div className="relative z-10 flex-1 flex flex-col items-center lg:items-start justify-center text-center lg:text-left px-5 sm:px-8 lg:px-16 pb-10 py-20">
         <div className="w-full max-w-3xl lg:max-w-2xl mx-auto lg:mx-0 flex flex-col items-center lg:items-start">
           {/* Eyebrow / badge */}
-          <p
-            className={`inline-flex items-center gap-2 text-xs font-medium tracking-wide uppercase text-white bg-secondary rounded-full px-4 py-1.5 mb-6 transition-all duration-700 ${
-              entered ? "opacity-100 translate-y-0" : "opacity-0 translate-y-4"
-            }`}
-          >
+          {/* This is above the fold and commonly the LCP text, so it is painted
+              on first render — no client-side opacity gate. */}
+          <p className="inline-flex items-center gap-2 text-xs font-medium tracking-wide uppercase text-white bg-secondary rounded-full px-4 py-1.5 mb-6">
             <span aria-hidden>🍴</span> Taste the Tradition
           </p>
 
           {/* Headline */}
-          <h1
-            className={`font-serif text-4xl sm:text-5xl lg:text-6xl font-semibold leading-[0.95] text-[#F2E8D5] transition-all duration-700 delay-100 ${
-              entered ? "opacity-100 translate-y-0" : "opacity-0 translate-y-4"
-            }`}
-          >
+          <h1 className="font-serif text-4xl sm:text-5xl lg:text-6xl font-semibold leading-[0.95] text-parchment">
             Nepal&apos;s Culinary  <span className="text-accent italic font-light"> <br /> Heritage </span>
            
            Delivered
           </h1>
 
           {/* Subtext */}
-          <p
-            className={`mt-5 max-w-xl text-sm sm:text-base font-light text-[#F2E8D5]/75 leading-relaxed transition-all duration-700 delay-150 ${
-              entered ? "opacity-100 translate-y-0" : "opacity-0 translate-y-4"
-            }`}
-          >
+          <p className="mt-5 max-w-xl text-sm sm:text-base font-light text-parchment/75 leading-relaxed">
             From the misty mountains to the vibrant streets of Kathmandu, explore
             authentic flavors, heritage venues, and the warm hospitality of the
             Himalayas.
           </p>
 
           {/* ── Search card ── */}
-          <div
-            className={`w-full max-w-xl mt-8 transition-all duration-700 delay-200 ${
-              entered ? "opacity-100 translate-y-0" : "opacity-0 translate-y-4"
-            }`}
-          >
+          <div className="w-full max-w-xl mt-8">
             <form
               onSubmit={handleSearch}
-              className="w-full bg-[#F2E8D5] rounded-2xl shadow-xl p-2 flex flex-col sm:flex-row gap-2"
+              className="w-full bg-parchment rounded-2xl shadow-xl p-2 flex flex-col sm:flex-row gap-2"
             >
-              <div className="flex items-center gap-3 flex-1 px-4 py-3 border-b sm:border-b-0 sm:border-r border-[#1A0D06]/10">
+              <div className="flex items-center gap-3 flex-1 px-4 py-3 border-b sm:border-b-0 sm:border-r border-ink-warm/10">
 <span aria-hidden>
   <Search className="w-5 h-5 text-primary" />
 </span>                <input
@@ -132,7 +110,7 @@ export default function HeroSection() {
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder="Search Food"
-                  className="w-full bg-transparent outline-none text-sm text-[#1A0D06] placeholder:text-[#1A0D06]/40"
+                  className="w-full bg-transparent outline-none text-sm text-ink-warm placeholder:text-ink-warm/40"
                 />
               </div>
 
@@ -145,7 +123,7 @@ export default function HeroSection() {
                   value={location}
                   onChange={(e) => setLocation(e.target.value)}
                   placeholder="Location in Nepal"
-                  className="w-full bg-transparent outline-none text-sm text-[#1A0D06] placeholder:text-[#1A0D06]/40"
+                  className="w-full bg-transparent outline-none text-sm text-ink-warm placeholder:text-ink-warm/40"
                 />
               </div>
 
@@ -166,7 +144,7 @@ export default function HeroSection() {
                     setQuery(tag);
                     router.push(`/menusearch?q=${encodeURIComponent(tag)}`);
                   }}
-                  className="text-xs tracking-wide text-[#F2E8D5]/70 border border-[#F2E8D5]/20 rounded px-3 py-1.5 hover:text-accent hover:border-accent/50 hover:bg-accent/5 transition-colors"
+                  className="text-xs tracking-wide text-parchment/70 border border-parchment/20 rounded px-3 py-1.5 hover:text-accent hover:border-accent/50 hover:bg-accent/5 transition-colors"
                 >
                   {tag}
                 </button>
@@ -175,28 +153,20 @@ export default function HeroSection() {
           </div>
 
           {/* ── Stats row ── */}
-          <div
-            className={`flex flex-wrap items-center justify-center lg:justify-start gap-x-8 gap-y-4 mt-10 transition-all duration-700 delay-300 ${
-              entered ? "opacity-100 translate-y-0" : "opacity-0 translate-y-4"
-            }`}
-          >
+          <div className="flex flex-wrap items-center justify-center lg:justify-start gap-x-8 gap-y-4 mt-10">
             {STATS.map((s) => (
-              <div key={s.label} className="flex items-center gap-2 text-[#F2E8D5]">
+              <div key={s.label} className="flex items-center gap-2 text-parchment">
                 <span className="text-lg" aria-hidden>{s.icon}</span>
                 <div className="text-left leading-tight">
                   <div className="text-sm sm:text-base font-semibold">{s.value}</div>
-                  <div className="text-[10px] sm:text-xs text-[#F2E8D5]/60">{s.label}</div>
+                  <div className="text-[10px] sm:text-xs text-parchment/60">{s.label}</div>
                 </div>
               </div>
             ))}
           </div>
 
           {/* CTAs */}
-          <div
-            className={`flex flex-wrap items-center justify-center lg:justify-start gap-4 mt-8 transition-all duration-700 delay-500 ${
-              entered ? "opacity-100 translate-y-0" : "opacity-0 translate-y-4"
-            }`}
-          >
+          <div className="flex flex-wrap items-center justify-center lg:justify-start gap-4 mt-8">
             <Link
               href="/restaurants"
               className="inline-flex items-center gap-2 bg-secondary hover:bg-[#c9303c] text-white text-xs font-medium tracking-[0.2em] uppercase px-8 py-4 rounded transition-colors"
@@ -205,7 +175,7 @@ export default function HeroSection() {
             </Link>
             <Link
               href="/menusearch"
-              className="inline-flex items-center gap-2 border border-[#F2E8D5]/30 hover:border-[#F2E8D5]/60 hover:bg-[#F2E8D5]/5 text-[#F2E8D5] text-xs font-medium tracking-[0.2em] uppercase px-8 py-4 rounded transition-colors"
+              className="inline-flex items-center gap-2 border border-parchment/30 hover:border-parchment/60 hover:bg-parchment/5 text-parchment text-xs font-medium tracking-[0.2em] uppercase px-8 py-4 rounded transition-colors"
             >
               Compare Menus
             </Link>
@@ -216,11 +186,11 @@ export default function HeroSection() {
       {/* ── Trust badges strip ── */}
       <div className="relative z-10 hidden md:flex items-center justify-center gap-10 bg-black/30 backdrop-blur-sm py-4 px-1">
         {TRUST_BADGES.map((b) => (
-          <div key={b.title} className="flex items-center gap-8 text-[#F2E8D5]">
+          <div key={b.title} className="flex items-center gap-8 text-parchment">
             <span className="text-base" aria-hidden>{b.icon}</span>
             <div className="text-left leading-tight">
               <div className="text-xs font-medium">{b.title}</div>
-              <div className="text-sm text-[#F2E8D5]/55">{b.sub}</div>
+              <div className="text-sm text-parchment/55">{b.sub}</div>
             </div>
           </div>
         ))}

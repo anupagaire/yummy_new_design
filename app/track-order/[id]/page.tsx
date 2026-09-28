@@ -612,7 +612,7 @@ export default function TrackOrderPage() {
     `}</style>
     <div
       className="min-h-screen flex flex-col items-center px-3 sm:px-4 py-16 sm:py-18 md:py-20"
-      style={{ background: '#fdf6ec', fontFamily: 'Lato, sans-serif' }}
+      style={{ background: '#fdf6ec', fontFamily: 'var(--font-lato), sans-serif' }}
     >
       <div className="w-full max-w-5xl">
         <Link
@@ -625,7 +625,7 @@ export default function TrackOrderPage() {
 
         <h1
           className="font-bold text-2xl sm:text-3xl mb-1"
-          style={{ color: '#513012', fontFamily: 'Playfair Display, serif' }}
+          style={{ color: '#513012', fontFamily: 'var(--font-serif), serif' }}
         >
           Track Your Order
         </h1>
@@ -1070,6 +1070,6 @@ const inputStyle: React.CSSProperties = {
   background: '#fdf6ec',
   border: '1px solid rgba(184,147,106,0.35)',
   color: '#513012',
-  fontFamily: 'Lato, sans-serif',
+  fontFamily: 'var(--font-lato), sans-serif',
   fontSize: 'inherit',
 };

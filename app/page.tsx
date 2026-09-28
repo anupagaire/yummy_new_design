@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { Suspense } from 'react';
 import Hero from '../components/home/Hero';
 import CTASection from '@/components/home/CTASection';
 import Testimonials from '../components/home/Testimonials';
@@ -12,7 +13,7 @@ import CTA from '@/components/home/CTA';
 // import TopRatedCuisines from "@/components/home/TopRatedCuisines";
 import MoodCollections from "@/components/home/MoodCollections";
 import AdBanner from "@/components/home/AdBanner";
-import PromoMarquee from '@/components/PromoMarquee'; 
+import PromoMarquee from '@/components/PromoMarquee';
 import HelpCard from '@/components/HelpCard'
 
 import FeaturedRestaurants from '@/components/home/FeaturedRestaurants';
@@ -52,37 +53,66 @@ export const metadata: Metadata = {
 
 export const revalidate = 300;
 
-export default async function HomePage() {
-    const [content, homeData] = await Promise.all([
-      getWebsiteContent(),
-      getAllHomeData(),
-    ]);
+/**
+ * The data-driven half of the homepage.
+ *
+ * Split out of `HomePage` so the Hero — which needs no data at all — is part
+ * of the initial shell and paints immediately, instead of waiting on these two
+ * fetches before the whole page can be sent.
+ */
+async function HomeSections() {
+  const [content, homeData] = await Promise.all([
+    getWebsiteContent(),
+    getAllHomeData(),
+  ]);
 
   return (
     <>
-  <div className="bg-background">
-    
-      <Hero  />
-     
-          <FeatureShowcase />
-       <FeaturedRestaurants restaurants={homeData.featured} />
-        <PromoMarquee promos={homeData.promos} />
-       <MoodCollections moods={homeData.moods} /> 
-       <AdBanner ads={homeData.ads} />
-       <div className="max-w-screen-2xl mx-auto px-5 sm:px-8 md:px-12 pb-16">
+      <FeatureShowcase />
+      <FeaturedRestaurants restaurants={homeData.featured} />
+      <PromoMarquee promos={homeData.promos} />
+      <MoodCollections moods={homeData.moods} />
+      <AdBanner ads={homeData.ads} />
+      <div className="max-w-screen-2xl mx-auto px-5 sm:px-8 md:px-12 pb-16">
         <HelpCard />
       </div>
-       {/* <TopRatedCuisines items={homeData.topCuisines} /> */}
-       
-         
-        <PromoMarquee promos={homeData.promos} />
-            <HowItWorks data={homeData.howItWorks} />  
-         <CTA />
-            {/* <NewArrivals restaurants={homeData.newArrivals} /> */}
-                        <Testimonials data={content?.testimonials_section ?? null} />
-                     
+      <HowItWorks data={homeData.howItWorks} />
+      <CTA />
+      <Testimonials data={content?.testimonials_section ?? null} />
       <CTASection />
-      </div>
     </>
+  );
+}
+
+/** Height-bounded placeholder so the streamed sections do not collapse the page. */
+function HomeSectionsFallback() {
+  return (
+    <div aria-hidden="true" className="animate-pulse">
+      <div className="h-64 sm:h-80 bg-primary/[0.03]" />
+      <div className="max-w-7xl mx-auto px-4 sm:px-12 lg:px-16 py-8">
+        <div className="h-8 w-48 mx-auto bg-black/5 rounded-full mb-8" />
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 md:gap-6">
+          {Array.from({ length: 10 }).map((_, i) => (
+            <div
+              key={i}
+              className="rounded-[1.5rem] bg-white/60 border border-primary/10 h-56"
+            />
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default function HomePage() {
+  return (
+    <div className="bg-background">
+      {/* The Hero carries the LCP. It renders in the initial shell with no
+          data dependency; everything below streams in once its data resolves. */}
+      <Hero />
+      <Suspense fallback={<HomeSectionsFallback />}>
+        <HomeSections />
+      </Suspense>
+    </div>
   );
 }

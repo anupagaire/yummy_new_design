@@ -10,6 +10,7 @@ import {
   type BranchAvailability,
 } from '@/lib/branches';
 import { apiFetch } from '@/lib/api';
+import Modal from '@/components/ui/Modal';
 
 interface Props {
   menuId: number;
@@ -114,12 +115,17 @@ export default function BranchAvailabilityModal({ menuId, menuName, brandId, onC
   const isBrandSaving = saving === brandId;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="fixed inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-md max-h-[80vh] overflow-y-auto z-10">
+    <Modal
+      isOpen
+      onClose={onClose}
+      labelledBy="branch-availability-title"
+      closeOnBackdrop
+      backdropStyle={{ backdropFilter: 'blur(4px)' }}
+      className="bg-white rounded-2xl shadow-2xl w-full max-w-md max-h-[80vh] overflow-y-auto"
+    >
         <div className="sticky top-0 bg-white border-b border-gray-100 px-6 py-4 flex items-center justify-between rounded-t-2xl">
           <div>
-            <h2 className="text-lg font-bold text-primary">Availability</h2>
+            <h2 id="branch-availability-title" className="text-lg font-bold text-primary">Availability</h2>
             <p className="text-xs text-gray-400 mt-0.5 truncate max-w-[280px]">{menuName}</p>
           </div>
           <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-gray-100 transition-colors">
@@ -234,7 +240,6 @@ export default function BranchAvailabilityModal({ menuId, menuName, brandId, onC
             </div>
           )}
         </div>
-      </div>
-    </div>
+    </Modal>
   );
 }

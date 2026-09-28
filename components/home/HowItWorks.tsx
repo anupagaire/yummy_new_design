@@ -28,7 +28,7 @@ export default function HowItWorks({ data }: { data: HowItWorksData | null }) {
   return (
     <section
       aria-label="How to find and order from restaurants in Nepal"
-      className="relative py-3 sm:py-6 lg:py-2 bg-[#FDF8F0] overflow-hidden"
+      className="relative py-3 sm:py-6 lg:py-2 bg-cream overflow-hidden"
     >
       {/* Ambient background sketch lines */}
       <svg

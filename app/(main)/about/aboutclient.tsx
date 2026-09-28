@@ -4,7 +4,7 @@ import React, { useEffect, useState } from "react";
 import Carousel from "react-multi-carousel";
 import "react-multi-carousel/lib/styles.css";
 import Image from "next/image";
-import Head from "next/head";
+import { sanitizeHTML } from "@/lib/sanitize";
 import { motion, Variants } from "framer-motion";
 import AdBanner from "@/components/home/AdBanner";
 import { Sparkles, Search, QrCode, ShoppingBag, Heart, Store, 
@@ -75,7 +75,7 @@ interface Feature {
   image?: string;
 }
 
-interface AboutContent {
+export interface AboutContent {
   hero: HeroData;
   introSection: IntroData;
   visionSection: VisionData;
@@ -293,15 +293,20 @@ const stats = [
 interface AboutProps {
   promos: PromoData[];
   ads: AdBannerData[];
+  aboutContent?: AboutContent | null;
   whyMultiCuisineSlot?: React.ReactNode;
 }
 
-export default function About({ promos, ads, whyMultiCuisineSlot }: AboutProps) {
-  const [data, setData] = useState<AboutContent | null>(null);
-  const [loading, setLoading] = useState(true);
+export default function About({ promos, ads, aboutContent, whyMultiCuisineSlot }: AboutProps) {
+  // The parent server component fetches this, so the copy is part of the
+  // initial HTML. The client fetch below stays as a fallback for the case where
+  // that server fetch failed (API down) — it is no longer the primary path.
+  const [data, setData] = useState<AboutContent | null>(aboutContent ?? null);
+  const [loading, setLoading] = useState(aboutContent == null);
   const [error, setError] = useState("");
 
   useEffect(() => {
+    if (aboutContent) return;
     const fetchContent = async () => {
       try {
         const res = await fetch(`${BASE_URL}/api/v1/website-content/about-page/`, {
@@ -318,7 +323,7 @@ export default function About({ promos, ads, whyMultiCuisineSlot }: AboutProps) 
       }
     };
     fetchContent();
-  }, []);
+  }, [aboutContent]);
 
   if (loading)
     return (
@@ -341,19 +346,10 @@ export default function About({ promos, ads, whyMultiCuisineSlot }: AboutProps) 
       </div>
     );
 
-  const { hero, introSection, vibes, features } = data;
+  const { introSection, vibes, features } = data;
 
   return (
     <>
-      <Head>
-        <title>{hero.title} | About Us</title>
-        <meta name="description" content={hero.subtitle} />
-        <meta property="og:title" content={hero.title} />
-        <meta property="og:description" content={hero.subtitle} />
-        {hero.image && <meta property="og:image" content={hero.image} />}
-        <meta name="robots" content="index, follow" />
-      </Head>
-
       <main className="min-h-screen w-full bg-[#fdf9f4] font-light overflow-x-hidden">
         <section className="relative py-8  bg-[#fdf9f4] overflow-hidden">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -410,7 +406,7 @@ export default function About({ promos, ads, whyMultiCuisineSlot }: AboutProps) 
   <div 
     key={i} 
     className="text-sm sm:text-base lg:text-lg font-light leading-relaxed text-gray-700 prose prose-sm max-w-none"
-    dangerouslySetInnerHTML={{ __html: p }}
+    dangerouslySetInnerHTML={{ __html: sanitizeHTML(p) }}
   />
 ))}
                 </motion.div>
@@ -765,7 +761,7 @@ export default function About({ promos, ads, whyMultiCuisineSlot }: AboutProps) 
 
     <div 
       className="text-sm sm:text-base text-gray-600 font-light leading-relaxed flex-1 prose prose-sm max-w-none break-words"
-      dangerouslySetInnerHTML={{ __html: feature.description || '' }}
+      dangerouslySetInnerHTML={{ __html: sanitizeHTML(feature.description || '') }}
     />
 
     <div className="mt-4 sm:mt-6 h-px w-0 group-hover:w-full bg-amber-400 transition-all duration-500 ease-out" />

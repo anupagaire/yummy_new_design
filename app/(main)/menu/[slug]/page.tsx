@@ -285,7 +285,7 @@ function CartBar({ cart, onOpen }: { cart: CartItem[]; onOpen: () => void }) {
         <span className="w-6 h-6 sm:w-7 sm:h-7 rounded-full flex items-center justify-center font-bold text-xs sm:text-sm" style={{ background: '#b8936a' }}>
           {totalItems}
         </span>
-        <span className="font-bold tracking-wide text-sm sm:text-base" style={{ fontFamily: 'Lato, sans-serif' }}>View Order</span>
+        <span className="font-bold tracking-wide text-sm sm:text-base" style={{ fontFamily: 'var(--font-lato), sans-serif' }}>View Order</span>
         <span className="font-bold text-sm sm:text-base">Rs. {totalPrice.toFixed(0)}</span>
       </button>
     </div>
@@ -658,7 +658,7 @@ function OrderDrawer({
     background: '#fdf6ec',
     border: '1px solid rgba(184,147,106,0.35)',
     color: '#513012',
-    fontFamily: 'Lato, sans-serif',
+    fontFamily: 'var(--font-lato), sans-serif',
   };
 
   return (
@@ -713,7 +713,7 @@ function OrderDrawer({
             >
               <h2
                 className="font-bold text-xl sm:text-2xl"
-                style={{ color: '#513012', fontFamily: 'Playfair Display, serif', letterSpacing: '0.02em' }}
+                style={{ color: '#513012', fontFamily: 'var(--font-serif), serif', letterSpacing: '0.02em' }}
               >
                 YOUR ORDER
               </h2>
@@ -758,7 +758,7 @@ function OrderDrawer({
                       </div>
 
                       <div className="flex-1 min-w-0">
-                        <p className="font-bold text-xs sm:text-sm capitalize truncate" style={{ color: '#513012', fontFamily: 'Playfair Display, serif' }}>
+                        <p className="font-bold text-xs sm:text-sm capitalize truncate" style={{ color: '#513012', fontFamily: 'var(--font-serif), serif' }}>
                           {c.menuItem.name}
                         </p>
                         {optsLabel && (
@@ -1034,7 +1034,7 @@ function OrderDrawer({
                 style={{
                   background: submitting || !tableNumber ? '#b8936a' : '#513012',
                   color: '#fdf6ec',
-                  fontFamily: 'Lato, sans-serif',
+                  fontFamily: 'var(--font-lato), sans-serif',
                   border: 'none',
                   cursor: submitting || !tableNumber ? 'not-allowed' : 'pointer',
                   opacity: !tableNumber ? 0.75 : 1,
@@ -1107,10 +1107,10 @@ function OrderSuccess({
   return (
     <div
       className="fixed inset-0 z-50 flex flex-col items-center justify-center text-center px-4 sm:px-6"
-      style={{ background: '#fdf6ec', fontFamily: 'Lato, sans-serif' }}
+      style={{ background: '#fdf6ec', fontFamily: 'var(--font-lato), sans-serif' }}
     >
       <div className="text-5xl sm:text-7xl mb-4 sm:mb-6">🎉</div>
-      <h2 className="font-bold text-2xl sm:text-3xl mb-1" style={{ color: '#513012', fontFamily: 'Playfair Display, serif' }}>
+      <h2 className="font-bold text-2xl sm:text-3xl mb-1" style={{ color: '#513012', fontFamily: 'var(--font-serif), serif' }}>
         Order Placed!
       </h2>
       <p className="text-sm sm:text-base font-bold mb-1" style={{ color: '#b8936a' }}>{locationLabel} {tableNumber}</p>
@@ -1355,17 +1355,12 @@ function PublicMenuSkeleton() {
   return (
     <>
       <meta name="robots" content="noindex, nofollow" />
-      <link rel="preconnect" href="https://fonts.googleapis.com" />
-      <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-      <link
-        rel="stylesheet"
-        href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400&family=Lato:wght@300;400;700&display=swap"
-        media="print"
-        onLoad={(e) => { (e.currentTarget as HTMLLinkElement).media = 'all'; }}
-      />
+      {/* Fonts are self-hosted via next/font in the root layout — see
+          app/layout.tsx — so this page no longer injects a Google Fonts
+          stylesheet. */}
       <div className="min-h-screen flex flex-col items-center justify-center gap-4" style={{ background: '#fdf6ec' }}>
         <div className="w-12 h-12 rounded-full border-4 animate-spin" style={{ borderColor: '#b8936a', borderTopColor: 'transparent' }} />
-        <p style={{ color: '#8a6040', fontSize: 15, fontFamily: 'Lato, sans-serif' }}>Loading menu...</p>
+        <p style={{ color: '#8a6040', fontSize: 15, fontFamily: 'var(--font-lato), sans-serif' }}>Loading menu...</p>
       </div>
     </>
   );
@@ -1681,17 +1676,12 @@ function PublicMenuPageContent() {
   if (error || !restaurant) return (
     <>
       <meta name="robots" content="noindex, nofollow" />
-      <link rel="preconnect" href="https://fonts.googleapis.com" />
-      <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-      <link
-        rel="stylesheet"
-        href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400&family=Lato:wght@300;400;700&display=swap"
-        media="print"
-        onLoad={(e) => { (e.currentTarget as HTMLLinkElement).media = 'all'; }}
-      />
+      {/* Fonts are self-hosted via next/font in the root layout — see
+          app/layout.tsx — so this page no longer injects a Google Fonts
+          stylesheet. */}
       <div className="min-h-screen flex flex-col items-center justify-center text-center px-6" style={{ background: '#fdf6ec' }}>
         <div className="text-6xl mb-6">😕</div>
-        <h1 className="font-bold text-3xl mb-3" style={{ color: '#513012', fontFamily: 'Playfair Display, serif' }}>Menu Unavailable</h1>
+        <h1 className="font-bold text-3xl mb-3" style={{ color: '#513012', fontFamily: 'var(--font-serif), serif' }}>Menu Unavailable</h1>
         <p style={{ color: '#a0856b' }}>{error || 'Something went wrong.'}</p>
         <p className="text-xs text-secondary mt-10">Please ask the restaurant staff for a new QR code.</p>
       </div>
@@ -1701,14 +1691,9 @@ function PublicMenuPageContent() {
   if (orderSuccess) return (
     <>
       <meta name="robots" content="noindex, nofollow" />
-      <link rel="preconnect" href="https://fonts.googleapis.com" />
-      <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-      <link
-        rel="stylesheet"
-        href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400&family=Lato:wght@300;400;700&display=swap"
-        media="print"
-        onLoad={(e) => { (e.currentTarget as HTMLLinkElement).media = 'all'; }}
-      />
+      {/* Fonts are self-hosted via next/font in the root layout — see
+          app/layout.tsx — so this page no longer injects a Google Fonts
+          stylesheet. */}
       <OrderSuccess
         restaurantName={restaurant.name}
         tableNumber={orderedTable}
@@ -1762,17 +1747,12 @@ function PublicMenuPageContent() {
   return (
     <>
       <meta name="robots" content="noindex, nofollow" />
-      <link rel="preconnect" href="https://fonts.googleapis.com" />
-      <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-      <link
-        rel="stylesheet"
-        href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400&family=Lato:wght@300;400;700&display=swap"
-        media="print"
-        onLoad={(e) => { (e.currentTarget as HTMLLinkElement).media = 'all'; }}
-      />
+      {/* Fonts are self-hosted via next/font in the root layout — see
+          app/layout.tsx — so this page no longer injects a Google Fonts
+          stylesheet. */}
       <style>{`
-        .menu-serif { font-family: 'Playfair Display', Georgia, serif; }
-        .menu-sans  { font-family: 'Lato', sans-serif; }
+        .menu-serif { font-family: var(--font-serif), Georgia, serif; }
+        .menu-sans  { font-family: var(--font-lato), sans-serif; }
         .paper-bg {
           background-color: #fdf6ec;
           background-image:
@@ -1791,7 +1771,7 @@ function PublicMenuPageContent() {
         .search-input {
           width: 100%; padding: 10px 36px 10px 36px; border-radius: 999px;
           border: 1.5px solid rgba(184,147,106,0.4); background: #fffdf8;
-          color: #513012; font-size: 13px; font-family: 'Lato', sans-serif; outline: none;
+          color: #513012; font-size: 13px; font-family: var(--font-lato), sans-serif; outline: none;
           transition: border-color 0.15s;
         }
         .search-input:focus { border-color: #513012; }

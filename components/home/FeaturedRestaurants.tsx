@@ -232,7 +232,7 @@ export default function FeaturedRestaurants({ restaurants }: { restaurants: Feat
     setTarget({ id: restaurant.id, name: restaurant.name, city: restaurant.city, stars });
 
   return (
-    <section className="relative py-8 overflow-hidden bg-[#FDF8F0]">
+    <section className="relative py-8 overflow-hidden bg-cream">
       <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-accent/40 to-transparent" />
 
       <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-12 lg:px-16">

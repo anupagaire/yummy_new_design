@@ -9,6 +9,15 @@
   --color-foreground: var(--foreground);
   --font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans', sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
+  /*
+   * Display serif — self-hosted via next/font (see app/layout.tsx). Both
+   * `font-serif` and the legacy `font-primary` alias resolve here so the
+   * marketing/enterprise headings stop falling back to a generic serif.
+   * `--font-sans` deliberately stays the system stack: the dashboard was
+   * designed against it, and only the display face needed a brand font.
+   */
+  --font-serif: var(--font-playfair), Georgia, 'Times New Roman', serif;
+  --font-primary: var(--font-playfair), Georgia, 'Times New Roman', serif;
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -65,6 +74,18 @@
   --color-brand-line: var(--brand-line);
   --color-brand-soft: var(--brand-soft);
   --color-brand-tan: var(--brand-tan);
+
+  /*
+   * Public marketing/customer surfaces.
+   * These replace the ad-hoc hex values that were repeated across the home,
+   * menu and contact pages (`bg-[#FDF8F0]`, `#F2E8D5`, `#1A0D06`, ...) so the
+   * public palette has a single source of truth here in `:root`.
+   */
+  --color-cream: var(--surface-cream);
+  --color-parchment: var(--surface-parchment);
+  --color-ink-warm: var(--ink-warm);
+  --color-menu: var(--surface-menu);
+  --color-menu-card: var(--surface-menu-card);
 
   /*
    * Neutral gray scale -> theme-aware.
@@ -194,6 +215,18 @@
   --brand-soft: #FDF5EC;
   --brand-tan: #9A7458;
   --brand-tan-2: #B8936A;
+
+  /*
+   * Public surfaces — single source of truth for the marketing/customer
+   * palette (cream section backgrounds, the hero's parchment text, and the
+   * QR-menu "paper" tones). Consumed through `@theme inline` above; light-only,
+   * because the public site never enters dark mode.
+   */
+  --surface-cream: #FDF8F0;
+  --surface-parchment: #F2E8D5;
+  --ink-warm: #1A0D06;
+  --surface-menu: #FDF6EC;
+  --surface-menu-card: #FFFDF8;
 
   /* Neutral scale: exact Tailwind v4 defaults so light mode is untouched. */
   --gray-50: oklch(98.5% 0.002 247.839);

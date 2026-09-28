@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { X, Plus, Trash2, ShoppingCart, Search, User, MapPin, FileText } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
+import Modal from '@/components/ui/Modal';
 
 interface MenuItem {
   id: number;
@@ -205,19 +206,19 @@ export default function StaffOrderModal({
     }
   };
 
-  if (!isOpen) return null;
-
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background: 'rgba(0,0,0,0.5)' }}>
-      <div
-        className="bg-white rounded-2xl flex flex-col overflow-hidden"
-        style={{
-          boxShadow: '0 25px 50px rgba(0,0,0,0.25)',
-          width: '100%',
-          maxWidth: 720,
-          maxHeight: '90vh',
-        }}
-      >
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      labelledBy="staff-order-title"
+      className="bg-white rounded-2xl flex flex-col overflow-hidden"
+      style={{
+        boxShadow: '0 25px 50px rgba(0,0,0,0.25)',
+        width: '100%',
+        maxWidth: 720,
+        maxHeight: '90vh',
+      }}
+    >
         {/* ── Header ── */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100 shrink-0">
           <div className="flex items-center gap-3">
@@ -225,7 +226,7 @@ export default function StaffOrderModal({
               <ShoppingCart size={18} />
             </div>
             <div>
-              <h2 className="text-lg font-bold text-gray-900">New Staff Order</h2>
+              <h2 id="staff-order-title" className="text-lg font-bold text-gray-900">New Staff Order</h2>
               <p className="text-xs text-gray-400">Create order for a walk-in customer</p>
             </div>
           </div>
@@ -451,7 +452,6 @@ export default function StaffOrderModal({
   {submitting ? 'Creating Order...' : 'Create Order'}
 </button>
         </div>
-      </div>
 
       {/* Shared field styles */}
       <style jsx>{`
@@ -469,7 +469,7 @@ export default function StaffOrderModal({
           border-color: #b8936a;
         }
       `}</style>
-    </div>
+    </Modal>
   );
 }
 

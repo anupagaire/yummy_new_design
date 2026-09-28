@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Loader2, MinusCircle, Trash2, X } from 'lucide-react';
 
 import { fetchAdminOrder, removeOrderItem, type WorkflowOrderItem } from '@/lib/orderWorkflow';
+import Modal from '@/components/ui/Modal';
 
 function getErrorMessage(err: unknown): string {
   if (!err) return 'Failed to remove the item.';
@@ -76,21 +77,21 @@ export default function RemoveItemModal({
     }
   };
 
-  if (!isOpen) return null;
-
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background: 'rgba(0,0,0,0.5)' }}>
-      <div
-        className="flex flex-col overflow-hidden rounded-2xl bg-white"
-        style={{ boxShadow: '0 25px 50px rgba(0,0,0,0.25)', width: '100%', maxWidth: 440, maxHeight: '85vh' }}
-      >
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      labelledBy="remove-item-title"
+      className="flex flex-col overflow-hidden rounded-2xl bg-white"
+      style={{ boxShadow: '0 25px 50px rgba(0,0,0,0.25)', width: '100%', maxWidth: 440, maxHeight: '85vh' }}
+    >
         <div className="flex shrink-0 items-center justify-between border-b border-gray-100 px-6 py-4">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-rose-600 text-white">
               <MinusCircle size={18} />
             </div>
             <div>
-              <h2 className="text-lg font-bold text-gray-900">Remove Item</h2>
+              <h2 id="remove-item-title" className="text-lg font-bold text-gray-900">Remove Item</h2>
               <p className="text-xs text-gray-400">Order #{orderId} · before billing only</p>
             </div>
           </div>
@@ -172,7 +173,6 @@ export default function RemoveItemModal({
             })
           )}
         </div>
-      </div>
-    </div>
+    </Modal>
   );
 }

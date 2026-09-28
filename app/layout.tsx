@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { Playfair_Display, Lato } from "next/font/google";
 import "./globals.css";
 import { getWebsiteContent } from "@/lib/websiteContent";
 import Script from "next/script";
@@ -7,6 +8,26 @@ import ClientLayout from "./ClientLayout";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import WhatsAppButton from '@/components/common/WhatsAppButton';
+
+/*
+ * Brand typefaces, self-hosted by next/font instead of the `<link>` tags the
+ * public menu used to inject. Playfair Display backs the display serif
+ * (`font-serif` / `font-primary`, see globals.css); Lato is the body face the
+ * QR menu and order-tracking pages are designed with. Both `display: swap`, so
+ * text is never invisible while the font loads.
+ */
+const playfair = Playfair_Display({
+  subsets: ['latin'],
+  display: 'swap',
+  variable: '--font-playfair',
+});
+
+const lato = Lato({
+  subsets: ['latin'],
+  weight: ['300', '400', '700'],
+  display: 'swap',
+  variable: '--font-lato',
+});
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? 'https://yummynepal.com'),
@@ -78,7 +99,12 @@ async function SiteFooter() {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-  <html lang="en" data-scroll-behavior="smooth" suppressHydrationWarning>
+  <html
+    lang="en"
+    data-scroll-behavior="smooth"
+    suppressHydrationWarning
+    className={`${playfair.variable} ${lato.variable}`}
+  >
     <body className="antialiased">
       {/* Apply the saved theme before first paint so dashboard pages never flash
           light content before switching to dark. Keep the prefix list in step

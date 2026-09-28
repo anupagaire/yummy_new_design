@@ -32,7 +32,7 @@ export default function AdBanner({ ads }: { ads: AdBannerData[] }) {
         href={ad.external_link || "#"}
         target={ad.external_link ? "_blank" : undefined}
         rel={ad.external_link ? "noopener noreferrer" : undefined}
-        className="block max-w-7xl bg-[#FDF8F0] mx-auto relative overflow-hidden rounded-lg"
+        className="block max-w-7xl bg-cream mx-auto relative overflow-hidden rounded-lg"
       >
         <Image
           src={`${ad.image}${ad.image.includes("?") ? "&" : "?"}v=${encodeURIComponent(ad.updated_on || ad.id)}`}
@@ -46,7 +46,7 @@ export default function AdBanner({ ads }: { ads: AdBannerData[] }) {
   }
 
   return (
-    <div className="relative bg-[#FDF8F0] max-w-7xl mx-auto overflow-hidden rounded-lg group">
+    <div className="relative bg-cream max-w-7xl mx-auto overflow-hidden rounded-lg group">
       <div className="relative max-w-7xl mx-auto">
         {ads.map((a, i) => {
           const Wrapper = a.external_link ? Link : "div";

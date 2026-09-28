@@ -153,7 +153,7 @@ function PhoneScreen() {
 
 export default function RestaurantOSFeatures() {
   return (
-    <section className="relative py-2 sm:py-18 bg-[#FDF8F0] overflow-hidden">
+    <section className="relative py-2 sm:py-18 bg-cream overflow-hidden">
       {/* Soft ambient color, kept subtle against the cream base */}
       <div className="absolute top-10 -left-40 w-[420px] h-[420px] bg-emerald-200/30 rounded-full blur-[130px] pointer-events-none" />
       <div className="absolute bottom-0 -right-40 w-[420px] h-[420px] bg-amber-200/40 rounded-full blur-[130px] pointer-events-none" />

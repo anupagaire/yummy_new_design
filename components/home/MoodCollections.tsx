@@ -212,7 +212,7 @@ export default function MoodCollections({ moods }: { moods: MoodData[] }) {
   );
 
   return (
-    <section className="py-4 sm:py-6 lg:py-6 bg-[#FDF8F0] overflow-hidden relative">
+    <section className="py-4 sm:py-6 lg:py-6 bg-cream overflow-hidden relative">
       <div className="absolute bottom-0 left-0 w-80 sm:w-100 lg:w-125 h-80 sm:h-100 lg:h-125 bg-secondary/15 rounded-full blur-[120px] translate-y-1/2 -translate-x-1/4" />
       <div className="absolute top-1/2 left-1/2 w-60 sm:w-80 lg:w-100 h-60 sm:h-80 lg:h-100 bg-primary/5 rounded-full blur-[100px] -translate-x-1/2 -translate-y-1/2" />
 

@@ -2,7 +2,7 @@ import Link from 'next/link';
 import Image from "next/image"
 export default function CTASection() {
   return (
-    <section className="relative bg-[#FDF8F0] overflow-hidden py-16 sm:py-20 md:py-4">
+    <section className="relative bg-cream overflow-hidden py-16 sm:py-20 md:py-4">
 
 
       {/* Decorative circles */}
