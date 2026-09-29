@@ -5,6 +5,8 @@ import Link from 'next/link';
 import { Printer, PrinterCheck, PrinterX } from 'lucide-react';
 
 import { useRealtimeStream } from '@/components/restaurant-admin/RealtimeProvider';
+import { useAuth } from '@/context/AuthContext';
+import { canOpenAdminArea } from '@/lib/roles';
 import { fetchPrintStatus, type PrintStatus } from '@/lib/printing';
 
 /**
@@ -27,6 +29,7 @@ const FALLBACK_POLL_MS = 300000;
  * who never received an order.
  */
 export default function PrintStatusChip() {
+  const { currentUser } = useAuth();
   const [status, setStatus] = useState<PrintStatus | null>(null);
   const realtime = useRealtimeStream();
 
@@ -108,11 +111,29 @@ export default function PrintStatusChip() {
         ? `${unprinted} ticket${unprinted > 1 ? 's' : ''} not printed`
         : 'Kitchen printer offline';
 
+  const chipClass =
+    'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-bold transition';
+  const title = hasPrinter
+    ? `${status.kitchen.count} kitchen printer(s) configured`
+    : 'Open printer settings';
+
+  // Printer settings live in the admin panel, which the edge middleware closes
+  // to the operational roles — they are bounced to their own board. Show the
+  // status as a plain chip there instead of a link that silently does nothing.
+  if (!canOpenAdminArea(currentUser?.role)) {
+    return (
+      <span title={title} className={`${chipClass} ${tone}`}>
+        <Icon className="h-3.5 w-3.5" />
+        {label}
+      </span>
+    );
+  }
+
   return (
     <Link
       href="/restaurant-admin/printers"
-      title={hasPrinter ? `${status.kitchen.count} kitchen printer(s) configured` : 'Open printer settings'}
-      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-bold transition hover:brightness-[0.98] ${tone}`}
+      title={title}
+      className={`${chipClass} hover:brightness-[0.98] ${tone}`}
     >
       <Icon className="h-3.5 w-3.5" />
       {label}

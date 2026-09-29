@@ -21,6 +21,8 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Banknote, Loader2, Receipt, Search, ShieldAlert, UserPlus } from 'lucide-react';
 
+import { useAuth } from '@/context/AuthContext';
+import { canOpenAdminArea } from '@/lib/roles';
 import { fetchBill, settleBill } from '@/lib/orderWorkflow';
 import { printBillSmart } from '@/lib/printing';
 import {
@@ -63,6 +65,7 @@ export default function SettlePanel({
   onError,
   onClose,
 }: SettlePanelProps) {
+  const { currentUser } = useAuth();
   const [method, setMethod] = useState('cash');
   const [paid, setPaid] = useState('');
   const [reference, setReference] = useState('');
@@ -341,11 +344,23 @@ export default function SettlePanel({
             account. No money is collected now and the slip does not enter the drawer.
           </p>
           <p className="text-[10px] text-amber-800">
-            Collect it later in{' '}
-            <Link href="/restaurant-admin/credit" className="font-bold underline">
-              Credit / Pay later
-            </Link>
-            , including this customer&apos;s outstanding total.
+            {/* The ledger is an admin page; a covering counter or a staff member
+                would only be bounced out of /restaurant-admin by the middleware,
+                so they get the instruction without a dead link. */}
+            {canOpenAdminArea(currentUser?.role) ? (
+              <>
+                Collect it later in{' '}
+                <Link href="/restaurant-admin/credit" className="font-bold underline">
+                  Credit / Pay later
+                </Link>
+                , including this customer&apos;s outstanding total.
+              </>
+            ) : (
+              <>
+                Collect it later in the Credit / Pay later ledger, including this
+                customer&apos;s outstanding total.
+              </>
+            )}
           </p>
 
           {creditPicked ? (

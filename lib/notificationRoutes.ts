@@ -123,6 +123,11 @@ export function getNotificationPath(n: Notification, role?: string | null): stri
       return '/restaurant-admin/printers';
 
     case 'new_review':
+      // Review moderation is an admin page. Operational roles receive the alert
+      // (the review fan-out targets the whole restaurant team) but cannot open
+      // it, so leave them on the list rather than bouncing them out of
+      // /restaurant-admin.
+      if (workspaceHome) return null;
       return `/restaurant-admin/review?highlight=${d.review_id}`;
 
     // ── Customer ──────────────────────────────────
@@ -148,6 +153,10 @@ export function getNotificationPath(n: Notification, role?: string | null): stri
     // super admins receive support_ticket_new / support_ticket_activity.
     case 'support_ticket_reply':
     case 'support_ticket_status':
+      // Kitchen/Waiter/Billing/Staff cannot open the admin support page — the
+      // middleware pushes them to their own workspace — so leave them on the
+      // notification list (mark-read only) instead of a dead deep link.
+      if (workspaceHome) return null;
       return `/restaurant-admin/support?focus=${d.ticket_id}`;
 
     case 'support_ticket_new':

@@ -427,6 +427,62 @@
   html {
     @apply font-sans;
   }
+
+  /*
+   * Interactive controls — cursor.
+   * Tailwind v4 preflight no longer gives <button> a pointer cursor (it sets
+   * `cursor: default` to match native behaviour), so hundreds of hand-rolled
+   * buttons across the dashboards read as dead: the cursor never changed on
+   * hover. One base rule restores the pointer for every enabled control, and
+   * `not-allowed` keeps disabled ones honest.
+   */
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  summary,
+  label[for],
+  select:not(:disabled) {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  [role="button"][aria-disabled="true"] {
+    cursor: not-allowed;
+  }
+
+  /*
+   * One shared transition so every clickable surface responds smoothly instead
+   * of snapping. Declared in `base`, so any utility a component adds still wins.
+   */
+  button,
+  [role="button"],
+  a,
+  summary {
+    transition:
+      background-color 150ms ease,
+      border-color 150ms ease,
+      color 150ms ease,
+      opacity 150ms ease,
+      box-shadow 150ms ease,
+      filter 150ms ease,
+      transform 150ms ease;
+  }
+
+  /*
+   * Hover feedback — safety net.
+   * Most buttons declare their own `hover:` utility, but those that do not had
+   * no visual response at all. This targets *only* buttons with no hover class
+   * of their own (the `[class*="hover:"]` test also matches `group-hover:`),
+   * so a designed hover state is never overridden — it just guarantees the
+   * rest still react to the pointer.
+   *
+   * Menus/comboboxes (`aria-haspopup` / `aria-expanded`) are excluded: their
+   * popup is a DOM descendant, so a filter on the trigger would also dim the
+   * open menu underneath the cursor.
+   */
+  button:not([class*="hover:"]):not(:disabled):not([aria-haspopup]):not([aria-expanded]):hover,
+  [role="button"]:not([class*="hover:"]):not([aria-disabled="true"]):not([aria-haspopup]):not([aria-expanded]):hover {
+    filter: brightness(0.94);
+  }
 }
 
 .cinzel {

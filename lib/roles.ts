@@ -219,3 +219,19 @@ export function canSeeRevenue(role: string | undefined | null): boolean {
 export function canSeeCameras(role: string | undefined | null): boolean {
   return ['owner', 'admin', 'super_admin'].includes((role ?? '').toLowerCase());
 }
+
+/**
+ * Roles the edge middleware lets through to `/restaurant-admin/*`.
+ *
+ * Kitchen/Waiter/Billing are pushed to their own boards, `staff` is sent to
+ * `/staff`, and a super admin to `/super-admin` — so a `/restaurant-admin/...`
+ * link is a dead end for every other role. Shared components that appear on a
+ * workspace screen as well as an admin one (the printer chip, the settle panel,
+ * the subscription guard) use this to render a plain label instead of a link
+ * that would only bounce the operator back to their own board.
+ *
+ * Mirrors the `isAdminRoute` rules in `middleware.ts`.
+ */
+export function canOpenAdminArea(role: string | undefined | null): boolean {
+  return ['owner', 'admin', 'branch_manager'].includes((role ?? '').toLowerCase());
+}
