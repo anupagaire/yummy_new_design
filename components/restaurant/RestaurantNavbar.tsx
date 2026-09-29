@@ -6,6 +6,7 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { Menu, X } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
+import { useHydrated } from '@/hooks/useHydrated';
 
 export default function RestaurantNavbar({
   restaurant,
@@ -24,6 +25,9 @@ export default function RestaurantNavbar({
   const router = useRouter();
   const { currentUser, isAuthenticated, isLoading: isAuthLoading } = useAuth();
   const [userAvatar, setUserAvatar] = useState<string | null>(null);
+  // Auth is restored from localStorage after hydration; gating on this keeps
+  // the hydration render identical to the server-rendered skeleton.
+  const hydrated = useHydrated();
   const base = `/restaurants/${slug}`;
 
   // Fetch user avatar
@@ -118,7 +122,7 @@ export default function RestaurantNavbar({
 
           {/* CTA Buttons */}
           <div className="flex items-center gap-3 ml-2">
-            {isAuthLoading ? (
+            {!hydrated || isAuthLoading ? (
               <div className="w-9 h-9 animate-pulse rounded-full bg-gray-200" />
             ) : isAuthenticated && currentUser ? (
               <button
@@ -161,7 +165,7 @@ export default function RestaurantNavbar({
       </div>        {/* Mobile menu */}
       {open && (
         <div className="md:hidden bg-white border-t border-primary/10 px-4 py-3 space-y-2">
-          {isAuthenticated && currentUser ? (
+          {hydrated && isAuthenticated && currentUser ? (
             <button
               onClick={() => { handleProfileClick(); setOpen(false); }}
               className="flex items-center gap-3 w-full py-2.5 px-3 rounded-lg hover:bg-accent/20 transition-colors"

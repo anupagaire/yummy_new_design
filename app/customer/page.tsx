@@ -129,7 +129,9 @@ export default function CustomerDashboard() {
       >
         <div className="absolute -top-8 -right-8 w-32 h-32 rounded-full opacity-10" style={{ background: '#0D1B2A' }} />
         <div className="absolute -bottom-6 right-4 w-20 h-20 rounded-full opacity-10" style={{ background: '#E63946' }} />
-        <p className="text-xs font-medium mb-0.5 text-white/70">{greeting()},</p>
+        {/* Reads the browser clock (server clock/timezone differs), so the
+            greeting may legitimately differ on the two renders. */}
+        <p className="text-xs font-medium mb-0.5 text-white/70" suppressHydrationWarning>{greeting()},</p>
         <h1 className="text-2xl font-bold mb-0.5 capitalize text-white">
           {firstName} 👋
         </h1>

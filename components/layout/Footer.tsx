@@ -302,7 +302,7 @@ export default function Footer({ data, loading = false }: FooterProps) {
           </div>
 
           <div className="border-t border-black/10 mt-5 sm:mt-8 pt-3 sm:pt-5 flex flex-col sm:flex-row items-center justify-between gap-3 text-[10px] sm:text-xs text-black/80 text-center sm:text-left">
-<span>
+<span suppressHydrationWarning>
     © {new Date().getFullYear()} Yummy Nepal. All rights reserved. · A product by{" "}
     <a
       href="https://backbytetech.com"

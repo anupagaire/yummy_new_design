@@ -197,7 +197,10 @@ export default function LegalPage() {
           <p className="text-primary/60 text-base max-w-xl mx-auto mb-4">
             Please read these documents carefully before using our restaurant management platform.
           </p>
-          <p className="text-primary/40 text-sm font-medium">
+          {/* Formatted from the current date, so the server's ICU and the
+              browser's can disagree on the string (or the date can roll over
+              between the two renders) — the text is presentational. */}
+          <p className="text-primary/40 text-sm font-medium" suppressHydrationWarning>
             Last updated: {new Date().toLocaleDateString("en-NP", { year: "numeric", month: "long", day: "numeric" })}
           </p>
         </div>

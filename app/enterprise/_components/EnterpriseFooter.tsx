@@ -152,7 +152,7 @@ export default function EnterpriseFooter({ restaurant }: { restaurant: Restauran
 
         {/* Bottom bar */}
         <div className="border-t border-white/10 pt-6 flex flex-col md:flex-row items-center justify-between gap-3">
-          <p className="text-xs text-white/50">
+          <p className="text-xs text-white/50" suppressHydrationWarning>
             © {year} {restaurant.name}. All rights reserved.
           </p>
           {restaurant.pan_vat_number && (

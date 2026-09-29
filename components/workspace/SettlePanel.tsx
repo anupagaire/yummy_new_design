@@ -38,6 +38,13 @@ interface SettlePanelProps {
   orderId: number;
   /** Order total, used only for the client-side change preview. */
   totalPrice?: number | string;
+  /**
+   * Outlet the order belongs to. Accounts without an outlet of their own (a
+   * super admin) have nothing for the server to scope the tab search to, so it
+   * must be named explicitly — otherwise the lookup 403s and no customer is
+   * ever found.
+   */
+  restaurantId?: number;
   onDone: () => void | Promise<void>;
   onError: (message: string) => void;
   onClose: () => void;
@@ -51,6 +58,7 @@ const inputClass =
 export default function SettlePanel({
   orderId,
   totalPrice,
+  restaurantId,
   onDone,
   onError,
   onClose,
@@ -75,6 +83,10 @@ export default function SettlePanel({
   const [creditQuery, setCreditQuery] = useState('');
   const [creditResults, setCreditResults] = useState<CreditAccountRow[]>([]);
   const [creditSearching, setCreditSearching] = useState(false);
+  // A failed search must not masquerade as "no such customer": the endpoint is
+  // gated by role, so a 403 here reads as "find by phone is broken" unless the
+  // reason is shown.
+  const [creditError, setCreditError] = useState('');
   const [creditPicked, setCreditPicked] = useState<CreditAccountRow | null>(null);
   const [creditName, setCreditName] = useState('');
   const [creditPhone, setCreditPhone] = useState('');
@@ -131,16 +143,27 @@ export default function SettlePanel({
     const query = creditQuery.trim();
     if (creditPicked || query.length < 2) {
       setCreditResults([]);
+      setCreditError('');
       return;
     }
     let cancelled = false;
     setCreditSearching(true);
     const timer = window.setTimeout(async () => {
       try {
-        const rows = await fetchCreditAccounts({ query });
-        if (!cancelled) setCreditResults(rows);
-      } catch {
-        if (!cancelled) setCreditResults([]);
+        const rows = await fetchCreditAccounts({ query, restaurantId });
+        if (!cancelled) {
+          setCreditResults(rows);
+          setCreditError('');
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setCreditResults([]);
+          setCreditError(
+            err instanceof Error && err.message
+              ? err.message
+              : 'Could not search credit accounts.',
+          );
+        }
       } finally {
         if (!cancelled) setCreditSearching(false);
       }
@@ -150,7 +173,7 @@ export default function SettlePanel({
       window.clearTimeout(timer);
       setCreditSearching(false);
     };
-  }, [method, creditQuery, creditPicked]);
+  }, [method, creditQuery, creditPicked, restaurantId]);
 
   const doOpenDrawer = async () => {
     setBusy('drawer');
@@ -368,6 +391,8 @@ export default function SettlePanel({
                 <p className="flex items-center gap-1.5 text-[11px] text-primary/50">
                   <Loader2 className="h-3 w-3 animate-spin" /> Searching…
                 </p>
+              ) : creditError ? (
+                <p className="text-[11px] font-semibold text-rose-600">{creditError}</p>
               ) : creditResults.length > 0 ? (
                 <ul className="max-h-40 space-y-1 overflow-y-auto">
                   {creditResults.map((account) => (

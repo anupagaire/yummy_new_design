@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import Image from 'next/image';
 import { useAuth } from '@/context/AuthContext';
+import { useHydrated } from '@/hooks/useHydrated';
 import { getCaptchaToken, clearCaptchaSession } from "@/lib/captcha";
 import CaptchaField from "@/components/captcha/CaptchaField";
 
@@ -244,6 +245,10 @@ function ComposeBox({
   captchaAction?: string;
 }) {
   const { token: authToken } = useAuth();
+  // The session is restored from localStorage after hydration, so the captcha
+  // decision has to wait for it — otherwise the signed-in client render drops
+  // the widget the server sent (this route hydrates behind a Suspense boundary).
+  const hydrated = useHydrated();
   const [focused, setFocused] = useState(!compact);
   const [name, setName] = useState('');
   const [text, setText] = useState('');
@@ -519,7 +524,7 @@ function ComposeBox({
       )}
 
       {/* Visible widget for the captcha this submit actually sends. */}
-      {captchaAction && !authToken && (
+      {captchaAction && hydrated && !authToken && (
         <CaptchaField action={captchaAction} className="items-center mt-3" />
       )}
 

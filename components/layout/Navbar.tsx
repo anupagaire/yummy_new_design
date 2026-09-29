@@ -7,6 +7,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Search, Menu, X, PackageSearch,  LogOut,  LayoutDashboard } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
+import { useHydrated } from '@/hooks/useHydrated';
 import {
   getTodayRecentOrders,
   refreshTrackedOrderStatuses,
@@ -55,6 +56,10 @@ export default function Navbar({ logo, links, loginBtn, registerBtn, darkBg }: N
   const trackInputRef = useRef<HTMLInputElement>(null);
   const { currentUser, isAuthenticated, isLoading: isAuthLoading, logout } = useAuth(); 
   const [scrolled, setScrolled] = useState(false);
+  // Auth lives in localStorage, so it is only known after hydration. Rendering
+  // the logged-in controls on the hydration pass would mismatch the skeleton
+  // the server streamed into the Suspense boundary (see useHydrated).
+  const hydrated = useHydrated();
   const [userAvatar, setUserAvatar] = useState<string | null>(null);
   const [showUserMenu, setShowUserMenu] = useState(false);
   const userMenuRef = useRef<HTMLDivElement>(null);
@@ -492,7 +497,7 @@ const mobileMenuRef = useRef<HTMLDivElement>(null);
               </div>
             )}
 
-            {isAuthLoading ? (
+            {!hydrated || isAuthLoading ? (
               <div className={`w-9 h-9 animate-pulse rounded-full ${isTransparent ? 'bg-white/20' : 'bg-gray-200'}`} />
             ) : isAuthenticated && currentUser ? (
               <div className="relative" ref={userMenuRef}>
@@ -620,7 +625,7 @@ const mobileMenuRef = useRef<HTMLDivElement>(null);
               <span>Search</span>
             </button>
 
-            {isAuthenticated && currentUser && (
+            {hydrated && isAuthenticated && currentUser && (
               <button
                 onClick={handleProfileClick}
                 title="Go to Dashboard"

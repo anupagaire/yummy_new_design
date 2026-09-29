@@ -36,6 +36,8 @@ function normaliseMinutes(raw: string): number {
 export interface DispatchableOrder {
   id: number;
   status: string;
+  /** Owning outlet — lets the settle panel scope the credit tab search. */
+  restaurant?: number;
   is_billed?: boolean;
   bill_number?: string | null;
   billed_by_name?: string | null;
@@ -434,6 +436,7 @@ export default function DispatchBar({
         <SettlePanel
           orderId={order.id}
           totalPrice={order.total_price ?? undefined}
+          restaurantId={order.restaurant}
           onDone={onDone}
           onError={onError}
           onClose={() => setSettleOpen(false)}

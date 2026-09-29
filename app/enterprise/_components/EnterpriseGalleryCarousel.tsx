@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, useSyncExternalStore } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
 import { ChevronRight, Camera } from 'lucide-react'
@@ -16,6 +16,28 @@ interface Props {
   restaurantName: string
   totalCount?: number
   isLoading?: boolean
+}
+
+/**
+ * Viewport-width media query as an external store.
+ *
+ * The card geometry in `getCardStyle` used to read `window.innerWidth` during
+ * render, which the server cannot evaluate — so the first client render
+ * disagreed with the streamed HTML on narrow screens. Reading it through
+ * `useSyncExternalStore` keeps the server and hydration snapshots at `false`
+ * (desktop, i.e. what was rendered) and switches after hydration.
+ */
+const NARROW_QUERY = '(max-width: 639px)';
+function subscribeNarrow(onChange: () => void) {
+  const mq = window.matchMedia(NARROW_QUERY);
+  mq.addEventListener('change', onChange);
+  return () => mq.removeEventListener('change', onChange);
+}
+const getNarrowSnapshot = () => window.matchMedia(NARROW_QUERY).matches;
+const getNarrowServerSnapshot = () => false;
+
+function useIsNarrowViewport(): boolean {
+  return useSyncExternalStore(subscribeNarrow, getNarrowSnapshot, getNarrowServerSnapshot);
 }
 
 function resolveUrl(url: string): string {
@@ -58,6 +80,7 @@ export default function EnterpriseGalleryCarousel({ photos, restaurantName, tota
   const [current, setCurrent] = useState(0)
   const touchStartX = useRef(0)
   const total = galleryPhotos.length
+  const isNarrow = useIsNarrowViewport()
 
   const move = (dir: number) => {
     setCurrent((prev) => (prev + dir + total) % total)
@@ -88,8 +111,7 @@ export default function EnterpriseGalleryCarousel({ photos, restaurantName, tota
     const absOff = Math.abs(offset)
     if (absOff > 2) return { opacity: 0, pointerEvents: 'none', zIndex: 0 }
 
-    const isMobile = typeof window !== 'undefined' && window.innerWidth < 640
-    const cardWidth = isMobile ? 160 : 240
+    const cardWidth = isNarrow ? 160 : 240
     const tx = offset * cardWidth
     const tz = absOff === 0 ? 0 : absOff === 1 ? -160 : -300
     const ry = offset * -18

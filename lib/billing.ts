@@ -274,10 +274,17 @@ export interface CreditSummary {
 export async function fetchCreditAccounts(params: {
   query?: string;
   outstandingOnly?: boolean;
+  /**
+   * Outlet to search. Only needed by accounts that are not attached to one
+   * (super admins) — everyone else resolves from their own profile, and the
+   * `branch=` scope `apiFetch` adds keeps winning for them.
+   */
+  restaurantId?: number;
 } = {}): Promise<CreditAccountRow[]> {
   const query = new URLSearchParams();
   if (params.query) query.set('q', params.query);
   if (params.outstandingOnly) query.set('outstanding_only', '1');
+  if (params.restaurantId) query.set('restaurant', String(params.restaurantId));
   const suffix = query.toString() ? `?${query.toString()}` : '';
   const data = await requestJson(`/api/v1/credit-accounts/${suffix}`);
   return unwrap<{ results: CreditAccountRow[] }>(data).results;

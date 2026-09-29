@@ -1,7 +1,8 @@
 'use client'
 
-import { useState, useEffect, useCallback } from 'react'
+import { useState } from 'react'
 import { MapPin, ChevronDown, Check } from 'lucide-react'
+import { useHydrated } from '@/hooks/useHydrated'
 
 interface Branch {
   id: number
@@ -33,6 +34,10 @@ export default function BranchLocationPicker({ branches, brandName }: Props) {
     return stored ? Number(stored) : null
   })
   const [open, setOpen] = useState(false)
+  // The stored id only exists on the client, so the trigger's label has to stay
+  // on the server-rendered "(All)" until hydration is done. The dropdown itself
+  // only opens on click, so its checkmarks need no gate.
+  const hydrated = useHydrated()
 
   // Don't render if there are fewer than 2 branches
   if (!branches || branches.length < 2) return null
@@ -60,7 +65,7 @@ export default function BranchLocationPicker({ branches, brandName }: Props) {
       >
         <MapPin className="w-3.5 h-3.5" />
         <span className="max-w-[140px] truncate">
-          {selected ? selected.name : `${brandName} (All)`}
+          {hydrated && selected ? selected.name : `${brandName} (All)`}
         </span>
         <ChevronDown className={`w-3 h-3 transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
