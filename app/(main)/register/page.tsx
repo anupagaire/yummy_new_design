@@ -4,8 +4,23 @@ import RegisterRestaurantClient from "./RegisterRestaurantClient";
 export const metadata: Metadata = {
   title: "Register Your Restaurant | Yummy Nepal",
   description:
-    "List your restaurant on Yummy Nepal — reach more customers with a digital menu, QR ordering, customer reviews and online table booking.",
-  alternates: { canonical: "/register" },
+    "Start using Yummy Nepal with our Free QR Plan. No credit card required.",
+  alternates: {
+    canonical: "/register",
+  },
+  openGraph: {
+    title: "Register Your Restaurant | Yummy Nepal",
+    description:
+      "Start using Yummy Nepal with our Free QR Plan. No credit card required.",
+    url: "/register",
+    type: "website",
+  },
+  twitter: {
+    card: "summary",
+    title: "Register Your Restaurant | Yummy Nepal",
+    description:
+      "Start using Yummy Nepal with our Free QR Plan. No credit card required.",
+  },
 };
 
 export default function RegisterRestaurantPage() {
