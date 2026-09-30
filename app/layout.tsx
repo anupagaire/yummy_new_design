@@ -9,13 +9,7 @@ import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import WhatsAppButton from '@/components/common/WhatsAppButton';
 
-/*
- * Brand typefaces, self-hosted by next/font instead of the `<link>` tags the
- * public menu used to inject. Playfair Display backs the display serif
- * (`font-serif` / `font-primary`, see globals.css); Lato is the body face the
- * QR menu and order-tracking pages are designed with. Both `display: swap`, so
- * text is never invisible while the font loads.
- */
+
 const playfair = Playfair_Display({
   subsets: ['latin'],
   display: 'swap',
@@ -30,31 +24,36 @@ const lato = Lato({
 });
 
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? 'https://yummynepal.com'),
-  title: "Best Restaurants in Nepal | Compare Menu, Order Online & Book Table",
-  description: "Discover, compare menus, rate restaurants & order food online in Nepal. Book tables, scan QR menus and read real reviews.",
+  metadataBase: new URL(
+    process.env.NEXT_PUBLIC_SITE_URL ?? "https://yummynepal.com"
+  ),
+  title: "Yummy Nepal | Restaurant & Hotel Management Platform",
+  description:
+    "Yummy Nepal is a restaurant and hotel management platform for QR ordering, sales, inventory, kitchen, staff and more.",
   keywords: [
-    "restaurants in Nepal",
-    "order food online",
-    "compare restaurant menus",
-    "book table Nepal",
-    "restaurant reviews Nepal",
-    "QR menu",
-    "online food ordering Nepal",
-    "rate restaurants Nepal"
+    "restaurant management Nepal",
+    "hotel management Nepal",
+    "QR ordering Nepal",
+    "restaurant POS Nepal",
+    "restaurant software Nepal",
+    "hotel software Nepal",
+    "inventory management restaurant",
   ],
   openGraph: {
-    title: "Best Restaurants in Nepal | Compare Menu, Order Online & Book Table",
-    description: "Discover, compare menus, rate restaurants & order food online in Nepal. Book tables, scan QR menus and read real reviews.",
+    title: "Yummy Nepal | Restaurant & Hotel Management Platform",
+    description:
+      "Restaurant and hotel management made simple with Yummy Nepal.",
     images: [
       {
-        url: "/5.jpg",
+        url: "/logo1.jpeg",
         width: 1200,
         height: 630,
       },
     ],
+    type: "website",
   },
 };
+
 
 
 /**
