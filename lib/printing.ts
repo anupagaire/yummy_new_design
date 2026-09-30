@@ -474,13 +474,17 @@ export async function fetchPrintJobs(params: {
   status?: string;
   kind?: string;
   order?: number;
+  printer?: number;
   unprinted?: boolean;
+  /** Rows to return; the history tab asks for more than the queue does. */
+  limit?: number;
 } = {}): Promise<PrintJob[]> {
   const qs = new URLSearchParams();
-  qs.set('page_size', '50');
+  qs.set('page_size', String(params.limit ?? 50));
   if (params.status) qs.set('status', params.status);
   if (params.kind) qs.set('kind', params.kind);
   if (params.order) qs.set('order', String(params.order));
+  if (params.printer) qs.set('printer', String(params.printer));
   if (params.unprinted) qs.set('unprinted', '1');
   const res = await apiFetch(`/api/v1/printing/jobs/?${qs.toString()}`);
   if (!res.ok) throw new Error(await errorMessage(res, 'Failed to load print jobs.'));

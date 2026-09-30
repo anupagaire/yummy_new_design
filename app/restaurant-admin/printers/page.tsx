@@ -42,7 +42,17 @@ const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL ?? '').replace(/\/+$/, '')
  */
 const FALLBACK_POLL_MS = 60000;
 
-type Tab = 'printers' | 'agents' | 'rules' | 'queue';
+type Tab = 'printers' | 'agents' | 'rules' | 'queue' | 'history';
+
+/** One entry per job status the history can be filtered to. */
+const JOB_STATUS_FILTERS: { value: string; label: string }[] = [
+  { value: '', label: 'All' },
+  { value: 'done', label: 'Printed' },
+  { value: 'failed', label: 'Failed' },
+  { value: 'queued', label: 'Queued' },
+  { value: 'claimed', label: 'Claimed' },
+  { value: 'cancelled', label: 'Cancelled' },
+];
 
 interface PrinterDraft {
   id?: number;
@@ -163,6 +173,28 @@ function uptimeLabel(seconds?: number): string {
   return `${Math.floor(seconds / 3600)} h ${minutes} min`;
 }
 
+/** A local date + time for a history row. */
+function whenLabel(iso: string): string {
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime()) ? '—' : date.toLocaleString();
+}
+
+/** Colour a job's status pill: printed is good, failed is loud, the rest wait. */
+function jobStatusTone(status: PrintJob['status']): string {
+  switch (status) {
+    case 'done':
+      return 'border-emerald-200 bg-emerald-50 text-emerald-700';
+    case 'failed':
+      return 'border-rose-200 bg-rose-50 text-rose-700';
+    case 'cancelled':
+      return 'border-gray-200 bg-gray-100 text-gray-600';
+    case 'claimed':
+      return 'border-sky-200 bg-sky-50 text-sky-700';
+    default:
+      return 'border-amber-200 bg-amber-50 text-amber-800';
+  }
+}
+
 export default function PrintersPage() {
   useRequirePermission('operationsSettings');
   const realtime = useRealtimeStream();
@@ -171,6 +203,9 @@ export default function PrintersPage() {
   const [printers, setPrinters] = useState<Printer[]>([]);
   const [agents, setAgents] = useState<PrintAgent[]>([]);
   const [jobs, setJobs] = useState<PrintJob[]>([]);
+  const [history, setHistory] = useState<PrintJob[]>([]);
+  const [historyStatus, setHistoryStatus] = useState('');
+  const [historyLoading, setHistoryLoading] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [tab, setTab] = useState<Tab>('printers');
@@ -248,6 +283,30 @@ export default function PrintersPage() {
       document.removeEventListener('visibilitychange', onVisibility);
     };
   }, [refreshLive]);
+
+  /**
+   * The full ticket history (every status), loaded only while its tab is open.
+   *
+   * The live board deliberately fetches only the unprinted queue, so an operator
+   * with the Printers tab open is not paying for a hundred finished rows every
+   * minute. History is loaded on demand and re-filtered server-side.
+   */
+  const loadHistory = useCallback(async () => {
+    setHistoryLoading(true);
+    try {
+      setHistory(
+        await fetchPrintJobs({ status: historyStatus || undefined, limit: 100 }),
+      );
+    } catch {
+      /* informational — the next open retries */
+    } finally {
+      setHistoryLoading(false);
+    }
+  }, [historyStatus]);
+
+  useEffect(() => {
+    if (tab === 'history') loadHistory();
+  }, [tab, loadHistory]);
 
   // A ticket appeared, was printed or dropped, or a printer's health moved.
   useEffect(() => {
@@ -650,6 +709,7 @@ export default function PrintersPage() {
             ['agents', `Print Bridge agents (${activeAgents.length})`],
             ['rules', 'When to print'],
             ['queue', `Queue (${jobs.length})`],
+            ['history', 'History'],
           ] as [Tab, string][]
         ).map(([key, label]) => (
          <button
@@ -1413,6 +1473,96 @@ export default function PrintersPage() {
                 </div>
               </article>
             ))
+          )}
+        </section>
+      )}
+
+      {/* ── History ────────────────────────────────────────────────────── */}
+      {tab === 'history' && (
+        <section className="space-y-3">
+          <div className="flex flex-wrap items-center gap-2">
+            {JOB_STATUS_FILTERS.map((filter) => (
+              <button
+                key={filter.value || 'all'}
+                type="button"
+                onClick={() => setHistoryStatus(filter.value)}
+                className={`rounded-full px-3 py-1 text-[11px] font-bold transition ${
+                  historyStatus === filter.value
+                    ? 'bg-[#513012] text-white dark:bg-[#8B5A2B] dark:text-white'
+                    : 'border border-gray-200 bg-white text-[#513012]/70 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-amber-300/80 dark:hover:bg-gray-700'
+                }`}
+              >
+                {filter.label}
+              </button>
+            ))}
+            <button
+              type="button"
+              onClick={loadHistory}
+              disabled={historyLoading}
+              className="ml-auto inline-flex items-center gap-1 text-[11px] font-bold text-[#513012]/70 hover:text-[#513012] disabled:opacity-50"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${historyLoading ? 'animate-spin' : ''}`} /> Refresh
+            </button>
+          </div>
+
+          <p className="text-[11px] text-gray-500">
+            Every ticket the system has handled, newest first. Printed, failed and cancelled
+            rows are deleted automatically after 7 days; anything still queued or claimed stays.
+          </p>
+
+          {historyLoading && history.length === 0 ? (
+            <div className="flex items-center gap-2 rounded-xl border border-dashed border-gray-300 bg-white p-4 text-xs text-gray-500">
+              <Loader2 className="h-3.5 w-3.5 animate-spin" /> Loading history…
+            </div>
+          ) : history.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-gray-300 bg-white p-4 text-xs text-gray-500">
+              Nothing here yet.
+            </div>
+          ) : (
+            <div className="overflow-x-auto rounded-2xl border border-gray-200/80 bg-white shadow-sm">
+              <table className="w-full min-w-[640px] text-left text-xs">
+                <thead className="border-b border-gray-100 text-[11px] uppercase tracking-wide text-gray-400">
+                  <tr>
+                    <th className="px-4 py-2 font-bold">When</th>
+                    <th className="px-4 py-2 font-bold">Ticket</th>
+                    <th className="px-4 py-2 font-bold">Printer</th>
+                    <th className="px-4 py-2 font-bold">Status</th>
+                    <th className="px-4 py-2 font-bold">Detail</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {history.map((job) => (
+                    <tr key={job.id} className="border-b border-gray-50 last:border-0">
+                      <td className="whitespace-nowrap px-4 py-2 text-gray-500">
+                        {whenLabel(job.created_on)}
+                      </td>
+                      <td className="px-4 py-2">
+                        <span className="font-bold text-[#513012]">{job.kind_label}</span>
+                        {job.order_id ? (
+                          <span className="text-gray-500"> · Order #{job.order_id}</span>
+                        ) : null}
+                      </td>
+                      <td className="px-4 py-2 text-gray-600">{job.printer_name}</td>
+                      <td className="px-4 py-2">
+                        <span
+                          className={`inline-flex rounded-full border px-2 py-0.5 text-[10px] font-bold ${jobStatusTone(
+                            job.status,
+                          )}`}
+                        >
+                          {job.status_label}
+                        </span>
+                      </td>
+                      <td className="px-4 py-2 text-gray-500">
+                        {job.attempts > 0 ? `${job.attempts} attempt(s)` : ''}
+                        {job.last_error ? (
+                          <span className="ml-1 font-semibold text-rose-700">{job.last_error}</span>
+                        ) : null}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </section>
       )}
