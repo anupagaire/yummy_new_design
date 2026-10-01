@@ -131,9 +131,15 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </ClientLayout>
 
       {/* Meta Pixel Code */}
+      {/* `beforeInteractive` injected this into the initial HTML and executed it
+          *before* any Next.js module — so the pixel's network fetch and execution
+          sat directly in front of hydration on every page. That delayed
+          interactivity (the exact window Cloudflare's INP samples land in) for
+          an analytics beacon nobody blocks on. `afterInteractive` still fires
+          the initial `PageView`, just after the app has become interactive. */}
       <Script
         id="meta-pixel"
-        strategy="beforeInteractive"
+        strategy="afterInteractive"
         dangerouslySetInnerHTML={{
           __html: `
             !function(f,b,e,v,n,t,s)

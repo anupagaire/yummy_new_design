@@ -35,7 +35,7 @@ function minutesAgo(iso?: string | null): string {
  * the work to them anyway — the notification waits for them in the app.
  */
 export default function StaffOnDutyPanel({ orders }: { orders?: WorkflowOrder[] }) {
-  const { coverage, duty, reload } = useCoverage();
+  const { coverage, duty, reload, loading: coverageLoading } = useCoverage();
   const realtime = useRealtimeStream();
   // The panel can own its queue (any board can drop it in) or use the caller's
   // for the bulk "send the waiting orders to this role" actions. When the
@@ -198,7 +198,7 @@ export default function StaffOnDutyPanel({ orders }: { orders?: WorkflowOrder[] 
             </div>
 
             <div className="mt-2">
-              <CoverageBanner duty={key} state={state} coverage={coverage} compact />
+              <CoverageBanner duty={key} state={state} coverage={coverage} loading={coverageLoading} compact />
             </div>
 
             {members.length === 0 ? (

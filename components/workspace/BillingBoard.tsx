@@ -38,7 +38,8 @@ export default function BillingBoard() {
     active: isToBill,
     isBilled: tab === 'billed' ? true : undefined,
   });
-  const { coverage, duty } = useCoverage();
+  // `loading` is aliased because `useWorkspaceOrders` above already owns that name.
+  const { coverage, duty, loading: coverageLoading } = useCoverage();
   const billingState = duty('billing');
   const [actionError, setActionError] = useState('');
   // Order whose "Add item" dialog is open (null = closed).
@@ -58,7 +59,7 @@ export default function BillingBoard() {
 
   return (
     <>
-      <CoverageBanner duty="billing" state={billingState} coverage={coverage} />
+      <CoverageBanner duty="billing" state={billingState} coverage={coverage} loading={coverageLoading} />
 
       {/* Counter cameras (entrance / till) — rendered only when configured. */}
       <CameraPanel surface="billing" title="Counter cameras" className="mb-4" />
@@ -100,7 +101,9 @@ export default function BillingBoard() {
       </div>
 
       {loading ? (
-        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+        // Same grid and gap as the loaded board below, so filling in the real
+        // cards does not re-flow the columns.
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {[0, 1, 2, 3].map((i) => (
             <div key={i} className="h-44 animate-pulse rounded-2xl bg-white" />
           ))}

@@ -55,13 +55,40 @@ export default function CoverageBanner({
   state,
   coverage,
   compact = false,
+  loading = false,
 }: {
   duty: DutyKey;
   state: CoverageDutyState | undefined;
   coverage: CoverageResponse | null;
   compact?: boolean;
+  /**
+   * True only while the coverage request is genuinely in flight (`useCoverage`
+   * clears it on error). The banner sits above the work queue on every board, so
+   * appearing a second late used to shove the whole queue down — the shift
+   * Cloudflare reports on /billing and the order boards.
+   */
+  loading?: boolean;
 }) {
-  if (!state) return null;
+  if (!state) {
+    // Hold exactly the space a one-line banner needs, so resolving coverage
+    // costs no layout shift. `invisible` keeps it out of the accessibility tree
+    // and the tab order, and it is only held while a response is actually
+    // coming: an error or a disabled module still renders nothing at all.
+    if (!loading) return null;
+    return (
+      <div
+        aria-hidden
+        className={`invisible flex items-start gap-2 rounded-xl border px-3 py-2 text-xs font-semibold ${
+          compact ? '' : 'mb-3'
+        }`}
+      >
+        <Info className="h-4 w-4 shrink-0" />
+        <div className="min-w-0 flex-1 space-y-0.5">
+          <p>&nbsp;</p>
+        </div>
+      </div>
+    );
+  }
 
   const styles = TONE_STYLES[toneFor(state)];
   const ownerKey = ROLE_KEY[state.owner_role];

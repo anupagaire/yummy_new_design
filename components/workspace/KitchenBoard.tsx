@@ -42,7 +42,8 @@ export default function KitchenBoard({
     status: 'pending,confirmed,preparing,ready',
     active: true,
   });
-  const { coverage, duty } = useCoverage();
+  // `loading` is aliased because `useWorkspaceOrders` above already owns that name.
+  const { coverage, duty, loading: coverageLoading } = useCoverage();
   const kitchenState = duty('kitchen');
   const [actionError, setActionError] = useState('');
   const highlightId = useHighlightedOrder(!loading);
@@ -60,7 +61,7 @@ export default function KitchenBoard({
 
   return (
     <>
-      <CoverageBanner duty="kitchen" state={kitchenState} coverage={coverage} />
+      <CoverageBanner duty="kitchen" state={kitchenState} coverage={coverage} loading={coverageLoading} />
 
       {/* Kitchen cameras (pass / storage) — rendered only when configured. */}
       <CameraPanel surface="kitchen" title="Kitchen cameras" className="mb-4" />

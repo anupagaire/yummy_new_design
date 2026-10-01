@@ -64,7 +64,8 @@ export default function WaiterBoard({
     active: true,
   });
 
-  const { coverage, duty } = useCoverage();
+  // `loading` is aliased because `useWorkspaceOrders` above already owns that name.
+  const { coverage, duty, loading: coverageLoading } = useCoverage();
   const waiterState = duty('waiter');
   const [actionError, setActionError] = useState('');
   const [calledMessage, setCalledMessage] = useState('');
@@ -102,7 +103,7 @@ export default function WaiterBoard({
 
   return (
     <>
-      <CoverageBanner duty="waiter" state={waiterState} coverage={coverage} />
+      <CoverageBanner duty="waiter" state={waiterState} coverage={coverage} loading={coverageLoading} />
 
       {/* Guest "call a waiter" requests, with the claim button. Every board
           shows the same queue, so the second person to look knows somebody is

@@ -1,7 +1,6 @@
 'use client'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
-import { motion, AnimatePresence } from 'framer-motion'
 import { Store, ArrowRight, PlayCircle, X } from 'lucide-react'
 
 interface HelpCardProps {
@@ -32,15 +31,32 @@ export default function HelpCard({
   const isCompact = variant === 'compact'
   const [videoOpen, setVideoOpen] = useState(false)
 
+  // Replaces framer-motion's `whileInView` (once, amount: 0.4): reveal when the
+  // card first scrolls into view, then stop observing. Same pattern as
+  // `AnimatedNumber` in FeatureShowcase. The styles live in globals.css under
+  // `.help-reveal`.
+  const revealRef = useRef<HTMLDivElement>(null)
+  const [revealed, setRevealed] = useState(false)
+
+  useEffect(() => {
+    const el = revealRef.current
+    if (!el) return
+    const obs = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          setRevealed(true)
+          obs.disconnect()
+        }
+      },
+      { threshold: 0.4 },
+    )
+    obs.observe(el)
+    return () => obs.disconnect()
+  }, [])
+
   return (
     <>
-      <motion.div
-        initial={{ opacity: 0, y: 12 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true, amount: 0.4 }}
-        transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
-        className={className}
-      >
+      <div ref={revealRef} className={`help-reveal ${revealed ? 'is-visible' : ''} ${className}`}>
         <div
           className="group relative overflow-hidden rounded-2xl"
           style={{
@@ -53,15 +69,13 @@ export default function HelpCard({
         >
           {/* Animated gradient top rule */}
           <div className="w-full h-[2px] overflow-hidden relative">
-            <motion.div
-              className="absolute inset-0"
+            <div
+              className="help-rule absolute inset-0"
               style={{
                 background:
                   'linear-gradient(90deg, transparent 0%, #E63946 20%, #FFB703 50%, #E63946 80%, transparent 100%)',
                 backgroundSize: '200% 100%',
               }}
-              animate={{ backgroundPosition: ['100% 0%', '-100% 0%'] }}
-              transition={{ duration: 4, repeat: Infinity, ease: 'linear' }}
             />
           </div>
 
@@ -217,27 +231,21 @@ export default function HelpCard({
             />
           )}
         </div>
-      </motion.div>
+      </div>
 
-      {/* ── Video Modal ── */}
-      <AnimatePresence>
-        {videoOpen && videoId && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.25 }}
-            className="fixed inset-0 z-[100] flex items-center justify-center p-4"
+      {/* ── Video Modal ──
+          `AnimatePresence` used to fade this in *and* out. The enter is now
+          pure CSS (see `.help-backdrop-in` / `.help-dialog-in`); dropping the
+          exit animation is what removes the motion library from this component. */}
+      {videoOpen && videoId && (
+          <div
+            className="help-backdrop-in fixed inset-0 z-[100] flex items-center justify-center p-4"
             style={{ background: 'rgba(0,0,0,0.85)', backdropFilter: 'blur(8px)' }}
             onClick={() => setVideoOpen(false)}
           >
-            <motion.div
-              initial={{ scale: 0.92, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.92, opacity: 0 }}
-              transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+            <div
               onClick={e => e.stopPropagation()}
-              className="relative w-full max-w-4xl rounded-xl overflow-hidden"
+              className="help-dialog-in relative w-full max-w-4xl rounded-xl overflow-hidden"
               style={{
                 aspectRatio: '16 / 9',
                 background: '#000',
@@ -265,10 +273,9 @@ export default function HelpCard({
               >
                 <X size={18} />
               </button>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+            </div>
+          </div>
+      )}
     </>
   )
 }

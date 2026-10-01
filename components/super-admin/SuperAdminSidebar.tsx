@@ -1,5 +1,5 @@
 'use client';
-import { useState, useEffect } from 'react';
+import { useCallback, useMemo, useState, useEffect } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname } from 'next/navigation';
@@ -132,19 +132,21 @@ const [badges, setBadges] = useState<Record<string, number>>({});  useEffect(() 
     return () => window.removeEventListener('payments-updated', handler);
   }, [pathname]);
 
-const toggleSection = (section: keyof typeof openSections) => {
+// Stable so the memoized nav below is not invalidated by a fresh function
+// identity on every render.
+const toggleSection = useCallback((section: keyof typeof openSections) => {
 setOpenSections((prev) => ({
 ...prev,
 [section]: !prev[section],
 }));
-};
+}, []);
 
-const isActive = (href: string) => {
+const isActive = useCallback((href: string) => {
 if (href === '/super-admin') {
 return pathname === '/super-admin';
 }
 return pathname.startsWith(href);
-};
+}, [pathname]);
 
 const handleLogout = () => {
 localStorage.clear();
@@ -160,56 +162,11 @@ window.location.href = '/login';
 
 };
 
-return (
-<>
-{isOpen && ( <div        className="fixed inset-0 bg-primary/60 z-40 lg:hidden"
-       onClick={onClose}
-     />
-)}
-
-  <div
-    className={`
-      fixed lg:static inset-y-0 left-0 z-50
-      w-[280px] md:w-72
-      bg-white border-r border-primary/10
-      flex flex-col overflow-y-auto
-      transition-transform duration-300 ease-in-out
-      ${isOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}
-    `}
-  >
-    {/* Header */}
-    <div className="p-6 border-b border-primary/10 flex items-center justify-between">
-      <div className="flex items-center gap-3">
-        {/* Logo links to the public main website */}
-        <Link
-          href={process.env.NEXT_PUBLIC_SITE_URL || '/'}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="w-36 h-10 flex items-center justify-center shrink-0"
-          title="Go to main website"
-        >
-          <Image
-            src="/logo.png"
-            alt="Yummy Nepal"
-            width={567}
-            height={208}
-            className="w-full h-full object-contain"
-          />
-        </Link>
-      </div>
-
-      <button
-        onClick={onClose}
-        className="lg:hidden p-2 text-primary hover:bg-primary/10 rounded-lg"
-      >
-        <X className="w-6 h-6" />
-      </button>
-    </div>
-
-    {/* Menu */}
-    <nav className="flex-1 p-4 overflow-y-auto">
-      <div className="space-y-3">
-        {menuSections.map((section) => (
+// The sections/chevrons/badge pills are rebuilt on every fold toggle and every
+// badge refresh; memoize them so an unrelated re-render does not re-walk the nav.
+const navSections = useMemo(
+() =>
+menuSections.map((section) => (
           <div
             key={section.title}
             className="border border-primary/10 rounded-xl overflow-hidden"
@@ -269,7 +226,60 @@ return (
               </ul>
             )}
           </div>
-        ))}
+        )),
+[openSections, badges, onClose, toggleSection, isActive],
+);
+
+return (
+<>
+{isOpen && ( <div        className="fixed inset-0 bg-primary/60 z-40 lg:hidden"
+       onClick={onClose}
+     />
+)}
+
+  <div
+    className={`
+      fixed lg:static inset-y-0 left-0 z-50
+      w-[280px] md:w-72
+      bg-white border-r border-primary/10
+      flex flex-col overflow-y-auto
+      transition-transform duration-300 ease-in-out
+      ${isOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}
+    `}
+  >
+    {/* Header */}
+    <div className="p-6 border-b border-primary/10 flex items-center justify-between">
+      <div className="flex items-center gap-3">
+        {/* Logo links to the public main website */}
+        <Link
+          href={process.env.NEXT_PUBLIC_SITE_URL || '/'}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="w-36 h-10 flex items-center justify-center shrink-0"
+          title="Go to main website"
+        >
+          <Image
+            src="/logo.png"
+            alt="Yummy Nepal"
+            width={567}
+            height={208}
+            className="w-full h-full object-contain"
+          />
+        </Link>
+      </div>
+
+      <button
+        onClick={onClose}
+        className="lg:hidden p-2 text-primary hover:bg-primary/10 rounded-lg"
+      >
+        <X className="w-6 h-6" />
+      </button>
+    </div>
+
+    {/* Menu */}
+    <nav className="flex-1 p-4 overflow-y-auto">
+      <div className="space-y-3">
+        {navSections}
       </div>
     </nav>
 

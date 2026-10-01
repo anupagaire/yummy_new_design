@@ -977,8 +977,13 @@ function OrdersBoardSkeleton() {
             </div>
           </CardHeader>
           <CardContent className="p-0">
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
+            {/* Mirrors the loaded table exactly — the same `min-w-[860px]` and
+                the same `hidden md:block` wrapper. The placeholder used to be a
+                bare `w-full` table with no mobile branch, so the card resized
+                when the real rows mounted (the widest shift Cloudflare reports
+                on this page). */}
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-sm min-w-[860px]">
                 <thead>
                   <tr style={{ borderBottom: "2px solid #f3f4f6" }}>
                     {[...Array(7)].map((_, i) => (
@@ -1000,6 +1005,21 @@ function OrdersBoardSkeleton() {
                   ))}
                 </tbody>
               </table>
+            </div>
+
+            {/* Phones get the same stacked cards the real branch renders. */}
+            <div className="md:hidden space-y-3 p-3">
+              {[...Array(3)].map((_, i) => (
+                <div
+                  key={i}
+                  className="space-y-2 rounded-xl p-4"
+                  style={{ border: "1px solid rgba(0,0,0,0.07)" }}
+                >
+                  <Skeleton className="h-5 w-28 bg-gray-200" />
+                  <Skeleton className="h-4 w-44 bg-gray-200" />
+                  <Skeleton className="h-4 w-24 bg-gray-200" />
+                </div>
+              ))}
             </div>
           </CardContent>
         </Card>

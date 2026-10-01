@@ -199,7 +199,11 @@ export default function AdminSidebar({ isOpen, onClose, collapsed = false }: Adm
     await logout();
   };
 
-  const renderNavItem = (item: AdminNavItem, section: string, compact = false) => {
+  // These builders walk the whole nav — ~60 rows of `Link` + icon. They ran on
+  // *every* sidebar render, including each badge fetch, notification-count tick
+  // and mobile-drawer toggle, so they are `useCallback`d and the finished tree is
+  // memoized against their real inputs.
+  const renderNavItem = useCallback((item: AdminNavItem, compact = false) => {
     const isActive = isAdminNavItemActive(pathname, item);
     // Show Pro tag when: (a) item is marked premium AND
     // (b) if it has a featureKey, the plan doesn't include it; otherwise always show
@@ -271,9 +275,9 @@ export default function AdminSidebar({ isOpen, onClose, collapsed = false }: Adm
         </Link>
       </li>
     );
-  };
+  }, [pathname, collapsed, planLimits, badges, unreadCount, onClose]);
 
-  const renderSubGroup = (group: InventoryGroup) => {
+  const renderSubGroup = useCallback((group: InventoryGroup) => {
     if (group.items.length === 0) return null;
 
     const expanded = openGroups[group.key]
@@ -305,12 +309,12 @@ export default function AdminSidebar({ isOpen, onClose, collapsed = false }: Adm
           // Nested rows are indented and compact (see renderNavItem's `compact`)
           // so the label above them reads as their parent, not a sibling.
           <ul className="mt-0.5 space-y-0.5 pl-2">
-            {group.items.map((item) => renderNavItem(item, group.label, true))}
+            {group.items.map((item) => renderNavItem(item, true))}
           </ul>
         )}
       </li>
     );
-  };
+  }, [openGroups, pathname, renderNavItem]);
 
   /**
    * A nav group: a bordered card whose header toggles its items, matching the
@@ -319,7 +323,7 @@ export default function AdminSidebar({ isOpen, onClose, collapsed = false }: Adm
    * The icon rail has no room for a header, so there the items always show —
    * folding them would leave those pages unreachable.
    */
-  const renderSection = (title: string, items: AdminNavItem[], groups?: InventoryGroup[]) => {
+  const renderSection = useCallback((title: string, items: AdminNavItem[], groups?: InventoryGroup[]) => {
     if (items.length === 0) return null;
 
     // Named `expanded` so it cannot be confused with the drawer's `isOpen` prop.
@@ -379,13 +383,20 @@ export default function AdminSidebar({ isOpen, onClose, collapsed = false }: Adm
             </ul>
           ) : (
             <ul className={collapsed ? 'space-y-0.5' : 'space-y-1 p-2'}>
-              {items.map(item => renderNavItem(item, title))}
+              {items.map(item => renderNavItem(item))}
             </ul>
           )
         )}
       </div>
     );
-  };
+  }, [collapsed, openGroups, pathname, badges, unreadCount, renderNavItem, renderSubGroup]);
+
+  // The finished tree only changes when one of those inputs actually does — not
+  // when the drawer opens or an auth context provider ticks.
+  const navTree = useMemo(
+    () => sections.map((section) => renderSection(section.title, section.items, section.groups)),
+    [sections, renderSection],
+  );
 
   return (
     <>
@@ -457,7 +468,7 @@ export default function AdminSidebar({ isOpen, onClose, collapsed = false }: Adm
             {/* Sections come from the shared nav model, in its display order:
                 Overview, Orders & QR, Content, Locations, Workforce, Inventory,
                 Website, Help & Support, Account. Empty ones drop out. */}
-            {sections.map((section) => renderSection(section.title, section.items, section.groups))}
+            {navTree}
           </div>
         </nav>
 

@@ -4,7 +4,6 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
-import { motion, AnimatePresence } from 'framer-motion';
 import { Search, Menu, X, PackageSearch,  LogOut,  LayoutDashboard } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useHydrated } from '@/hooks/useHydrated';
@@ -36,6 +35,50 @@ const DEFAULT_LINKS: NavLink[] = [
   { name: 'Contact', url: '/contact' },
 ];
 
+/**
+ * The navbar's dropdowns used to be `AnimatePresence` + `motion.div`. Because the
+ * navbar is mounted in the root layout, that pulled framer-motion (~170 KB) into
+ * *every* route's initial bundle — so the first interaction on any page (typing
+ * the login email, tapping a sidebar link) waited on parsing and hydrating it.
+ * The animations here are 180–250 ms fades/slides, which CSS does for free, so
+ * the panels now stay mounted and toggle classes instead.
+ *
+ * While closed the panel is `invisible`, which also takes it out of the tab
+ * order and the accessibility tree, plus `pointer-events-none` so it can never
+ * swallow a click meant for the page behind it.
+ */
+function Panel({
+  open,
+  duration = 180,
+  closedTransform = 'translate-y-2 scale-[0.97]',
+  className = '',
+  children,
+  style,
+  ref,
+  ...rest
+}: React.ComponentPropsWithRef<'div'> & {
+  open: boolean;
+  /** Milliseconds — mirrors the `transition={{ duration }}` it replaced. */
+  duration?: number;
+  /** The closed-state transform, so a panel keeps its own slide direction. */
+  closedTransform?: string;
+}) {
+  return (
+    <div
+      ref={ref}
+      {...rest}
+      className={`${className} transition-all ease-out ${
+        open
+          ? 'visible translate-y-0 scale-100 opacity-100'
+          : `invisible pointer-events-none opacity-0 ${closedTransform}`
+      }`}
+      style={{ ...style, transitionDuration: `${duration}ms` }}
+    >
+      {children}
+    </div>
+  );
+}
+
 export default function Navbar({ logo, links, loginBtn, registerBtn, darkBg }: NavbarProps) {
   const router = useRouter();
   const pathname = usePathname();
@@ -47,6 +90,8 @@ export default function Navbar({ logo, links, loginBtn, registerBtn, darkBg }: N
   const [loadingSuggestions, setLoadingSuggestions] = useState(false);
   const searchRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  // The mobile copy of the search box; both panels now stay mounted (see `Panel`).
+  const mobileInputRef = useRef<HTMLInputElement>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   
   const [isTrackOpen, setIsTrackOpen] = useState(false);
@@ -71,10 +116,24 @@ const mobileMenuRef = useRef<HTMLDivElement>(null);
   const trackBtnRef = useRef<HTMLButtonElement>(null);
   const userMenuBtnRef = useRef<HTMLButtonElement>(null);
   const mobileMenuBtnRef = useRef<HTMLButtonElement>(null);
+  // Passive + rAF-coalesced: a bare scroll listener ran on every scroll event
+  // (dozens per frame during a flick) and `setScrolled` re-renders the whole
+  // navbar. One update per animation frame keeps the main thread free for the
+  // interaction being measured at the same time.
   useEffect(() => {
-    const handleScroll = () => setScrolled(window.scrollY > 50);
-    window.addEventListener('scroll', handleScroll);
-    return () => window.removeEventListener('scroll', handleScroll);
+    let frame: number | null = null;
+    const handleScroll = () => {
+      if (frame !== null) return;
+      frame = window.requestAnimationFrame(() => {
+        frame = null;
+        setScrolled(window.scrollY > 50);
+      });
+    };
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', handleScroll);
+      if (frame !== null) window.cancelAnimationFrame(frame);
+    };
   }, []);
 
   // The home page uses a transparent navbar over the hero. This used to be
@@ -243,9 +302,13 @@ const mobileMenuRef = useRef<HTMLDivElement>(null);
     </div>
   );
 
+  // Desktop and mobile search inputs are both in the DOM now, so each needs its
+  // own ref — a single shared one would resolve to whichever comes last in the
+  // document (the hidden mobile copy) and focus nothing on desktop.
   useEffect(() => {
-    if ((isSearchDesktop || isSearchMobile) && inputRef.current) {
-      const t = setTimeout(() => inputRef.current?.focus(), 80);
+    const target = isSearchMobile ? mobileInputRef.current : inputRef.current;
+    if ((isSearchDesktop || isSearchMobile) && target) {
+      const t = setTimeout(() => target.focus(), 80);
       return () => clearTimeout(t);
     }
   }, [isSearchDesktop, isSearchMobile]);
@@ -320,14 +383,20 @@ const mobileMenuRef = useRef<HTMLDivElement>(null);
     if (e.key === 'Enter') handleSearch();
   };
 
-  const renderSearchBox = (dark = false) => (
+  const renderSearchBox = (
+    dark = false,
+    { ref = inputRef, inputId = 'site-search' }: {
+      ref?: React.RefObject<HTMLInputElement | null>;
+      inputId?: string;
+    } = {},
+  ) => (
     <div className={`relative flex items-center gap-2 rounded-xl px-3 py-2 ${
       dark ? 'bg-white/10 border border-white/20' : 'bg-white border border-gray-200'
     }`}>
       <Search size={15} className={dark ? 'text-white/60' : 'text-gray-400'} />
       <input
-        ref={inputRef}
-        id="site-search"
+        ref={ref}
+        id={inputId}
         name="q"
         type="text"
         value={searchQuery}
@@ -341,7 +410,7 @@ const mobileMenuRef = useRef<HTMLDivElement>(null);
         }`}
       />
       {searchQuery && (
-        <button onClick={() => { setSearchQuery(''); setSuggestions([]); inputRef.current?.focus(); }} 
+        <button onClick={() => { setSearchQuery(''); setSuggestions([]); ref.current?.focus(); }} 
           className={`text-xs ${dark ? 'text-white/40 hover:text-white/70' : 'text-gray-300 hover:text-gray-500'}`}>
           <X size={14} />
         </button>
@@ -350,12 +419,9 @@ const mobileMenuRef = useRef<HTMLDivElement>(null);
         className="px-3 py-1 rounded-lg text-xs font-medium bg-secondary text-white hover:bg-[#c9303c] disabled:opacity-40 transition-colors">
         Go
       </button>
-      <AnimatePresence>
-        {(suggestions.length > 0 || loadingSuggestions) && searchQuery.length >= 2 && (
-          <motion.div
-            initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 4 }}
-            transition={{ duration: 0.15 }}
-            className="absolute top-full left-0 right-0 mt-1 bg-white border border-gray-100 rounded-xl shadow-xl z-50 overflow-hidden"
+      {(suggestions.length > 0 || loadingSuggestions) && searchQuery.length >= 2 && (
+          <div
+            className="animate-in fade-in slide-in-from-top-1 duration-150 absolute top-full left-0 right-0 mt-1 bg-white border border-gray-100 rounded-xl shadow-xl z-50 overflow-hidden"
           >
             {loadingSuggestions ? (
               <div className="p-2 space-y-1">
@@ -379,9 +445,8 @@ const mobileMenuRef = useRef<HTMLDivElement>(null);
               className="w-full text-left px-4 py-2.5 text-xs text-secondary font-medium hover:bg-accent/10 border-t border-gray-100 flex items-center gap-1">
               <Search size={11} /> Search all results for &ldquo;{searchQuery}&rdquo;
             </button>
-          </motion.div>
+          </div>
         )}
-      </AnimatePresence>
     </div>
   );
 
@@ -448,19 +513,14 @@ const mobileMenuRef = useRef<HTMLDivElement>(null);
               >
                 <Search size={15} /><span>Search</span>
               </button>
-              <AnimatePresence>
-                {isSearchDesktop && (
-                  <motion.div
-                    initial={{ opacity: 0, y: 8, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 8, scale: 0.97 }}
-                    transition={{ duration: 0.18 }}
-                    id="desktop-search-panel"
-                    className="absolute right-0 top-[calc(100%+10px)] w-[340px] bg-ink-warm/95 border border-parchment/10 rounded-2xl p-4 shadow-2xl"
-                  >
-                    <p className="text-xs mb-2 font-medium tracking-wide text-accent uppercase">Search venues</p>
-                    {renderSearchBox(true)}
-                  </motion.div>
-                )}
-              </AnimatePresence>
+              <Panel
+                open={isSearchDesktop}
+                id="desktop-search-panel"
+                className="absolute right-0 top-[calc(100%+10px)] w-[340px] origin-top-right bg-ink-warm/95 border border-parchment/10 rounded-2xl p-4 shadow-2xl"
+              >
+                <p className="text-xs mb-2 font-medium tracking-wide text-accent uppercase">Search venues</p>
+                {renderSearchBox(true)}
+              </Panel>
             </div>
 
             {recentOrders.length > 0 && (
@@ -481,19 +541,14 @@ const mobileMenuRef = useRef<HTMLDivElement>(null);
                 >
                   <PackageSearch size={15} /><span>Track Order</span>
                 </button>
-                <AnimatePresence>
-                  {isTrackOpen && (
-                    <motion.div
-                      initial={{ opacity: 0, y: 8, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 8, scale: 0.97 }}
-                      transition={{ duration: 0.18 }}
-                      id="desktop-track-panel"
-                      className="absolute right-0 top-[calc(100%+10px)] bg-white border border-gray-100 rounded-2xl p-4 shadow-2xl"
-                      style={{ width: '320px' }}
-                    >
-                      {renderTrackDropdown()}
-                    </motion.div>
-                  )}
-                </AnimatePresence>
+                <Panel
+                  open={isTrackOpen}
+                  id="desktop-track-panel"
+                  className="absolute right-0 top-[calc(100%+10px)] origin-top-right bg-white border border-gray-100 rounded-2xl p-4 shadow-2xl"
+                  style={{ width: '320px' }}
+                >
+                  {renderTrackDropdown()}
+                </Panel>
               </div>
             )}
 
@@ -522,17 +577,12 @@ const mobileMenuRef = useRef<HTMLDivElement>(null);
                     </div>
                   )}
                 </button>
-                <AnimatePresence>
-                  {showUserMenu && (
-                    <motion.div
-                      initial={{ opacity: 0, y: 8, scale: 0.97 }}
-                      animate={{ opacity: 1, y: 0, scale: 1 }}
-                      exit={{ opacity: 0, y: 8, scale: 0.97 }}
-                      transition={{ duration: 0.18 }}
-                      id="user-menu-panel"
-                      role="menu"
-                      className="absolute right-0 top-[calc(100%+8px)] w-56 bg-white border border-gray-100 rounded-2xl shadow-2xl overflow-hidden"
-                    >
+                <Panel
+                  open={showUserMenu}
+                  id="user-menu-panel"
+                  role="menu"
+                  className="absolute right-0 top-[calc(100%+8px)] w-56 origin-top-right bg-white border border-gray-100 rounded-2xl shadow-2xl overflow-hidden"
+                >
                       <div className="px-4 py-3 border-b border-gray-100">
                         <p className="text-sm font-semibold text-gray-800 truncate">
                           {currentUser.name || 'User'}
@@ -557,9 +607,7 @@ const mobileMenuRef = useRef<HTMLDivElement>(null);
                           Logout
                         </button>
                       </div>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
+                </Panel>
               </div>
             ) : (
               <>
@@ -662,30 +710,30 @@ const mobileMenuRef = useRef<HTMLDivElement>(null);
           </div>
         </div>
 
-        <AnimatePresence>
-          {isSearchMobile && (
-            <motion.div
-              initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }}
-              transition={{ duration: 0.25 }}
-              id="mobile-search-panel"
-              className="md:hidden overflow-visible border-t border-[#1A0D06]/10 px-4 py-4 bg-ink-warm"
-            >
-              {renderSearchBox(true)}
-            </motion.div>
-          )}
-        </AnimatePresence>
+        {/* framer-motion animated `height: 0 → auto` here; a 0fr→1fr CSS grid
+            row does the same without measuring anything, so this panel needs no
+            JS either. */}
+        <div
+          id="mobile-search-panel"
+          className={`md:hidden grid overflow-hidden transition-all duration-[250ms] ease-out ${
+            isSearchMobile
+              ? 'grid-rows-[1fr] opacity-100'
+              : 'invisible grid-rows-[0fr] pointer-events-none opacity-0'
+          }`}
+        >
+          <div className="min-h-0 border-t border-[#1A0D06]/10 px-4 py-4 bg-ink-warm">
+            {renderSearchBox(true, { ref: mobileInputRef, inputId: 'site-search-mobile' })}
+          </div>
+        </div>
 
-      <AnimatePresence>
-  {isOpen && (
-    <motion.div
-      ref={mobileMenuRef} // यो ref थप्नुहोस्
-      initial={{ opacity: 0, y: -10, scale: 0.98 }} 
-      animate={{ opacity: 1, y: 0, scale: 1 }} 
-      exit={{ opacity: 0, y: -10, scale: 0.98 }}
-      transition={{ duration: 0.25 }}
-      id="mobile-menu-panel"
-      className="md:hidden mx-4 mt-2 rounded-3xl overflow-hidden bg-ink-warm border border-white/10 shadow-2xl max-h-[calc(100vh-80px)] overflow-y-auto"
-    >
+      <Panel
+        open={isOpen}
+        ref={mobileMenuRef}
+        duration={250}
+        closedTransform="-translate-y-2.5 scale-[0.98]"
+        id="mobile-menu-panel"
+        className="md:hidden mx-4 mt-2 rounded-3xl overflow-hidden bg-ink-warm border border-white/10 shadow-2xl max-h-[calc(100vh-80px)] overflow-y-auto"
+      >
       <div className="flex flex-col gap-4 p-6 text-base">
         {/* Links */}
         {resolvedLinks.map((link) => (
@@ -787,9 +835,7 @@ const mobileMenuRef = useRef<HTMLDivElement>(null);
                   )}
                 </div>
               </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
+        </Panel>
       </div>
     </nav>
   );

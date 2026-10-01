@@ -525,6 +525,68 @@
 }
 
 /* ======================================================================
+ * HelpCard
+ * ----------------------------------------------------------------------
+ * These replace the framer-motion animations the card used to run
+ * (`whileInView`, an infinite gradient sweep, and an AnimatePresence modal).
+ * HelpCard renders on /register, /about and /restaurant-admin, so importing a
+ * motion library for three small effects shipped ~120 KB of JS to all three
+ * routes. The reveal is now IntersectionObserver + a transition; the rest are
+ * plain keyframes.
+ * ==================================================================== */
+.help-reveal {
+  opacity: 0;
+  transform: translateY(12px);
+  transition:
+    opacity 0.5s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.help-reveal.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* The 2px rule across the top of the card, sweeping forever. */
+@keyframes help-rule-sweep {
+  from { background-position: 100% 0%; }
+  to   { background-position: -100% 0%; }
+}
+.help-rule {
+  animation: help-rule-sweep 4s linear infinite;
+}
+
+@keyframes help-backdrop-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+.help-backdrop-in {
+  animation: help-backdrop-in 0.25s linear forwards;
+}
+
+@keyframes help-dialog-in {
+  from { opacity: 0; transform: scale(0.92); }
+  to   { opacity: 1; transform: scale(1); }
+}
+.help-dialog-in {
+  animation: help-dialog-in 0.3s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* The framer-motion versions ran the sweep and the reveal on every visit
+ * regardless of this setting; honour it now that they are CSS. */
+@media (prefers-reduced-motion: reduce) {
+  .help-reveal {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+  .help-rule,
+  .help-backdrop-in,
+  .help-dialog-in {
+    animation: none;
+  }
+}
+
+/* ======================================================================
  * Liveness motion guide
  * ----------------------------------------------------------------------
  * The check-in liveness step used to be a sentence ("Nod your head once").
