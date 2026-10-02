@@ -31,6 +31,7 @@ import DashboardHub from '@/components/restaurant-admin/DashboardHub';
 import { useAuth } from '@/context/AuthContext';
 import SubscriptionBanner from '@/components/restaurant-admin/SubscriptionBanner';
 import AttendanceSummaryCard from '@/components/attendance/AttendanceSummaryCard';
+import PrintAgentsSummary from '@/components/printing/PrintAgentsSummary';
 import { Skeleton } from '@/components/ui/skeleton';
 
 import type { MenuItem, Category } from '@/types/menu';
@@ -470,6 +471,8 @@ export default function RestaurantAdminDashboard() {
       )}
 
       <AttendanceSummaryCard />
+
+      <PrintAgentsSummary />
 
  
       <div className="mb-6 sm:mb-8">

@@ -21,7 +21,7 @@ import {
   ackBrowserJob, cancelPrintJob, createAgent, createPrinter, deletePrinter, DRIVER_META,
   fetchAgents, fetchPrinters, fetchPrintJobs, fetchPrintSettings, previewPrinter,
   printTicketHtml, purgeAgent, requestAgentStatus, restartAgent, retryPrintJob, revokeAgent,
-  rotateAgentToken, testPrinter, updatePrinter, updatePrintSettings, PRINT_MODE_META,
+  rotateAgentToken, testPrinter, updateAgent, updatePrinter, updatePrintSettings, PRINT_MODE_META,
   type PrintAgent, PrintJob, PrintMode, PrintPolicy, Printer, PrinterDriver, PrinterStation,
   type TicketPayload,
 } from '@/lib/printing';
@@ -551,6 +551,27 @@ export default function PrintersPage() {
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not restart the agent.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  /**
+   * Update one counter PC now, rather than waiting for the fleet to follow.
+   *
+   * The release is proven on one machine first: this queues the `update`
+   * command, the agent applies it on its next check-in, and the badge flips to
+   * "updating…" until the new version confirms by handshaking.
+   */
+  const updateAgentNow = async (agent: PrintAgent) => {
+    setBusy(true);
+    setError('');
+    try {
+      const updated = await updateAgent(agent.id);
+      flash(updated.detail || 'Update requested — the machine applies it on its next check-in.');
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not request the update.');
     } finally {
       setBusy(false);
     }
@@ -1211,6 +1232,21 @@ export default function PrintersPage() {
             </div>
           )}
 
+          {/* The question asked on every release: how much of the fleet is on it. */}
+          {(() => {
+            const active = agents.filter((a) => a.is_active);
+            const latest = active.find((a) => a.update?.latest_version)?.update?.latest_version;
+            if (!latest) return null;
+            const current = active.filter(
+              (a) => a.update && a.update.latest_version === latest && !a.update.available,
+            ).length;
+            return (
+              <p className="text-xs text-gray-500">
+                {current} of {active.length} counter PC(s) on the latest version (v{latest}).
+              </p>
+            );
+          })()}
+
           {agents.length === 0 ? (
             <div className="rounded-xl border border-dashed border-gray-300 bg-white p-4 text-xs text-gray-500">
               No agent paired yet. You only need one if you want fully automatic printing with
@@ -1236,6 +1272,41 @@ export default function PrintersPage() {
                     >
                       {agent.is_active ? (agent.is_online ? 'Online' : 'Offline') : 'Revoked'}
                     </span>
+                    {/* Whether this PC is on the latest Print Bridge release. The
+                        facts come from the server's manifest plus the version the
+                        machine reports, so the badge cannot disagree with what the
+                        agent was actually offered. */}
+                    {agent.is_active && agent.agent_version && agent.update?.latest_version && (
+                      agent.update.paused ? (
+                        <span
+                          className="rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-bold text-gray-700"
+                          title="Updates are switched off on the server (PRINT_BRIDGE_UPDATE_ENABLED=false)."
+                        >
+                          v{agent.agent_version} · updates paused
+                        </span>
+                      ) : agent.update.requires_reinstall ? (
+                        <span
+                          className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800"
+                          title="This agent is older than the release's minimum and cannot update itself — run the installer once on that PC."
+                        >
+                          v{agent.agent_version} · needs reinstall
+                        </span>
+                      ) : agent.update.available ? (
+                        <span
+                          className="rounded-full bg-violet-100 px-2 py-0.5 text-[10px] font-bold text-violet-800"
+                          title={`Update available: ${agent.update.latest_version}`}
+                        >
+                          v{agent.agent_version} · update to {agent.update.latest_version}
+                        </span>
+                      ) : (
+                        <span
+                          className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800"
+                          title={`v${agent.agent_version} is the latest release.`}
+                        >
+                          v{agent.agent_version} · latest
+                        </span>
+                      )
+                    )}
                   </div>
                   <p className="mt-1 text-[11px] text-gray-500">
                     {agent.printer_count} printer(s) · token {agent.token_prefix}…
@@ -1274,6 +1345,21 @@ export default function PrintersPage() {
                       >
                         <Activity className="h-3.5 w-3.5" /> Check status
                       </Button>
+                      {/* The canary. Shown only when there is a version this PC
+                          can actually install by itself. */}
+                      {agent.update?.available
+                        && !agent.update.requires_reinstall
+                        && !agent.update.paused && (
+                        <Button
+                          variant="outline"
+                          className="text-xs"
+                          onClick={() => updateAgentNow(agent)}
+                          disabled={busy}
+                          title={`Downloads and applies v${agent.update.latest_version} on that PC, then restarts it. Do one machine first and watch it print before the rest follow.`}
+                        >
+                          <Download className="h-3.5 w-3.5" /> Update agent
+                        </Button>
+                      )}
                       <Button variant="outline" className="text-xs" onClick={() => rotate(agent)}>
                         <RotateCw className="h-3.5 w-3.5" /> New token
                       </Button>
@@ -1298,7 +1384,22 @@ export default function PrintersPage() {
                     <Loader2 className="h-3 w-3 animate-spin" />
                     {agent.pending_command === 'restart'
                       ? 'Restart requested — the machine picks it up on its next check-in (about 30 s if it is online).'
-                      : 'Status check requested — the machine picks it up on its next check-in.'}
+                      : agent.pending_command === 'update'
+                        ? 'Update requested — the machine downloads it and restarts on its next check-in (about 30 s if it is online).'
+                        : 'Status check requested — the machine picks it up on its next check-in.'}
+                  </p>
+                )}
+
+                {/* A self-update in flight. The agent sends this until the new
+                    version handshakes, so the card can promise the rollback. */}
+                {agent.is_active
+                  && agent.reported_status.update?.to
+                  && agent.reported_status.update.state !== 'confirmed' && (
+                  <p className="flex w-full items-center gap-1.5 text-[11px] font-semibold text-violet-700">
+                    <Loader2 className="h-3 w-3 animate-spin" />
+                    Updating to {agent.reported_status.update.to} — it rolls back to
+                    {' '}{agent.reported_status.update.from || 'the previous version'} automatically if it does
+                    not start.
                   </p>
                 )}
 

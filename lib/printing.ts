@@ -86,6 +86,11 @@ export interface AgentStatusReport {
   log_level?: string;
   printing_enabled?: boolean | null;
   printers_configured?: number;
+  /**
+   * A self-update in flight. Present only while a candidate is unconfirmed, so
+   * the card can say "updating to 1.7.1 — rollback if it does not start".
+   */
+  update?: { from?: string; to?: string; attempts?: number; state?: string } | null;
 }
 
 /**
@@ -458,6 +463,20 @@ export async function purgeAgent(id: number): Promise<void> {
 export async function restartAgent(id: number): Promise<PrintAgent> {
   const res = await apiFetch(`/api/v1/printing/agents/${id}/restart/`, { method: 'POST' });
   if (!res.ok) throw new Error(await errorMessage(res, 'Could not restart the agent.'));
+  return res.json();
+}
+
+/**
+ * Ask one agent to apply the published release now.
+ *
+ * This is the canary: a whole fleet auto-updates from 1.7.1 on, but a release is
+ * proven on one counter PC first. The command waits on the server for the next
+ * heartbeat (~30 s), and is refused when the server's kill switch is off or the
+ * machine is too old to self-update (`requires_reinstall`).
+ */
+export async function updateAgent(id: number): Promise<PrintAgent> {
+  const res = await apiFetch(`/api/v1/printing/agents/${id}/update/`, { method: 'POST' });
+  if (!res.ok) throw new Error(await errorMessage(res, 'Could not request the update.'));
   return res.json();
 }
 
