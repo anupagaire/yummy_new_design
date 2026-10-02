@@ -4,84 +4,63 @@ import React, { useEffect, useState } from "react";
 import Carousel from "react-multi-carousel";
 import "react-multi-carousel/lib/styles.css";
 import Image from "next/image";
-import { sanitizeHTML } from "@/lib/sanitize";
-import { motion, Variants } from "framer-motion";
-import AdBanner from "@/components/home/AdBanner";
-import { Sparkles, Search, QrCode, ShoppingBag, Heart, Store, 
-  ClipboardList, BarChart3, Settings, Star, Headphones } from "lucide-react";
 import Link from "next/link";
-import PromoMarquee from '@/components/PromoMarquee'; 
-import type { PromoData, AdBannerData } from '@/lib/homeData';
-import HelpCard from '@/components/HelpCard';
-
-const fadeUp: Variants = {
-  hidden: {
-    opacity: 0,
-    y: 32,
-  },
-  show: {
-    opacity: 1,
-    y: 0,
-    transition: {
-      duration: 0.75,
-      ease: [0.25, 0.1, 0.25, 1],
-    },
-  },
-};
-
-const stagger: Variants = {
-  hidden: {},
-  show: {
-    transition: {
-      staggerChildren: 0.15,
-    },
-  },
-};
+import { sanitizeHTML } from "@/lib/sanitize";
+import {
+  Sparkles, Search, QrCode, ShoppingBag, Heart, Store, ClipboardList, BarChart3,
+  Settings, Star, Headphones, Rocket, ShieldCheck, ArrowRight, UtensilsCrossed,
+  type LucideIcon,
+} from "lucide-react";
+import PromoMarquee from "@/components/PromoMarquee";
+import AdBanner from "@/components/home/AdBanner";
+import HelpCard from "@/components/HelpCard";
+import type { PromoData, AdBannerData } from "@/lib/homeData";
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL;
 
-interface HeroData {
-  title: string;
-  subtitle: string;
-  image: string;
-  overlay?: boolean;
-}
-
-interface IntroData {
-  heading: string;
-  subHeading: string;
-  paragraphs: string[];
-  image: string;
-}
-
-interface VisionSide {
-  title: string;
-  content: string[];
-}
-
-interface VisionData {
-  left: VisionSide;
-  right: VisionSide;
-}
-
-interface VibesData {
-  title: string;
-  images: string[];
-}
-
-interface Feature {
-  title: string;
-  description: string;
-  image?: string;
-}
-
+/* ---------- types (unchanged) ---------- */
+interface HeroData { title: string; subtitle: string; image: string; overlay?: boolean }
+interface IntroData { heading: string; subHeading: string; paragraphs: string[]; image: string }
+interface VisionSide { title: string; content: string[] }
+interface VisionData { left: VisionSide; right: VisionSide }
+interface VibesData { title: string; images: string[] }
+interface Feature { title: string; description: string; image?: string }
 export interface AboutContent {
-  hero: HeroData;
-  introSection: IntroData;
-  visionSection: VisionData;
-  vibes: VibesData;
-  features: Feature[];
+  hero: HeroData; introSection: IntroData; visionSection: VisionData; vibes: VibesData; features: Feature[];
 }
+
+/* ---------- static content ---------- */
+type Item = { icon: LucideIcon; title: string; description: string };
+
+const highlights: Item[] = [
+  { icon: Store, title: "Multiple restaurants", description: "Explore menus from various restaurants in one place." },
+  { icon: QrCode, title: "QR-based ordering", description: "Scan, browse, and order directly from your table." },
+  { icon: Rocket, title: "Fast and easy", description: "Quick ordering with real-time updates." },
+  { icon: ShieldCheck, title: "Trusted and secure", description: "A reliable system for a safe, seamless experience." },
+];
+
+const customerFeatures: Item[] = [
+  { icon: Search, title: "Discover restaurants", description: "Explore multiple restaurants near you in one place." },
+  { icon: QrCode, title: "Scan QR and browse the menu", description: "Instantly open digital menus by scanning a QR code." },
+  { icon: ShoppingBag, title: "Order instantly", description: "Place your order with just a few taps." },
+  { icon: Heart, title: "Track and review", description: "Follow your order in real time and share your experience." },
+];
+
+const restaurantFeatures: Item[] = [
+  { icon: QrCode, title: "QR menu system", description: "Create and manage your digital menus with QR codes." },
+  { icon: ClipboardList, title: "Receive and manage orders", description: "See orders in real time and handle them efficiently." },
+  { icon: BarChart3, title: "Analytics and insights", description: "Track sales, popular items and customer insights." },
+  { icon: Settings, title: "Easy dashboard", description: "All your restaurant operations in one simple place." },
+];
+
+// Set to false to hide the numbers until you have verified them
+const SHOW_STATS = true;
+const stats = [
+  { icon: Store, value: "500+", label: "Restaurants", sub: "Across Nepal" },
+  { icon: ShoppingBag, value: "10K+", label: "Orders", sub: "Every month" },
+  { icon: Star, value: "4.9★", label: "Average rating", sub: "From happy customers" },
+  { icon: Headphones, value: "24/7", label: "Support", sub: "Always here" },
+];
 
 const responsiveVibes = {
   superLargeDesktop: { breakpoint: { max: 4000, min: 1536 }, items: 4 },
@@ -90,205 +69,15 @@ const responsiveVibes = {
   mobile: { breakpoint: { max: 640, min: 0 }, items: 1 },
 };
 
-function Skeleton({ className }: { className?: string }) {
-  return <div className={`animate-pulse bg-gray-200 rounded ${className}`} />;
-}
+const Eyebrow = ({ children }: { children: React.ReactNode }) => (
+  <span className="mb-3 inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-3.5 py-1.5 text-[11px] font-semibold text-amber-800">
+    <Sparkles size={13} className="text-amber-600" /> {children}
+  </span>
+);
 
-function HeroSkeleton() {
-  return (
-    <section className="relative py-8 md:py-16 bg-[#fdf9f4] overflow-hidden">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="grid lg:grid-cols-2 gap-6 lg:gap-12 items-center">
-          <Skeleton className="h-80 md:h-96 w-full rounded-[2rem]" />
-          <div className="space-y-4">
-            <Skeleton className="h-5 w-40 rounded-full" />
-            <Skeleton className="h-10 w-full" />
-            <Skeleton className="h-10 w-3/4" />
-            <Skeleton className="h-4 w-48" />
-            <Skeleton className="h-px w-12" />
-            <Skeleton className="h-3 w-full" />
-            <Skeleton className="h-3 w-5/6" />
-            <Skeleton className="h-3 w-4/5" />
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-3 pt-3">
-              {[1, 2, 3, 4].map((i) => (
-                <Skeleton key={i} className="h-28 w-full rounded-xl" />
-              ))}
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-function IntroSectionSkeleton() {
-  return (
-    <section className="relative py-2 bg-[#faf7f0] overflow-hidden">
-      <div className="relative z-10 max-w-8xl mx-auto px-4 sm:px-6">
-        <div className="grid lg:grid-cols-12 gap-6 lg:gap-12 items-center">
-          <div className="lg:col-span-5 order-2 lg:order-1">
-            <Skeleton className="h-80 md:h-120 w-full rounded-[3rem]" />
-          </div>
-          <div className="lg:col-span-1 hidden lg:block" />
-          <div className="lg:col-span-6 order-1 lg:order-2 space-y-6">
-            <Skeleton className="h-3 w-24 mb-3" />
-            <Skeleton className="h-10 w-3/4 mb-3" />
-            <Skeleton className="h-1 w-10" />
-            <div className="space-y-4">
-              <Skeleton className="h-3 w-full" />
-              <Skeleton className="h-3 w-5/6" />
-              <Skeleton className="h-3 w-4/5" />
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-function VisionSectionSkeleton() {
-  return (
-    <section className="relative py-2 md:py-6 bg-[#faf7f0] overflow-hidden">
-      <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-0">
-          <div className="pr-0 lg:pr-12 pb-2 lg:pb-0 border-b lg:border-b-0 lg:border-r border-accent/25">
-            <Skeleton className="h-6 w-40 mb-4" />
-            <div className="space-y-3">
-              <Skeleton className="h-3 w-full" />
-              <Skeleton className="h-3 w-5/6" />
-              <Skeleton className="h-3 w-4/5" />
-            </div>
-          </div>
-          <div className="pt-8 lg:pt-0 lg:pl-12">
-            <Skeleton className="h-6 w-40 mb-4" />
-            <div className="space-y-3">
-              <Skeleton className="h-3 w-full" />
-              <Skeleton className="h-3 w-5/6" />
-              <Skeleton className="h-3 w-4/5" />
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-function VibesSectionSkeleton() {
-  return (
-    <section className="py-2 bg-background overflow-hidden">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mb-8">
-        <Skeleton className="h-6 w-48 mb-3" />
-        <Skeleton className="h-3 w-72" />
-      </div>
-      <div className="px-4 sm:px-6">
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
-          {[1, 2, 3, 4].map((i) => (
-            <Skeleton key={i} className="h-64 md:h-80 rounded-[1.5rem]" />
-          ))}
-        </div>
-      </div>
-    </section>
-  );
-}
-
-function PlatformSectionSkeleton() {
-  return (
-    <section className="py-8 md:py-16 bg-[#fdf9f4] overflow-hidden">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="text-center mb-8">
-          <Skeleton className="h-4 w-32 mx-auto mb-3 rounded-full" />
-          <Skeleton className="h-10 w-3/4 mx-auto mb-3" />
-          <Skeleton className="h-4 w-2/3 mx-auto" />
-        </div>
-        <div className="grid lg:grid-cols-2 gap-6">
-          <Skeleton className="h-80 w-full rounded-2xl" />
-          <Skeleton className="h-80 w-full rounded-2xl" />
-        </div>
-        <div className="mt-8 grid grid-cols-2 md:grid-cols-4 gap-4">
-          {[1, 2, 3, 4].map((i) => (
-            <Skeleton key={i} className="h-20 w-full rounded-xl" />
-          ))}
-        </div>
-      </div>
-    </section>
-  );
-}
-
-function FeaturesSectionSkeleton() {
-  return (
-    <section className="relative py-2 md:py-6 bg-[#faf7f0] overflow-hidden">
-      <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <Skeleton className="h-6 w-48 mb-6" />
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {[1, 2, 3, 4, 5, 6].map((i) => (
-            <div key={i} className="group relative flex flex-col rounded-[1.75rem] bg-white border border-accent/15 p-6 md:p-8">
-              <Skeleton className="w-12 h-12 rounded-2xl mb-4" />
-              <Skeleton className="h-5 w-3/4 mb-2" />
-              <div className="space-y-2">
-                <Skeleton className="h-3 w-full" />
-                <Skeleton className="h-3 w-5/6" />
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-    </section>
-  );
-}
-
-// Static data for platform section
-const customerFeatures = [
-  {
-    icon: Search,
-    title: "Discover Restaurants",
-    description: "Explore multiple restaurants near you in one place.",
-  },
-  {
-    icon: QrCode,
-    title: "Scan QR & Browse Menu",
-    description: "Instantly access digital menus by scanning QR codes.",
-  },
-  {
-    icon: ShoppingBag,
-    title: "Order Instantly",
-    description: "Place your order quickly and seamlessly with just a few taps.",
-  },
-  {
-    icon: Heart,
-    title: "Track & Review",
-    description: "Track your order in real-time and share your experience.",
-  },
-];
-
-const restaurantFeatures = [
-  {
-    icon: QrCode,
-    title: "QR Menu System",
-    description: "Create and manage your digital menus with QR codes.",
-  },
-  {
-    icon: ClipboardList,
-    title: "Receive & Manage Orders",
-    description: "Receive orders in real-time and manage them efficiently.",
-  },
-  {
-    icon: BarChart3,
-    title: "Analytics & Insights",
-    description: "Track sales, popular items and customer insights.",
-  },
-  {
-    icon: Settings,
-    title: "Easy Dashboard",
-    description: "All your restaurant operations in one simple dashboard.",
-  },
-];
-
-const stats = [
-  { icon: Store, value: "500+", label: "Restaurants", sublabel: "Across Nepal" },
-  { icon: ShoppingBag, value: "10K+", label: "Orders Delivered", sublabel: "Every Month" },
-  { icon: Star, value: "4.9★", label: "Average Rating", sublabel: "From Happy Customers" },
-  { icon: Headphones, value: "24/7", label: "Customer Support", sublabel: "We're Always Here" },
-];
+const Pulse = ({ className = "" }: { className?: string }) => (
+  <div className={`animate-pulse rounded-xl bg-gray-200 ${className}`} />
+);
 
 interface AboutProps {
   promos: PromoData[];
@@ -298,20 +87,16 @@ interface AboutProps {
 }
 
 export default function About({ promos, ads, aboutContent, whyMultiCuisineSlot }: AboutProps) {
-  // The parent server component fetches this, so the copy is part of the
-  // initial HTML. The client fetch below stays as a fallback for the case where
-  // that server fetch failed (API down) — it is no longer the primary path.
   const [data, setData] = useState<AboutContent | null>(aboutContent ?? null);
   const [loading, setLoading] = useState(aboutContent == null);
   const [error, setError] = useState("");
+  const [audience, setAudience] = useState<"customers" | "restaurants">("customers");
 
   useEffect(() => {
     if (aboutContent) return;
-    const fetchContent = async () => {
+    (async () => {
       try {
-        const res = await fetch(`${BASE_URL}/api/v1/website-content/about-page/`, {
-          cache: "no-store",
-        });
+        const res = await fetch(`${BASE_URL}/api/v1/website-content/about-page/`, { cache: "no-store" });
         if (!res.ok) throw new Error(`Failed to fetch about page (${res.status})`);
         const json = await res.json();
         setData(json.aboutPageContent ?? json);
@@ -321,457 +106,322 @@ export default function About({ promos, ads, aboutContent, whyMultiCuisineSlot }
       } finally {
         setLoading(false);
       }
-    };
-    fetchContent();
+    })();
   }, [aboutContent]);
 
   if (loading)
     return (
       <div className="min-h-screen bg-[#fdf9f4]">
-        <HeroSkeleton />
-        <IntroSectionSkeleton />
-        <VisionSectionSkeleton />
+        <div className="mx-auto grid max-w-7xl gap-10 px-4 py-12 sm:px-6 lg:grid-cols-2 lg:px-8">
+          <Pulse className="h-80 w-full rounded-[2rem]" />
+          <div className="space-y-4">
+            <Pulse className="h-6 w-48" /><Pulse className="h-14 w-3/4" />
+            <Pulse className="h-4 w-full" /><Pulse className="h-4 w-5/6" /><Pulse className="h-4 w-4/5" />
+            <div className="grid grid-cols-2 gap-3 pt-3">{[1, 2, 3, 4].map((i) => <Pulse key={i} className="h-28" />)}</div>
+          </div>
+        </div>
         <PromoMarquee promos={promos} />
-        <PlatformSectionSkeleton />
         <AdBanner ads={ads} />
-        <VibesSectionSkeleton />
-        <FeaturesSectionSkeleton />
       </div>
     );
 
   if (error || !data)
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#fdf9f4]">
-        <p className="text-red-400 text-center font-light">{error || "Content unavailable."}</p>
+      <div className="flex min-h-screen items-center justify-center bg-[#fdf9f4]">
+        <p className="text-center text-red-400">{error || "Content unavailable."}</p>
       </div>
     );
 
   const { introSection, vibes, features } = data;
+  const list = audience === "customers" ? customerFeatures : restaurantFeatures;
 
   return (
-    <>
-      <main className="min-h-screen w-full bg-[#fdf9f4] font-light overflow-x-hidden">
-        <section className="relative py-8  bg-[#fdf9f4] overflow-hidden">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="grid lg:grid-cols-2 gap-6 lg:gap-12 items-center">
-              {/* Image */}
-              <motion.div
-                initial={{ opacity: 0, x: -30 }}
-                whileInView={{ opacity: 1, x: 0 }}
-                viewport={{ once: true }}
-                transition={{ duration: 0.85, ease: "easeOut" }}
-                className="order-2 lg:order-1"
-              >
-                <div className="relative h-64 md:h-80 lg:h-96 rounded-[2rem] overflow-hidden shadow-[0_30px_80px_rgba(59,28,50,0.12)]">
+    <main className="min-h-screen w-full overflow-x-hidden bg-[#fdf9f4]">
+      {/* Keeps pasted/CMS HTML from overflowing its column */}
+      <style>{`
+        .yn-rich,.yn-rich *{white-space:normal!important;max-width:100%!important;overflow-wrap:anywhere;word-break:normal;margin-inline:0}
+        .yn-rich p{margin:0 0 .9em}.yn-rich p:last-child{margin-bottom:0}
+        .yn-rich a{color:#dc2626;text-decoration:underline}
+        .yn-rich ul{list-style:disc;padding-left:1.25rem}.yn-rich ol{list-style:decimal;padding-left:1.25rem}
+        @keyframes ynIn{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+        .yn-in{animation:ynIn .7s ease-out both}
+        @media (prefers-reduced-motion:reduce){.yn-in{animation:none}}
+      `}</style>
+
+      {/* ============ HERO ============ */}
+      <section className="relative overflow-hidden py-24 lg:py-22">
+        <div className="absolute -right-24 top-0 h-80 w-80 rounded-full bg-amber-200/40 blur-3xl" />
+        <div className="absolute -left-24 bottom-0 h-72 w-72 rounded-full bg-red-200/30 blur-3xl" />
+
+        <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="grid items-center gap-10 lg:grid-cols-[0.9fr_1.1fr] lg:gap-14">
+            {/* image */}
+            <div className="yn-in relative order-2 min-w-0 lg:order-1">
+              <div className="absolute inset-0 translate-x-3 translate-y-3 rounded-[2rem] border-2 border-amber-300" />
+              <div className="relative h-72 overflow-hidden rounded-[2rem] bg-white shadow-[0_30px_70px_rgba(60,30,20,0.15)] sm:h-96 lg:h-[30rem]">
+                <Image
+                  src={introSection.image || "/abc.png"}
+                  fill priority
+                  sizes="(max-width: 1024px) 100vw, 45vw"
+                  className="object-cover"
+                  alt={introSection.heading || "Diners enjoying a meal"}
+                />
+              </div>
+              <div className="absolute -bottom-5 left-4 flex items-center gap-3 rounded-2xl bg-white px-4 py-3 shadow-xl sm:left-8">
+                <span className="grid h-10 w-10 place-items-center rounded-full bg-red-50">
+                  <QrCode size={20} className="text-red-500" />
+                </span>
+              </div>
+            </div>
+
+            {/* text */}
+            <div className="yn-in order-1 min-w-0 lg:order-2" style={{ animationDelay: ".1s" }}>
+              <Eyebrow>The modern way to dine</Eyebrow>
+              <h1 className="text-4xl font-bold leading-[1.05] text-gray-900 sm:text-5xl lg:text-6xl">
+                About <span className="italic text-red-500">Us</span>
+              </h1>
+              <p className="mt-3 text-base text-gray-500 sm:text-lg">The Restaurant Experience</p>
+              <div className="mt-5 h-1 w-14 rounded-full bg-amber-500" />
+
+              <div className="mt-6 min-w-0 space-y-3 text-base leading-relaxed text-gray-700 sm:text-lg">
+                {introSection.paragraphs.map((p, i) => (
+                  <div key={i} className="yn-rich" dangerouslySetInnerHTML={{ __html: sanitizeHTML(p) }} />
+                ))}
+              </div>
+
+              <div className="mt-8 grid gap-3 sm:grid-cols-2">
+                {highlights.map(({ icon: I, title, description }) => (
+                  <div key={title} className="flex items-start gap-3 rounded-2xl border border-amber-100 bg-white p-4">
+                    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-amber-50">
+                      <I size={18} className="text-amber-700" />
+                    </span>
+                    <div className="min-w-0">
+                      <h2 className="text-sm font-semibold text-gray-900">{title}</h2>
+                      <p className="mt-0.5 text-xs leading-relaxed text-gray-500">{description}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* CTA band */}
+          <div className="relative mt-14 overflow-hidden rounded-3xl bg-gray-900 px-6 py-8 sm:px-10">
+            <div className="absolute -right-10 -top-10 h-40 w-40 rounded-full bg-red-500/30 blur-3xl" />
+            <div className="relative flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
+              <div className="text-center md:text-left">
+                <h2 className="text-xl font-bold text-white sm:text-2xl">Hungry? Let&apos;s get you started!</h2>
+                <p className="mt-1 text-sm text-white/65">Find your favorite food and enjoy a seamless dining experience.</p>
+              </div>
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <Link href="/restaurants" className="inline-flex items-center justify-center gap-2 rounded-full bg-red-500 px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-red-600">
+                  Explore restaurants <ArrowRight size={16} />
+                </Link>
+                <Link href="/register" className="inline-flex items-center justify-center rounded-full border border-white/30 px-6 py-3 text-sm font-medium text-white transition-colors hover:bg-white/10">
+                  Register your venue
+                </Link>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ============ PLATFORM (toggle) ============ */}
+      <section className="py-10 sm:py-14">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+          <div className="mb-8 text-center">
+            <Eyebrow>Our platform</Eyebrow>
+            <h2 className="text-3xl font-bold text-gray-900 sm:text-5xl">
+              The <span className="italic text-red-500">digital dining</span> experience
+            </h2>
+            <p className="mx-auto mt-3 max-w-xl text-gray-500">
+              A smarter way for customers to order. A better way for restaurants to grow.
+            </p>
+
+            <div role="tablist" className="mx-auto mt-6 inline-flex rounded-full border border-amber-200 bg-white p-1">
+              {([["customers", "For customers", Search], ["restaurants", "For restaurants", Store]] as const).map(([id, label, I]) => (
+                <button
+                  key={id} role="tab" aria-selected={audience === id}
+                  onClick={() => setAudience(id)}
+                  className={`inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-medium transition-colors ${
+                    audience === id ? "bg-red-500 text-white shadow" : "text-gray-600 hover:text-gray-900"
+                  }`}
+                >
+                  <I size={15} /> {label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div key={audience} className="yn-in grid items-center gap-6 rounded-3xl border border-amber-100 bg-white p-6 shadow-sm sm:p-8 lg:grid-cols-2 lg:gap-12 lg:p-10">
+            <div className="min-w-0">
+              <h3 className="text-2xl font-bold text-gray-900">
+                {audience === "customers" ? "Simple. Fast. Convenient." : "Manage. Grow. Succeed."}
+              </h3>
+              <ul className="mt-6 space-y-5">
+                {list.map(({ icon: I, title, description }) => (
+                  <li key={title} className="flex items-start gap-4">
+                    <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-amber-50">
+                      <I size={20} className="text-amber-700" />
+                    </span>
+                    <div className="min-w-0">
+                      <h4 className="font-semibold text-gray-900">{title}</h4>
+                      <p className="mt-0.5 text-sm leading-relaxed text-gray-500">{description}</p>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+              {audience === "customers" ? (
+                <Link href="/restaurants" className="mt-6 inline-flex items-center gap-1.5 text-sm font-semibold text-red-500 hover:underline">
+                  View all partner restaurants <ArrowRight size={15} />
+                </Link>
+              ) : (
+                <Link href="/yummy-pos" className="mt-6 inline-flex items-center gap-1.5 text-sm font-semibold text-red-500 hover:underline">
+                  See everything Yummy POS can do <ArrowRight size={15} />
+                </Link>
+              )}
+            </div>
+
+            <div className="flex min-w-0 justify-center rounded-2xl bg-gradient-to-br from-amber-50 to-red-50 p-6 sm:p-10">
+              {audience === "customers" ? (
+                <div className="relative h-80 w-52 rounded-[2rem] bg-gray-900 p-2.5 shadow-2xl sm:h-96 sm:w-60">
+                  <div className="relative h-full w-full overflow-hidden rounded-[1.5rem] bg-white">
+                    <Image src="/abc_phone.png" fill alt="Restaurant menu on a phone" sizes="240px" className="object-cover" />
+                    <div className="absolute inset-x-3 bottom-3 rounded-lg bg-red-500 py-2 text-center text-xs font-medium text-white">
+                      Scan QR to order
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div className="w-full max-w-sm self-center rounded-xl border border-gray-200 bg-white p-4 shadow-lg">
+                  <div className="mb-3 flex items-center gap-1.5">
+                    <span className="h-2.5 w-2.5 rounded-full bg-red-400" />
+                    <span className="h-2.5 w-2.5 rounded-full bg-amber-400" />
+                    <span className="h-2.5 w-2.5 rounded-full bg-green-400" />
+                    <span className="ml-auto text-[10px] text-gray-400">Sample data</span>
+                  </div>
+                  <p className="mb-3 text-xs font-bold text-gray-700">Restaurant dashboard</p>
+                  <div className="mb-3 grid grid-cols-3 gap-2">
+                    {[["Orders", "320"], ["Revenue", "Rs. 24,560"], ["Pending", "18"]].map(([l, v]) => (
+                      <div key={l} className="rounded bg-gray-50 p-2">
+                        <div className="text-[10px] text-gray-500">{l}</div>
+                        <div className="text-sm font-bold text-gray-900">{v}</div>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="flex h-20 items-end gap-1 rounded bg-gray-50 px-2">
+                    {[40, 60, 45, 70, 55, 80, 65, 90, 75, 85].map((h, i) => (
+                      <div key={i} className="flex-1 rounded-t bg-red-400" style={{ height: `${h}%` }} />
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {SHOW_STATS && (
+            <div className="mt-8 grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-amber-100 bg-amber-100 md:grid-cols-4">
+              {stats.map(({ icon: I, value, label, sub }) => (
+                <div key={label} className="flex items-center gap-3 bg-white p-5">
+                  <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-amber-50">
+                    <I size={20} className="text-amber-700" />
+                  </span>
+                  <div className="min-w-0">
+                    <div className="text-2xl font-bold leading-none text-gray-900">{value}</div>
+                    <div className="mt-1 text-sm font-medium text-gray-700">{label}</div>
+                    <div className="text-xs text-gray-500">{sub}</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
+
+      {whyMultiCuisineSlot}
+
+      <AdBanner ads={ads} />
+
+      {/* ============ VIBES ============ */}
+      {vibes.images && vibes.images.length > 0 && (
+        <section aria-labelledby="vibes-heading" className="overflow-hidden py-10 sm:py-14">
+          <div className="mx-auto mb-8 max-w-7xl px-4 sm:px-6 lg:px-8">
+            <Eyebrow>Discover the best</Eyebrow>
+            <h2 id="vibes-heading" className="text-3xl font-bold text-gray-900 sm:text-5xl">
+              {vibes.title.includes("Restaurant") ? vibes.title.split("Restaurant")[0] : vibes.title}
+              <span className="italic text-red-500">Restaurant</span>
+            </h2>
+            <p className="mt-3 max-w-md text-gray-500">
+              Curated collections of the best dining experiences across Nepal.
+            </p>
+          </div>
+
+          <div className="px-4 sm:px-6 md:px-8">
+            <Carousel
+              responsive={responsiveVibes} infinite autoPlay autoPlaySpeed={3200} keyBoardControl
+              customTransition="transform 600ms cubic-bezier(0.4,0,0.2,1)" transitionDuration={600}
+              containerClass="carousel-container" removeArrowOnDeviceType={["tablet", "mobile"]}
+              itemClass="px-1.5 sm:px-2"
+            >
+              {vibes.images.map((src, i) => (
+                <div key={i} className="group relative h-56 overflow-hidden rounded-3xl sm:h-64 lg:h-72">
                   <Image
-                    src={introSection.image || "/abc.png"}
-                    fill
-                    sizes="(max-width: 1024px) 100vw, 45vw"
-                    className="object-cover"
-                    alt={introSection.heading}
+                    src={src} fill loading="lazy"
+                    sizes="(max-width: 640px) 90vw, (max-width: 1024px) 45vw, 30vw"
+                    alt={`${vibes.title} ${i + 1}`}
+                    className="object-cover transition-transform duration-700 ease-out group-hover:scale-105"
                   />
                 </div>
-              </motion.div>
-
-              {/* Content */}
-              <motion.div
-                variants={stagger}
-                initial="hidden"
-                whileInView="show"
-                viewport={{ once: true }}
-                className="order-1 lg:order-2 space-y-4 py-14"
-              >
-                <div>
-                  <span className="inline-flex items-center gap-1.5 text-amber-700 text-[10px] sm:text-xs font-bold tracking-[0.2em] uppercase mb-2 sm:mb-3 bg-amber-50 px-3 sm:px-4 py-1.5 sm:py-2 rounded-full border border-amber-200">
-                    <Sparkles size={11} className="sm:w-[13px] sm:h-[13px] text-amber-600" />
-                    THE MODERN WAY TO DINE
-                  </span>
-
-                  <h1 className="text-2xl sm:text-4xl lg:text-5xl xl:text-6xl font-bold text-gray-900 mb-2 sm:mb-3 leading-tight">
-                   About {" "}
-                    <span className="text-red-500 italic relative">Us</span>
-                  </h1>
-
-                  <p className="text-xs sm:text-sm lg:text-base font-light text-gray-600 max-w-md">
-                    The Restaurant Experience
-                  </p>
-                </div>
-
-                <div className="w-12 sm:w-16 h-0.5 bg-amber-500 relative">
-                  <div className="absolute right-0 top-1/2 -translate-y-1/2 w-1.5 sm:w-2 h-1.5 sm:h-2 bg-amber-500 rounded-full" />
-                </div>
-
-                <motion.div variants={fadeUp} className="space-y-3 sm:space-y-4">
-                 {introSection.paragraphs.map((p, i) => (
-  <div 
-    key={i} 
-    className="text-sm sm:text-base lg:text-lg font-light leading-relaxed text-gray-700 prose prose-sm max-w-none"
-    dangerouslySetInnerHTML={{ __html: sanitizeHTML(p) }}
-  />
-))}
-                </motion.div>
-
-                {/* Feature Cards */}
-                <motion.div variants={fadeUp} className="grid grid-cols-2 md:grid-cols-4 gap-2 sm:gap-3 pt-2 sm:pt-3">
-                  {[
-                    { icon: Store, title: "Multiple Restaurants", desc: "Explore menus from various restaurants in one place." },
-                    { icon: QrCode, title: "QR-Based Ordering", desc: "Scan, browse, and order directly from your table." },
-                    { icon: "🚀", title: "Fast & Easy", desc: "Quick ordering experience with real-time updates." },
-                    { icon: "🛡️", title: "Trusted & Secure", desc: "Reliable system for a safe and seamless experience." },
-                  ].map((item, i) => (
-                    <div
-                      key={i}
-                      className="bg-white rounded-xl border border-gray-100 p-3 sm:p-4 hover:shadow-lg transition-shadow duration-300"
-                    >
-                      <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-amber-50 flex items-center justify-center mb-2 sm:mb-3 text-xl sm:text-2xl">
-                        {typeof item.icon === "string" ? item.icon : <item.icon size={20} className="sm:w-[24px] sm:h-[24px] text-amber-700" />}
-                      </div>
-                      <h4 className="font-bold text-gray-900 text-xs sm:text-sm mb-0.5 sm:mb-1">{item.title}</h4>
-                      <p className="text-[10px] sm:text-xs text-gray-500 font-light leading-relaxed">{item.desc}</p>
-                    </div>
-                  ))}
-                </motion.div>
-              </motion.div>
-            </div>
-
-            {/* CTA Bar */}
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.6, delay: 0.3 }}
-              className="mt-2 rounded-2xl border border-amber-100 bg-amber-50/50 p-4 "
-            >
-              <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-                {/* Text */}
-                <div className="text-center md:text-left">
-                  <h3 className="text-base sm:text-xl font-bold text-gray-900">
-                    Hungry? Let&apos;s get you started!
-                  </h3>
-                  <p className="mt-1 sm:mt-2 text-xs sm:text-sm font-light text-gray-600">
-                    Find your favorite food and enjoy a seamless dining experience.
-                  </p>
-                </div>
-
-                {/* Buttons */}
-                <div className="flex w-full flex-col gap-2 md:w-auto md:flex-row">
-                  <Link
-                    href="/restaurants"
-                    className="w-full rounded-full bg-red-500 px-4 sm:px-6 py-2.5 sm:py-3 text-center font-medium text-white transition-colors hover:bg-red-600 md:w-auto text-sm sm:text-base"
-                  >
-                    Explore Restaurants →
-                  </Link>
-
-                  <Link
-                    href="/register"
-                    className="w-full rounded-full border border-red-200 bg-white px-4 sm:px-6 py-2.5 sm:py-3 text-center font-medium text-red-500 transition-colors hover:bg-gray-50 md:w-auto text-sm sm:text-base"
-                  >
-                    Register Your Venue
-                  </Link>
-                </div>
-              </div>
-            </motion.div>
+              ))}
+            </Carousel>
           </div>
         </section>
-
-        {/* Platform Section - The Digital Dining Experience (Static) */}
-        <section className="py-6  bg-[#fdf9f4] overflow-hidden">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="text-center mb-6 md:mb-10">
-              <span className="inline-flex items-center gap-1.5 text-amber-700 text-[10px] sm:text-xs font-bold tracking-[0.2em] uppercase mb-2">
-                <Sparkles size={11} className="sm:w-[13px] sm:h-[13px] text-amber-600" />
-                OUR PLATFORM
-              </span>
-              <h2 className="text-2xl sm:text-4xl lg:text-5xl xl:text-6xl font-bold text-gray-900 mb-2 sm:mb-3">
-                The <span className="text-red-500 italic">Digital Dining</span> Experience
-              </h2>
-              <p className="text-sm sm:text-base lg:text-lg font-light text-gray-500 max-w-2xl mx-auto">
-                A smarter way for customers to order. A better way for restaurants to grow.
-              </p>
-            </div>
-
-            <div className="grid lg:grid-cols-2 gap-4 sm:gap-6 lg:gap-8">
-              {/* For Customers Card */}
-              <motion.div
-                initial={{ opacity: 0, y: 30 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ duration: 0.7 }}
-                className="bg-white rounded-2xl border border-gray-100 p-6 md:p-8 lg:p-10 shadow-sm"
-              >
-                <div className="flex items-center gap-3 sm:gap-4 mb-6 sm:mb-8">
-                  <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-red-50 flex items-center justify-center">
-                    <Search size={20} className="sm:w-[24px] sm:h-[24px] text-red-500" />
-                  </div>
-                  <div>
-                    <h3 className="text-xl sm:text-2xl font-bold text-gray-900">For Customers</h3>
-                    <p className="text-xs sm:text-sm text-gray-500 font-light">Simple. Fast. Convenient.</p>
-                  </div>
-                </div>
-
-                <div className="space-y-4 sm:space-y-6">
-                  {customerFeatures.map((feature, i) => (
-                    <div key={i} className="flex items-start gap-3 sm:gap-4">
-                      <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-amber-50 flex items-center justify-center shrink-0">
-                        <feature.icon size={18} className="sm:w-[22px] sm:h-[22px] text-amber-700" />
-                      </div>
-                      <div>
-                        <h4 className="font-bold text-gray-900 text-sm sm:text-base mb-0.5 sm:mb-1">{feature.title}</h4>
-                        <p className="text-xs sm:text-sm text-gray-500 font-light leading-relaxed">{feature.description}</p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-                
-                <Link href="/restaurants" className="text-red-500 font-medium text-xs sm:text-sm mt-4 sm:mt-6 inline-block hover:underline">
-                  View all partner restaurants →
-                </Link>
-
-                <div className="mt-6 sm:mt-8 flex justify-center">
-                  <div className="relative w-48 sm:w-56 md:w-64 h-72 sm:h-80 md:h-96 bg-gray-900 rounded-[2rem] p-3 shadow-2xl">
-                    <div className="w-full h-full bg-white rounded-[1.5rem] overflow-hidden relative">
-                      <Image
-                        src="/abc_phone.png"
-                        fill
-                        alt="Restaurant"
-                        sizes="(max-width: 640px) 192px, (max-width: 768px) 224px, 256px"
-                        className="object-cover"
-                        priority
-                      />
-                      <div className="absolute bottom-3 sm:bottom-4 left-3 sm:left-4 right-3 sm:right-4 bg-red-500 text-white text-center py-1.5 sm:py-2 rounded-lg text-xs sm:text-sm font-medium">
-                        Scan QR to Order
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </motion.div>
-
-              {/* For Restaurants Card */}
-              <motion.div
-                initial={{ opacity: 0, y: 30 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ duration: 0.7, delay: 0.15 }}
-                className="bg-white rounded-2xl border border-gray-100 p-6 md:p-8 lg:p-10 shadow-sm"
-              >
-                <div className="flex items-center gap-3 sm:gap-4 mb-6 sm:mb-8">
-                  <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-red-50 flex items-center justify-center">
-                    <Store size={20} className="sm:w-[24px] sm:h-[24px] text-red-500" />
-                  </div>
-                  <div>
-                    <h3 className="text-xl sm:text-2xl font-bold text-gray-900">For Restaurants</h3>
-                    <p className="text-xs sm:text-sm text-gray-500 font-light">Manage. Grow. Succeed.</p>
-                  </div>
-                </div>
-
-                <div className="space-y-4 sm:space-y-6">
-                  {restaurantFeatures.map((feature, i) => (
-                    <div key={i} className="flex items-start gap-3 sm:gap-4">
-                      <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-amber-50 flex items-center justify-center shrink-0">
-                        <feature.icon size={18} className="sm:w-[22px] sm:h-[22px] text-amber-700" />
-                      </div>
-                      <div>
-                        <h4 className="font-bold text-gray-900 text-sm sm:text-base mb-0.5 sm:mb-1">{feature.title}</h4>
-                        <p className="text-xs sm:text-sm text-gray-500 font-light leading-relaxed">{feature.description}</p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-
-                {/* Dashboard Mockup */}
-                <div className="mt-6 sm:mt-8 flex justify-center">
-                  <div className="relative w-full max-w-xs sm:max-w-sm bg-white rounded-xl border border-gray-200 p-3 sm:p-4 shadow-lg">
-                    <div className="flex items-center gap-1.5 sm:gap-2 mb-2 sm:mb-3">
-                      <div className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-red-400" />
-                      <div className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-amber-400" />
-                      <div className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-green-400" />
-                    </div>
-                    <div className="text-[10px] sm:text-xs font-bold text-gray-700 mb-2 sm:mb-3">Restaurant Dashboard</div>
-                    <div className="grid grid-cols-3 gap-1.5 sm:gap-2 mb-2 sm:mb-3">
-                      <div className="bg-gray-50 rounded p-1.5 sm:p-2">
-                        <div className="text-[8px] sm:text-[10px] text-gray-500">Total Orders</div>
-                        <div className="text-xs sm:text-sm font-bold text-gray-900">320</div>
-                      </div>
-                      <div className="bg-gray-50 rounded p-1.5 sm:p-2">
-                        <div className="text-[8px] sm:text-[10px] text-gray-500">Revenue</div>
-                        <div className="text-xs sm:text-sm font-bold text-gray-900">Rs. 24,560</div>
-                      </div>
-                      <div className="bg-gray-50 rounded p-1.5 sm:p-2">
-                        <div className="text-[8px] sm:text-[10px] text-gray-500">Pending</div>
-                        <div className="text-xs sm:text-sm font-bold text-gray-900">18</div>
-                      </div>
-                    </div>
-                    <div className="h-12 sm:h-16 bg-gray-50 rounded flex items-end px-1 sm:px-2 gap-0.5 sm:gap-1">
-                      {[40, 60, 45, 70, 55, 80, 65, 90, 75, 85].map((h, i) => (
-                        <div key={i} className="flex-1 bg-red-400 rounded-t" style={{ height: `${h}%` }} />
-                      ))}
-                    </div>
-                  </div>
-                </div>
-              </motion.div>
-            </div>
-
-            {/* Stats Bar */}
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.6, delay: 0.2 }}
-              className="mt-6 sm:mt-8 lg:mt-12 bg-white rounded-2xl border border-gray-100 p-4 sm:p-6 md:p-8 lg:p-10 shadow-sm"
-            >
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-4 sm:gap-6 lg:gap-8">
-                {stats.map((stat, i) => (
-                  <div key={i} className="flex items-center gap-3 sm:gap-4">
-                    <div className="w-10 h-10 sm:w-12 sm:h-12 lg:w-14 lg:h-14 rounded-full bg-amber-50 flex items-center justify-center shrink-0">
-                      <stat.icon size={18} className="sm:w-[22px] sm:h-[22px] lg:w-[24px] lg:h-[24px] text-amber-700" />
-                    </div>
-                    <div>
-                      <div className="text-lg sm:text-2xl lg:text-3xl font-bold text-gray-900">{stat.value}</div>
-                      <div className="text-[10px] sm:text-sm font-medium text-gray-700">{stat.label}</div>
-                      <div className="text-[8px] sm:text-xs text-gray-500 font-light">{stat.sublabel}</div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </motion.div>
-          </div>
-        </section>
-
-        {/* ✅ WhyMultiCuisine passed as slot from Server Component */}
-        {whyMultiCuisineSlot}
-
-        <AdBanner ads={ads} />
-
-        {/* Vibes Section */}
-        {vibes.images && vibes.images.length > 0 && (
-          <section aria-labelledby="vibes-heading" className="py-4 sm:py-6 bg-[#fdf9f4] overflow-hidden">
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mb-4 sm:mb-6">
-              <div className="mb-6 sm:mb-8 lg:mb-10 grid grid-cols-1 lg:grid-cols-[1fr_auto] items-center gap-4 sm:gap-6">
-                <div>
-                  <span className="inline-flex items-center gap-1.5 text-amber-700 text-[10px] sm:text-xs font-bold tracking-[0.2em] uppercase mb-2 sm:mb-3">
-                    Discover the Best
-                    <Sparkles size={11} className="sm:w-[13px] sm:h-[13px] text-amber-600" />
-                  </span>
-
-                  <h2 className="text-2xl sm:text-4xl lg:text-5xl xl:text-6xl font-bold text-gray-900 mb-2 sm:mb-3">
-                    {vibes.title.includes("Restaurant") ? vibes.title.split("Restaurant")[0] : vibes.title}
-                    <span className="text-red-500 italic relative">Restaurant</span>
-                  </h2>
-
-                  <p className="text-xs sm:text-sm lg:text-base font-light text-gray-500 max-w-md">
-                    Discover curated collections of the best dining experiences across Nepal, 
-                    supporting the digital vision of the{" "}
-                    <a href="https://www.tourism.gov.np/" target="_blank" rel="noopener noreferrer" className="text-amber-700 hover:underline font-medium">
-                      Nepal Ministry of Tourism
-                    </a>.
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            <div className="px-4 sm:px-6 md:px-8">
-              <Carousel
-                responsive={responsiveVibes}
-                infinite
-                autoPlay
-                autoPlaySpeed={3200}
-                keyBoardControl
-                customTransition="transform 600ms cubic-bezier(0.4,0,0.2,1)"
-                transitionDuration={600}
-                containerClass="carousel-container"
-                removeArrowOnDeviceType={["tablet", "mobile"]}
-                itemClass="px-1.5 sm:px-2"
-              >
-                {vibes.images.map((src, index) => (
-                  <div
-                    key={index}
-                    className="relative overflow-hidden rounded-[1.5rem] group cursor-pointer h-48 sm:h-56 md:h-64 lg:h-70"
-                  >
-                    <Image
-                      src={src}
-                      className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
-                      alt={`${vibes.title} ${index + 1}`}
-                      width={200}
-                      height={200}
-                      loading="lazy"
-                    />
-                  </div>
-                ))}
-              </Carousel>
-            </div>
-          </section>
-        )}
-
-        <HelpCard
-          variant="compact"
-          videoId="x9RMbKLDQfM"
-          title="Want your restaurant here?"
-          subtitle="Watch demo or read guide"
-          helpLabel="Learn More"
-        />
-
-        {/* Features Section */}
-        {features && features.length > 0 && (
-          <section aria-labelledby="features-heading" className="relative py-4 sm:py-6 md:py-8 bg-[#faf7f0] overflow-hidden">
-            <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-              <div className="mb-6 sm:mb-8 lg:mb-10 grid grid-cols-1 lg:grid-cols-[1fr_auto] items-center gap-4 sm:gap-6">
-                <div>
-                  <span className="inline-flex items-center gap-1.5 text-amber-700 text-[10px] sm:text-xs font-bold tracking-[0.2em] uppercase mb-1.5 sm:mb-2">
-                    Features
-                    <Sparkles size={11} className="sm:w-[13px] sm:h-[13px] text-amber-600" />
-                  </span>
-
-                  <h2 className="text-2xl sm:text-4xl lg:text-5xl xl:text-6xl font-bold text-gray-900 mb-1 sm:mb-2">
-                    Everything you need,
-                    <span className="text-red-500 italic relative"> in one place</span>
-                  </h2>
-                </div>
-              </div>
-              <motion.div
-                variants={stagger}
-                initial="hidden"
-                whileInView="show"
-                viewport={{ once: true }}
-                className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4 lg:gap-5"
-              >
-
-{features.map((feature, index) => (
-  <motion.article
-    key={index}
-    variants={fadeUp}
-    className="group relative flex flex-col rounded-[1.5rem] sm:rounded-[1.75rem] bg-white border border-amber-100 hover:border-amber-300 p-5 sm:p-6 lg:p-8 transition-all duration-500 overflow-hidden min-w-0"
-  >
-    <div className="mb-3 sm:mb-4 w-12 h-12 sm:w-14 sm:h-14 lg:w-16 lg:h-16 rounded-2xl bg-amber-50 border border-amber-100 flex items-center justify-center overflow-hidden group-hover:bg-amber-100 transition-colors duration-400">
-      {feature.image ? (
-        <Image
-          src={feature.image}
-          alt={feature.title}
-          width={32}
-          height={32}
-          className="w-8 h-8 sm:w-9 sm:h-9 lg:w-10 lg:h-10 object-contain"
-        />
-      ) : (
-        <span className="text-xl sm:text-2xl">🍽️</span>
       )}
-    </div>
 
-    <h3 className="text-base sm:text-lg lg:text-xl font-bold text-gray-900 mb-2 sm:mb-3 leading-snug break-words">
-      {feature.title}
-    </h3>
+      <HelpCard
+        variant="compact"
+        videoId="x9RMbKLDQfM"
+        title="Want your restaurant here?"
+        subtitle="Watch demo or read guide"
+        helpLabel="Learn More"
+      />
 
-    <div 
-      className="text-sm sm:text-base text-gray-600 font-light leading-relaxed flex-1 prose prose-sm max-w-none break-words"
-      dangerouslySetInnerHTML={{ __html: sanitizeHTML(feature.description || '') }}
-    />
-
-    <div className="mt-4 sm:mt-6 h-px w-0 group-hover:w-full bg-amber-400 transition-all duration-500 ease-out" />
-  </motion.article>
-))}
-              </motion.div>
+      {/* ============ FEATURES ============ */}
+      {features && features.length > 0 && (
+        <section aria-labelledby="features-heading" className="bg-[#faf7f0] py-12 sm:py-16">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            <div className="mb-8">
+              <Eyebrow>Features</Eyebrow>
+              <h2 id="features-heading" className="text-3xl font-bold text-gray-900 sm:text-5xl">
+                Everything you need, <span className="italic text-red-500">in one place</span>
+              </h2>
             </div>
-          </section>
-        )}
-      </main>
-    </>
+
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {features.map((f, i) => (
+                <article
+                  key={i}
+                  className="group relative flex min-w-0 flex-col overflow-hidden rounded-3xl border border-amber-100 bg-white p-6 transition-all duration-300 hover:-translate-y-1 hover:border-amber-300 hover:shadow-lg lg:p-8"
+                >
+                  <div className="mb-4 grid h-14 w-14 place-items-center rounded-2xl border border-amber-100 bg-amber-50 transition-colors group-hover:bg-amber-100">
+                    {f.image ? (
+                      <Image src={f.image} alt="" width={36} height={36} className="h-9 w-9 object-contain" />
+                    ) : (
+                      <UtensilsCrossed size={24} className="text-amber-700" />
+                    )}
+                  </div>
+                  <h3 className="mb-2 text-lg font-bold leading-snug text-gray-900 lg:text-xl">{f.title}</h3>
+                  <div
+                    className="yn-rich flex-1 text-sm leading-relaxed text-gray-600 sm:text-base"
+                    dangerouslySetInnerHTML={{ __html: sanitizeHTML(f.description || "") }}
+                  />
+                  <div className="mt-5 h-0.5 w-0 bg-amber-400 transition-all duration-500 ease-out group-hover:w-full" />
+                </article>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+    </main>
   );
 }
