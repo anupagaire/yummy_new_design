@@ -84,6 +84,19 @@ function buildReceiptHtml(bill: BillPayload, estimate = false): string {
       ? `Room ${esc(bill.room_number)}`
       : 'Online';
 
+  // Rounding is only ever a fraction of a rupee, so it is added onto the VAT
+  // amount and printed as one "VAT … and Rounding: total" line, matching the
+  // printer ticket: the guest reads the VAT and its rounding together.
+  const roundOff = parseFloat(bill.round_off || '0');
+  const vatLabel =
+    roundOff !== 0
+      ? `VAT ${esc(bill.vat_rate)} and Rounding:`
+      : `VAT ${esc(bill.vat_rate)}`;
+  const vatValue =
+    roundOff !== 0
+      ? (parseFloat(bill.vat_amount || '0') + roundOff).toFixed(2)
+      : bill.vat_amount;
+
   return `<!DOCTYPE html>
 <html>
 <head>
@@ -122,7 +135,7 @@ function buildReceiptHtml(bill: BillPayload, estimate = false): string {
     ${bill.restaurant_address ? `<div class="muted">${esc(bill.restaurant_address)}</div>` : ''}
     ${bill.pan_vat_number ? `<div class="muted">PAN/VAT: ${esc(bill.pan_vat_number)}</div>` : ''}
   </div>
-  ${isEstimate ? '<div class="center"><strong>*** ESTIMATED BILL ***</strong><div class="muted">Not a tax invoice — settle at the counter.</div></div>' : ''}
+  ${isEstimate ? '<div class="center"><strong>*** ESTIMATED BILL ***</strong></div>' : ''}
   <hr />
   <table>
     <tr><td>Bill No.</td><td class="amount">${esc(bill.bill_number || '-')}</td></tr>
@@ -138,10 +151,7 @@ function buildReceiptHtml(bill: BillPayload, estimate = false): string {
     ${parseFloat(bill.discount_amount || '0') > 0
       ? `<tr><td class="label">Discount (${bill.discount_is_flat ? `Rs. ${esc(bill.discount_flat_amount)}` : `${esc(bill.discount_percent)}%`})${bill.discount_reason ? ` — ${esc(bill.discount_reason)}` : ''}</td><td class="value">− ${esc(bill.discount_amount)}</td></tr>`
       : ''}
-    <tr><td class="label">VAT ${esc(bill.vat_rate)}</td><td class="value">${esc(bill.vat_amount)}</td></tr>
-    ${parseFloat(bill.round_off || '0') !== 0
-      ? `<tr><td class="label">Rounding</td><td class="value">${esc(bill.round_off)}</td></tr>`
-      : ''}
+    <tr><td class="label">${vatLabel}</td><td class="value">${esc(vatValue)}</td></tr>
     <tr class="grand"><td class="label">TOTAL</td><td class="value">Rs. ${esc(bill.total)}</td></tr>
     ${bill.payment_parts && bill.payment_parts.length > 1
       ? bill.payment_parts

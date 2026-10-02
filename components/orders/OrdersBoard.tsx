@@ -96,6 +96,15 @@ const sortOrdersDesc = (list: Order[]) =>
 // Cancelled / auto-closed orders are not revenue.
 const countsAsRevenue = (o: Order) => o.status !== 'cancelled' && o.status !== 'abandoned';
 
+// Local calendar day key (YYYY-MM-DD). Both the "today" and "this month"
+// figures must be compared in the restaurant's own timezone, not UTC.
+const localDayKey = (value: string | Date) => {
+  const d = typeof value === 'string' ? new Date(value) : value;
+  const month = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${d.getFullYear()}-${month}-${day}`;
+};
+
 // REFRESH_INTERVAL removed — Go SSE handles real-time order updates.
 type TabType = "all" | "online" | "table" | "pending";
 
@@ -1092,8 +1101,8 @@ function OrdersPageContent() {
     return d.getMonth() === currentMonth && d.getFullYear() === currentYear;
   });
 
-  const monthlyRevenue = monthlyOrders
-    .filter(countsAsRevenue)
+  const monthlyRevenueOrders = monthlyOrders.filter(countsAsRevenue);
+  const monthlyRevenue = monthlyRevenueOrders
     .reduce((s, o) => s + parseFloat(o.total_price || '0'), 0);
 
   const handleOrderUpdated = useCallback((updatedOrder: Order) => {
@@ -1294,18 +1303,23 @@ function OrdersPageContent() {
 
   const todayOrders = useMemo(() => {
     if (!showTodayOnly) return orders;
-   
-    const localDay = (value: string | Date) => {
-      const d = typeof value === 'string' ? new Date(value) : value;
-      const month = String(d.getMonth() + 1).padStart(2, '0');
-      const day = String(d.getDate()).padStart(2, '0');
-      return `${d.getFullYear()}-${month}-${day}`;
-    };
-    const today = localDay(new Date());
+
+    const today = localDayKey(new Date());
     // Use the last-change time so an existing order that receives new items
     // today still appears (and sorts to the top).
-    return orders.filter((o) => localDay(o.updated_on ?? o.created_on) === today);
+    return orders.filter((o) => localDayKey(o.updated_on ?? o.created_on) === today);
   }, [orders, showTodayOnly]);
+
+  // Every "today" figure on the board is counted by the day the order was
+  // *placed*, not the last time it was touched. `todayOrders` above follows
+  // edits so the list stays useful, but reusing it for the stat cards made an
+  // order created last month but edited today inflate the counts and revenue
+  // (and pushed "Today Revenue" above "Monthly Revenue"). This single set is
+  // also independent of the Today/All toggle, so the cards always mean today.
+  const todayPlacedOrders = useMemo(() => {
+    const today = localDayKey(new Date());
+    return orders.filter((o) => localDayKey(o.created_on) === today);
+  }, [orders]);
 
   const pendingOrders = useMemo(() => {
     // Open work is never date-hidden — the same rule the kitchen/waiter/billing
@@ -1321,10 +1335,14 @@ function OrdersPageContent() {
     return todayOrders;
   }, [todayOrders, activeTab, pendingOrders]);
 
+  // Tab counts must match the visible list (`todayOrders`); the stat cards
+  // follow orders *placed* today (`todayPlacedOrders`) so every card agrees.
   const onlineCount   = todayOrders.filter(isOnlineOrder).length;
   const tableCount    = todayOrders.filter((o) => !isOnlineOrder(o)).length;
   const pendingCount  = pendingOrders.length;
-  const revenueOrders = todayOrders.filter(countsAsRevenue);
+  const onlinePlacedCount = todayPlacedOrders.filter(isOnlineOrder).length;
+  const tablePlacedCount  = todayPlacedOrders.filter((o) => !isOnlineOrder(o)).length;
+  const revenueOrders = todayPlacedOrders.filter(countsAsRevenue);
   const totalRevenue  = revenueOrders.reduce((s, o) => s + parseFloat(o.total_price || "0"), 0);
   const onlineRevenue = revenueOrders.filter(isOnlineOrder).reduce((s, o) => s + parseFloat(o.total_price || "0"), 0);
   const tableRevenue  = revenueOrders.filter((o) => !isOnlineOrder(o)).reduce((s, o) => s + parseFloat(o.total_price || "0"), 0);
@@ -1409,15 +1427,15 @@ if (loading) return <OrdersBoardSkeleton />;
 
         
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
-          <StatCard label="Total Orders"  value={todayOrders.length} sub={`Rs. ${totalRevenue.toFixed(0)}`}  accent="#513012" />
-          <StatCard label="Online Orders" value={onlineCount}         sub={`Rs. ${onlineRevenue.toFixed(0)}`} accent="#16a34a" />
-          <StatCard label="Table Orders"  value={tableCount}          sub={`Rs. ${tableRevenue.toFixed(0)}`}  accent="#b45309" />
-          <StatCard label="Today Revenue"   value={`Rs. ${totalRevenue.toFixed(0)}`}   sub={`${todayOrders.length} orders`}   accent="#513012" />
+          <StatCard label="Total Orders"  value={todayPlacedOrders.length} sub={`${revenueOrders.length} with revenue`} accent="#513012" />
+          <StatCard label="Online Orders" value={onlinePlacedCount}   sub={`Rs. ${onlineRevenue.toFixed(0)}`} accent="#16a34a" />
+          <StatCard label="Table Orders"  value={tablePlacedCount}    sub={`Rs. ${tableRevenue.toFixed(0)}`}  accent="#b45309" />
+          <StatCard label="Today Revenue" value={`Rs. ${totalRevenue.toFixed(0)}`} sub={`${revenueOrders.length} orders`} accent="#513012" />
           {/* Monthly revenue is financial data — hidden from staff accounts.
               Full-width on mobile so the last card doesn't dangle alone. */}
           {currentUser?.role !== 'staff' && (
             <div className="col-span-2 sm:col-span-1">
-              <StatCard label="Monthly Revenue" value={`Rs. ${monthlyRevenue.toFixed(0)}`} sub={`${monthlyOrders.length} orders`} accent="#7e22ce" />
+              <StatCard label="Monthly Revenue" value={`Rs. ${monthlyRevenue.toFixed(0)}`} sub={`${monthlyRevenueOrders.length} orders`} accent="#7e22ce" />
             </div>
           )}
         </div>
