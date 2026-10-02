@@ -732,7 +732,7 @@ const mobileMenuRef = useRef<HTMLDivElement>(null);
         duration={250}
         closedTransform="-translate-y-2.5 scale-[0.98]"
         id="mobile-menu-panel"
-        className="md:hidden mx-4 mt-2 rounded-3xl overflow-hidden bg-ink-warm border border-white/10 shadow-2xl max-h-[calc(100vh-80px)] overflow-y-auto"
+        className="md:hidden absolute inset-x-4 top-full mt-2 rounded-3xl overflow-hidden bg-ink-warm border border-white/10 shadow-2xl max-h-[calc(100vh-80px)] overflow-y-auto"
       >
       <div className="flex flex-col gap-4 p-6 text-base">
         {/* Links */}
