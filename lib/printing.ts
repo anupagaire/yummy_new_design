@@ -516,7 +516,7 @@ export async function printOrderTicket(
    * `kot` reprints the whole order (escape hatch), `addon` prints only the
    * batches the kitchen has not received (dedupe-safe), `bill` is a bill copy.
    */
-  kind: 'kot' | 'addon' | 'bill' = 'kot',
+  kind: 'kot' | 'addon' | 'bill' | 'estimate' = 'kot',
   printerId?: number,
 ): Promise<PrintJob[]> {
   const res = await apiFetch(`/api/v1/printing/orders/${orderId}/ticket/`, {
@@ -570,37 +570,71 @@ export async function ackBrowserJob(id: number, ok = true, error = ''): Promise<
  *
  * @returns how the bill was printed, so the caller can tell the operator.
  */
+/**
+ * Counter printers that can be sent a job directly.
+ *
+ * `browser_print` is excluded on purpose: that driver *means* "the counter page
+ * prints this one", so routing a job to it would strand the ticket.
+ */
+function directCounterPrinters(status: PrintStatus) {
+  return (status.printers ?? []).filter(
+    (printer) =>
+      printer.enabled && printer.station === 'counter' && printer.driver !== 'browser_print',
+  );
+}
+
+/**
+ * A manual "print bill" / "print estimated bill" press always prefers the
+ * configured counter printer over the OS print dialog.
+ *
+ * The master `printing_enabled` switch governs *automatic* printing (KOTs, an
+ * auto bill copy). It must not send an operator who explicitly presses Print to
+ * the browser dialog when a billing printer is already added — which is exactly
+ * the chore this path exists to remove. Only a genuinely missing/disabled
+ * counter printer falls back to the browser.
+ */
+async function printOnCounterPrinter(
+  orderId: number,
+  kind: 'bill' | 'estimate',
+): Promise<boolean> {
+  try {
+    const status = await fetchPrintStatus();
+    const printers = directCounterPrinters(status);
+    const target = printers.find((printer) => printer.status === 'online') ?? printers[0];
+    if (target) {
+      await printOrderTicket(orderId, kind, target.id);
+      return true;
+    }
+  } catch {
+    /* not configured, offline, or not permitted — fall back to the browser */
+  }
+  return false;
+}
+
 export async function printBillSmart(
   orderId: number,
   /** Either the existing `BillPayload` or the admin bill shape — both render fine. */
   bill: unknown,
 ): Promise<'printer' | 'browser'> {
-  try {
-    const status = await fetchPrintStatus();
-    if (status.printing_enabled) {
-      // Counter printers only. A kitchen (or bar) printer is not a billing
-      // printer, and routing to it would put a priced bill at the pass — the
-      // very thing `price_visible` exists to prevent.
-      const counterPrinters = (status.printers ?? []).filter(
-        (printer) => printer.enabled && printer.station === 'counter',
-      );
-      // Prefer a printer we know is reachable, but if one is configured at all
-      // we still queue to it rather than opening the OS print dialog — the
-      // ticket prints as soon as the printer is back. The operator should never
-      // have to pick a printer by hand at the counter.
-      const target =
-        counterPrinters.find(
-          (printer) => printer.status === 'online' || printer.status === 'browser',
-        ) ?? counterPrinters[0];
-      if (target) {
-        await printOrderTicket(orderId, 'bill', target.id);
-        return 'printer';
-      }
-    }
-  } catch {
-    /* not configured, offline, or not permitted — fall back to the browser */
-  }
+  if (await printOnCounterPrinter(orderId, 'bill')) return 'printer';
   printBill(bill as BillPayload);
+  return 'browser';
+}
+
+/**
+ * Print an **estimated** bill (no settle, no invoice number).
+ *
+ * A waiter hands this to the guest before payment — useful when the guest pays
+ * part online and part cash and needs the figure first. Prefers the counter
+ * printer, and otherwise opens the same browser receipt stamped as an estimate.
+ */
+export async function printEstimatedBillSmart(
+  orderId: number,
+  /** Either the existing `BillPayload` or the admin bill shape — both render fine. */
+  bill: unknown,
+): Promise<'printer' | 'browser'> {
+  if (await printOnCounterPrinter(orderId, 'estimate')) return 'printer';
+  printBill({ ...(bill as BillPayload), estimate: true });
   return 'browser';
 }
 

@@ -32,11 +32,28 @@ export interface BillPayload {
   /** Billing breakdown, populated once the counter settles the order. */
   discount_percent?: string;
   discount_amount?: string;
+  /** True when the discount was entered as a flat Rs. amount. */
+  discount_is_flat?: boolean;
+  discount_flat_amount?: string;
   discount_reason?: string;
+  /** Renders the "estimated bill" banner instead of a settled receipt. */
+  estimate?: boolean;
   payment_method_label?: string;
   payment_reference?: string;
   paid_amount?: string;
   change_amount?: string;
+  /** Split settlement: the second method and its amount. */
+  split_payment_method?: string;
+  split_payment_method_label?: string;
+  split_payment_amount?: string;
+  split_payment_reference?: string;
+  /** Both halves of a split (or the single method) in one list. */
+  payment_parts?: {
+    method: string;
+    label: string;
+    amount: string;
+    reference?: string;
+  }[];
 }
 
 function esc(value: unknown): string {
@@ -47,8 +64,9 @@ function esc(value: unknown): string {
     .replace(/"/g, '&quot;');
 }
 
-function buildReceiptHtml(bill: BillPayload): string {
+function buildReceiptHtml(bill: BillPayload, estimate = false): string {
   const width = bill.printer_width === '58mm' ? '58mm' : '80mm';
+  const isEstimate = estimate || bill.estimate === true;
   const rows = (bill.items ?? [])
     .map(
       (item) => `
@@ -72,9 +90,14 @@ function buildReceiptHtml(bill: BillPayload): string {
 <meta charset="utf-8" />
 <title>${esc(bill.bill_number || `Bill #${bill.order_id}`)}</title>
 <style>
-  @page { size: ${width} auto; margin: 4mm; }
+  /* A receipt roll has no real page margin: the 4 mm inset used to push the
+     first line about a centimetre down the slip (the printer adds its own top
+     margin on top of it). A 1 mm top inset keeps the header off the tear bar
+     without the gap, and the bottom padding gives the cutter room so it never
+     slices through the last line. */
+  @page { size: ${width} auto; margin: 1mm 2mm 0 2mm; }
   * { box-sizing: border-box; }
-  body { width: ${width}; margin: 0; font-family: "Courier New", monospace; font-size: 12px; color: #000; }
+  body { width: ${width}; margin: 0; padding: 0 0 10mm; font-family: "Courier New", "Nirmala UI", "Noto Sans Devanagari", monospace; font-size: 12px; color: #000; }
   .center { text-align: center; }
   .logo { max-width: 60%; max-height: 60px; margin: 0 auto 6px; display: block; }
   h1 { font-size: 15px; margin: 0 0 2px; }
@@ -99,6 +122,7 @@ function buildReceiptHtml(bill: BillPayload): string {
     ${bill.restaurant_address ? `<div class="muted">${esc(bill.restaurant_address)}</div>` : ''}
     ${bill.pan_vat_number ? `<div class="muted">PAN/VAT: ${esc(bill.pan_vat_number)}</div>` : ''}
   </div>
+  ${isEstimate ? '<div class="center"><strong>*** ESTIMATED BILL ***</strong><div class="muted">Not a tax invoice — settle at the counter.</div></div>' : ''}
   <hr />
   <table>
     <tr><td>Bill No.</td><td class="amount">${esc(bill.bill_number || '-')}</td></tr>
@@ -112,16 +136,23 @@ function buildReceiptHtml(bill: BillPayload): string {
   <table class="totals">
     <tr><td class="label">Subtotal</td><td class="value">${esc(bill.subtotal)}</td></tr>
     ${parseFloat(bill.discount_amount || '0') > 0
-      ? `<tr><td class="label">Discount (${esc(bill.discount_percent)}%)${bill.discount_reason ? ` — ${esc(bill.discount_reason)}` : ''}</td><td class="value">− ${esc(bill.discount_amount)}</td></tr>`
+      ? `<tr><td class="label">Discount (${bill.discount_is_flat ? `Rs. ${esc(bill.discount_flat_amount)}` : `${esc(bill.discount_percent)}%`})${bill.discount_reason ? ` — ${esc(bill.discount_reason)}` : ''}</td><td class="value">− ${esc(bill.discount_amount)}</td></tr>`
       : ''}
     <tr><td class="label">VAT ${esc(bill.vat_rate)}</td><td class="value">${esc(bill.vat_amount)}</td></tr>
     ${parseFloat(bill.round_off || '0') !== 0
       ? `<tr><td class="label">Rounding</td><td class="value">${esc(bill.round_off)}</td></tr>`
       : ''}
     <tr class="grand"><td class="label">TOTAL</td><td class="value">Rs. ${esc(bill.total)}</td></tr>
-    ${bill.payment_method_label
-      ? `<tr><td class="label">Paid by</td><td class="value">${esc(bill.payment_method_label)}${bill.payment_reference ? ` · ${esc(bill.payment_reference)}` : ''}</td></tr>`
-      : ''}
+    ${bill.payment_parts && bill.payment_parts.length > 1
+      ? bill.payment_parts
+          .map(
+            (part) =>
+              `<tr><td class="label">Paid by ${esc(part.label)}</td><td class="value">Rs. ${esc(part.amount)}${part.reference ? ` · ${esc(part.reference)}` : ''}</td></tr>`,
+          )
+          .join('')
+      : bill.payment_method_label
+        ? `<tr><td class="label">Paid by</td><td class="value">${esc(bill.payment_method_label)}${bill.payment_reference ? ` · ${esc(bill.payment_reference)}` : ''}</td></tr>`
+        : ''}
     ${parseFloat(bill.change_amount || '0') > 0
       ? `<tr><td class="label">Change</td><td class="value">Rs. ${esc(bill.change_amount)}</td></tr>`
       : ''}
@@ -136,7 +167,7 @@ function buildReceiptHtml(bill: BillPayload): string {
  * Print a bill through a hidden iframe so the app's own CSS is untouched and
  * no popup window is required (popup blockers would otherwise break this).
  */
-export function printBill(bill: BillPayload): void {
+export function printBill(bill: BillPayload, options: { estimate?: boolean } = {}): void {
   if (typeof document === 'undefined') return;
 
   const iframe = document.createElement('iframe');
@@ -169,7 +200,7 @@ export function printBill(bill: BillPayload): void {
   };
 
   doc.open();
-  doc.write(buildReceiptHtml(bill));
+  doc.write(buildReceiptHtml(bill, options.estimate === true));
   doc.close();
 
   // Print once the (tiny) document is laid out; the timeout is a fallback for

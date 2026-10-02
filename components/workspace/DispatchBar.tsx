@@ -2,14 +2,14 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import {
-  AlarmClock, Bell, BellRing, CheckCircle2, HandPlatter, Plus, Printer, ReceiptText,
-  Send, Trash2, UserPlus, Utensils,
+  AlarmClock, Ban, Bell, BellRing, CheckCircle2, HandPlatter, Plus, Printer,
+  ReceiptText, Send, Trash2, UserPlus, Utensils,
 } from 'lucide-react';
 
 import { useAuth } from '@/context/AuthContext';
 import {
-  acceptOrder, assignWaiter, callWaiter, claimOrder, dispatchOrder, fetchBill,
-  nudgeOrder, setOrderStatus, type PresenceUser,
+  acceptOrder, assignWaiter, callWaiter, cancelOrderAsStaff, claimOrder,
+  dispatchOrder, fetchBill, nudgeOrder, setOrderStatus, type PresenceUser,
 } from '@/lib/orderWorkflow';
 import { loadOnDuty } from '@/lib/presenceCache';
 import { printBillSmart } from '@/lib/printing';
@@ -117,6 +117,17 @@ export default function DispatchBar({
   const prepMinutes = normaliseMinutes(minutes);
 
   const terminal = ['delivered', 'cancelled', 'abandoned'].includes(order.status);
+  /**
+   * Cancelling is a till decision: the admin family and the billing counter may
+   * do it, the kitchen/waiter may not (server-enforced by
+   * `user_can_cancel_orders`). A **settled** order can still be force-cancelled
+   * with a reason — that is the escape hatch for a bill raised in error — so
+   * this is deliberately not hidden once `is_billed`.
+   */
+  const canCancel =
+    ['owner', 'admin', 'branch_manager', 'super_admin', 'billing'].includes(viewerRole) &&
+    order.status !== 'cancelled' &&
+    order.status !== 'abandoned';
   const isBilled = Boolean(order.is_billed);
   // Billed = closed: no item changes and no re-settling, only a reprint.
   const closed = isBilled;
@@ -197,7 +208,30 @@ export default function DispatchBar({
     }
   };
 
-  if (terminal && !showBill) return null;
+  /**
+   * Cancel the order (admin family / billing). The reason is optional and
+   * prompted inline; a settled order is called out so nobody voids a paid bill
+   * by reflex.
+   */
+  const doCancel = () => {
+    if (typeof window !== 'undefined') {
+      const warning = isBilled
+        ? ' This order is already settled — cancelling it is a correction, not a normal flow.'
+        : '';
+      if (!window.confirm(`Cancel order #${order.id}?${warning}`)) return;
+    }
+    return run('cancel', async () => {
+      const reason =
+        typeof window !== 'undefined'
+          ? window.prompt('Reason for cancelling (optional)') ?? ''
+          : '';
+      await cancelOrderAsStaff(order.id, reason);
+      setNotice('Order cancelled.');
+      window.setTimeout(() => setNotice(''), 6000);
+    });
+  };
+
+  if (terminal && !showBill && !canCancel) return null;
 
   const canKitchenWork = order.status === 'pending' || order.status === 'confirmed';
   const canMarkReady = order.status === 'preparing';
@@ -428,6 +462,23 @@ export default function DispatchBar({
           >
             <Printer className="h-3.5 w-3.5" />
             {busy === 'print' ? 'Preparing…' : 'Reprint bill'}
+          </button>
+        )}
+
+        {canCancel && (
+          <button
+            type="button"
+            disabled={busy === 'cancel'}
+            onClick={doCancel}
+            className={`${btnGhost} border-rose-200 text-rose-600 hover:bg-rose-50`}
+            title={
+              isBilled
+                ? 'Cancel this already-settled order (use only for a bill raised in error)'
+                : 'Cancel this order'
+            }
+          >
+            <Ban className="h-3.5 w-3.5" />
+            {busy === 'cancel' ? 'Cancelling…' : 'Cancel order'}
           </button>
         )}
       </div>

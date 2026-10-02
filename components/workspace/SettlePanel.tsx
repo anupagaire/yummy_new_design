@@ -24,7 +24,7 @@ import { Banknote, Loader2, Receipt, Search, ShieldAlert, UserPlus } from 'lucid
 import { useAuth } from '@/context/AuthContext';
 import { canOpenAdminArea } from '@/lib/roles';
 import { fetchBill, settleBill } from '@/lib/orderWorkflow';
-import { printBillSmart } from '@/lib/printing';
+import { printBillSmart, printEstimatedBillSmart } from '@/lib/printing';
 import {
   PAYMENT_METHODS,
   fetchCreditAccounts,
@@ -70,7 +70,18 @@ export default function SettlePanel({
   const [paid, setPaid] = useState('');
   const [reference, setReference] = useState('');
   const [discount, setDiscount] = useState('');
+  // Discount can be entered either as a percentage or a flat Rs. amount; the
+  // two are mutually exclusive (the server rejects both at once).
+  const [discountMode, setDiscountMode] = useState<'percent' | 'amount'>('percent');
+  const [flatDiscount, setFlatDiscount] = useState('');
   const [reason, setReason] = useState('');
+  // Split settlement: the guest pays part by the primary method and part by a
+  // second one (typically part online, part cash). Only the second amount is
+  // entered; the primary portion is the bill remainder, computed server-side.
+  const [splitOpen, setSplitOpen] = useState(false);
+  const [splitMethod, setSplitMethod] = useState('online');
+  const [splitAmount, setSplitAmount] = useState('');
+  const [splitReference, setSplitReference] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState('');
 
@@ -121,16 +132,35 @@ export default function SettlePanel({
   const total = parseFloat(String(totalPrice ?? '0')) || 0;
   const paidValue = parseFloat(paid || '0');
   const change = paid.trim() !== '' && paidValue > total ? paidValue - total : 0;
+
+  // Full amount is exactly accounted for once split is on, so the cash-tender
+  // rules ("must cover the bill", change) do not apply there.
+  const splitValue = splitAmount.trim() === '' ? 0 : parseFloat(splitAmount) || 0;
+  const splitRemaining = Math.max(total - splitValue, 0);
+  const splitInvalid =
+    splitOpen &&
+    (splitMethod === '' || splitMethod === method || splitValue <= 0 || splitValue >= total);
+  const primaryLabel = PAYMENT_METHODS.find((option) => option.value === method)?.label ?? method;
+  const splitSecondLabel =
+    PAYMENT_METHODS.find((option) => option.value === splitMethod)?.label ?? splitMethod;
+  // Cash on *either* side of the split needs the drawer open.
+  const usesCash = method === 'cash' || (splitOpen && splitMethod === 'cash');
   // Cash cannot be short of the bill: there is no "change" to give back and the
   // order would be recorded as paid for less than it cost. The server refuses a
   // short tender too (see `_settle_bill`), but the counter must never get that
   // far — hence the button is disabled and the input says by how much.
-  const cashShort = method === 'cash' && paid.trim() !== '' && paidValue < total;
+  const cashShort = !splitOpen && method === 'cash' && paid.trim() !== '' && paidValue < total;
 
   const capValue = cap === null ? null : parseFloat(cap) || 0;
   const discountValue = discount.trim() === '' ? 0 : parseFloat(discount) || 0;
-  const overCap = capValue !== null && discountValue > capValue;
-  const cashNeedsDrawer = method === 'cash' && !drawer?.session;
+  const flatValue = flatDiscount.trim() === '' ? 0 : parseFloat(flatDiscount) || 0;
+  const activeDiscount = discountMode === 'percent' ? discountValue : flatValue;
+  // Only the percentage has a client-side cap preview; a flat Rs. amount is
+  // checked against the same limit server-side (cap % converted to money), so
+  // an over-limit amount is refused with a clear message rather than guessed at
+  // here from a total that still includes VAT.
+  const overCap = discountMode === 'percent' && capValue !== null && discountValue > capValue;
+  const cashNeedsDrawer = usesCash && !drawer?.session;
 
   const creditPhoneDigits = creditPhone.replace(/\D/g, '');
   // Either an account was picked from the search, or enough of a customer was
@@ -193,7 +223,25 @@ export default function SettlePanel({
     }
   };
 
+  /** Turn the split on/off, keeping the two methods distinct. */
+  const toggleSplit = () => {
+    const next = !splitOpen;
+    setSplitOpen(next);
+    if (next) {
+      // Credit cannot be half-settled (there is no partial tab), and the two
+      // methods must differ, so nudge the picks off an invalid combination.
+      if (method === 'credit') setMethod('cash');
+      if (splitMethod === method) {
+        setSplitMethod(method === 'cash' ? 'online' : 'cash');
+      }
+    }
+  };
+
   const doSettle = async (withPrint: boolean) => {
+    if (splitInvalid) {
+      onError('Enter a split amount below the bill total and pick a second method.');
+      return;
+    }
     if (overCap) {
       onError(`Your discount limit is ${cap}%.`);
       return;
@@ -219,10 +267,21 @@ export default function SettlePanel({
     try {
       const options = {
         payment_method: method as 'cash' | 'online' | 'wallet' | 'card' | 'credit',
-        paid_amount: method === 'cash' && paid.trim() !== '' ? paidValue : undefined,
+        // A split derives the first amount from the bill, so a cash tender is
+        // only sent for an ordinary single-method settlement.
+        paid_amount:
+          !splitOpen && method === 'cash' && paid.trim() !== '' ? paidValue : undefined,
         payment_reference: reference.trim() || undefined,
-        discount_percent: discountValue > 0 ? discountValue : undefined,
-        discount_reason: discountValue > 0 ? reason.trim() : undefined,
+        split_payment_method: splitOpen
+          ? (splitMethod as 'cash' | 'online' | 'wallet' | 'card')
+          : undefined,
+        split_payment_amount: splitOpen && splitValue > 0 ? splitValue : undefined,
+        split_payment_reference:
+          splitOpen && splitMethod !== 'cash' ? splitReference.trim() || undefined : undefined,
+        discount_percent:
+          discountMode === 'percent' && discountValue > 0 ? discountValue : undefined,
+        discount_amount: discountMode === 'amount' && flatValue > 0 ? flatValue : undefined,
+        discount_reason: activeDiscount > 0 ? reason.trim() : undefined,
         // Exactly one of the two identifies the tab; the server creates the
         // account on first use when only a name + phone are supplied.
         credit_account: method === 'credit' && creditPicked ? creditPicked.id : undefined,
@@ -251,6 +310,24 @@ export default function SettlePanel({
     }
   };
 
+  const doPrintEstimate = async () => {
+    setBusy('estimate');
+    setNotice('');
+    try {
+      const bill = await fetchBill(orderId);
+      const how = await printEstimatedBillSmart(orderId, bill);
+      setNotice(
+        how === 'printer'
+          ? 'Estimated bill sent to the counter printer.'
+          : 'Estimated bill opened in the print dialog.',
+      );
+    } catch (err) {
+      onError(err instanceof Error ? err.message : 'Could not print the estimated bill.');
+    } finally {
+      setBusy(null);
+    }
+  };
+
   return (
     <div className="space-y-3 rounded-xl border border-primary/15 bg-primary/[0.02] p-3">
       <div className="flex items-center gap-2">
@@ -271,7 +348,8 @@ export default function SettlePanel({
           Payment method
         </p>
         <div className="flex flex-wrap gap-1.5">
-          {PAYMENT_METHODS.map((option) => (
+          {PAYMENT_METHODS.filter((option) => !splitOpen || option.value !== 'credit').map(
+            (option) => (
             <button
               key={option.value}
               type="button"
@@ -285,11 +363,93 @@ export default function SettlePanel({
             >
               {option.label}
             </button>
-          ))}
+            ),
+          )}
         </div>
+        <button
+          type="button"
+          onClick={toggleSplit}
+          title="The guest pays part by one method and the rest by another — e.g. part online, part cash"
+          className={`${chipBase} ${
+            splitOpen ? 'bg-primary text-white' : 'bg-primary/5 text-primary/70 hover:bg-primary/10'
+          }`}
+        >
+          {splitOpen ? 'Remove split payment' : 'Split payment (part cash / part online)'}
+        </button>
       </div>
 
-      {method === 'cash' && (
+      {splitOpen && (
+        <div className="space-y-2 rounded-lg border border-primary/15 bg-white p-2.5">
+          <p className="text-[11px] font-semibold text-primary/70">
+            {primaryLabel} pays Rs. {formatMoney(splitRemaining)} and {splitSecondLabel} pays
+            the rest. A split is exact money — there is no change.
+          </p>
+          <div className="space-y-1">
+            <span className="text-[11px] font-semibold text-primary/60">Second method</span>
+            <div className="flex flex-wrap gap-1.5">
+              {PAYMENT_METHODS.filter(
+                (option) => option.value !== 'credit' && option.value !== method,
+              ).map((option) => (
+                <button
+                  key={option.value}
+                  type="button"
+                  onClick={() => setSplitMethod(option.value)}
+                  className={`${chipBase} ${
+                    splitMethod === option.value
+                      ? 'bg-primary text-white'
+                      : 'bg-primary/5 text-primary/70 hover:bg-primary/10'
+                  }`}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="grid gap-2 sm:grid-cols-2">
+            <label className="space-y-1">
+              <span className="text-[11px] font-semibold text-primary/60">
+                Amount paid by {splitSecondLabel} (Rs.)
+              </span>
+              <input
+                type="number"
+                inputMode="decimal"
+                min={0}
+                step="0.01"
+                value={splitAmount}
+                onChange={(event) => setSplitAmount(event.target.value)}
+                placeholder="e.g. 200"
+                className={`${inputClass} ${splitInvalid ? 'border-rose-400' : ''}`}
+              />
+            </label>
+            {splitMethod !== 'cash' && (
+              <label className="space-y-1">
+                <span className="text-[11px] font-semibold text-primary/60">
+                  {splitSecondLabel} reference
+                </span>
+                <input
+                  value={splitReference}
+                  onChange={(event) => setSplitReference(event.target.value)}
+                  placeholder="e.g. TXN-4821"
+                  className={inputClass}
+                />
+              </label>
+            )}
+          </div>
+          {splitValue > 0 && (
+            <p className="text-[11px] text-primary/60">
+              {primaryLabel}: Rs. {formatMoney(splitRemaining)} · {splitSecondLabel}: Rs.{' '}
+              {formatMoney(splitValue)}
+            </p>
+          )}
+          {splitInvalid && splitValue > 0 && (
+            <p className="text-[10px] font-semibold text-rose-600">
+              Enter a second amount above zero and below the bill of Rs. {formatMoney(total)}.
+            </p>
+          )}
+        </div>
+      )}
+
+      {method === 'cash' && !splitOpen && (
         <div className="grid gap-2 sm:grid-cols-2">
           <label className="space-y-1">
             <span className="text-[11px] font-semibold text-primary/60">Cash tendered</span>
@@ -477,7 +637,7 @@ export default function SettlePanel({
       )}
 
       {/* Cash drawer state */}
-      {method === 'cash' && (
+      {usesCash && (
         <div className="rounded-lg border border-primary/10 bg-white p-2.5">
           {drawer?.session ? (
             <p className="text-[11px] text-primary/70">
@@ -541,52 +701,91 @@ export default function SettlePanel({
       )}
 
       {/* Discount */}
-      <div className="grid gap-2 sm:grid-cols-2">
-        <label className="space-y-1">
-          <span className="text-[11px] font-semibold text-primary/60">
-            Discount %
+      <div className="space-y-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="text-[11px] font-bold uppercase tracking-wide text-primary/50">
+            Discount
             {cap !== null && (
-              <span className="ml-1 font-normal text-primary/40">
+              <span className="ml-1 font-normal normal-case tracking-normal text-primary/40">
                 (your limit {cap}%)
               </span>
             )}
           </span>
-          <input
-            type="number"
-            inputMode="decimal"
-            min={0}
-            max={capValue ?? 100}
-            step="0.5"
-            value={discount}
-            onChange={(event) => setDiscount(event.target.value)}
-            disabled={!canDiscount}
-            placeholder="0"
-            className={`${inputClass} ${overCap ? 'border-rose-400' : ''}`}
-          />
-          {overCap && (
-            <p className="text-[10px] font-semibold text-rose-600">
-              Above your limit of {cap}%. Ask the owner to approve it.
-            </p>
-          )}
-        </label>
-        <label className="space-y-1">
-          <span className="text-[11px] font-semibold text-primary/60">
-            Reason (printed on the bill)
-          </span>
-          <input
-            value={reason}
-            onChange={(event) => setReason(event.target.value)}
-            disabled={discountValue <= 0}
-            placeholder="e.g. Regular guest"
-            className={inputClass}
-          />
-        </label>
+          <div className="ml-auto flex gap-1">
+            {(['percent', 'amount'] as const).map((mode) => (
+              <button
+                key={mode}
+                type="button"
+                onClick={() => setDiscountMode(mode)}
+                className={`${chipBase} ${
+                  discountMode === mode
+                    ? 'bg-primary text-white'
+                    : 'bg-primary/5 text-primary/70 hover:bg-primary/10'
+                }`}
+              >
+                {mode === 'percent' ? '% Percent' : 'Rs. Flat'}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="grid gap-2 sm:grid-cols-2">
+          <label className="space-y-1">
+            <span className="text-[11px] font-semibold text-primary/60">
+              {discountMode === 'percent' ? 'Discount %' : 'Discount amount (Rs.)'}
+            </span>
+            {discountMode === 'percent' ? (
+              <input
+                type="number"
+                inputMode="decimal"
+                min={0}
+                max={capValue ?? 100}
+                step="0.5"
+                value={discount}
+                onChange={(event) => setDiscount(event.target.value)}
+                disabled={!canDiscount}
+                placeholder="0"
+                className={`${inputClass} ${overCap ? 'border-rose-400' : ''}`}
+              />
+            ) : (
+              <input
+                type="number"
+                inputMode="decimal"
+                min={0}
+                step="1"
+                value={flatDiscount}
+                onChange={(event) => setFlatDiscount(event.target.value)}
+                disabled={!canDiscount}
+                placeholder="e.g. 200"
+                className={inputClass}
+              />
+            )}
+            {overCap && (
+              <p className="text-[10px] font-semibold text-rose-600">
+                Above your limit of {cap}%. Ask the owner to approve it.
+              </p>
+            )}
+          </label>
+          <label className="space-y-1">
+            <span className="text-[11px] font-semibold text-primary/60">
+              Reason (printed on the bill)
+            </span>
+            <input
+              value={reason}
+              onChange={(event) => setReason(event.target.value)}
+              disabled={activeDiscount <= 0}
+              placeholder="e.g. Regular guest"
+              className={inputClass}
+            />
+          </label>
+        </div>
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"
-          disabled={busy !== null || overCap || cashNeedsDrawer || creditBlocked || cashShort}
+          disabled={
+            busy !== null || overCap || cashNeedsDrawer || creditBlocked || cashShort || splitInvalid
+          }
           onClick={() => doSettle(true)}
           className={`${chipBase} bg-primary text-white hover:bg-primary/90`}
         >
@@ -595,11 +794,22 @@ export default function SettlePanel({
         </button>
         <button
           type="button"
-          disabled={busy !== null || overCap || cashNeedsDrawer || creditBlocked || cashShort}
+          disabled={
+            busy !== null || overCap || cashNeedsDrawer || creditBlocked || cashShort || splitInvalid
+          }
           onClick={() => doSettle(false)}
           className={`${chipBase} border border-primary/15 bg-white text-primary/70 hover:bg-primary/5`}
         >
           {busy === 'settle' ? 'Saving…' : 'Settle without printing'}
+        </button>
+        <button
+          type="button"
+          disabled={busy !== null}
+          onClick={doPrintEstimate}
+          title="Print the current figure for the guest — does not settle the order"
+          className={`${chipBase} border border-primary/15 bg-white text-primary/70 hover:bg-primary/5`}
+        >
+          {busy === 'estimate' ? 'Preparing…' : 'Print estimated bill'}
         </button>
         {notice && <p className="text-[11px] font-semibold text-emerald-700">{notice}</p>}
       </div>

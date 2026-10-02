@@ -327,8 +327,25 @@ export interface SettleOptions {
   /** Cash tendered; the server computes the change. */
   paid_amount?: number | string;
   payment_reference?: string;
+  /** Percentage discount. Mutually exclusive with `discount_amount`. */
   discount_percent?: number | string;
+  /**
+   * Flat discount in Rs. Mutually exclusive with `discount_percent` — send one
+   * or the other. Capped server-side against the account's percentage limit
+   * converted to money, so a Rs. figure cannot bypass the cap.
+   */
+  discount_amount?: number | string;
   discount_reason?: string;
+  /**
+   * Split settlement (part cash, part online/card/wallet). Set the **second**
+   * method and its amount; the first portion is the bill remainder and is
+   * derived server-side. Cash on either side still needs an open drawer, and a
+   * split cannot include credit.
+   */
+  split_payment_method?: 'cash' | 'online' | 'wallet' | 'card';
+  /** Amount paid by `split_payment_method`. */
+  split_payment_amount?: number | string;
+  split_payment_reference?: string;
   /** Existing credit (pay later) tab the total is added to. */
   credit_account?: number;
   /** Or open/reuse a tab for this customer (used when no account id is picked). */
@@ -350,7 +367,17 @@ export async function settleBill(
   if (options.discount_percent !== undefined && options.discount_percent !== '') {
     body.discount_percent = options.discount_percent;
   }
+  if (options.discount_amount !== undefined && options.discount_amount !== '') {
+    body.discount_amount = options.discount_amount;
+  }
   if (options.discount_reason) body.discount_reason = options.discount_reason;
+  if (options.split_payment_method) body.split_payment_method = options.split_payment_method;
+  if (options.split_payment_amount !== undefined && options.split_payment_amount !== '') {
+    body.split_payment_amount = options.split_payment_amount;
+  }
+  if (options.split_payment_reference) {
+    body.split_payment_reference = options.split_payment_reference;
+  }
   // A credit sale must name who pays later — the server adds the total to that
   // customer's tab and refuses the settlement without one.
   if (options.credit_account) body.credit_account = options.credit_account;
