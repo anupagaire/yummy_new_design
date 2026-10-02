@@ -8,6 +8,8 @@ export const metadata: Metadata = {
   alternates: {
     canonical: "/register",
   },
+  // A sign-up conversion page — no search value, keep it out of the index.
+  robots: { index: false, follow: true },
   openGraph: {
     title: "Register Your Restaurant | Yummy Nepal",
     description:

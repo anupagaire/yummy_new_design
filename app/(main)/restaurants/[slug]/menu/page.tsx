@@ -6,14 +6,26 @@ import {
   getRestaurantDetail,
   getRestaurantIdBySlug,
 } from '@/lib/restaurant';
-import { siteUrl, breadcrumbsJsonLd } from '@/lib/seo';
+import { siteUrl, breadcrumbsJsonLd, menuJsonLd } from '@/lib/seo';
 import { resolveUrl } from '@/lib/utils';
+import { toSlug } from '@/lib/slug';
 import JsonLd from '@/components/seo/JsonLd';
 
 
 
 interface PageProps {
   params: Promise<{ slug: string }>;
+}
+
+/** Shape of the menu rows this page maps for the client + Menu schema. */
+interface MenuItemLite {
+  id: number;
+  name: string;
+  description: string;
+  price: number;
+  price_with_vat: number;
+  image: string;
+  category: string;
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
@@ -26,24 +38,41 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
   const seo = restaurant.seo;
   const coverPhoto = seo?.open_graph?.['og:image'] ?? resolveUrl(restaurant.photos?.[0]?.photo_url);
-  const pageUrl = siteUrl(`/restaurants/${slug}/menu`);
+  // Canonical slug, not the raw URL segment, so a legacy slug never declares
+  // itself canonical over the URL we actually want indexed.
+  const pageUrl = siteUrl(`/restaurants/${toSlug(restaurant.name)}/menu`);
+
+  // The menu page must not reuse the restaurant page's <title> (the backend
+  // `seo.title` does exactly that) — two pages sharing a title compete for the
+  // same query and neither ranks. Compose a menu-specific title, and only fall
+  // back to backend copy for the description.
+  const title = `${restaurant.name} Menu — Prices & Dishes | Yummy Nepal`;
+  const description =
+    seo?.meta_description ??
+    `Explore the full menu of ${restaurant.name}${restaurant.city ? ` in ${restaurant.city}` : ''} — dish prices, photos, ratings and online ordering.`;
 
   return {
-    title: seo?.title ?? restaurant.name,
-    description: seo?.meta_description ?? `Explore the menu of ${restaurant.name}`,
-    keywords: seo?.keywords ?? [],
+    title,
+    description,
+    keywords: [
+      ...new Set([
+        `${restaurant.name} menu`,
+        `${restaurant.name} prices`,
+        ...(seo?.keywords ?? []),
+      ]),
+    ],
     openGraph: {
-      title: seo?.open_graph?.['og:title'] ?? restaurant.name,
-      description: seo?.open_graph?.['og:description'] ?? seo?.meta_description,
+      title,
+      description,
       type: 'website',
       url: pageUrl,
-      siteName: seo?.open_graph?.['og:site_name'] ?? restaurant.name,
-      ...(coverPhoto && { images: [{ url: coverPhoto, width: 1200, height: 630, alt: restaurant.name }] }),
+      siteName: 'Yummy Nepal',
+      ...(coverPhoto && { images: [{ url: coverPhoto, width: 1200, height: 630, alt: `${restaurant.name} menu` }] }),
     },
     twitter: {
       card: (seo?.twitter?.['twitter:card'] as 'summary' | 'summary_large_image') ?? 'summary_large_image',
-      title: seo?.twitter?.['twitter:title'] ?? restaurant.name,
-      description: seo?.twitter?.['twitter:description'] ?? seo?.meta_description,
+      title,
+      description,
       ...(seo?.twitter?.['twitter:image'] && { images: [seo.twitter['twitter:image']] }),
     },
     alternates: { canonical: pageUrl },
@@ -97,10 +126,35 @@ export default async function MenuPage({ params }: PageProps) {
     .sort((a, b) => b.rating.avg - a.rating.avg)
     .slice(0, 3);
 
+  const canonicalSlug = toSlug(restaurant.name);
+  const pageUrl = siteUrl(`/restaurants/${canonicalSlug}/menu`);
+
+  // Menu schema grouped by the real categories, so each dish is a priced
+  // MenuItem Google can surface for dish-name queries.
+  const sectionsByCategory: Record<string, MenuItemLite[]> = {};
+  for (const item of menuItems as MenuItemLite[]) {
+    const key = item.category || 'Menu';
+    (sectionsByCategory[key] ||= []).push(item);
+  }
+  const menuLd = menuJsonLd({
+    name: `${restaurant.name} Menu`,
+    url: pageUrl,
+    sections: Object.entries(sectionsByCategory).map(([name, items]) => ({
+      name,
+      items: items.map((item) => ({
+        name: item.name,
+        description: item.description,
+        price: item.price_with_vat || item.price,
+        image: item.image || null,
+      })),
+    })),
+  });
+
   return (
     <div className="min-h-screen bg-white">
+      <JsonLd data={menuLd} />
       <JsonLd
-        data={breadcrumbsJsonLd(restaurant.seo?.breadcrumbs, siteUrl(`/restaurants/${slug}/menu`))}
+        data={breadcrumbsJsonLd(restaurant.seo?.breadcrumbs, pageUrl)}
       />
       <MenuPageClient
         menuItems={menuItems}

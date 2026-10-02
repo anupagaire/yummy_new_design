@@ -8,8 +8,35 @@ import {
   getRestaurantDetail,
   getRestaurantIdBySlug,
 } from '@/lib/restaurant';
-import { siteUrl, breadcrumbsJsonLd } from '@/lib/seo';
+import { siteUrl, breadcrumbsJsonLd, reviewsJsonLd } from '@/lib/seo';
+import { toSlug } from '@/lib/slug';
 import JsonLd from '@/components/seo/JsonLd';
+
+const API_URL = process.env.NEXT_PUBLIC_API_URL;
+
+interface ApiReview {
+  rating?: number;
+  review?: string;
+  created_on?: string;
+  parent?: number | null;
+  user?: { first_name?: string; last_name?: string } | null;
+}
+
+/** Published top-level reviews for the schema graph — never invented. */
+async function getPublishedReviews(restaurantId: number): Promise<ApiReview[]> {
+  try {
+    const res = await fetch(
+      `${API_URL}/api/v1/restaurant-reviews/?restaurant=${restaurantId}&page_size=20`,
+      { next: { revalidate: 3600 } }
+    );
+    if (!res.ok) return [];
+    const data: { results?: ApiReview[] } | ApiReview[] = await res.json();
+    const rows = Array.isArray(data) ? data : data.results ?? [];
+    return rows.filter((review) => (review.parent ?? null) === null && (review.rating ?? 0) > 0);
+  } catch {
+    return [];
+  }
+}
 
 interface PageProps {
   params: Promise<{ slug: string }>;
@@ -88,10 +115,39 @@ export default async function ReviewPage({
 
   if (!restaurant) return notFound();
 
+  const canonicalSlug = toSlug(restaurant.name);
+  const reviewsPageUrl = siteUrl(`/restaurants/${canonicalSlug}/reviews`);
+  // The entity @id is the restaurant's canonical home URL, so the ratings and
+  // reviews attach to the same entity the restaurant page defines.
+  const restaurantUrl = siteUrl(`/restaurants/${canonicalSlug}`);
+
+  const publishedReviews = await getPublishedReviews(restaurantId);
+  const reviewsLd = reviewsJsonLd({
+    name: restaurant.name,
+    url: restaurantUrl,
+    ratingAverage: restaurant.rating_average,
+    ratingCount: restaurant.rating_count,
+    reviews: publishedReviews.map((review) => {
+      const raw = review.review ?? '';
+      const nameFromText = /^\[([^\]]+)\]/.exec(raw)?.[1];
+      const author =
+        review.user?.first_name || review.user?.last_name
+          ? [review.user?.first_name, review.user?.last_name].filter(Boolean).join(' ')
+          : nameFromText;
+      return {
+        rating: Number(review.rating) || 0,
+        text: raw.replace(/^\[[^\]]+\]\s*/, '').trim(),
+        author: author || null,
+        date: review.created_on ? new Date(review.created_on).toISOString().slice(0, 10) : null,
+      };
+    }),
+  });
+
   return (
     <div className="min-h-screen bg-[#fafafa]">
+      {reviewsLd && <JsonLd data={reviewsLd} />}
       <JsonLd
-        data={breadcrumbsJsonLd(restaurant.seo?.breadcrumbs, siteUrl(`/restaurants/${slug}/reviews`))}
+        data={breadcrumbsJsonLd(restaurant.seo?.breadcrumbs, reviewsPageUrl)}
       />
 
       {/* Hero Section */}

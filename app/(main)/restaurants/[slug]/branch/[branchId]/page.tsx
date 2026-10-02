@@ -4,6 +4,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { ArrowLeft, MapPin, Clock } from 'lucide-react';
 import { siteUrl, fixJsonLdUrl, breadcrumbsJsonLd } from '@/lib/seo';
+import { matchesSlug } from '@/lib/slug';
 import JsonLd from '@/components/seo/JsonLd';
 import ScrollToTop from '@/components/ScrollToTop';
 import MenuListClient from '@/components/menu/MenuListClient';
@@ -31,10 +32,7 @@ async function getRestaurantBySlug(slug: string) {
     if (!res.ok) return null;
     const data = await res.json();
     const results = data.results ?? [];
-    return results.find((r: any) => {
-      const s = r.name.toLowerCase().trim().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
-      return s === slug;
-    }) ?? results[0] ?? null;
+    return results.find((r: any) => matchesSlug(r.name ?? '', slug)) ?? results[0] ?? null;
   } catch {
     return null;
   }

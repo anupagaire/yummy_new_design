@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
 import { ChevronRight, ChevronLeft, UtensilsCrossed } from 'lucide-react'
+import { amenityText } from '@/lib/amenities'
 
 interface Photo {
   id: number
@@ -17,7 +18,7 @@ interface Props {
   restaurant: {
     name?: string
     city?: string
-    amenities?: string
+    amenities?: string | string[]
   }
 }
 
@@ -121,7 +122,7 @@ function HeroContent({ restaurant }: { restaurant: Props['restaurant'] }) {
         {restaurant?.name}
       </h1>
       <p className="text-gray-300 text-sm sm:text-lg max-w-xl mb-8">
-        {restaurant?.amenities ?? 'Experience the finest dining. Reserve your table today.'}
+        {amenityText(restaurant?.amenities) ?? 'Experience the finest dining. Reserve your table today.'}
       </p>
       <div className="flex flex-wrap gap-3">
         <Link

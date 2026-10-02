@@ -143,7 +143,9 @@ const mobileMenuRef = useRef<HTMLDivElement>(null);
 
   const resolvedLogo = {
     image: logo?.image?.trim() || '/logo/horizontals.svg',
-    alt: logo?.alt || 'Logo',
+    // Brand-correct fallback: the logo alt is read by search engines, so it must
+    // not fall back to a generic "Logo" or a stale brand name.
+    alt: logo?.alt?.trim() || 'Yummy Nepal',
   };
 
   const resolvedLinks = (links && links.length > 0) ? links : DEFAULT_LINKS;
@@ -800,7 +802,12 @@ const mobileMenuRef = useRef<HTMLDivElement>(null);
                 )}
 
                 <div className="pt-4 border-t border-[#1A0D06]/10 flex flex-col gap-3">
-                  {!isAuthenticated ? (
+                  {/* Auth is read from localStorage, so the server and the first
+                      client render must both stay blank until hydration — the
+                      desktop controls use the same guard. Rendering the guest
+                      CTAs here instead mismatched the logged-in branch React
+                      produced on hydration. */}
+                  {!hydrated || isAuthLoading ? null : !isAuthenticated ? (
                     <>
                       <Link
                         href={resolvedLoginBtn.url}

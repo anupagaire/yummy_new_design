@@ -10,6 +10,7 @@ import {
   DialogFooter, DialogHeader, DialogTitle,
 } from '@/components/ui/dialog';
 import { apiFetch } from '@/lib/api';
+import { amenityList } from '@/lib/amenities';
 
 export interface RestaurantAdmin {
   id: number;
@@ -129,7 +130,7 @@ export default function EditUserModal({
             city:         r.city         || '',
             zip:          r.zip          || '',
             availability: r.availability || '',
-            amenities:    r.amenities    || '',
+            amenities:    amenityList(r.amenities).join(', '),
             latitude:     r.latitude     || '',   
             longitude:    r.longitude    || '',
           });

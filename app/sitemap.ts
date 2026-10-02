@@ -1,5 +1,8 @@
 import { MetadataRoute } from "next";
 import { headers } from "next/headers";
+import { toSlug } from "@/lib/slug";
+import { getCityList } from "@/lib/directory";
+import { DISHES } from "@/lib/dishes";
 
 const BASE_URL = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://yummynepal.com").replace(/\/+$/, "");
 const API_URL = process.env.NEXT_PUBLIC_API_URL;
@@ -11,10 +14,6 @@ const DEFAULT_LINKS = [
   { name: "Pricing", url: "/pricing" },
   { name: "Contact", url: "/contact" },
 ];
-
-function toSlug(name: string) {
-  return name.toLowerCase().trim().replace(/\s+/g, "-").replace(/[^a-z0-9-]/g, "");
-}
 
 async function getRestaurants() {
   const allResults: any[] = [];
@@ -89,9 +88,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ];
   }
 
+  // No lastModified on static routes: `new Date()` here changes on every build
+  // and tells crawlers the page changed when it didn't, which erodes the trust
+  // Google puts in our real per-restaurant lastmod values.
   const staticRoutes: MetadataRoute.Sitemap = DEFAULT_LINKS.map((link) => ({
     url: `${BASE_URL}${link.url}`,
-    lastModified: new Date(),
     changeFrequency: link.url === "/" ? "daily" : "monthly",
     priority: link.url === "/" ? 1 : 0.6,
   }));
@@ -116,6 +117,20 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const aboutUsRoutes = buildRestaurantRoutes("/about-us", 0.4);
   const servicesRoutes = buildRestaurantRoutes("/services", 0.4); 
 
+  // Demand-driven landing pages: one per real city and one per curated dish.
+  const cities = await getCityList();
+  const cityRoutes: MetadataRoute.Sitemap = cities.map((city) => ({
+    url: `${BASE_URL}/restaurants-in/${city.slug}`,
+    changeFrequency: "weekly",
+    priority: 0.6,
+  }));
+
+  const dishRoutes: MetadataRoute.Sitemap = DISHES.map((dish) => ({
+    url: `${BASE_URL}/dishes/${dish.slug}`,
+    changeFrequency: "weekly",
+    priority: 0.6,
+  }));
+
   // Branch routes — for each brand, fetch branches and add their pages
   const branchRoutes: MetadataRoute.Sitemap = [];
   for (const restaurant of restaurants) {
@@ -136,6 +151,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...galleryRoutes,
     ...aboutUsRoutes,
     ...servicesRoutes,
+    ...cityRoutes,
+    ...dishRoutes,
     ...branchRoutes,
   ];
 }

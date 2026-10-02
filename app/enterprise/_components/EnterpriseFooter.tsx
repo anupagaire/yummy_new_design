@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import Image from 'next/image'
 import { MapPin, UtensilsCrossed, Star, Phone, Mail } from 'lucide-react'
+import { amenityText } from '@/lib/amenities'
 
 interface Restaurant {
   id: number
@@ -10,7 +11,7 @@ interface Restaurant {
   address?: string
   city?: string
   zip?: string
-  amenities?: string
+  amenities?: string | string[]
   availability?: string
   venue_type?: 'restaurant' | 'hotel'
   table_count?: number
@@ -68,7 +69,7 @@ export default function EnterpriseFooter({ restaurant }: { restaurant: Restauran
             </div>
 
             <p className="text-white/70 text-sm leading-relaxed mb-5">
-              {restaurant.amenities ?? 'Bringing the best flavors to your table. Fresh • Delicious • Authentic'}
+              {amenityText(restaurant.amenities) ?? 'Bringing the best flavors to your table. Fresh • Delicious • Authentic'}
             </p>
 
             {/* Stars */}

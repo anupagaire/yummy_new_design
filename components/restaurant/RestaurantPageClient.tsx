@@ -121,9 +121,9 @@ export default function RestaurantPageClient({
   return (
     <div className="min-h-screen bg-[#fafafa]">
       <ScrollToTop />
-      {restaurant.seo?.json_ld && (
-        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(restaurant.seo.json_ld) }} />
-      )}
+      {/* Restaurant JSON-LD is rendered on the server in the page component
+          (see app/(main)/restaurants/[slug]/page.tsx) so its @id/url point at
+          the frontend site and it carries alternateName/geo/cuisine/rating. */}
 
       <RestaurantHero restaurant={restaurant} restaurantImage={restaurantImage} />
 

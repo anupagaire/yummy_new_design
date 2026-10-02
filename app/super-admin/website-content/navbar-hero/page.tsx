@@ -93,7 +93,17 @@ export default function NavbarHeroAdminPage() {
       const res = await fetch(`${BASE_URL}/api/v1/website-content/update-navbar-hero/`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
-        body: JSON.stringify(data),
+        // bank_qr_image is a file field and bank_qr_image_url is read-only; this page
+        // never edits them, so drop them to avoid sending a URL string where DRF
+        // expects an uploaded file (QR uploads go through /website-content/upload-bank-qr/).
+        body: JSON.stringify({
+          ...data,
+          site_settings: Object.fromEntries(
+            Object.entries(data.site_settings ?? {}).filter(
+              ([key]) => key !== 'bank_qr_image' && key !== 'bank_qr_image_url'
+            )
+          ),
+        }),
       });
       if (!res.ok) throw new Error('Save failed');
       setMessage('✓ Saved successfully!');

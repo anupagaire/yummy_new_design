@@ -5,6 +5,7 @@ import { useSearchParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import Image from 'next/image';
 import { Search, MapPin, Eye, Star, X, SlidersHorizontal, ChevronDown, Loader2 } from 'lucide-react';
+import { toSlug } from '@/lib/slug';
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL;
 const ITEMS_PER_PAGE = 12;
@@ -70,10 +71,6 @@ interface Restaurant {
   distance_km?: number;
   rating_average?: number;
   rating_count?: number;
-}
-
-function toSlug(name: string) {
-  return name.toLowerCase().trim().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
 }
 
 function resolvePhoto(url: string | null | undefined): string | null {

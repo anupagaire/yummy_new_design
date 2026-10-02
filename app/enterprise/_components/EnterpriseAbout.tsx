@@ -4,6 +4,7 @@ import { motion, Variants } from 'framer-motion'
 import Image from 'next/image'
 import Link from 'next/link'
 import { Star, Users, Leaf, Award, ChefHat, Truck, Shield, Heart } from 'lucide-react'
+import { amenityText } from '@/lib/amenities'
 const fadeUp: Variants = {
   hidden: { opacity: 0, y: 25 },
   show: (i: number = 0) => ({
@@ -44,7 +45,7 @@ interface Restaurant {
   name: string
   city?: string
   address?: string
-  amenities?: string
+  amenities?: string | string[]
   availability?: string
   venue_type?: 'restaurant' | 'hotel'
   table_count?: number
@@ -163,7 +164,7 @@ const isHotel = restaurant.venue_type === 'hotel'
               variants={fadeUp} initial="hidden" whileInView="show" viewport={{ once: true }} custom={3}
               className="text-primary font-medium text-[13.5px] leading-relaxed max-w-lg"
             >
-              {restaurant.amenities ??
+              {amenityText(restaurant.amenities) ??
                 `${restaurant.name} offers an exceptional dining experience crafted with the finest ingredients, expert chefs, and warm hospitality. Come discover flavors that tell a story.`}
             </motion.p>
           </div>

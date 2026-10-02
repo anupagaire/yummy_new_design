@@ -4,12 +4,13 @@ import RestaurantPhotoSlider from './RestaurantPhotoSlider'
 import {
   MapPin,Utensils,  ChevronRight,
   Star,  Users,  Leaf,  Award,  Coffee, BedDouble,  Heart,
-  Crown,  Shield,  ChefHat,  Truck,  Ticket,  Quote,  Check,  CalendarCheck,
+  Crown,  Shield,  Truck,  Ticket,  Quote,  Check,  CalendarCheck,
 } from 'lucide-react'
 import Image from 'next/image'
-import { useState, useEffect } from 'react'
 import TopRatedSectionClient from '@/components/menu/TopRatedSection';
 import { motion, type Variants } from "framer-motion";
+import { toSlug } from '@/lib/slug';
+import { amenityList } from '@/lib/amenities';
 
 const fadeIn = {
   hidden: { opacity: 0 },
@@ -58,20 +59,18 @@ interface RestaurantAboutProps {
     zip?: string | null
     availability?: string | null
     description?: string | null
-    amenities?: string | null
+    amenities?: string | string[] | null
     venue_type?: 'restaurant' | 'hotel'
-    table_count?: number
-    room_count?: number
+    table_count?: number | null
+    room_count?: number | null
     accepts_online_orders?: boolean
+    rating_average?: string | number | null
+    rating_count?: number | null
     photos?: { id: number; photo_url: string; purpose?: string }[]
   }
   addToCart?: (item: any, options?: any[]) => void
   getQty?: (itemId: string | number) => number
   updateQty?: (cartKey: string, delta: number) => void
-}
-
-function toSlug(name: string) {
-  return name.toLowerCase().trim().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '')
 }
 
 function resolvePhoto(url?: string | null): string | null {
@@ -87,87 +86,15 @@ const TicketNotches = () => (
   </>
 )
 
-// ── Skeleton Components ──
-const SkeletonText = ({ className = '' }: { className?: string }) => (
-  <div className={`animate-pulse bg-primary/5 rounded ${className}`} />
-)
-
-const SkeletonImage = () => (
-  <div className="relative w-full aspect-[4/5] max-h-[580px] rounded-[2rem] overflow-hidden bg-primary/5 animate-pulse">
-    <div className="absolute inset-0 flex items-center justify-center">
-      <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-primary/10" />
-    </div>
-  </div>
-)
-
-const SkeletonBadge = () => (
-  <div className="animate-pulse bg-primary/5 rounded-full px-3 sm:px-4 py-2 sm:py-2.5 w-36 sm:w-48 h-8 sm:h-10" />
-)
-
-const SkeletonStats = () => (
-  <div className="flex items-center gap-0 pt-2">
-    {[1, 2, 3].map((i) => (
-      <div key={i} className="flex items-center">
-        <div className={`${i > 0 ? 'pl-4 sm:pl-6 lg:pl-8' : ''} ${i < 3 ? 'pr-4 sm:pr-6 lg:pr-8' : ''}`}>
-          <div className="animate-pulse bg-primary/5 rounded h-6 sm:h-8 w-12 sm:w-16" />
-          <div className="animate-pulse bg-primary/5 rounded h-2.5 sm:h-3 w-10 sm:w-12 mt-0.5" />
-        </div>
-        {i < 3 && <div className="h-8 sm:h-10 w-px bg-primary/10" />}
-      </div>
-    ))}
-  </div>
-)
-
-const SkeletonPillars = () => (
-  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
-    {[1, 2, 3, 4].map((i) => (
-      <div key={i} className="rounded-2xl p-4 sm:p-6 border border-primary/8 bg-white animate-pulse">
-        <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-primary/5" />
-        <div className="mt-3 sm:mt-4 space-y-2">
-          <div className="h-3.5 sm:h-4 bg-primary/5 rounded w-3/4" />
-          <div className="h-2.5 sm:h-3 bg-primary/5 rounded w-full" />
-        </div>
-      </div>
-    ))}
-  </div>
-)
-
-const SkeletonGallery = () => (
-  <div className="rounded-3xl overflow-hidden border border-primary/8 animate-pulse">
-    <div className="h-64 sm:h-80 lg:h-100 bg-primary/5" />
-  </div>
-)
-
-const SkeletonCTA = () => (
-  <div className="relative rounded-3xl overflow-hidden p-8 sm:p-14 lg:p-20 bg-primary/5 animate-pulse">
-    <div className="max-w-4xl mx-auto text-center space-y-4 sm:space-y-6">
-      <div className="h-3 sm:h-4 bg-primary/10 rounded w-32 sm:w-48 mx-auto" />
-      <div className="h-8 sm:h-10 lg:h-12 bg-primary/10 rounded w-64 sm:w-80 lg:w-96 mx-auto" />
-      <div className="h-4 sm:h-5 lg:h-6 bg-primary/10 rounded w-48 sm:w-64 mx-auto" />
-      <div className="flex justify-center gap-3 sm:gap-4">
-        <div className="h-10 sm:h-12 bg-primary/10 rounded-full w-32 sm:w-40" />
-      </div>
-    </div>
-  </div>
-)
-
 // ── MAIN COMPONENT ──
 export default function RestaurantAbout({ restaurant, addToCart, getQty, updateQty }: RestaurantAboutProps) {
   const locationParts = [restaurant.address, restaurant.zip].filter(Boolean)
   const slug = toSlug(restaurant.name)
-  const [isLoading, setIsLoading] = useState(true)
 
-  // const galleryPhotos = restaurant.photos?.filter((p) => p.purpose === 'gallery') ?? []
-
-const galleryPhotos = restaurant.photos?.filter((p) => p.purpose === 'gallery') ?? []
-const homeGalleryPhotos = galleryPhotos.slice(0, 6)  
+  const galleryPhotos = restaurant.photos?.filter((p) => p.purpose === 'gallery') ?? []
+  const homeGalleryPhotos = galleryPhotos.slice(0, 6)
 
   const imageUrl = resolvePhoto(galleryPhotos[0]?.photo_url)
-
-  useEffect(() => {
-    const timer = setTimeout(() => setIsLoading(false), 1000)
-    return () => clearTimeout(timer)
-  }, [])
 
   // ── STATIC PILLARS ──
   const pillars = [
@@ -197,48 +124,62 @@ const homeGalleryPhotos = galleryPhotos.slice(0, 6)
     },
   ]
 
-  // ── STATIC VALUE PROPOSITIONS ──
-  const valueProps = [
-    {
-      icon: ChefHat,
-      label: 'Expertly Crafted',
-      desc: 'Each dish is meticulously prepared with years of culinary expertise',
-    },
-    {
-      icon: Truck,
-      label: 'Fresh Daily',
-      desc: 'Ingredients sourced from local farms and markets every morning',
-    },
-    {
-      icon: Shield,
-      label: 'Hygienic & Safe',
-      desc: 'Your health and safety are our top priority with strict protocols',
-    },
-    {
-      icon: Heart,
-      label: 'Warm Hospitality',
-      desc: 'We treat every guest like family with personalized service',
-    },
-  ]
+  // ── REAL AMENITIES ──
+  // The API stores amenities as a JSON list (e.g. ["WiFi", "Parking"]), but
+  // legacy/admin free-text submissions can be a delimited string. `amenityList`
+  // normalises both shapes into a clean, de-duplicated string[].
+  const amenities = amenityList(restaurant.amenities)
 
- // ── STATS ──
   const isHotel = restaurant.venue_type === 'hotel'
   const locationCount = isHotel ? restaurant.room_count : restaurant.table_count
-  const stats = [
-    { value: `${locationCount ?? (isHotel ? '10' : '20')}+`, label: isHotel ? 'Rooms' : 'Tables', icon: isHotel ? BedDouble : Coffee },
-    { value: '100%', label: 'Fresh Daily', icon: Leaf },
-    { value: '5★', label: 'Rated', icon: Star },
-  ]
 
-  // ── STATIC AMENITIES ──
-  const amenities = [
-    'Free WiFi',
-    'Parking Available',
-    'Outdoor Seating',
-    'Air Conditioning',
-    'Family Friendly',
-    'Wheelchair Access',
-  ]
+  const ratingAverage = Number(restaurant.rating_average ?? 0) || 0
+  const ratingCount = Number(restaurant.rating_count ?? 0) || 0
+  const hasRating = ratingCount > 0 && ratingAverage > 0
+
+  // ── STATS (real data only) ──
+  const stats: { value: string; label: string; icon: typeof Star }[] = []
+  if (typeof locationCount === 'number' && locationCount > 0) {
+    stats.push({
+      value: String(locationCount),
+      label: isHotel ? 'Rooms' : 'Tables',
+      icon: isHotel ? BedDouble : Coffee,
+    })
+  }
+  if (hasRating) {
+    stats.push({ value: `${ratingAverage.toFixed(1)}★`, label: 'Rated', icon: Star })
+  }
+
+  // ── VALUE PROPOSITIONS (derived from real restaurant data) ──
+  const valueProps: { icon: typeof Star; label: string; desc: string }[] = []
+  if (restaurant.accepts_online_orders) {
+    valueProps.push({
+      icon: Truck,
+      label: 'Order Online',
+      desc: `Order from ${restaurant.name} for delivery or pickup, straight from the menu.`,
+    })
+  }
+  if (isHotel && typeof restaurant.room_count === 'number' && restaurant.room_count > 0) {
+    valueProps.push({
+      icon: BedDouble,
+      label: 'Rooms Available',
+      desc: `Stay and dine under one roof — ${restaurant.room_count} rooms available.`,
+    })
+  }
+  if (amenities.length > 0) {
+    valueProps.push({
+      icon: Shield,
+      label: 'On-site Amenities',
+      desc: amenities.slice(0, 3).join(' · '),
+    })
+  }
+  if (hasRating) {
+    valueProps.push({
+      icon: Heart,
+      label: 'Guest Rated',
+      desc: `Rated ${ratingAverage.toFixed(1)}/5 by ${ratingCount} ${ratingCount === 1 ? 'guest' : 'guests'}.`,
+    })
+  }
 
   return (
     <div className="overflow-hidden bg-[#FDF8F0] text-primary">
@@ -258,18 +199,6 @@ const homeGalleryPhotos = galleryPhotos.slice(0, 6)
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 sm:gap-12 lg:gap-16 items-center">
             {/* LEFT — Text */}
             <div className="flex flex-col gap-5 sm:gap-7">
-              {isLoading ? (
-                <>
-                  <div className="space-y-2 sm:space-y-3">
-                    <SkeletonText className="h-6 sm:h-8 w-24 sm:w-32" />
-                    <SkeletonText className="h-12 sm:h-16 w-48 sm:w-64" />
-                  </div>
-                  <SkeletonText className="h-16 sm:h-20 w-full max-w-lg" />
-                  <SkeletonBadge />
-                  <SkeletonStats />
-                  <SkeletonText className="h-10 sm:h-12 w-32 sm:w-40 rounded-full" />
-                </>
-              ) : (
                 <>
                   <div>
                     <h2 className="text-2xl sm:text-4xl lg:text-5xl xl:text-6xl font-bold text-gray-900 mb-2 sm:mb-4">
@@ -310,7 +239,8 @@ const homeGalleryPhotos = galleryPhotos.slice(0, 6)
                     </motion.div>
                   )}
 
-                  {/* Stats with icons */}
+                  {/* Stats with icons — rendered only for data we actually have */}
+                  {stats.length > 0 && (
                   <motion.div
                     variants={fadeUp}
                     initial="hidden"
@@ -339,6 +269,7 @@ const homeGalleryPhotos = galleryPhotos.slice(0, 6)
                       )
                     })}
                   </motion.div>
+                  )}
 
                   {/* CTAs */}
                   <motion.div
@@ -359,7 +290,6 @@ const homeGalleryPhotos = galleryPhotos.slice(0, 6)
                     </Link>
                   </motion.div>
                 </>
-              )}
             </div>
 
             {/* RIGHT — Image */}
@@ -370,9 +300,6 @@ const homeGalleryPhotos = galleryPhotos.slice(0, 6)
               viewport={{ once: true }}
               className="relative w-full"
             >
-              {isLoading ? (
-                <SkeletonImage />
-              ) : (
                 <div className="relative w-full aspect-[4/5] max-h-[580px] rounded-[2rem] overflow-hidden border-4 border-white shadow-2xl shadow-primary/10 group">
                   {imageUrl ? (
                     <Image
@@ -391,7 +318,6 @@ const homeGalleryPhotos = galleryPhotos.slice(0, 6)
                   {/* Gradient overlay */}
                   <div className="absolute inset-0 bg-gradient-to-t from-primary/60 via-transparent to-transparent" />
                 </div>
-              )}
             </motion.div>
           </div>
         </div>
@@ -427,9 +353,6 @@ const homeGalleryPhotos = galleryPhotos.slice(0, 6)
             </h2>
           </motion.div>
  
-          {isLoading ? (
-            <SkeletonPillars />
-          ) : (
             <motion.div
               variants={fadeIn}
               initial="hidden"
@@ -494,7 +417,6 @@ const homeGalleryPhotos = galleryPhotos.slice(0, 6)
                 );
               })}
             </motion.div>
-          )}
         </div>
       </section>
 
@@ -526,9 +448,6 @@ const homeGalleryPhotos = galleryPhotos.slice(0, 6)
               </Link>
             </motion.div>
 
-          {isLoading ? (
-  <SkeletonGallery />
-) : (
   <motion.div
     variants={fadeUp}
     initial="hidden"
@@ -565,7 +484,6 @@ const homeGalleryPhotos = galleryPhotos.slice(0, 6)
       )
     })}
   </motion.div>
-)}
 
             <Link
               href={`/restaurants/${slug}/gallery`}
@@ -578,6 +496,7 @@ const homeGalleryPhotos = galleryPhotos.slice(0, 6)
         </section>
       )}
 
+      {amenities.length > 0 && (
       <section className="px-4 sm:px-6 lg:px-8 py-2 sm:py-16 lg:py-4">
         <div className="max-w-5xl mx-auto">
           <motion.div
@@ -638,7 +557,9 @@ const homeGalleryPhotos = galleryPhotos.slice(0, 6)
           </motion.div>
         </div>
       </section>
+      )}
 
+      {valueProps.length > 0 && (
       <section className="px-4 sm:px-6 lg:px-8 py-2 lg:py-1">
         <div className="max-w-7xl mx-auto">
           <motion.div
@@ -702,12 +623,10 @@ const homeGalleryPhotos = galleryPhotos.slice(0, 6)
           </motion.div>
         </div>
       </section>
+      )}
 
       <section className="px-4 sm:px-6 lg:px-8 pb-10 sm:pb-14 lg:pb-20 pt-2 sm:pt-4">
         <div className="max-w-6xl mx-auto">
-          {isLoading ? (
-            <SkeletonCTA />
-          ) : (
             <motion.div
               variants={fadeUp}
               initial="hidden"
@@ -762,7 +681,6 @@ const homeGalleryPhotos = galleryPhotos.slice(0, 6)
                 </Link>
               </div>
             </motion.div>
-          )}
         </div>
       </section>
     </div>

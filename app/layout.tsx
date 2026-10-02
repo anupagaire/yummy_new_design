@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { Playfair_Display, Lato } from "next/font/google";
 import "./globals.css";
 import { getWebsiteContent } from "@/lib/websiteContent";
+import JsonLd from "@/components/seo/JsonLd";
 import Script from "next/script";
 import ClientLayout from "./ClientLayout";
 import Navbar from "@/components/layout/Navbar";
@@ -27,17 +28,23 @@ export const metadata: Metadata = {
   metadataBase: new URL(
     process.env.NEXT_PUBLIC_SITE_URL ?? "https://yummynepal.com"
   ),
-  title: "Yummy Nepal | Restaurant & Hotel Management Platform",
+  // The root title/description is the default for every route that doesn't
+  // override it. It used to describe only the B2B side ("Restaurant & Hotel
+  // Management Platform"), which conflicted with the consumer-facing homepage
+  // and split the brand's entity signal. It now leads with the consumer
+  // proposition and keeps the platform angle second.
+  title: "Yummy Nepal — Restaurant Menus, Prices & Reviews in Nepal",
   description:
-    "Yummy Nepal is a restaurant and hotel management platform for QR ordering, sales, inventory, kitchen, staff and more.",
+    "Compare menus, prices and reviews from restaurants across Nepal. Scan QR menus and order online — the platform restaurants use to serve guests better.",
   keywords: [
+    "restaurants Nepal",
+    "restaurant menus Nepal",
+    "compare food prices Nepal",
+    "QR menu Nepal",
+    "order food online Nepal",
     "restaurant management Nepal",
     "hotel management Nepal",
-    "QR ordering Nepal",
-    "restaurant POS Nepal",
     "restaurant software Nepal",
-    "hotel software Nepal",
-    "inventory management restaurant",
   ],
   openGraph: {
     title: "Yummy Nepal | Restaurant & Hotel Management Platform",
@@ -96,6 +103,68 @@ async function SiteFooter() {
   );
 }
 
+const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://yummynepal.com").replace(/\/+$/, "");
+
+/**
+ * The site's `WebSite` + `Organization` graph.
+ *
+ * This replaces the `WebSite` block that used to live in `ClientLayout` — which
+ * shipped on *every* route and told Google the site is called "Best Restaurants
+ * in Nepal". `WebSite.name` is exactly what the brand query and the
+ * site-name/sitelinks features read, so the name here has to be the real brand.
+ * `Organization` + `sameAs` is what lets Google treat the Instagram, YouTube and
+ * Facebook profiles as the *same* entity as this domain instead of competitors
+ * for the brand name.
+ *
+ * Built from the CMS (so `sameAs` carries whatever profiles are configured) and
+ * kept behind Suspense for the same reason as the navbar/footer above: awaiting
+ * this endpoint in RootLayout itself blocked the first byte of every route.
+ */
+async function SiteStructuredData() {
+  const content = await getWebsiteContent();
+  const sameAs: string[] = (content?.socials ?? [])
+    .map((s: { href?: string }) => s.href)
+    .filter((href: string | undefined): href is string => Boolean(href));
+
+  return (
+    <JsonLd
+      data={{
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "@id": `${SITE_URL}/#website`,
+            url: SITE_URL,
+            name: "Yummy Nepal",
+            // The spellings people actually type — "yummynepal" is one word.
+            alternateName: ["YummyNepal", "Yummy Nepal Restaurant Platform"],
+            description:
+              "Compare restaurant menus, prices and reviews across Nepal, scan QR menus and order online.",
+            publisher: { "@id": `${SITE_URL}/#organization` },
+            potentialAction: {
+              "@type": "SearchAction",
+              // `/restaurants` reads ordering/amenities/city but NOT `q`, so the
+              // old target pointed at a page that silently ignored the query.
+              // `/search` is the route the navbar's own search box uses.
+              target: `${SITE_URL}/search?q={search_term_string}`,
+              "query-input": "required name=search_term_string",
+            },
+          },
+          {
+            "@type": "Organization",
+            "@id": `${SITE_URL}/#organization`,
+            name: "Yummy Nepal",
+            alternateName: "YummyNepal",
+            url: SITE_URL,
+            logo: { "@type": "ImageObject", url: `${SITE_URL}/logo1.jpeg` },
+            ...(sameAs.length > 0 ? { sameAs } : {}),
+          },
+        ],
+      }}
+    />
+  );
+}
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
   <html
@@ -115,6 +184,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           __html: `(function(){try{var t=localStorage.getItem('yn-theme');if(t!=='dark')return;var p=location.pathname;var x=['/restaurant-admin','/super-admin','/kitchen','/waiter','/billing','/staff','/profile','/notifications'];for(var i=0;i<x.length;i++){if(p===x[i]||p.indexOf(x[i]+'/')===0){document.documentElement.classList.add('dark');break;}}}catch(e){}})();`,
         }}
       />
+      {/* Site identity for search engines — see SiteStructuredData above. */}
+      <Suspense fallback={null}>
+        <SiteStructuredData />
+      </Suspense>
       <ClientLayout
         navbar={
           <Suspense fallback={<Navbar />}>

@@ -1354,7 +1354,6 @@ function MenuItemCard({ item, categoryName, qty, onAdd, onUpdate }: {
 function PublicMenuSkeleton() {
   return (
     <>
-      <meta name="robots" content="noindex, nofollow" />
       {/* Fonts are self-hosted via next/font in the root layout — see
           app/layout.tsx — so this page no longer injects a Google Fonts
           stylesheet. */}
@@ -1675,7 +1674,6 @@ function PublicMenuPageContent() {
 
   if (error || !restaurant) return (
     <>
-      <meta name="robots" content="noindex, nofollow" />
       {/* Fonts are self-hosted via next/font in the root layout — see
           app/layout.tsx — so this page no longer injects a Google Fonts
           stylesheet. */}
@@ -1690,7 +1688,6 @@ function PublicMenuPageContent() {
 
   if (orderSuccess) return (
     <>
-      <meta name="robots" content="noindex, nofollow" />
       {/* Fonts are self-hosted via next/font in the root layout — see
           app/layout.tsx — so this page no longer injects a Google Fonts
           stylesheet. */}
@@ -1746,7 +1743,6 @@ function PublicMenuPageContent() {
 
   return (
     <>
-      <meta name="robots" content="noindex, nofollow" />
       {/* Fonts are self-hosted via next/font in the root layout — see
           app/layout.tsx — so this page no longer injects a Google Fonts
           stylesheet. */}

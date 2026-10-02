@@ -36,7 +36,11 @@ export const metadata: Metadata = {
     description:
       'View the restaurant menu, compare prices, and order online.',
   },
-  robots: 'index,follow',
+  // The QR menu page is an order-only landing page (thin/duplicate against the
+  // restaurant page), so it is intentionally excluded from search indexes. This
+  // is the single source of truth — the page used to also inject a body-level
+  // <meta name="robots"> that contradicted this value.
+  robots: { index: false, follow: false },
 };
 
 export default function MenuLayout({ children }: { children: React.ReactNode }) {

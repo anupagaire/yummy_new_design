@@ -11,6 +11,7 @@ import type { NextRequest } from "next/server";
 // rule can never drift (they used to disagree, which is how a covering role ended
 // up bounced out of the board that exists for them).
 import { WORKSPACE_ROUTE_ROLES, rolesForPath } from "./lib/roles";
+import { matchesSlug, toSlug } from "./lib/slug";
 
 // The main domain is normally derived from NEXT_PUBLIC_SITE_URL (which already
 // contains it, e.g. https://yummynepal.com → yummynepal.com), so
@@ -86,26 +87,36 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(new URL('/not-found', request.url));
   }
 
-  // ── Main domain: redirect /restaurants/<slug> to verified custom domain ──
+  // ── Main domain: resolve /restaurants/<slug> ──
   const restaurantMatch = pathname.match(/^\/restaurants\/([^/]+)/);
   if (restaurantMatch && restaurantMatch[1]) {
     try {
       const slug = restaurantMatch[1];
-      const apiUrl = `${API_URL}/api/v1/restaurant/?status=true&search=${encodeURIComponent(slug.replace(/-/g, ' '))}&fields=id,custom_domain,custom_domain_verified&page_size=5`;
+      const apiUrl = `${API_URL}/api/v1/restaurant/?status=true&search=${encodeURIComponent(slug.replace(/-/g, ' '))}&fields=id,name,custom_domain,custom_domain_verified&page_size=20`;
       const res = await fetch(apiUrl, { next: { revalidate: 300 } });
       if (res.ok) {
         const data = await res.json();
         const results = data.results ?? [];
-        const restaurant = results.find((r: any) => {
-          const s = r.name.toLowerCase().trim().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
-          return s === slug;
-        });
+        const restaurant = results.find((r: any) => matchesSlug(r.name ?? '', slug));
+        if (restaurant) {
+          // Legacy URLs (pre separator-normalisation, e.g. `chhitomithotowakka`
+          // for `Chhitomitho_towakka`) must not 404 or serve duplicate content.
+          // Send a permanent 308 to the canonical slug, keeping any sub-path
+          // (/menu, /reviews, …) intact.
+          const canonical = toSlug(restaurant.name ?? '');
+          if (canonical && canonical !== slug) {
+            const url = request.nextUrl.clone();
+            url.pathname = `/restaurants/${canonical}${pathname.slice(restaurantMatch[0].length)}`;
+            return NextResponse.redirect(url, { status: 308 });
+          }
+        }
         if (restaurant?.custom_domain && restaurant.custom_domain_verified) {
           // Domain already verified by super-admin via DNS TXT record.
-          // Redirect to the custom domain (enterprise site).
+          // The move to the custom domain is intended to be permanent, so a
+          // 308 (not a 302) is what tells Google to transfer ranking signals.
           return NextResponse.redirect(
             `https://${restaurant.custom_domain}`,
-            { status: 302 }
+            { status: 308 }
           );
         }
       }

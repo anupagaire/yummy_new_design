@@ -1,8 +1,8 @@
-const BASE_URL = process.env.NEXT_PUBLIC_API_URL;
+import { matchesSlug } from './slug';
 
-export function toSlug(name: string) {
-  return name.toLowerCase().trim().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
-}
+export { toSlug, toLegacySlug, matchesSlug } from './slug';
+
+const BASE_URL = process.env.NEXT_PUBLIC_API_URL;
 
 /**
  * Follow DRF pagination (next links) and collect every result.
@@ -29,6 +29,7 @@ async function fetchAllPages(startUrl: string, maxPages = 20, fetchOptions?: Req
 
 export interface SlugResult {
   id: number;
+  name: string;
   custom_domain?: string | null;
   custom_domain_verified?: boolean;
 }
@@ -42,6 +43,7 @@ export interface SlugResult {
 function toSlugResult(r: any): SlugResult {
   return {
     id: r.id,
+    name: r.name ?? '',
     custom_domain: r.custom_domain ?? null,
     custom_domain_verified: r.custom_domain_verified ?? false,
   };
@@ -59,7 +61,7 @@ export async function getRestaurantBySlug(slug: string): Promise<SlugResult | nu
     if (res.ok) {
       const data = await res.json();
       const list = Array.isArray(data) ? data : data.results ?? [];
-      const found = list.find((r: any) => toSlug(r.name) === slug);
+      const found = list.find((r: any) => matchesSlug(r.name, slug));
       if (found) return toSlugResult(found);
     }
 
@@ -70,7 +72,7 @@ export async function getRestaurantBySlug(slug: string): Promise<SlugResult | nu
       20,
       { next: { revalidate: 3600 } }
     );
-    const found = all.find((r: any) => toSlug(r.name) === slug);
+    const found = all.find((r: any) => matchesSlug(r.name, slug));
     if (!found) return null;
     return toSlugResult(found);
   } catch {

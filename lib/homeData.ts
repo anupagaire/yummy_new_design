@@ -1,4 +1,4 @@
-
+import { toSlug } from '@/lib/slug';
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL || '';
 const REVALIDATE = 300; // 5 minutes
@@ -119,10 +119,6 @@ export interface TopCuisineItem {
 }
 
 const CUISINE_QUERIES = ['momo', 'pizza', 'burger', 'icecream', 'coffee', 'sekuwa'];
-
-function toSlug(name: string) {
-  return name.toLowerCase().trim().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
-}
 
 async function fetchTopForCuisine(query: string): Promise<TopCuisineItem | null> {
   const data = await fetchJson<Page<any>>(

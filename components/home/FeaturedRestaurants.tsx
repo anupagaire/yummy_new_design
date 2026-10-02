@@ -10,6 +10,7 @@ import SectionHeader from '@/components/layout/SectionHeader';
 import { getCaptchaToken, clearCaptchaSession } from "@/lib/captcha";
 import CaptchaField from "@/components/captcha/CaptchaField";
 import type { FeaturedRestaurant } from '@/lib/homeData';
+import { toSlug } from '@/lib/slug';
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL;
 const ACCENT = '#FFB703';
@@ -23,10 +24,6 @@ interface Restaurant {
   venue_type?: 'restaurant' | 'hotel';   // ← optional add
   view_count: number;
   coverPhotoUrl?: string | null;
-}
-
-function toSlug(name: string) {
-  return name.toLowerCase().trim().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
 }
 
 function resolvePhoto(url: string | null | undefined): string | null {

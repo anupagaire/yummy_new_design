@@ -1,18 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { Search ,MapPin} from "lucide-react";
 const POPULAR_SEARCHES = ["Momo", "Chowmein", "Pasta", "Coffee", "Newari Khaja", "Pizza"];
-
-const STATS = [
-  { label: "Venues", value: "500+", icon: "🏮" },
-  { label: "Happy Diners", value: "12K+", icon: "👥" },
-  { label: "Cuisines", value: "75+", icon: "🍲" },
-  { label: "Avg Ratings", value: "4.9★", icon: "⭐" },
-];
 
 const TRUST_BADGES = [
   { title: "Authentic Local Flavors", sub: "Curated with Love", icon: "🍃" },
@@ -27,7 +20,7 @@ function formatCity(city: string) {
 
 
 
-export default function HeroSection() {
+export default function HeroSection({ statsSlot }: { statsSlot?: ReactNode }) {
   const router = useRouter();
   const [query, setQuery] = useState("");
   const [location, setLocation] = useState("");
@@ -57,7 +50,10 @@ export default function HeroSection() {
   fill
   priority
   quality={90}
-  alt="Best Restaurants in Nepal"
+  // The homepage hero is the brand image, not a generic category — the old alt
+  // described the *category* ("Best Restaurants in Nepal") on the page that has
+  // to own the "Yummy Nepal" brand query.
+  alt="Yummy Nepal — restaurant menus, prices and reviews across Nepal"
   className="object-cover object-[center_60%]"
   sizes="100vw"
 />
@@ -152,18 +148,11 @@ export default function HeroSection() {
             </div>
           </div>
 
-          {/* ── Stats row ── */}
-          <div className="flex flex-wrap items-center justify-center lg:justify-start gap-x-8 gap-y-4 mt-10">
-            {STATS.map((s) => (
-              <div key={s.label} className="flex items-center gap-2 text-parchment">
-                <span className="text-lg" aria-hidden>{s.icon}</span>
-                <div className="text-left leading-tight">
-                  <div className="text-sm sm:text-base font-semibold">{s.value}</div>
-                  <div className="text-[10px] sm:text-xs text-parchment/60">{s.label}</div>
-                </div>
-              </div>
-            ))}
-          </div>
+          {/* ── Stats row ──
+              Built server-side from the live catalogue (see `HeroStats`) and
+              passed in as a slot so this component keeps no data dependency of
+              its own — the hero still paints in the initial shell. */}
+          {statsSlot}
 
           {/* CTAs */}
           <div className="flex flex-wrap items-center justify-center lg:justify-start gap-4 mt-8">

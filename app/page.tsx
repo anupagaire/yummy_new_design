@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import Hero from '../components/home/Hero';
+import HeroStats, { HeroStatsFallback } from '../components/home/HeroStats';
 import CTASection from '@/components/home/CTASection';
 import Testimonials from '../components/home/Testimonials';
 import HowItWorks from '@/components/home/HowItWorks';
@@ -17,6 +18,7 @@ import PromoMarquee from '@/components/PromoMarquee';
 import HelpCard from '@/components/HelpCard'
 
 import FeaturedRestaurants from '@/components/home/FeaturedRestaurants';
+import ExploreDirectory from '@/components/home/ExploreDirectory';
 
 export const metadata: Metadata = {
   title: 'Yummy Nepal — Compare Restaurant Menus, Prices & Reviews',
@@ -70,6 +72,7 @@ async function HomeSections() {
     <>
       <FeatureShowcase />
       <FeaturedRestaurants restaurants={homeData.featured} />
+      <ExploreDirectory />
       <PromoMarquee promos={homeData.promos} />
       <MoodCollections moods={homeData.moods} />
       <AdBanner ads={homeData.ads} />
@@ -100,6 +103,17 @@ function HomeSectionsFallback() {
           ))}
         </div>
       </div>
+      {/* ExploreDirectory placeholder — same geometry to avoid layout shift. */}
+      <div className="bg-cream py-10 sm:py-14">
+        <div className="max-w-7xl mx-auto px-4 sm:px-8 lg:px-12">
+          <div className="h-10 w-56 bg-black/5 rounded-full mb-8" />
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
+            {Array.from({ length: 8 }).map((_, i) => (
+              <div key={i} className="rounded-2xl bg-white/60 border border-primary/10 h-20" />
+            ))}
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
@@ -108,8 +122,16 @@ export default function HomePage() {
   return (
     <div className="bg-background">
       {/* The Hero carries the LCP. It renders in the initial shell with no
-          data dependency; everything below streams in once its data resolves. */}
-      <Hero />
+          data dependency; everything below streams in once its data resolves.
+          The real stat counters are their own Suspense boundary inside that
+          shell, so the hero paints first and the row fills in behind it. */}
+      <Hero
+        statsSlot={
+          <Suspense fallback={<HeroStatsFallback />}>
+            <HeroStats />
+          </Suspense>
+        }
+      />
       <Suspense fallback={<HomeSectionsFallback />}>
         <HomeSections />
       </Suspense>

@@ -13,14 +13,7 @@ import {
   Star,
   ChevronDown,
 } from 'lucide-react'
-
-function toSlug(name: string) {
-  return name
-    .toLowerCase()
-    .trim()
-    .replace(/\s+/g, '-')
-    .replace(/[^a-z0-9-]/g, '')
-}
+import { toSlug } from '@/lib/slug'
 
 /** One configured peak-hour window, as stored by the API. */
 interface PeakHourWindow {

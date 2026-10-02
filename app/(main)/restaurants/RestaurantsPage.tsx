@@ -8,6 +8,7 @@ import { useSearchParams } from 'next/navigation';
 // 👇 1. Import shared captcha service
 import { getCaptchaToken, clearCaptchaSession } from "@/lib/captcha";
 import CaptchaField from "@/components/captcha/CaptchaField";
+import { toSlug } from '@/lib/slug';
 
 const ITEMS_PER_PAGE = 20;
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL;
@@ -24,10 +25,6 @@ export interface Restaurant {
   distance_km?: number;
   rating_average?: number;
   rating_count?: number;
-}
-
-function toSlug(name: string) {
-  return name.toLowerCase().trim().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
 }
 
 function resolvePhoto(url: string | null | undefined): string | null {

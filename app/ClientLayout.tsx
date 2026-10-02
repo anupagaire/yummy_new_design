@@ -10,19 +10,11 @@ import { NotificationProvider } from '@/context/NotificationContext';
 import { NotificationSoundProvider } from '@/context/NotificationSoundContext';
 import NotificationToastContainer from '@/components/restaurant-admin/NotificationToastContainer';
 
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://yummynepal.com';
-const schemaData = {
-  "@context": "https://schema.org",
-  "@type": "WebSite",
-  "name": "Best Restaurants in Nepal",
-  "url": siteUrl,
-  "description": "Discover, compare menus, rate restaurants and order food online in Nepal.",
-  "potentialAction": {
-    "@type": "SearchAction",
-    "target": `${siteUrl}/restaurants?q={search_term_string}`,
-    "query-input": "required name=search_term_string"
-  }
-};
+// The site's WebSite/Organization JSON-LD used to be injected here — which
+// meant it shipped on every single route and, worse, declared the site's name
+// as "Best Restaurants in Nepal". It now lives in app/layout.tsx as one
+// server-rendered graph with the real brand name and the social profiles
+// attached (`sameAs`).
 
 export default function ClientLayout({
   children,
@@ -77,10 +69,6 @@ export default function ClientLayout({
         <RealtimeProvider>
           <NotificationProvider>
             <NotificationSoundProvider>
-              <script
-                type="application/ld+json"
-                dangerouslySetInnerHTML={{ __html: JSON.stringify(schemaData) }}
-              />
               {!shouldHideNavbar && navbar}
               {children}
               {!shouldHideFooter && footer}
