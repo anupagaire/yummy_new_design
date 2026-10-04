@@ -24,6 +24,19 @@ function timeAgo(iso: string): string {
 const TERMINAL = new Set(['delivered', 'cancelled', 'abandoned']);
 
 /**
+ * Marks a line the counter priced by hand (e.g. 40 Rs chowmin) so no board
+ * mistakes it for the item's normal portion. The kitchen ticket carries the
+ * same tag on paper.
+ */
+function CustomRateTag() {
+  return (
+    <span className="ml-1.5 inline-block rounded-full bg-amber-100 px-1.5 py-0.5 align-middle text-[10px] font-bold text-amber-800">
+      CUSTOM
+    </span>
+  );
+}
+
+/**
  * How long this order has been sitting on the board.
  *
  * Nothing is highlighted for terminal orders, and the severity only exists to
@@ -135,7 +148,10 @@ export default function OrderCard({
                   {batch.items.map((item) => (
                     <li key={item.id} className="flex items-start gap-2 text-sm text-primary">
                       <span className="min-w-6 font-extrabold text-accent">{item.quantity}×</span>
-                      <span className="min-w-0 flex-1 break-words">{item.menu_name}</span>
+                      <span className="min-w-0 flex-1 break-words">
+                        {item.menu_name}
+                        {item.is_custom_price ? <CustomRateTag /> : null}
+                      </span>
                     </li>
                   ))}
                 </ul>
@@ -146,6 +162,7 @@ export default function OrderCard({
                 <span className="min-w-6 font-extrabold text-accent">{item.quantity}×</span>
                 <span className="min-w-0 flex-1">
                   {item.display_name || item.custom_name || item.menu?.name || `Item #${item.id}`}
+                  {item.is_custom_price ? <CustomRateTag /> : null}
                   {item.notes ? (
                     <span className="block text-[11px] italic text-primary/50">{item.notes}</span>
                   ) : null}

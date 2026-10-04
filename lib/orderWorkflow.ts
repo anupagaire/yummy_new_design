@@ -25,6 +25,8 @@ export interface WorkflowOrderItem {
   custom_name?: string | null;
   display_name?: string | null;
   options?: { option_name?: string }[];
+  /** True when staff set a one-off price for this line (shows a CUSTOM tag). */
+  is_custom_price?: boolean;
   /** Price is absent for Kitchen/Waiter payloads. */
   price_at_order?: string;
   subtotal?: string | number;
@@ -37,7 +39,7 @@ export interface WorkflowBatch {
   batch_id: number;
   batch_status: string;
   batch_status_display?: string;
-  items: { id: number; menu_name: string; quantity: number; subtotal?: string }[];
+  items: { id: number; menu_name: string; quantity: number; subtotal?: string; is_custom_price?: boolean }[];
   subtotal?: string;
 }
 

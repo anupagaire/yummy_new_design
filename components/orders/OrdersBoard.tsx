@@ -34,6 +34,8 @@ interface OrderItem {
   batch_id?: number;
   batch_status?: string;
   batch_status_display?: string;
+  /** True when staff set a one-off price for this line (shows a Custom tag). */
+  is_custom_price?: boolean;
   // Fallbacks in case the API sends the name under a different field
   name?: string;
   is_veg?: boolean | null;
@@ -547,6 +549,11 @@ function OrderRow({
             <div className="min-w-0">
               <p className="text-sm text-gray-700 font-medium">
                 {order.items.length} item{order.items.length !== 1 ? "s" : ""}
+                {order.items.some((it) => it.is_custom_price) && (
+                  <span className="ml-1.5 inline-block rounded-full bg-amber-100 px-1.5 py-0.5 align-middle text-[10px] font-bold text-amber-800 dark:bg-amber-950/50 dark:text-amber-300">
+                    Custom
+                  </span>
+                )}
               </p>
               {firstItem && (
                 <p className="text-xs text-secondary truncate max-w-40">
@@ -656,6 +663,11 @@ function OrderDetails({
                 </p>
                 <p className="text-xs text-gray-400 dark:text-gray-500">
                   Qty: {item.quantity}
+                  {item.is_custom_price && (
+                    <span className="ml-1.5 inline-block rounded-full bg-amber-100 px-1.5 py-0.5 align-middle text-[10px] font-bold text-amber-800 dark:bg-amber-950/50 dark:text-amber-300">
+                      Custom rate
+                    </span>
+                  )}
                 </p>
               </div>
             </div>
@@ -853,6 +865,11 @@ function MobileOrderCard({
             {order.items.length} item{order.items.length !== 1 ? "s" : ""}
             {order.items.length > 0 && ` · ${getItemName(order.items[0])}`}
             {order.items.length > 1 && ` +${order.items.length - 1}`}
+            {order.items.some((it) => it.is_custom_price) && (
+              <span className="ml-1.5 inline-block rounded-full bg-amber-100 px-1.5 py-0.5 align-middle text-[10px] font-bold text-amber-800 dark:bg-amber-950/50 dark:text-amber-300">
+                Custom
+              </span>
+            )}
           </span>
         </span>
       </div>

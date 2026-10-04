@@ -41,6 +41,8 @@ interface Category {
   id: number;
   name: string;
   status: boolean;
+  /** Category cover image (first photo), shown in the staff order builder. */
+  photos?: { id: number; photo_url: string; alt?: string | null }[];
 }
 
 interface MenuPhoto {
@@ -296,6 +298,13 @@ const [editingCategory, setEditingCategory] = useState<Category | null>(null);
 const [isCategoryEditModalOpen, setIsCategoryEditModalOpen] = useState(false);
 const [editCategoryName, setEditCategoryName] = useState('');
 const [editCategoryStatus, setEditCategoryStatus] = useState(true);
+// Category cover image (optional). Its file is uploaded after the category
+// itself exists, because the photo API keys off the category's id.
+const [categoryImageFile, setCategoryImageFile] = useState<File | null>(null);
+const [categoryImagePreview, setCategoryImagePreview] = useState<string | null>(null);
+const [editCategoryImageFile, setEditCategoryImageFile] = useState<File | null>(null);
+const [editCategoryImagePreview, setEditCategoryImagePreview] = useState<string | null>(null);
+const [editCategoryRemoveExisting, setEditCategoryRemoveExisting] = useState(false);
   const { profile } = useAuth();
   useRequirePermission(null);
   const isHotel = restaurant?.venue_type === 'hotel';
@@ -322,6 +331,21 @@ const [editCategoryStatus, setEditCategoryStatus] = useState(true);
     }
   }, [profile]);
 
+ /**
+  * Attach (or replace) a category's cover image. The category must already
+  * exist — the photo API is keyed by `type=category` + the category id.
+  */
+ const uploadCategoryPhoto = async (categoryId: number, file: File, existingPhotoId?: number) => {
+  const formData = new FormData();
+  formData.append('type', 'category');
+  formData.append('object_id', categoryId.toString());
+  formData.append('photo', file);
+  const res = existingPhotoId
+    ? await apiFetch(`/api/v1/photo/${existingPhotoId}/`, { method: 'PUT', body: formData })
+    : await apiFetch('/api/v1/photo/', { method: 'POST', body: formData });
+  if (!res.ok) throw new Error('Category image upload failed');
+ };
+
  const handleCreateCategory = async () => {
   if (!newCategoryName.trim() || !restaurantId) return;
   setCreatingCategory(true);
@@ -339,9 +363,21 @@ const [editCategoryStatus, setEditCategoryStatus] = useState(true);
       const err = await res.json().catch(() => ({}));
       throw new Error(err?.detail || 'Failed to create category');
     }
+    const created = await res.json().catch(() => null);
+    // The image is optional and its upload must not lose the category, so a
+    // failure here warns instead of throwing away the created row.
+    if (created?.id && categoryImageFile) {
+      try {
+        await uploadCategoryPhoto(created.id, categoryImageFile);
+      } catch {
+        toast.error('Category created, but the image could not be uploaded');
+      }
+    }
     await fetchCategories();
     setNewCategoryName('');
     setCategoryStatus(true);
+    setCategoryImageFile(null);
+    setCategoryImagePreview(null);
     setIsCategoryModalOpen(false);
     toast.success('Category created successfully');
   } catch (err: any) {
@@ -378,6 +414,9 @@ const handleEditCategory = (category: Category) => {
   setEditingCategory(category);
   setEditCategoryName(category.name);
   setEditCategoryStatus(category.status);
+  setEditCategoryImageFile(null);
+  setEditCategoryImagePreview(category.photos?.[0]?.photo_url ?? null);
+  setEditCategoryRemoveExisting(false);
   setIsCategoryEditModalOpen(true);
 };
 
@@ -397,10 +436,25 @@ const handleUpdateCategory = async () => {
       const err = await res.json().catch(() => ({}));
       throw new Error(err?.detail || 'Failed to update category');
     }
-    
+
+    const existingPhotoId = editingCategory.photos?.[0]?.id;
+    if (editCategoryRemoveExisting && existingPhotoId) {
+      await apiFetch(`/api/v1/photo/${existingPhotoId}/`, { method: 'DELETE' }).catch(() => {});
+    }
+    if (editCategoryImageFile) {
+      try {
+        await uploadCategoryPhoto(editingCategory.id, editCategoryImageFile, existingPhotoId);
+      } catch {
+        toast.error('Category updated, but the image could not be uploaded');
+      }
+    }
+
     await fetchCategories();
     setIsCategoryEditModalOpen(false);
     setEditingCategory(null);
+    setEditCategoryImageFile(null);
+    setEditCategoryImagePreview(null);
+    setEditCategoryRemoveExisting(false);
     toast.success('Category updated successfully');
   } catch (err: any) {
     toast.error(err.message || 'Failed to update category');
@@ -955,7 +1009,7 @@ const handleDelete = async (id: number) => {
       <span className="hidden sm:inline">Refresh</span>
     </Button>
     <Button
-      onClick={() => { setNewCategoryName(''); setCategoryCreateError(''); setIsCategoryModalOpen(true); }}
+      onClick={() => { setNewCategoryName(''); setCategoryCreateError(''); setCategoryImageFile(null); setCategoryImagePreview(null); setIsCategoryModalOpen(true); }}
       variant="outline"
       size="sm"
     >
@@ -1424,6 +1478,42 @@ const handleDelete = async (id: number) => {
           </button>
         </div>
 
+        <div>
+          <label className="text-sm font-medium text-gray-700 block mb-1">Category Image (optional)</label>
+          <div className="flex items-center gap-3">
+            <div className="relative h-16 w-24 shrink-0 overflow-hidden rounded-lg border border-gray-200 bg-gray-50">
+              {categoryImagePreview ? (
+                <Image src={categoryImagePreview} alt="Category" fill unoptimized className="object-cover" sizes="96px" />
+              ) : (
+                <span className="flex h-full w-full items-center justify-center"><ImageIcon className="h-5 w-5 text-gray-300" /></span>
+              )}
+            </div>
+            <label className="cursor-pointer rounded-lg border border-gray-200 px-3 py-1.5 text-xs font-medium text-gray-600 hover:bg-gray-50">
+              {categoryImagePreview ? 'Change image' : 'Upload image'}
+              <input
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (!file) return;
+                  setCategoryImageFile(file);
+                  setCategoryImagePreview(URL.createObjectURL(file));
+                }}
+              />
+            </label>
+            {categoryImagePreview && (
+              <button
+                type="button"
+                onClick={() => { setCategoryImageFile(null); setCategoryImagePreview(null); }}
+                className="text-xs text-gray-400 hover:text-red-500"
+              >
+                Remove
+              </button>
+            )}
+          </div>
+        </div>
+
         {categoryCreateError && (
           <p className="text-sm text-red-600 bg-red-50 border border-red-200 rounded p-2">
             {categoryCreateError}
@@ -1574,6 +1664,43 @@ const handleDelete = async (id: number) => {
               editCategoryStatus ? 'translate-x-5' : 'translate-x-0'
             }`} />
           </button>
+        </div>
+
+        <div>
+          <label className="text-sm font-medium text-gray-700 block mb-1">Category Image (optional)</label>
+          <div className="flex items-center gap-3">
+            <div className="relative h-16 w-24 shrink-0 overflow-hidden rounded-lg border border-gray-200 bg-gray-50">
+              {editCategoryImagePreview ? (
+                <Image src={editCategoryImagePreview} alt="Category" fill unoptimized className="object-cover" sizes="96px" />
+              ) : (
+                <span className="flex h-full w-full items-center justify-center"><ImageIcon className="h-5 w-5 text-gray-300" /></span>
+              )}
+            </div>
+            <label className="cursor-pointer rounded-lg border border-gray-200 px-3 py-1.5 text-xs font-medium text-gray-600 hover:bg-gray-50">
+              {editCategoryImagePreview ? 'Change image' : 'Upload image'}
+              <input
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (!file) return;
+                  setEditCategoryImageFile(file);
+                  setEditCategoryImagePreview(URL.createObjectURL(file));
+                  setEditCategoryRemoveExisting(false);
+                }}
+              />
+            </label>
+            {editCategoryImagePreview && (
+              <button
+                type="button"
+                onClick={() => { setEditCategoryImageFile(null); setEditCategoryImagePreview(null); setEditCategoryRemoveExisting(true); }}
+                className="text-xs text-gray-400 hover:text-red-500"
+              >
+                Remove
+              </button>
+            )}
+          </div>
         </div>
       </div>
 
