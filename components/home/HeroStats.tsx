@@ -35,7 +35,7 @@ function StatRow({ stats }: { stats: HeroStat[] }) {
 export function HeroStatsFallback() {
   return (
     <div className={ROW_CLASS} aria-hidden="true">
-      {[0, 1, 2, 3].map((i) => (
+      {[0, 1, 2, 3, 4].map((i) => (
         <div key={i} className="flex items-center gap-2 animate-pulse">
           <span className="w-5 h-5 rounded-full bg-parchment/20" />
           <div className="text-left leading-tight space-y-1">

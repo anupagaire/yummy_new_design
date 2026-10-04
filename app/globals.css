@@ -723,6 +723,43 @@
   .dark :where(.text-gray-300) {
     color: #CBD2DE;
   }
+  /*
+   * Explicit `dark:` neutral variants.
+   *
+   * The neutral scale is flipped in dark mode (gray-50…300 are the dark
+   * surfaces, gray-700…900 the light text), so a hand-written
+   * `dark:text-gray-100` or `dark:bg-gray-800` resolves against that same
+   * flipped ramp and means the opposite of what was intended: the label paints
+   * #1A1F29 dark text on a dark card (invisible) and the panel paints a
+   * near-white surface. `:where()` is not enough to correct these — the variant
+   * carries an extra `.dark` inside its `:is()`, so these need the explicit
+   * `.dark .dark\:…` form (equal specificity, later source) to win.
+   */
+  .dark .dark\:text-gray-50,
+  .dark .dark\:text-gray-100 {
+    color: #E5E7EB;
+  }
+  .dark .dark\:text-gray-200 {
+    color: #E7EAF0;
+  }
+  .dark .dark\:text-gray-300 {
+    color: #CBD2DE;
+  }
+  .dark .dark\:bg-gray-700 {
+    background-color: #333A47;
+  }
+  .dark .dark\:bg-gray-800 {
+    background-color: #262C38;
+  }
+  .dark .dark\:bg-gray-900 {
+    background-color: #1A1F29;
+  }
+  .dark .dark\:border-gray-700 {
+    border-color: #333A47;
+  }
+  .dark .dark\:border-gray-800 {
+    border-color: #262C38;
+  }
 
   /* Status text: 50-shade labels sit on solid colored chips */
   .dark :where(.text-red-50) {
@@ -974,6 +1011,10 @@
 .dark [style*="background: rgb(250, 248, 245)"] { background-color: #221A12 !important; }
 /* Order-line rows in the add-item / new-order dialogs (menu / custom / empty). */
 .dark [style*="background: rgb(248, 255, 250)"] { background-color: #0F2A18 !important; }
+/* Expanded online order row on the admin Orders board (#f8fff9) — the sibling
+   #fffbf5 dine-in row is handled above; this one was missing, so its light row
+   background stayed under the lightened text and the whole detail vanished. */
+.dark [style*="background: rgb(248, 255, 249)"] { background-color: #0F2A18 !important; }
 .dark [style*="background: rgb(255, 252, 245)"] { background-color: #221A12 !important; }
 .dark [style*="background: rgb(250, 250, 250)"] { background-color: #1A1F29 !important; }
 

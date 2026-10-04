@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import Image from "next/image";
 import {
-  Clock, User, RefreshCw, AlertCircle, Calendar,
+  Clock, User, RefreshCw, AlertCircle, Calendar, Search, X,
   Truck, UtensilsCrossed, ChevronDown, ChevronUp, Phone, Mail, FileText, Timer, ShoppingCart,
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
@@ -297,95 +297,31 @@ function BatchStatusChanger({
   );
 }
 
-function StatusChanger({
+/**
+ * Batch-level status control for orders with more than one round of items.
+ *
+ * The shared `DispatchBar` (Accept & start / Mark ready / Mark served / Cancel
+ * order) only moves the whole order, so a kitchen that has already sent the
+ * first round while the second is still cooking needs per-batch control — that
+ * is the only thing this renders. The old order-level "Update Status" row was
+ * removed because it duplicated those buttons, and its raw Pending → Confirmed
+ * was a status nothing acted on: no ETA, no kitchen clock, so the guest
+ * countdown sat on "waiting for kitchen to accept".
+ */
+function BatchStatusPanel({
   order,
   onOrderUpdated,
 }: {
   order: Order;
   onOrderUpdated: (updatedOrder: Order) => void;
 }) {
-  const [updating, setUpdating] = useState(false);
-  const [error, setError] = useState("");
   const batches = order.batches ?? [];
-  const hasMultipleBatches = batches.length > 1;
-  const nextStatuses = STATUS_FLOW[order.status] ?? [];
+  if (batches.length <= 1) return null;
 
-  // If no batches or single batch: show order-level status changer (backward compat)
-  if (!hasMultipleBatches) {
-    if (nextStatuses.length === 0) {
-      return (
-        <div className="mt-3 flex items-center gap-2">
-          <StatusBadge status={order.status} />
-          <span className="text-xs text-secondary italic">No further actions</span>
-        </div>
-      );
-    }
-
-    const handleStatusChange = async (newStatus: string) => {
-      setUpdating(true);
-      setError("");
-      try {
-        const res = await apiFetch(`/api/v1/admin/orders/${order.id}/`, {
-          method: "PATCH",
-          body: JSON.stringify({ status: newStatus }),
-        });
-        if (!res.ok) {
-          const errData = await res.json().catch(() => ({}));
-          throw new Error(errData.detail || errData.error || `Failed (${res.status})`);
-        }
-        // Re-fetch full order to get updated batches from backend
-        const orderRes = await apiFetch(`/api/v1/admin/orders/${order.id}/`);
-        if (orderRes.ok) {
-          const updated: Order = await orderRes.json();
-          onOrderUpdated(updated);
-        }
-      } catch (e: any) {
-        setError(e.message || "Update failed");
-      } finally {
-        setUpdating(false);
-      }
-    };
-
-    return (
-      <div className="mt-3">
-        <p className="text-xs font-bold uppercase tracking-widest mb-2" style={{ color: "#b8936a" }}>
-          Update Status
-        </p>
-        <div className="flex items-center gap-2 flex-wrap">
-          <StatusBadge status={order.status} />
-          <span className="text-gray-300 text-sm">→</span>
-          {nextStatuses.map((s) => {
-            const cfg = STATUS_CONFIG[s] ?? { label: s, bg: "#513012", color: "#fff", border: "transparent" };
-            const isDanger = s === "cancelled";
-            return (
-              <button
-                key={s}
-                disabled={updating}
-                onClick={(e) => { e.stopPropagation(); handleStatusChange(s); }}
-                className="px-3 py-1.5 rounded-xl text-xs font-bold transition-all"
-                style={{
-                  background: isDanger ? "#fee2e2" : cfg.bg,
-                  color: isDanger ? "#991b1b" : cfg.color,
-                  border: `1.5px solid ${isDanger ? "rgba(153,27,27,0.4)" : cfg.border}`,
-                  opacity: updating ? 0.6 : 1,
-                  cursor: updating ? "not-allowed" : "pointer",
-                }}
-              >
-                {updating ? "..." : `→ ${cfg.label}`}
-              </button>
-            );
-          })}
-        </div>
-        {error && <p className="text-xs text-red-500 mt-1">{error}</p>}
-      </div>
-    );
-  }
-
-  // Multiple batches: show batch-level status changers
   return (
     <div className="mt-3">
       <p className="text-xs font-bold uppercase tracking-widest mb-2" style={{ color: "#b8936a" }}>
-        Batch Status ({batches.length} batches)
+        Batch status ({batches.length} batches)
       </p>
       <div className="space-y-2">
         {batches.map((batch) => (
@@ -421,7 +357,6 @@ function StatusChanger({
           </div>
         ))}
       </div>
-      {error && <p className="text-xs text-red-500 mt-1">{error}</p>}
     </div>
   );
 }
@@ -680,7 +615,8 @@ function OrderDetails({
   onWorkflowError?: (message: string) => void;
 }) {
   return (
-   <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+   <div className="space-y-4">
+   <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
   <div>
     {/* Section heading */}
     <p
@@ -733,40 +669,19 @@ function OrderDetails({
       })}
     </div>
 
-    {/* Total row */}
-    <div className="flex justify-between items-center mt-4 pt-3 border-t border-dashed border-[#b8936a]/35 dark:border-amber-500/25">
-      <span className="text-sm font-bold text-gray-800 dark:text-gray-100">
-        Total
-      </span>
-      <span className="font-bold text-base text-[#513012] dark:text-amber-300">
-        Rs. {parseFloat(order.total_price || "0").toFixed(0)}
-      </span>
-    </div>
-
-    <StatusChanger order={order} onOrderUpdated={onOrderUpdated} />
-
-    {/* Hand-off actions shared with the kitchen / waiter / billing boards.
-        The admin board gets the same action set as the billing counter:
-        add / remove items, send new items to the kitchen, and Bill & settle
-        (served orders only) — no separate "print bill" path. */}
-    {onWorkflowAction && (
-      <div className="mt-3">
-        <DispatchBar
-          order={order as any}
-          showBill
-          onAddItem={onAddItem}
-          onRemoveItem={onRemoveItem}
-          onDone={onWorkflowAction}
-          onError={onWorkflowError ?? (() => {})}
-        />
-        <OrderTimeline orderId={order.id} />
-      </div>
-    )}
-  {/* </div>
-</div> */}
       </div>
 
+      {/* Right column: the money and the actions together, so a whole order +
+          its settle fit on one screen instead of stacking below the items. */}
       <div className="space-y-3">
+      {/* Total */}
+      <div className="flex items-center justify-between rounded-xl bg-[#513012]/5 px-3 py-2">
+        <span className="text-sm font-bold text-gray-800 dark:text-gray-100">Total</span>
+        <span className="font-bold text-lg text-[#513012] dark:text-amber-300">
+          Rs. {parseFloat(order.total_price || "0").toFixed(2)}
+        </span>
+      </div>
+
       <p className="text-xs font-bold uppercase tracking-widest mb-1 text-[#b8936a] dark:text-amber-300">
   {online ? "Delivery Info" : order.venue_type === 'hotel' ? "Room Info" : "Table Info"}
 </p>
@@ -822,7 +737,34 @@ function OrderDetails({
             <span className="italic">{otherNotes}</span>
           </div>
         )}
+
+        <BatchStatusPanel order={order} onOrderUpdated={onOrderUpdated} />
+
+        {onWorkflowAction && <OrderTimeline orderId={order.id} />}
       </div>
+      </div>
+
+      {/* Hand-off actions shared with the kitchen / waiter / billing boards —
+          the same action set as the billing counter: add / remove items, send
+          new items to the kitchen, and Bill & settle (served orders only).
+          They sit full-width *below* the two detail columns: the settle panel
+          opens inside this row and is itself two columns once it is wide
+          enough, so it stays short instead of running long down the narrow
+          right column next to a blank items column. Sticky, so the primary
+          button never scrolls out of view while a long order (or the panel) is
+          being worked. */}
+      {onWorkflowAction && (
+        <div className="sticky bottom-0 z-10 rounded-xl bg-white/95 pt-1 backdrop-blur dark:bg-card/95">
+          <DispatchBar
+            order={order as any}
+            showBill
+            onAddItem={onAddItem}
+            onRemoveItem={onRemoveItem}
+            onDone={onWorkflowAction}
+            onError={onWorkflowError ?? (() => {})}
+          />
+        </div>
+      )}
     </div>
   );
 }
@@ -1062,6 +1004,8 @@ function OrdersPageContent() {
   const [refreshing,    setRefreshing]    = useState(false);
   const [showTodayOnly, setShowTodayOnly] = useState(true);
   const [activeTab,     setActiveTab]     = useState<TabType>("all");
+  // Free-text filter over the current tab: order #, table/room, or the guest.
+  const [searchTerm,    setSearchTerm]    = useState("");
   const [expandedIds,   setExpandedIds]   = useState<Set<number>>(new Set());
   const hasScrolledToHighlight = useRef(false);
   
@@ -1335,6 +1279,29 @@ function OrdersPageContent() {
     return todayOrders;
   }, [todayOrders, activeTab, pendingOrders]);
 
+  // The search box narrows whatever the active tab already shows, so the two
+  // compose instead of fighting. Matches order #, table/room, guest name/phone
+  // and item names, so "205" finds order 205 and "momo" finds the table that
+  // ordered it.
+  const searchedOrders = useMemo(() => {
+    const q = searchTerm.trim().toLowerCase();
+    if (!q) return filteredOrders;
+    return filteredOrders.filter((o) => {
+      const hay = [
+        `#${o.id}`,
+        String(o.id),
+        o.customer_name ?? "",
+        o.customer_phone ?? "",
+        o.table_number ?? "",
+        o.room_number ?? "",
+        ...(o.items ?? []).map((it) => getItemName(it)),
+      ]
+        .join(" ")
+        .toLowerCase();
+      return hay.includes(q);
+    });
+  }, [filteredOrders, searchTerm]);
+
   // Tab counts must match the visible list (`todayOrders`); the stat cards
   // follow orders *placed* today (`todayPlacedOrders`) so every card agrees.
   const onlineCount   = todayOrders.filter(isOnlineOrder).length;
@@ -1360,6 +1327,28 @@ if (loading) return <OrdersBoardSkeleton />;
             <p className="text-secondary text-sm mt-1">Live via SSE</p>
           </div>
           <div className="flex items-center gap-2 flex-wrap">
+            {/* Quick search: order #, table/room, guest or item name */}
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+              <input
+                type="search"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                placeholder="Search #, table, customer…"
+                aria-label="Search orders"
+                className="w-full sm:w-64 rounded-xl border border-gray-200 bg-white py-2 pl-9 pr-8 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+              />
+              {searchTerm && (
+                <button
+                  type="button"
+                  onClick={() => setSearchTerm("")}
+                  aria-label="Clear search"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-0.5 text-gray-400 hover:text-gray-600"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
             {/* Branch filter for brand owners */}
             {isBrandOwner && branches.length > 0 && (
               <div className="flex items-center gap-2">
@@ -1524,13 +1513,13 @@ if (loading) return <OrdersBoardSkeleton />;
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-semibold text-gray-800">
                 {activeTab === "all" ? "All Orders" : activeTab === "online" ? "🚚 Online Orders" : "🍽️ Table Orders"}
-                <span className="text-sm font-normal text-secondary ml-2">({filteredOrders.length})</span>
+                <span className="text-sm font-normal text-secondary ml-2">({searchedOrders.length})</span>
               </h2>
               <p className="text-xs text-secondary">Click a row to expand · Change status in expanded view</p>
             </div>
           </CardHeader>
           <CardContent className="p-0">
-            {filteredOrders.length === 0 ? (
+            {searchedOrders.length === 0 ? (
               <div className="text-center py-20 text-secondary">
                 <div className="text-5xl mb-4">
                   {activeTab === "online" ? "🚚" : activeTab === "table" ? "🍽️" : "📋"}
@@ -1557,7 +1546,7 @@ if (loading) return <OrdersBoardSkeleton />;
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-gray-50">
-                      {filteredOrders.map((order) => (
+                      {searchedOrders.map((order) => (
                         <OrderRow
                           key={order.id}
                           order={order}
@@ -1577,7 +1566,7 @@ if (loading) return <OrdersBoardSkeleton />;
 
                 {/* Mobile: stacked order cards */}
                 <div className="md:hidden space-y-3 p-3">
-                  {filteredOrders.map((order) => (
+                  {searchedOrders.map((order) => (
                     <MobileOrderCard
                       key={order.id}
                       order={order}

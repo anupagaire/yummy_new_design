@@ -13,6 +13,10 @@ import { toSlug, toLegacySlug } from '@/lib/slug';
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? '';
 const REVALIDATE = 3600;
+// The completed-order counter changes by the minute across the whole network,
+// so it revalidates far more often than the slow-moving catalogue data — but
+// still on a cache, so the homepage never fans out a query per visitor.
+const PUBLIC_STATS_REVALIDATE = 60;
 
 const RESTAURANT_FIELDS =
   'id,name,city,status,view_count,venue_type,cover_photo,rating_average,rating_count';
@@ -84,33 +88,22 @@ export async function getAllRestaurantsBrief(): Promise<DirectoryRestaurant[]> {
 }
 
 /**
- * Distinct menu-category names across the whole catalogue. The API exposes no
- * restaurant-level cuisine field, so the category names (MoMo, Pizza, Sekuwa,
- * …) are the closest real signal for the hero's "Cuisines" stat.
+ * Total menu items across the whole catalogue. The paginated menu API reports
+ * the grand total in `count`, so a page size of 1 is enough — there is no need
+ * to walk every page just to show the number.
  */
-async function getDishCategoryNames(): Promise<string[]> {
-  const seen = new Map<string, string>();
-  let next: string | null = `${BASE_URL}/api/v1/category/?fields=name&page_size=100`;
-  let pages = 0;
-
+async function getDishCount(): Promise<number> {
   try {
-    while (next && pages < 10) {
-      const res: Response = await fetch(next, { next: { revalidate: REVALIDATE } });
-      if (!res.ok) break;
-      const data: { results?: { name?: string }[]; next?: string | null } = await res.json();
-      for (const category of data.results ?? []) {
-        const name = (category.name ?? '').trim();
-        if (!name) continue;
-        seen.set(name.toLowerCase(), name);
-      }
-      next = data.next ?? null;
-      pages += 1;
-    }
+    const res: Response = await fetch(`${BASE_URL}/api/v1/menu/?page_size=1`, {
+      next: { revalidate: REVALIDATE },
+    });
+    if (!res.ok) return 0;
+    const data: { count?: number } = await res.json();
+    const count = Number(data.count);
+    return Number.isFinite(count) && count > 0 ? count : 0;
   } catch {
-    // fall through with whatever we collected
+    return 0;
   }
-
-  return [...seen.values()];
 }
 
 /**
@@ -147,6 +140,40 @@ async function getDistinctDinerCount(): Promise<number> {
   return seen.size;
 }
 
+interface PublicOrderStats {
+  /** Distinct diners on successful orders across every restaurant. */
+  happyCustomers: number;
+  /** Orders that reached served or settled across every restaurant. */
+  completedOrders: number;
+}
+
+/**
+ * Network-wide order counters from the backend's cached public stats endpoint.
+ *
+ * Public reviews are overwhelmingly anonymous, so a reviewer head-count is
+ * zero and worthless here — the diner count has to come from orders. Degrades
+ * to zeros rather than throwing so a cold backend never takes the hero down.
+ */
+async function getPublicOrderStats(): Promise<PublicOrderStats> {
+  const empty: PublicOrderStats = { happyCustomers: 0, completedOrders: 0 };
+  try {
+    const res: Response = await fetch(`${BASE_URL}/api/v1/public-stats/`, {
+      next: { revalidate: PUBLIC_STATS_REVALIDATE },
+    });
+    if (!res.ok) return empty;
+    const data: { happy_customers?: number; completed_orders?: number } = await res.json();
+    const happyCustomers = Number(data.happy_customers);
+    const completedOrders = Number(data.completed_orders);
+    return {
+      happyCustomers: Number.isFinite(happyCustomers) && happyCustomers > 0 ? happyCustomers : 0,
+      completedOrders: Number.isFinite(completedOrders) && completedOrders > 0 ? completedOrders : 0,
+    };
+  } catch {
+    // fall through — treat an unreachable stats endpoint as "no data yet"
+    return empty;
+  }
+}
+
 export interface HeroStat {
   icon: string;
   value: string;
@@ -170,18 +197,21 @@ function plural(n: number, singular: string, pluralForm: string): string {
  * value is a real number pulled from the live catalogue, and a slot is omitted
  * entirely rather than guessed when its data isn't available yet.
  *
- *   Venues       — published restaurants
- *   Happy Diners — distinct guests who have left a review (deduplicated by
- *                  reviewer id, so multiple reviews by one guest count once)
- *   Cuisines     — distinct menu categories across those restaurants
- *   Avg Rating   — rating-count-weighted mean across every review, over the
- *                  restaurants that actually have one
+ *   Venues          — published restaurants
+ *   Happy Diners    — distinct guests who have left a review (deduplicated by
+ *                     reviewer id, so multiple reviews by one guest count once)
+ *   Happy Customers — distinct diners on successful orders across every
+ *                     restaurant (the public "customers served" counter)
+ *   Dishes          — menu items across those restaurants (variety on offer)
+ *   Avg Rating      — rating-count-weighted mean across every review, over the
+ *                     restaurants that actually have one
  */
 export async function getHeroStats(): Promise<HeroStat[]> {
-  const [restaurants, categories, dinerCount] = await Promise.all([
+  const [restaurants, dishCount, dinerCount, orderStats] = await Promise.all([
     getAllRestaurantsBrief(),
-    getDishCategoryNames(),
+    getDishCount(),
     getDistinctDinerCount(),
+    getPublicOrderStats(),
   ]);
 
   const stats: HeroStat[] = [];
@@ -203,11 +233,24 @@ export async function getHeroStats(): Promise<HeroStat[]> {
     });
   }
 
-  if (categories.length > 0) {
+  // Deliberately kept alongside "Happy Diners" rather than replacing it. The
+  // diner count comes from real orders — a distinct-diner head-count, falling
+  // back to the completed-order count if no diner could be identified — so the
+  // stat still shows a real number even when every public review is anonymous.
+  const happyCustomers = orderStats.happyCustomers || orderStats.completedOrders;
+  if (happyCustomers > 0) {
     stats.push({
-      icon: '🍲',
-      value: compactCount(categories.length),
-      label: plural(categories.length, 'Cuisine', 'Cuisines'),
+      icon: '😊',
+      value: compactCount(happyCustomers),
+      label: plural(happyCustomers, 'Happy Customer', 'Happy Customers'),
+    });
+  }
+
+  if (dishCount > 0) {
+    stats.push({
+      icon: '🍽️',
+      value: compactCount(dishCount),
+      label: plural(dishCount, 'Dish', 'Dishes'),
     });
   }
 

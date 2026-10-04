@@ -148,10 +148,10 @@ function buildReceiptHtml(bill: BillPayload, estimate = false): string {
   <hr />
   <table class="totals">
     <tr><td class="label">Subtotal</td><td class="value">${esc(bill.subtotal)}</td></tr>
+    <tr><td class="label">${vatLabel}</td><td class="value">${esc(vatValue)}</td></tr>
     ${parseFloat(bill.discount_amount || '0') > 0
       ? `<tr><td class="label">Discount (${bill.discount_is_flat ? `Rs. ${esc(bill.discount_flat_amount)}` : `${esc(bill.discount_percent)}%`})${bill.discount_reason ? ` — ${esc(bill.discount_reason)}` : ''}</td><td class="value">− ${esc(bill.discount_amount)}</td></tr>`
       : ''}
-    <tr><td class="label">${vatLabel}</td><td class="value">${esc(vatValue)}</td></tr>
     <tr class="grand"><td class="label">TOTAL</td><td class="value">Rs. ${esc(bill.total)}</td></tr>
     ${bill.payment_parts && bill.payment_parts.length > 1
       ? bill.payment_parts

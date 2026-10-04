@@ -19,7 +19,15 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Banknote, Loader2, Receipt, Search, ShieldAlert, UserPlus } from 'lucide-react';
+import {
+  ArrowLeftRight,
+  Banknote,
+  Loader2,
+  Receipt,
+  Search,
+  ShieldAlert,
+  UserPlus,
+} from 'lucide-react';
 
 import { useAuth } from '@/context/AuthContext';
 import { canOpenAdminArea } from '@/lib/roles';
@@ -57,6 +65,30 @@ const chipBase =
 const inputClass =
   'h-9 w-full rounded-lg border border-primary/15 bg-white px-2.5 text-sm text-primary outline-none focus:border-primary/40';
 
+const round2 = (value: number) => Math.round(value * 100) / 100;
+const roundUpTo5 = (value: number) => Math.ceil(value / 5) * 5;
+
+/**
+ * Payable total once a discount is applied — a client mirror of
+ * `Order.calculate_total`, so the panel shows the same money the server will
+ * record. VAT is charged on the full subtotal, the discount comes off the
+ * VAT-inclusive amount (after VAT), and only the final payable is rounded up to
+ * the next Rs. 5. That way a Rs. 50 discount always takes exactly Rs. 50 off
+ * what the cashier collects.
+ */
+function payableTotalAfterDiscount(
+  subtotal: number,
+  vatRate: number,
+  discount: { percent: number; amount: number },
+): number {
+  const vat = vatRate > 0 ? round2((subtotal * vatRate) / 100) : 0;
+  const gross = subtotal + vat;
+  let off = 0;
+  if (discount.amount > 0) off = Math.min(discount.amount, gross);
+  else if (discount.percent > 0) off = round2((gross * discount.percent) / 100);
+  return roundUpTo5(gross - off);
+}
+
 export default function SettlePanel({
   orderId,
   totalPrice,
@@ -75,13 +107,22 @@ export default function SettlePanel({
   const [discountMode, setDiscountMode] = useState<'percent' | 'amount'>('percent');
   const [flatDiscount, setFlatDiscount] = useState('');
   const [reason, setReason] = useState('');
-  // Split settlement: the guest pays part by the primary method and part by a
-  // second one (typically part online, part cash). Only the second amount is
-  // entered; the primary portion is the bill remainder, computed server-side.
+  // Split settlement is two halves. One half is typed (the amount actually
+  // counted/received) and the other is derived as the remainder, so the two
+  // always add up to the bill exactly. Either half may be cash — a guest can
+  // pay part cash, or split entirely between card / online / wallet.
   const [splitOpen, setSplitOpen] = useState(false);
-  const [splitMethod, setSplitMethod] = useState('online');
+  const [splitMethodA, setSplitMethodA] = useState('cash');
+  const [splitMethodB, setSplitMethodB] = useState('card');
+  // Which half the cashier types; the other shows the computed remainder.
+  const [splitTyped, setSplitTyped] = useState<'A' | 'B'>('A');
   const [splitAmount, setSplitAmount] = useState('');
-  const [splitReference, setSplitReference] = useState('');
+  const [splitRefA, setSplitRefA] = useState('');
+  const [splitRefB, setSplitRefB] = useState('');
+  // The order's ex-VAT subtotal + VAT rate, fetched once so the panel can show
+  // the payable total *after* the entered discount. A split has to add up to the
+  // discounted bill, not the pre-discount one.
+  const [base, setBase] = useState<{ subtotal: number; vatRate: number } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState('');
 
@@ -129,32 +170,76 @@ export default function SettlePanel({
     loadContext();
   }, [loadContext]);
 
+  // Best-effort: without the breakdown the panel falls back to the order total,
+  // which is still correct whenever no discount is entered.
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const bill = await fetchBill(orderId);
+        if (cancelled) return;
+        setBase({
+          subtotal: parseFloat(String(bill.subtotal ?? '0')) || 0,
+          vatRate: parseFloat(String(bill.vat_rate ?? '0').replace('%', '')) || 0,
+        });
+      } catch {
+        if (!cancelled) setBase(null);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [orderId]);
+
   const total = parseFloat(String(totalPrice ?? '0')) || 0;
+  const discountValue = discount.trim() === '' ? 0 : parseFloat(discount) || 0;
+  const flatValue = flatDiscount.trim() === '' ? 0 : parseFloat(flatDiscount) || 0;
+  const activeDiscount = discountMode === 'percent' ? discountValue : flatValue;
+  // The payable total once the entered discount is applied. A split must add up
+  // to this, not the pre-discount total: the server applies the discount first,
+  // then derives the non-fixed half from the discounted bill.
+  const payableTotal =
+    activeDiscount > 0 && base
+      ? payableTotalAfterDiscount(base.subtotal, base.vatRate, {
+          percent: discountMode === 'percent' ? discountValue : 0,
+          amount: discountMode === 'amount' ? flatValue : 0,
+        })
+      : total;
   const paidValue = parseFloat(paid || '0');
-  const change = paid.trim() !== '' && paidValue > total ? paidValue - total : 0;
+  const change =
+    paid.trim() !== '' && paidValue > payableTotal ? paidValue - payableTotal : 0;
 
   // Full amount is exactly accounted for once split is on, so the cash-tender
-  // rules ("must cover the bill", change) do not apply there.
-  const splitValue = splitAmount.trim() === '' ? 0 : parseFloat(splitAmount) || 0;
-  const splitRemaining = Math.max(total - splitValue, 0);
+  // rules ("must cover the bill", change) do not apply there. The typed half is
+  // taken as-is and the other half is the remainder of the bill.
+  const splitTypedValue = splitAmount.trim() === '' ? 0 : parseFloat(splitAmount) || 0;
+  const splitOtherValue = Math.max(payableTotal - splitTypedValue, 0);
+  const splitAmountA = splitTyped === 'A' ? splitTypedValue : splitOtherValue;
+  const splitAmountB = splitTyped === 'B' ? splitTypedValue : splitOtherValue;
+  const splitAmountEntered = splitAmount.trim() !== '';
+  const splitMethodALabel =
+    PAYMENT_METHODS.find((option) => option.value === splitMethodA)?.label ?? splitMethodA;
+  const splitMethodBLabel =
+    PAYMENT_METHODS.find((option) => option.value === splitMethodB)?.label ?? splitMethodB;
   const splitInvalid =
     splitOpen &&
-    (splitMethod === '' || splitMethod === method || splitValue <= 0 || splitValue >= total);
-  const primaryLabel = PAYMENT_METHODS.find((option) => option.value === method)?.label ?? method;
-  const splitSecondLabel =
-    PAYMENT_METHODS.find((option) => option.value === splitMethod)?.label ?? splitMethod;
-  // Cash on *either* side of the split needs the drawer open.
-  const usesCash = method === 'cash' || (splitOpen && splitMethod === 'cash');
+    (splitMethodA === '' ||
+      splitMethodB === '' ||
+      splitMethodA === splitMethodB ||
+      splitTypedValue <= 0 ||
+      splitTypedValue >= payableTotal);
+  // Cash on *either* half of the split needs the drawer open.
+  const usesCash = splitOpen
+    ? splitMethodA === 'cash' || splitMethodB === 'cash'
+    : method === 'cash';
   // Cash cannot be short of the bill: there is no "change" to give back and the
   // order would be recorded as paid for less than it cost. The server refuses a
   // short tender too (see `_settle_bill`), but the counter must never get that
   // far — hence the button is disabled and the input says by how much.
-  const cashShort = !splitOpen && method === 'cash' && paid.trim() !== '' && paidValue < total;
+  const cashShort =
+    !splitOpen && method === 'cash' && paid.trim() !== '' && paidValue < payableTotal;
 
   const capValue = cap === null ? null : parseFloat(cap) || 0;
-  const discountValue = discount.trim() === '' ? 0 : parseFloat(discount) || 0;
-  const flatValue = flatDiscount.trim() === '' ? 0 : parseFloat(flatDiscount) || 0;
-  const activeDiscount = discountMode === 'percent' ? discountValue : flatValue;
   // Only the percentage has a client-side cap preview; a flat Rs. amount is
   // checked against the same limit server-side (cap % converted to money), so
   // an over-limit amount is refused with a clear message rather than guessed at
@@ -223,23 +308,45 @@ export default function SettlePanel({
     }
   };
 
-  /** Turn the split on/off, keeping the two methods distinct. */
+  /**
+   * Turn the split on/off.
+   *
+   * Opening a split resets it to the most common shape (part cash, rest by
+   * card) and puts the typed half on cash — the amount a cashier actually
+   * counts. Credit cannot be half-settled (there is no partial tab), so it is
+   * never offered inside a split.
+   */
   const toggleSplit = () => {
     const next = !splitOpen;
     setSplitOpen(next);
     if (next) {
-      // Credit cannot be half-settled (there is no partial tab), and the two
-      // methods must differ, so nudge the picks off an invalid combination.
-      if (method === 'credit') setMethod('cash');
-      if (splitMethod === method) {
-        setSplitMethod(method === 'cash' ? 'online' : 'cash');
-      }
+      setSplitMethodA('cash');
+      setSplitMethodB('card');
+      setSplitTyped('A');
+      if (method === 'credit') setMethod('card');
+    }
+  };
+
+  /**
+   * Choose the method for one half of a split. Picking the method already on the
+   * other half swaps them, so a duplicate can never be set and the cashier does
+   * not have to clear the other side first.
+   */
+  const chooseSplitMethod = (side: 'A' | 'B', value: string) => {
+    if (side === 'A') {
+      if (value === splitMethodB) setSplitMethodB(splitMethodA);
+      setSplitMethodA(value);
+    } else {
+      if (value === splitMethodA) setSplitMethodA(splitMethodB);
+      setSplitMethodB(value);
     }
   };
 
   const doSettle = async (withPrint: boolean) => {
     if (splitInvalid) {
-      onError('Enter a split amount below the bill total and pick a second method.');
+      onError(
+        'Pick two different methods and enter the half you are typing — above zero and below the bill total.',
+      );
       return;
     }
     if (overCap) {
@@ -247,7 +354,7 @@ export default function SettlePanel({
       return;
     }
     if (cashShort) {
-      onError(`Cash tendered must cover the bill of Rs. ${formatMoney(total)}.`);
+      onError(`Cash tendered must cover the bill of Rs. ${formatMoney(payableTotal)}.`);
       return;
     }
     if (cashNeedsDrawer) {
@@ -265,19 +372,40 @@ export default function SettlePanel({
     setBusy(withPrint ? 'print' : 'settle');
     setNotice('');
     try {
+      // The half the cashier typed is the money they actually counted, so it is
+      // the FIXED side of the split (`split_payment_amount`) and the other half
+      // is derived from the bill. Sending it the other way round let a discount
+      // quietly shrink the counted half instead of the derived one.
+      const splitTypedMethod = splitTyped === 'A' ? splitMethodA : splitMethodB;
+      const splitOtherMethod = splitTyped === 'A' ? splitMethodB : splitMethodA;
+      const splitTypedReference = splitTyped === 'A' ? splitRefA : splitRefB;
+      const splitOtherReference = splitTyped === 'A' ? splitRefB : splitRefA;
       const options = {
-        payment_method: method as 'cash' | 'online' | 'wallet' | 'card' | 'credit',
+        payment_method: (splitOpen ? splitOtherMethod : method) as
+          | 'cash'
+          | 'online'
+          | 'wallet'
+          | 'card'
+          | 'credit',
         // A split derives the first amount from the bill, so a cash tender is
         // only sent for an ordinary single-method settlement.
         paid_amount:
           !splitOpen && method === 'cash' && paid.trim() !== '' ? paidValue : undefined,
-        payment_reference: reference.trim() || undefined,
+        // One reference per non-cash half; a cash half has nothing to reference.
+        payment_reference:
+          (splitOpen
+            ? splitOtherMethod !== 'cash'
+              ? splitOtherReference.trim()
+              : ''
+            : reference.trim()) || undefined,
         split_payment_method: splitOpen
-          ? (splitMethod as 'cash' | 'online' | 'wallet' | 'card')
+          ? (splitTypedMethod as 'cash' | 'online' | 'wallet' | 'card')
           : undefined,
-        split_payment_amount: splitOpen && splitValue > 0 ? splitValue : undefined,
+        split_payment_amount: splitOpen && splitTypedValue > 0 ? splitTypedValue : undefined,
         split_payment_reference:
-          splitOpen && splitMethod !== 'cash' ? splitReference.trim() || undefined : undefined,
+          splitOpen && splitTypedMethod !== 'cash'
+            ? splitTypedReference.trim() || undefined
+            : undefined,
         discount_percent:
           discountMode === 'percent' && discountValue > 0 ? discountValue : undefined,
         discount_amount: discountMode === 'amount' && flatValue > 0 ? flatValue : undefined,
@@ -329,7 +457,7 @@ export default function SettlePanel({
   };
 
   return (
-    <div className="space-y-3 rounded-xl border border-primary/15 bg-primary/[0.02] p-3">
+    <div className="@container space-y-3 rounded-xl border border-primary/15 bg-primary/[0.02] p-3">
       <div className="flex items-center gap-2">
         <Receipt className="h-4 w-4 text-primary/60" />
         <p className="text-xs font-bold text-primary">Settle this order</p>
@@ -342,108 +470,211 @@ export default function SettlePanel({
         </button>
       </div>
 
-      {/* Payment method */}
-      <div className="space-y-1.5">
-        <p className="text-[11px] font-bold uppercase tracking-wide text-primary/50">
-          Payment method
-        </p>
-        <div className="flex flex-wrap gap-1.5">
-          {PAYMENT_METHODS.filter((option) => !splitOpen || option.value !== 'credit').map(
-            (option) => (
+      {/* Live amount due — the figure the cashier reads out. It moves the moment
+          a discount is typed, so nobody has to work out the new total by hand. */}
+      <div className="flex flex-wrap items-baseline justify-between gap-2 rounded-lg border border-primary/10 bg-white px-3 py-2">
+        <span className="text-[11px] font-bold uppercase tracking-wide text-primary/50">
+          Amount due
+        </span>
+        <span className="flex items-baseline gap-2">
+          {activeDiscount > 0 && (
+            <span className="text-[11px] text-primary/40 line-through">
+              Rs. {formatMoney(total)}
+            </span>
+          )}
+          <span className="text-lg font-extrabold text-primary">
+            Rs. {formatMoney(payableTotal)}
+          </span>
+        </span>
+      </div>
+
+      {/* Two columns once the panel itself is wide enough, so the whole settle
+          fits without scrolling in a full-width row — and it stays one column in
+          the narrow order-card columns on the boards. Container-based, not
+          viewport-based, so a big monitor with a small card still stacks. */}
+      <div className="grid gap-3 @lg:grid-cols-2 @lg:items-start">
+      <div className="space-y-3">
+      {/* Payment: one method, or a two-method split. A split is a self-contained
+          block with both method pickers, so the single-method chips are hidden
+          while it is open rather than sitting above it and looking like a
+          leftover choice. */}
+      <div className="space-y-2">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="text-[11px] font-bold uppercase tracking-wide text-primary/50">
+            Payment
+          </span>
+          <div className="ml-auto flex gap-1">
             <button
-              key={option.value}
               type="button"
-              title={option.hint}
-              onClick={() => setMethod(option.value)}
+              onClick={() => {
+                if (splitOpen) toggleSplit();
+              }}
               className={`${chipBase} ${
-                method === option.value
+                !splitOpen
                   ? 'bg-primary text-white'
                   : 'bg-primary/5 text-primary/70 hover:bg-primary/10'
               }`}
             >
-              {option.label}
+              Single method
             </button>
-            ),
-          )}
+            <button
+              type="button"
+              onClick={() => {
+                if (!splitOpen) toggleSplit();
+              }}
+              title="Two methods on one bill — part cash, or split between card / online / wallet"
+              className={`${chipBase} ${
+                splitOpen
+                  ? 'bg-primary text-white'
+                  : 'bg-primary/5 text-primary/70 hover:bg-primary/10'
+              }`}
+            >
+              Split payment
+            </button>
+          </div>
         </div>
-        <button
-          type="button"
-          onClick={toggleSplit}
-          title="The guest pays part by one method and the rest by another — e.g. part online, part cash"
-          className={`${chipBase} ${
-            splitOpen ? 'bg-primary text-white' : 'bg-primary/5 text-primary/70 hover:bg-primary/10'
-          }`}
-        >
-          {splitOpen ? 'Remove split payment' : 'Split payment (part cash / part online)'}
-        </button>
+
+        {!splitOpen && (
+          <div className="flex flex-wrap gap-1.5">
+            {PAYMENT_METHODS.map((option) => (
+              <button
+                key={option.value}
+                type="button"
+                title={option.hint}
+                onClick={() => setMethod(option.value)}
+                className={`${chipBase} ${
+                  method === option.value
+                    ? 'bg-primary text-white'
+                    : 'bg-primary/5 text-primary/70 hover:bg-primary/10'
+                }`}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       {splitOpen && (
-        <div className="space-y-2 rounded-lg border border-primary/15 bg-white p-2.5">
+        <div className="space-y-2.5 rounded-lg border border-primary/15 bg-white p-2.5">
           <p className="text-[11px] font-semibold text-primary/70">
-            {primaryLabel} pays Rs. {formatMoney(splitRemaining)} and {splitSecondLabel} pays
-            the rest. A split is exact money — there is no change.
+            Split this bill in two. Type one half — the other is worked out as the
+            remainder, so the two always add up to the bill and there is no change
+            to give.
           </p>
-          <div className="space-y-1">
-            <span className="text-[11px] font-semibold text-primary/60">Second method</span>
-            <div className="flex flex-wrap gap-1.5">
-              {PAYMENT_METHODS.filter(
-                (option) => option.value !== 'credit' && option.value !== method,
-              ).map((option) => (
-                <button
-                  key={option.value}
-                  type="button"
-                  onClick={() => setSplitMethod(option.value)}
-                  className={`${chipBase} ${
-                    splitMethod === option.value
-                      ? 'bg-primary text-white'
-                      : 'bg-primary/5 text-primary/70 hover:bg-primary/10'
-                  }`}
-                >
-                  {option.label}
-                </button>
-              ))}
-            </div>
-          </div>
-          <div className="grid gap-2 sm:grid-cols-2">
-            <label className="space-y-1">
-              <span className="text-[11px] font-semibold text-primary/60">
-                Amount paid by {splitSecondLabel} (Rs.)
-              </span>
-              <input
-                type="number"
-                inputMode="decimal"
-                min={0}
-                step="0.01"
-                value={splitAmount}
-                onChange={(event) => setSplitAmount(event.target.value)}
-                placeholder="e.g. 200"
-                className={`${inputClass} ${splitInvalid ? 'border-rose-400' : ''}`}
-              />
-            </label>
-            {splitMethod !== 'cash' && (
-              <label className="space-y-1">
-                <span className="text-[11px] font-semibold text-primary/60">
-                  {splitSecondLabel} reference
+
+          {(['A', 'B'] as const).map((side) => {
+            const sideMethod = side === 'A' ? splitMethodA : splitMethodB;
+            const sideLabel = side === 'A' ? splitMethodALabel : splitMethodBLabel;
+            const sideAmount = side === 'A' ? splitAmountA : splitAmountB;
+            const typed = splitTyped === side;
+            return (
+              <div
+                key={side}
+                className={`space-y-1.5 rounded-lg border p-2 ${
+                  typed ? 'border-primary/30 bg-primary/[0.03]' : 'border-primary/10'
+                }`}
+              >
+                <span className="text-[11px] font-bold text-primary/70">
+                  {side === 'A' ? 'Guest pays' : 'Remaining by'}
+                  <span className="ml-1 font-normal text-primary/40">
+                    {typed ? '— you type' : '— auto'}
+                  </span>
                 </span>
-                <input
-                  value={splitReference}
-                  onChange={(event) => setSplitReference(event.target.value)}
-                  placeholder="e.g. TXN-4821"
-                  className={inputClass}
-                />
-              </label>
-            )}
-          </div>
-          {splitValue > 0 && (
-            <p className="text-[11px] text-primary/60">
-              {primaryLabel}: Rs. {formatMoney(splitRemaining)} · {splitSecondLabel}: Rs.{' '}
-              {formatMoney(splitValue)}
+                <div className="flex flex-wrap gap-1.5">
+                  {PAYMENT_METHODS.filter((option) => option.value !== 'credit').map((option) => (
+                    <button
+                      key={option.value}
+                      type="button"
+                      title={option.hint}
+                      onClick={() => chooseSplitMethod(side, option.value)}
+                      className={`${chipBase} ${
+                        sideMethod === option.value
+                          ? 'bg-primary text-white'
+                          : 'bg-primary/5 text-primary/70 hover:bg-primary/10'
+                      }`}
+                    >
+                      {option.label}
+                    </button>
+                  ))}
+                </div>
+
+                {typed ? (
+                  <label className="block space-y-1">
+                    <span className="text-[11px] font-semibold text-primary/60">
+                      {sideLabel} amount (Rs.)
+                    </span>
+                    <input
+                      type="number"
+                      inputMode="decimal"
+                      min={0}
+                      step="0.01"
+                      value={splitAmount}
+                      onChange={(event) => setSplitAmount(event.target.value)}
+                      placeholder="e.g. 150"
+                      className={`${inputClass} ${
+                        splitInvalid && splitAmountEntered ? 'border-rose-400' : ''
+                      }`}
+                    />
+                  </label>
+                ) : (
+                  <div className="space-y-1">
+                    <span className="text-[11px] font-semibold text-primary/60">
+                      {sideLabel} amount (Rs.)
+                    </span>
+                    <p className="flex h-9 items-center rounded-lg bg-primary/[0.04] px-2.5 text-sm font-bold text-primary/80">
+                      Rs. {formatMoney(sideAmount)}
+                    </p>
+                  </div>
+                )}
+
+                {sideMethod !== 'cash' && (
+                  <input
+                    value={side === 'A' ? splitRefA : splitRefB}
+                    onChange={(event) =>
+                      side === 'A'
+                        ? setSplitRefA(event.target.value)
+                        : setSplitRefB(event.target.value)
+                    }
+                    placeholder="Reference for this half (e.g. TXN-4821)"
+                    className={inputClass}
+                  />
+                )}
+              </div>
+            );
+          })}
+
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                const next = splitTyped === 'A' ? 'B' : 'A';
+                // Carry the other half's current amount into the input so the
+                // split is preserved — moving the input must not move the money.
+                if (splitAmountEntered) {
+                  const nextAmount = next === 'A' ? splitAmountA : splitAmountB;
+                  setSplitAmount(String(Math.round(nextAmount * 100) / 100));
+                }
+                setSplitTyped(next);
+              }}
+              className={`${chipBase} border border-primary/15 bg-white text-primary/70 hover:bg-primary/5`}
+            >
+              <ArrowLeftRight className="mr-1 inline h-3.5 w-3.5" />
+              Type the other half
+            </button>
+            <p className="text-[11px] font-semibold text-primary/70">
+              {splitMethodALabel} Rs. {formatMoney(splitAmountA)} + {splitMethodBLabel} Rs.{' '}
+              {formatMoney(splitAmountB)} = Rs. {formatMoney(payableTotal)}
             </p>
-          )}
-          {splitInvalid && splitValue > 0 && (
+          </div>
+
+          {splitInvalid && splitAmountEntered && (
             <p className="text-[10px] font-semibold text-rose-600">
-              Enter a second amount above zero and below the bill of Rs. {formatMoney(total)}.
+              {splitTypedValue <= 0
+                ? `Enter the amount for the ${
+                    splitTyped === 'A' ? splitMethodALabel : splitMethodBLabel
+                  } half.`
+                : `Enter an amount above zero and below the bill of Rs. ${formatMoney(payableTotal)}.`}
             </p>
           )}
         </div>
@@ -458,18 +689,18 @@ export default function SettlePanel({
               inputMode="decimal"
               // The bill is the floor — this is the same rule the server
               // enforces, offered to the cashier before they press Settle.
-              min={total}
+              min={payableTotal}
               step="0.01"
               value={paid}
               onChange={(event) => setPaid(event.target.value)}
-              placeholder={formatMoney(total)}
+              placeholder={formatMoney(payableTotal)}
               aria-invalid={cashShort || undefined}
               className={`${inputClass} ${cashShort ? 'border-rose-400' : ''}`}
             />
             {cashShort && (
               <p className="text-[10px] font-semibold text-rose-600">
-                Short by Rs. {formatMoney(total - paidValue)} — cash must cover the
-                bill of Rs. {formatMoney(total)}.
+                Short by Rs. {formatMoney(payableTotal - paidValue)} — cash must
+                cover the bill of Rs. {formatMoney(payableTotal)}.
               </p>
             )}
           </label>
@@ -500,7 +731,7 @@ export default function SettlePanel({
       {method === 'credit' && (
         <div className="space-y-2 rounded-lg border border-amber-300/70 bg-amber-50/60 p-2.5">
           <p className="text-[11px] font-semibold text-amber-900">
-            Pay later — Rs. {formatMoney(total)} is added to a customer&apos;s credit
+            Pay later — Rs. {formatMoney(payableTotal)} is added to a customer&apos;s credit
             account. No money is collected now and the slip does not enter the drawer.
           </p>
           <p className="text-[10px] text-amber-800">
@@ -532,7 +763,7 @@ export default function SettlePanel({
                   <p className="mt-1 text-[11px] text-primary/70">
                     Owes now Rs. {formatMoney(creditPicked.outstanding)} → after this order{' '}
                     <strong>
-                      Rs. {formatMoney(parseFloat(creditPicked.outstanding || '0') + total)}
+                      Rs. {formatMoney(parseFloat(creditPicked.outstanding || '0') + payableTotal)}
                     </strong>
                   </p>
                 </div>
@@ -636,6 +867,9 @@ export default function SettlePanel({
         </div>
       )}
 
+      </div>
+
+      <div className="space-y-3">
       {/* Cash drawer state */}
       {usesCash && (
         <div className="rounded-lg border border-primary/10 bg-white p-2.5">
@@ -778,6 +1012,8 @@ export default function SettlePanel({
             />
           </label>
         </div>
+      </div>
+      </div>
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
