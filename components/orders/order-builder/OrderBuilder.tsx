@@ -80,6 +80,13 @@ interface DineLocation {
   is_active: boolean;
 }
 
+/** The shape we need from `/admin/orders/?active=1` to tint occupied tables. */
+interface OpenOrder {
+  id: number;
+  table_number?: string | null;
+  room_number?: string | null;
+}
+
 /** One line in the basket. `menuId` absent => a hand-typed custom item. */
 interface CartLine {
   key: string;
@@ -137,6 +144,30 @@ function lineKey(menuId: number, options: { group_id: number; option_id: number 
   return `${menuId}|${opts}|${override ?? ''}`;
 }
 
+/**
+ * One basket line -> the per-item body both `create-staff-order` and
+ * `add-item` accept. Identical shape on purpose: the "add to existing order"
+ * path just posts these one at a time.
+ */
+function lineToPayload(line: CartLine): Record<string, unknown> {
+  if (line.isCustom || line.menuId === undefined) {
+    return {
+      custom_name: line.name,
+      custom_price: line.unitPrice,
+      quantity: line.quantity,
+      notes: '',
+    };
+  }
+  const payload: Record<string, unknown> = {
+    menu_id: line.menuId,
+    quantity: line.quantity,
+    notes: '',
+  };
+  if (line.options.length > 0) payload.options = line.options;
+  if (line.priceOverride !== undefined) payload.price_override = line.priceOverride;
+  return payload;
+}
+
 function optionsPrice(groups: MenuOptionGroup[] | undefined, selection: Record<number, number[]>): number {
   let sum = 0;
   for (const g of groups ?? []) {
@@ -175,11 +206,19 @@ export default function OrderBuilder({
   const [tables, setTables] = useState<DineLocation[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [menu, setMenu] = useState<MenuItem[]>([]);
+  // Table/room label -> ids of every open order serving there, newest first.
+  // A table can hold more than one order ("new order" on a serving table), and
+  // it only goes free once ALL of them are settled.
+  const [occupied, setOccupied] = useState<Map<string, number[]>>(new Map());
 
   // Navigation: table -> categories -> items.
   const [step, setStep] = useState<'table' | 'categories' | 'items'>('table');
   const [tableLabel, setTableLabel] = useState<string | null>(null);
   const [categoryId, setCategoryId] = useState<number | null>(null);
+  // When set, the basket is appended to this existing order (via `add-item`)
+  // instead of creating a new one — the "add to a table that is already
+  // serving" path.
+  const [addToOrderId, setAddToOrderId] = useState<number | null>(null);
 
   const [tableSearch, setTableSearch] = useState('');
   const [categorySearch, setCategorySearch] = useState('');
@@ -216,6 +255,7 @@ export default function OrderBuilder({
     setStep('table');
     setTableLabel(null);
     setCategoryId(null);
+    setAddToOrderId(null);
     setTableSearch('');
     setCategorySearch('');
     setItemSearch('');
@@ -256,15 +296,27 @@ export default function OrderBuilder({
       // the backend scopes them to the caller's restaurant/brand, so a brand
       // owner still sees every branch's categories. Inactive rows are filtered
       // client-side (that scoped branch does not filter by status).
-      const [menuList, catList, tableList] = await Promise.all([
+      const [menuList, catList, tableList, orderList] = await Promise.all([
         fetchList<MenuItem>('/api/v1/menu/?status=true&page_size=100'),
         fetchList<Category>('/api/v1/category/?page_size=100&ordering=id'),
         fetchList<DineLocation>('/api/v1/dine-locations/?page_size=100&ordering=label'),
+        // Open, unbilled orders, newest first — used only to tint the tables
+        // that are already serving. A failure just leaves every table free.
+        fetchList<OpenOrder>('/api/v1/admin/orders/?active=1&page_size=100&ordering=-created_on'),
       ]);
 
       setMenu(menuList.filter((m) => m.status !== false));
       setCategories(catList.filter((c) => c.status !== false));
       setTables(tableList.filter((t) => t.is_active));
+      const busy = new Map<string, number[]>();
+      for (const order of orderList) {
+        const label = order.table_number ?? order.room_number;
+        if (!label) continue;
+        const list = busy.get(String(label)) ?? [];
+        list.push(order.id); // newest-first
+        busy.set(String(label), list);
+      }
+      setOccupied(busy);
     } finally {
       setLoading(false);
     }
@@ -453,24 +505,29 @@ export default function OrderBuilder({
     setSubmitting(true);
     setError('');
     try {
-      const items = lines.map((l) => {
-        if (l.isCustom || l.menuId === undefined) {
-          return {
-            custom_name: l.name,
-            custom_price: l.unitPrice,
-            quantity: l.quantity,
-            notes: '',
-          };
+      if (addToOrderId != null) {
+        // Append the basket to an order already serving at this table. The
+        // endpoint adds one line at a time, so post in order and stop at the
+        // first failure (a partial add is still visible to the staff).
+        for (const line of lines) {
+          const res = await apiFetch(`/api/v1/admin/orders/${addToOrderId}/add-item/`, {
+            method: 'POST',
+            body: JSON.stringify(lineToPayload(line)),
+          });
+          if (!res.ok) {
+            const errData = await res.json().catch(() => ({}));
+            const msg = errData.errors
+              ? Object.values(errData.errors).flat().join(', ')
+              : errData.detail || `Failed (${res.status})`;
+            throw new Error(String(msg));
+          }
         }
-        const payload: Record<string, unknown> = {
-          menu_id: l.menuId,
-          quantity: l.quantity,
-          notes: '',
-        };
-        if (l.options.length > 0) payload.options = l.options;
-        if (l.priceOverride !== undefined) payload.price_override = l.priceOverride;
-        return payload;
-      });
+        onOrderCreated(addToOrderId);
+        onClose();
+        return;
+      }
+
+      const items = lines.map(lineToPayload);
 
       const payload: Record<string, unknown> = {
         customer_name: customerName,
@@ -525,7 +582,7 @@ export default function OrderBuilder({
             <p className="truncate text-xs text-gray-400 dark:text-gray-500">
               {step === 'table'
                 ? (isHotel ? 'Pick a room' : 'Pick a table')
-                : `${isHotel ? 'Room' : 'Table'} ${tableLabel ?? '—'} · ${cartCount} item${cartCount === 1 ? '' : 's'}`}
+                : `${isHotel ? 'Room' : 'Table'} ${tableLabel ?? '—'} · ${cartCount} item${cartCount === 1 ? '' : 's'}${addToOrderId ? ` · Adding to #${addToOrderId}` : ''}`}
             </p>
           </div>
         </div>
@@ -564,8 +621,15 @@ export default function OrderBuilder({
             tables={visibleTables}
             search={tableSearch}
             onSearch={setTableSearch}
+            occupied={occupied}
             onPick={(label) => {
               setTableLabel(label);
+              setAddToOrderId(null);
+              setStep('categories');
+            }}
+            onAddExisting={(orderId, label) => {
+              setTableLabel(label);
+              setAddToOrderId(orderId);
               setStep('categories');
             }}
           />
@@ -751,7 +815,9 @@ export default function OrderBuilder({
             disabled={submitting || lines.length === 0}
             className="rounded-xl bg-[#513012] px-5 py-2.5 text-sm font-bold text-white transition-all hover:bg-[#3f250e] disabled:cursor-not-allowed disabled:opacity-40 dark:bg-[#8B5A2B] dark:hover:bg-[#7a4d24]"
           >
-            {submitting ? 'Creating…' : 'Create Order'}
+            {submitting
+              ? (addToOrderId != null ? 'Adding…' : 'Creating…')
+              : (addToOrderId != null ? 'Add to Order' : 'Create Order')}
           </button>
         </div>
       </div>
@@ -822,19 +888,63 @@ function StepDot({ active, done, label, onClick }: {
   );
 }
 
-function TableStep({ isHotel, tables, search, onSearch, onPick }: {
+/**
+ * Top-down dining-table glyph for the table picker.
+ *
+ * A vector rather than a bitmap so it stays crisp and adopts the card's colour
+ * (amber when free, blue when the table is already serving). Swap this for an
+ * <img>/GIF in `public/` if a photographic look is preferred.
+ */
+function TableGlyph({ className = '' }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.6}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      <circle cx="12" cy="12" r="8.2" />
+      <circle cx="12" cy="12" r="2.4" />
+      <circle cx="12" cy="6.3" r="1.2" />
+      <circle cx="12" cy="17.7" r="1.2" />
+      <circle cx="6.3" cy="12" r="1.2" />
+      <circle cx="17.7" cy="12" r="1.2" />
+    </svg>
+  );
+}
+
+function TableStep({ isHotel, tables, search, onSearch, occupied, onPick, onAddExisting }: {
   isHotel: boolean;
   tables: DineLocation[];
   search: string;
   onSearch: (v: string) => void;
+  occupied: Map<string, number[]>;
   onPick: (label: string) => void;
+  onAddExisting: (orderId: number, label: string) => void;
 }) {
+  // A free table jumps straight in; an occupied one first asks new-or-append,
+  // offering every order already on the table.
+  const [choice, setChoice] = useState<{ label: string; orderIds: number[] } | null>(null);
+  const servingCount = tables.filter((t) => (occupied.get(t.label)?.length ?? 0) > 0).length;
+
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto p-4 sm:p-6">
+    <div className="relative flex min-h-0 flex-1 flex-col overflow-y-auto p-4 sm:p-6">
       <div className="mb-3 flex items-center justify-between gap-3">
-        <p className="text-sm font-bold text-gray-700 dark:text-gray-200">
-          {isHotel ? 'Select a room' : 'Select a table'}
-        </p>
+        <div className="min-w-0">
+          <p className="text-sm font-bold text-gray-700 dark:text-gray-200">
+            {isHotel ? 'Select a room' : 'Select a table'}
+          </p>
+          {servingCount > 0 && (
+            <p className="mt-0.5 flex items-center gap-1.5 text-[11px] text-gray-400 dark:text-gray-500">
+              <span className="inline-block h-2 w-2 rounded-full bg-blue-500" />
+              {servingCount} already serving — tap to add or start new
+            </p>
+          )}
+        </div>
         <div className="relative w-40 sm:w-56">
           <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
           <input
@@ -857,16 +967,33 @@ function TableStep({ isHotel, tables, search, onSearch, onPick }: {
         </div>
       ) : (
         <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-5 lg:grid-cols-7">
-          {tables.map((t) => (
-            <button
-              key={t.id}
-              onClick={() => onPick(t.label)}
-              className="flex h-16 flex-col items-center justify-center rounded-2xl border border-gray-200 bg-white text-center transition-all hover:-translate-y-0.5 hover:border-[#513012] hover:shadow-md dark:border-gray-700 dark:bg-gray-900 dark:hover:border-amber-400"
-            >
-              <MapPin size={13} className="mb-1 text-[#b8936a]" />
-              <span className="px-1 text-sm font-bold leading-tight">{t.label}</span>
-            </button>
-          ))}
+          {tables.map((t) => {
+            const orderIds = occupied.get(t.label) ?? [];
+            const busy = orderIds.length > 0;
+            return (
+              <button
+                key={t.id}
+                onClick={() => (busy ? setChoice({ label: t.label, orderIds }) : onPick(t.label))}
+                className={`flex h-[74px] flex-col items-center justify-center rounded-2xl border text-center transition-all hover:-translate-y-0.5 hover:shadow-md ${
+                  busy
+                    ? 'border-blue-300 bg-blue-50 hover:border-blue-500 dark:border-blue-800 dark:bg-blue-950/40 dark:hover:border-blue-500'
+                    : 'border-gray-200 bg-white hover:border-[#513012] dark:border-gray-700 dark:bg-gray-900 dark:hover:border-amber-400'
+                }`}
+              >
+                <TableGlyph
+                  className={`mb-0.5 h-6 w-6 ${busy ? 'text-blue-500 dark:text-blue-400' : 'text-[#b8936a]'}`}
+                />
+                <span className={`px-1 text-sm font-bold leading-tight ${busy ? 'text-blue-700 dark:text-blue-300' : ''}`}>
+                  {t.label}
+                </span>
+                {busy && (
+                  <span className="mt-0.5 rounded-full bg-blue-500 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-white">
+                    {orderIds.length > 1 ? `${orderIds.length} orders` : 'Serving'}
+                  </span>
+                )}
+              </button>
+            );
+          })}
         </div>
       )}
 
@@ -876,6 +1003,49 @@ function TableStep({ isHotel, tables, search, onSearch, onPick }: {
       >
         <ShoppingBag size={15} /> Takeaway / no {isHotel ? 'room' : 'table'}
       </button>
+
+      {/* New vs append. An occupied table is never a dead end: staff can still
+          start a fresh order on it, or add the basket to what's already there. */}
+      {choice && (
+        <div className="absolute inset-0 z-20 flex items-center justify-center bg-black/40 p-4">
+          <div className="w-full max-w-xs rounded-2xl bg-white p-4 shadow-xl dark:bg-card">
+            <h3 className="text-base font-bold">
+              {isHotel ? 'Room' : 'Table'} {choice.label}
+            </h3>
+            <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+              {choice.orderIds.length === 1
+                ? `Already serving order #${choice.orderIds[0]}. Start a new order or add to it.`
+                : `Already serving ${choice.orderIds.length} orders. Add to one of them, or start another.`}
+            </p>
+            <div className="mt-4 space-y-2">
+              {choice.orderIds.map((id) => (
+                <button
+                  key={id}
+                  onClick={() => onAddExisting(id, choice.label)}
+                  className="w-full rounded-xl bg-blue-600 py-2.5 text-sm font-bold text-white hover:bg-blue-700"
+                >
+                  Add to order #{id}
+                </button>
+              ))}
+              <button
+                onClick={() => onPick(choice.label)}
+                className="w-full rounded-xl border border-gray-200 py-2.5 text-sm font-bold text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800"
+              >
+                New order on this {isHotel ? 'room' : 'table'}
+              </button>
+              <button
+                onClick={() => setChoice(null)}
+                className="w-full py-1.5 text-xs font-medium text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
+              >
+                Cancel
+              </button>
+            </div>
+            <p className="mt-3 text-[11px] text-gray-400 dark:text-gray-500">
+              The {isHotel ? 'room' : 'table'} stays blue until every order on it is settled.
+            </p>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
