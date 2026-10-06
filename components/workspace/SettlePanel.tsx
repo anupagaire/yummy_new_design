@@ -128,6 +128,11 @@ export default function SettlePanel({
   const [discountMode, setDiscountMode] = useState<'percent' | 'amount'>('percent');
   const [flatDiscount, setFlatDiscount] = useState('');
   const [reason, setReason] = useState('');
+  // Real customer details to print on this bill. A QR guest orders as
+  // "Customer", so the cashier can put the guest's actual name and number on
+  // the receipt here instead. Never washes out details already on file.
+  const [customerName, setCustomerName] = useState('');
+  const [customerPhone, setCustomerPhone] = useState('');
   // Split settlement is two halves. One half is typed (the amount actually
   // counted/received) and the other is derived as the remainder, so the two
   // always add up to the bill exactly. Either half may be cash — a guest can
@@ -472,6 +477,8 @@ export default function SettlePanel({
           discountMode === 'percent' && discountValue > 0 ? discountValue : undefined,
         discount_amount: discountMode === 'amount' && flatValue > 0 ? flatValue : undefined,
         discount_reason: activeDiscount > 0 ? reason.trim() : undefined,
+        customer_name: customerName.trim() || undefined,
+        customer_phone: customerPhone.trim() || undefined,
         // Exactly one of the two identifies the tab; the server creates the
         // account on first use when only a name + phone are supplied.
         credit_account: method === 'credit' && creditPicked ? creditPicked.id : undefined,
@@ -978,6 +985,33 @@ export default function SettlePanel({
       </div>
 
       <div className="space-y-3">
+      {/* Customer details for the printed bill. Optional: the QR guest orders
+          as "Customer", and the counter can add the guest's real name and
+          number so the receipt carries them. */}
+      <div className="space-y-1.5">
+        <span className="text-[11px] font-bold uppercase tracking-wide text-primary/50">
+          Customer on the bill
+          <span className="ml-1 font-normal normal-case tracking-normal text-primary/40">
+            (optional)
+          </span>
+        </span>
+        <div className="grid gap-2 sm:grid-cols-2">
+          <input
+            value={customerName}
+            onChange={(event) => setCustomerName(event.target.value)}
+            placeholder="Customer name"
+            className={inputClass}
+          />
+          <input
+            value={customerPhone}
+            onChange={(event) => setCustomerPhone(event.target.value)}
+            placeholder="Phone number"
+            inputMode="tel"
+            className={inputClass}
+          />
+        </div>
+      </div>
+
       {/* Cash drawer state */}
       {usesCash && (
         <div className="rounded-lg border border-primary/10 bg-white p-2.5 dark:border-white/10 dark:bg-card">

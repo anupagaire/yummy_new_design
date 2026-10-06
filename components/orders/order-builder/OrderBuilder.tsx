@@ -200,6 +200,12 @@ export default function OrderBuilder({
 }: OrderBuilderProps) {
   const { profile } = useAuth();
   const restaurantId = (profile?.restaurant as number | undefined) ?? null;
+  // The order is recorded against the signed-in staff account (the backend
+  // stores it as `created_by`), so show who that is before it is created.
+  const orderedByName =
+    [profile?.first_name, profile?.last_name].filter(Boolean).join(' ') ||
+    profile?.email ||
+    'this account';
 
   const [loading, setLoading] = useState(true);
   const [isHotel, setIsHotel] = useState(false);
@@ -785,6 +791,12 @@ export default function OrderBuilder({
 
       {/* Footer */}
       <div className="flex items-center justify-between gap-3 border-t border-gray-100 bg-[#fdf6ec] px-4 py-3 dark:border-gray-800 dark:bg-gray-900 sm:px-6">
+        <span
+          className="hidden shrink-0 items-center gap-1 text-[11px] font-semibold text-gray-500 sm:flex dark:text-gray-400"
+          title="This order is recorded against your staff account"
+        >
+          <User size={12} /> Ordered by {orderedByName}
+        </span>
         {error && (
           <p className="min-w-0 flex-1 truncate text-xs font-medium text-red-600 dark:text-red-400">{error}</p>
         )}

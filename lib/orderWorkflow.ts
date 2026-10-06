@@ -339,6 +339,13 @@ export interface SettleOptions {
   discount_amount?: number | string;
   discount_reason?: string;
   /**
+   * Real customer name to print on the bill. A QR guest orders as "Customer",
+   * so the counter can put the guest's actual name here at settle time.
+   */
+  customer_name?: string;
+  /** Real customer phone to print on the bill. */
+  customer_phone?: string;
+  /**
    * Split settlement (part cash, part online/card/wallet). Set the **second**
    * method and its amount; the first portion is the bill remainder and is
    * derived server-side. Cash on either side still needs an open drawer, and a
@@ -379,6 +386,8 @@ export async function settleBill(
     body.discount_amount = options.discount_amount;
   }
   if (options.discount_reason) body.discount_reason = options.discount_reason;
+  if (options.customer_name) body.customer_name = options.customer_name;
+  if (options.customer_phone) body.customer_phone = options.customer_phone;
   if (options.split_payment_method) body.split_payment_method = options.split_payment_method;
   if (options.split_payment_amount !== undefined && options.split_payment_amount !== '') {
     body.split_payment_amount = options.split_payment_amount;

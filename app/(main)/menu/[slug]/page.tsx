@@ -7,7 +7,7 @@ import { getCaptchaToken, clearCaptchaSession, prefetchCaptchaToken } from '@/li
 import CaptchaField from '@/components/captcha/CaptchaField';
 import { getCustomerCoords, checkQrLocation, type CustomerCoords } from '@/lib/geo';
 import {
-  saveOrder, getRecentOrders, saveCustomerDetails, getCustomerDetails, TrackedOrder,
+  saveOrder, getRecentOrders, TrackedOrder,
   saveMenuUrl, getLastLocation, saveLastLocation,
 } from '@/lib/orderTracking';
 import { VegBadge } from '@/components/menu/menuOptions';
@@ -138,29 +138,6 @@ function getCleanErrorMessage(error: unknown): string {
   return 'An unexpected error occurred. Please try again.';
 }
 
-// Country codes for phone input
-const COUNTRY_CODES = [
-  { code: '+977', label: 'NP', name: 'Nepal' },
-  { code: '+91', label: 'IN', name: 'India' },
-  { code: '+1', label: 'US', name: 'USA' },
-  { code: '+44', label: 'UK', name: 'United Kingdom' },
-  { code: '+61', label: 'AU', name: 'Australia' },
-  { code: '+971', label: 'AE', name: 'UAE' },
-  { code: '+974', label: 'QA', name: 'Qatar' },
-  { code: '+966', label: 'SA', name: 'Saudi Arabia' },
-  { code: '+975', label: 'BT', name: 'Bhutan' },
-  { code: '+86', label: 'CN', name: 'China' },
-  { code: '+81', label: 'JP', name: 'Japan' },
-  { code: '+82', label: 'KR', name: 'South Korea' },
-  { code: '+49', label: 'DE', name: 'Germany' },
-  { code: '+33', label: 'FR', name: 'France' },
-  { code: '+65', label: 'SG', name: 'Singapore' },
-  { code: '+60', label: 'MY', name: 'Malaysia' },
-  { code: '+66', label: 'TH', name: 'Thailand' },
-  { code: '+855', label: 'KH', name: 'Cambodia' },
-  { code: '+856', label: 'LA', name: 'Laos' },
-];
-
 function getCategoryEmoji(category?: string): string {
   const map: Record<string, string> = {
     pizza: '🍕', burger: '🍔', drink: '🥤', drinks: '🥤', coffee: '☕',
@@ -257,6 +234,121 @@ const cartKeyOf = (c: CartItem) =>
     .sort()
     .join(',')}`;
 
+/**
+ * Place a QR order (guest flow).
+ *
+ * Shared by the "Your Order" drawer (whole-restaurant QR) and the direct order
+ * overlay (table QR). It owns the captcha exchange and the POST so both paths
+ * send the exact same payload: the guest is always recorded as "Customer" —
+ * the billing counter can attach a real name at settle time.
+ *
+ * `onStage` narrates the wait: first the Cloudflare human check, then the
+ * request itself.
+ */
+async function submitQrOrder(opts: {
+  apiBase?: string;
+  token: string;
+  restaurantId: number;
+  isHotel: boolean;
+  location: string | number;
+  cart: CartItem[];
+  notes?: string;
+  coords?: CustomerCoords | null;
+  onStage?: (stage: 'verifying' | 'placing') => void;
+}): Promise<{ orderId: number | null; trackingToken: string | null }> {
+  const { apiBase, token, restaurantId, isHotel, location, cart, notes, coords, onStage } = opts;
+  if (!token) throw new Error('Invalid QR token. Please scan again.');
+  if (!restaurantId) throw new Error('Restaurant not found.');
+
+  // Cloudflare Turnstile: a visible widget on the screen hands its token over
+  // here. If the challenge is solved without the guest touching anything the
+  // promise resolves on its own and the order goes through automatically;
+  // otherwise the guest ticks the box and it proceeds from there.
+  onStage?.('verifying');
+  const captchaToken = await getCaptchaToken('order');
+
+  onStage?.('placing');
+  const payload: Record<string, unknown> = {
+    restaurant: restaurantId,
+    [isHotel ? 'room_number' : 'table_number']: location,
+    customer_name: 'Customer',
+    notes: (notes || '').trim() || null,
+    items: cart.map((c) => ({
+      menu_id: c.menuItem.id,
+      quantity: c.quantity,
+      ...(c.options && c.options.length > 0 ? { options: c.options } : {}),
+    })),
+    ...(coords && coords.latitude != null && coords.longitude != null
+      ? {
+          customer_latitude: coords.latitude,
+          customer_longitude: coords.longitude,
+          location_source: coords.source,
+        }
+      : {}),
+  };
+
+  const accessToken = typeof window !== 'undefined' ? localStorage.getItem('access_token') : null;
+  const doSubmit = (capToken: string) =>
+    fetch(`${apiBase}/api/v1/orders/?token=${encodeURIComponent(token)}`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        'X-Captcha-Token': capToken,
+        ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+      },
+      body: JSON.stringify(payload),
+    });
+
+  let res = await doSubmit(captchaToken);
+  if (res.status === 403) {
+    clearCaptchaSession('order');
+    const freshToken = await getCaptchaToken('order');
+    res = await doSubmit(freshToken);
+  }
+
+  const responseText = await res.text();
+  if (!res.ok) {
+    let errorMsg = `Error ${res.status}`;
+    try {
+      const errJson = JSON.parse(responseText);
+      if (errJson.code === 'outside_geo_fence') {
+        errorMsg = 'QR orders can only be placed from inside the restaurant. If you are at the venue, please ask staff for help.';
+      } else if (errJson.code === 'location_required') {
+        errorMsg = 'We need your location to place this order. Please allow location access in your browser and try again.';
+      } else if (errJson.detail) errorMsg = errJson.detail;
+      else if (errJson.error) errorMsg = errJson.error;
+      else if (errJson.non_field_errors) errorMsg = errJson.non_field_errors[0];
+      else {
+        const firstKey = Object.keys(errJson)[0];
+        const firstVal = errJson[firstKey];
+        if (Array.isArray(firstVal)) {
+          errorMsg = `${firstKey}: ${firstVal[0]}`;
+        } else if (firstVal && typeof firstVal === 'object') {
+          const nestedKey = Object.keys(firstVal)[0];
+          const nestedVal = firstVal[nestedKey];
+          errorMsg = `${firstKey}.${nestedKey}: ${Array.isArray(nestedVal) ? nestedVal[0] : String(nestedVal)}`;
+        } else {
+          errorMsg = `${firstKey}: ${firstVal}`;
+        }
+      }
+    } catch { errorMsg = responseText.slice(0, 200); }
+    throw new Error(errorMsg);
+  }
+
+  let orderId: number | null = null;
+  let trackingToken: string | null = null;
+  try {
+    const created = JSON.parse(responseText);
+    orderId = typeof created?.id === 'number' ? created.id : null;
+    trackingToken = created?.tracking_token ?? null;
+  } catch {
+    // response wasn't JSON — order still placed, just no tracking link
+  }
+  return { orderId, trackingToken };
+}
+
 function OrnamentDivider() {
   return (
     <div className="flex items-center justify-center gap-2 my-1">
@@ -279,13 +371,13 @@ function CartBar({ cart, onOpen }: { cart: CartItem[]; onOpen: () => void }) {
     <div className="fixed bottom-0 left-0 right-0 z-50 px-3 sm:px-4 pb-4 sm:pb-5 pointer-events-none">
       <button
         onClick={onOpen}
-        className="pointer-events-auto w-full max-w-2xl mx-auto flex items-center justify-between px-4 sm:px-6 py-3 sm:py-4 rounded-2xl shadow-2xl"
+        className="pointer-events-auto w-full max-w-2xl mx-auto flex items-center justify-between px-4 sm:px-6 py-3 sm:py-4 rounded-2xl shadow-2xl order-cta-btn"
         style={{ background: '#513012', color: '#fdf6ec', display: 'flex' }}
       >
         <span className="w-6 h-6 sm:w-7 sm:h-7 rounded-full flex items-center justify-center font-bold text-xs sm:text-sm" style={{ background: '#b8936a' }}>
           {totalItems}
         </span>
-        <span className="font-bold tracking-wide text-sm sm:text-base" style={{ fontFamily: 'var(--font-lato), sans-serif' }}>View Order</span>
+        <span className="font-bold tracking-wide text-sm sm:text-base order-cta-text" style={{ fontFamily: 'var(--font-lato), sans-serif' }}>🛎️ Order</span>
         <span className="font-bold text-sm sm:text-base">Rs. {totalPrice.toFixed(0)}</span>
       </button>
     </div>
@@ -377,32 +469,70 @@ function WaiterCallFab({
   );
 }
 
-function LocationPicker({ labels, selected, onSelect }: {
+/**
+ * Top-down dining-table glyph for the table picker. A vector (not a bitmap) so
+ * it stays crisp and adopts the card's colour (amber when free, cream when
+ * picked). Mirrors the glyph the staff "New order" table cards use.
+ */
+function TableGlyph({ className = '' }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.6}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      <circle cx="12" cy="12" r="8.2" />
+      <circle cx="12" cy="12" r="2.4" />
+      <circle cx="12" cy="6.3" r="1.2" />
+      <circle cx="12" cy="17.7" r="1.2" />
+      <circle cx="6.3" cy="12" r="1.2" />
+      <circle cx="17.7" cy="12" r="1.2" />
+    </svg>
+  );
+}
+
+/**
+ * Table/room picker shown on the guest "Your Order" page when the QR is for
+ * the whole restaurant (no fixed table).
+ *
+ * Deliberately the same look and feel as the staff "New order" table cards
+ * (`OrderBuilder`): a grid of tappable cards with a table glyph and the label,
+ * so a guest and a member of staff pick a table the same way. One tap selects,
+ * the other button on the page submits.
+ */
+function TableCardPicker({ labels, selected, onSelect }: {
   labels: string[];
   selected: string | null;
   onSelect: (label: string) => void;
 }) {
   return (
-    <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(48px, 1fr))' }}>
-      {labels.map((label) => (
-        <button
-          key={label}
-          onClick={() => onSelect(label)}
-          style={{
-            padding: '8px 0',
-            borderRadius: 12,
-            fontWeight: 700,
-            fontSize: 13,
-            border: selected === label ? '2px solid #513012' : '1.5px solid rgba(184,147,106,0.4)',
-            background: selected === label ? '#513012' : '#fdf6ec',
-            color: selected === label ? '#fdf6ec' : '#513012',
-            cursor: 'pointer',
-            transition: 'all 0.15s',
-          }}
-        >
-          {label}
-        </button>
-      ))}
+    <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-5">
+      {labels.map((label) => {
+        const active = selected === label;
+        return (
+          <button
+            key={label}
+            type="button"
+            onClick={() => onSelect(label)}
+            aria-pressed={active}
+            className="flex h-[74px] flex-col items-center justify-center rounded-2xl border text-center transition-all hover:-translate-y-0.5 hover:shadow-md"
+            style={{
+              borderColor: active ? '#513012' : 'rgba(184,147,106,0.4)',
+              background: active ? '#513012' : '#fffdf8',
+              color: active ? '#fdf6ec' : '#513012',
+              cursor: 'pointer',
+            }}
+          >
+            <TableGlyph className="mb-0.5 h-6 w-6" />
+            <span className="px-1 text-sm font-bold leading-tight">{label}</span>
+          </button>
+        );
+      })}
     </div>
   );
 }
@@ -450,203 +580,51 @@ function OrderDrawer({
   useEffect(() => {
     onLocationChange?.(tableNumber);
   }, [tableNumber, onLocationChange]);
-  const [name, setName] = useState(() => getCustomerDetails().name);
-  const savedPhone = getCustomerDetails().phone;
-  // Parse saved phone into country code + number
-  const savedCountryCode = savedPhone ? COUNTRY_CODES.find(c => savedPhone.startsWith(c.code))?.code || '+977' : '+977';
-  const savedPhoneNum = savedPhone ? savedPhone.replace(savedCountryCode, '').trim() : '';
-  const [countryCode, setCountryCode] = useState(savedCountryCode);
-  const [phoneNum, setPhoneNum] = useState(savedPhoneNum);
-  const [email, setEmail] = useState(() => getCustomerDetails().email);
   const [notes, setNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
-  const [isLoggedIn, setIsLoggedIn] = useState(false);
-  const [userEmail, setUserEmail] = useState('');
   const API = process.env.NEXT_PUBLIC_API_URL;
-
-  // Check if user is logged in and pre-fill from profile
-  useEffect(() => {
-    // Check for auth token
-    const accessToken = localStorage.getItem('access_token');
-    if (accessToken) {
-      // Fetch user profile to pre-fill details
-      fetch(`${API}/api/v1/user/me/`, {
-        headers: { Authorization: `Bearer ${accessToken}` },
-      })
-        .then(r => r.ok ? r.json() : null)
-        .then(data => {
-          if (!data) return;
-          const user = data.data ?? data;
-          if (user) {
-            setIsLoggedIn(true);
-            const userName = [user.first_name, user.last_name].filter(Boolean).join(' ');
-            if (userName) setName(userName);
-            if (user.email) {
-              setEmail(user.email);
-              setUserEmail(user.email);
-            }
-            if (user.contact_no) {
-              const phone = String(user.contact_no);
-              const cc = COUNTRY_CODES.find(c => phone.startsWith(c.code));
-              if (cc) {
-                setCountryCode(cc.code);
-                setPhoneNum(phone.replace(cc.code, '').trim());
-              } else {
-                setPhoneNum(phone);
-              }
-            }
-          }
-        })
-        .catch(() => {});
-    }
-  }, []);
 
   const totals = cartTotals(cart);
   const totalPrice = totals.total;
 
-  const phone = phoneNum.trim() ? `${countryCode} ${phoneNum.trim()}` : '';
-
   const handleSubmit = async () => {
     if (cart.length === 0) return;
-
-    if (!name.trim()) {
-      setError('Please enter your name.');
-      return;
-    }
     if (!tableNumber) {
-      setError(`Please select your ${locationLabel.toLowerCase()} number before placing the order.`);
-      return;
-    }
-    // Always require a way to reach the customer. The QR order endpoint runs
-    // anonymously (no auth classes), so the backend rejects an order with
-    // neither phone nor email — even for a logged-in customer. A logged-in
-    // profile normally pre-fills the email, so this is seamless for them.
-    if (!phone.trim() && !email.trim()) {
-      setError('Please provide at least a phone number or email so we can confirm your order.');
+      setError(`Please select your ${locationLabel.toLowerCase()} before placing the order.`);
       return;
     }
     setSubmitting(true);
     setError('');
 
     try {
-      if (!token) throw new Error('Invalid QR token. Please scan again.');
-      if (!restaurant?.id) throw new Error('Restaurant not found.');
-
-      // Run captcha and geolocation in parallel for maximum speed.
-      const [captchaToken, customerCoords] = await Promise.all([
-        getCaptchaToken('order'),
-        (async () => {
-          if (restaurant.qr_geo_enabled === false) return null;
-          // Reuse cached coords from the early pre-check if available.
-          if (cachedCoords && cachedCoords.latitude != null && cachedCoords.longitude != null) {
-            return cachedCoords;
-          }
-          const coords = await getCustomerCoords();
-          if (onCoordsCached) onCoordsCached(coords);
-          return coords;
-        })(),
-      ]);
-
-      const payload = {
-        restaurant: restaurant.id,
-        [isHotel ? 'room_number' : 'table_number']: tableNumber,
-        customer_name: name.trim() || 'Guest',
-        customer_phone: phone.trim() || null,
-        customer_email: email.trim() || null,
-        notes: notes.trim() || null,
-        items: cart.map((c) => ({
-          menu_id: c.menuItem.id,
-          quantity: c.quantity,
-          ...(c.options && c.options.length > 0 ? { options: c.options } : {}),
-        })),
-        ...(customerCoords && customerCoords.latitude != null && customerCoords.longitude != null
-          ? {
-              customer_latitude: customerCoords.latitude,
-              customer_longitude: customerCoords.longitude,
-              location_source: customerCoords.source,
-            }
-          : {}),
-      };
-
-      const accessToken = localStorage.getItem('access_token');
-      const doSubmit = (capToken: string) =>
-        fetch(`${API}/api/v1/orders/?token=${encodeURIComponent(token)}`, {
-          method: 'POST',
-          credentials: 'include',
-          headers: {
-            'Content-Type': 'application/json',
-            Accept: 'application/json',
-            'X-Captcha-Token': capToken,
-            ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
-          },
-          body: JSON.stringify(payload),
-        });
-
-      let res = await doSubmit(captchaToken);
-
-      if (res.status === 403) {
-        clearCaptchaSession('order');
-        const freshToken = await getCaptchaToken('order');
-        res = await doSubmit(freshToken);
-      }
-
-      const responseText = await res.text();
-      if (!res.ok) {
-        let errorMsg = `Error ${res.status}`;
-        try {
-          const errJson = JSON.parse(responseText);
-          if (errJson.code === 'outside_geo_fence') {
-            errorMsg = 'QR orders can only be placed from inside the restaurant. If you are at the venue, please ask staff for help.';
-          } else if (errJson.code === 'location_required') {
-            errorMsg = 'We need your location to place this order. Please allow location access in your browser and try again.';
-          } else if (errJson.detail) errorMsg = errJson.detail;
-          else if (errJson.error) errorMsg = errJson.error;
-          else if (errJson.non_field_errors) errorMsg = errJson.non_field_errors[0];
-          else {
-            const firstKey = Object.keys(errJson)[0];
-            const firstVal = errJson[firstKey];
-            if (Array.isArray(firstVal)) {
-              errorMsg = `${firstKey}: ${firstVal[0]}`;
-            } else if (typeof firstVal === 'object' && firstVal !== null) {
-              // Nested validation error like { items: { menu_id: [...] } }
-              const nestedKey = Object.keys(firstVal)[0];
-              const nestedVal = firstVal[nestedKey];
-              errorMsg = `${firstKey}.${nestedKey}: ${Array.isArray(nestedVal) ? nestedVal[0] : String(nestedVal)}`;
-            } else {
-              errorMsg = `${firstKey}: ${firstVal}`;
-            }
-          }
-        } catch { errorMsg = responseText.slice(0, 200); }
-        throw new Error(errorMsg);
-      }
-
-      let createdOrderId: number | null = null;
-      let createdTrackingToken: string | null = null;
-      try {
-        const created = JSON.parse(responseText);
-        createdOrderId = typeof created?.id === 'number' ? created.id : null;
-        createdTrackingToken = created?.tracking_token ?? null;
-        if (createdOrderId) {
-          saveOrder(restaurant.id, {
-            id: createdOrderId,
-            status: created?.status,
-            total_price: created?.total_price,
-            created_on: created?.created_on,
-            tracking_token: createdTrackingToken ?? undefined,
-          });
+      // Coordinates are reused from the early pre-check when we can. GPS runs
+      // before the Cloudflare check inside `submitQrOrder` so the widget never
+      // waits on a slow location prompt.
+      let coords: CustomerCoords | null = cachedCoords ?? null;
+      if (restaurant.qr_geo_enabled !== false) {
+        if (!coords || coords.latitude == null || coords.longitude == null) {
+          coords = await getCustomerCoords();
+          onCoordsCached?.(coords);
         }
-      } catch {
-        // response wasn't JSON — order still placed, just no tracking link
       }
 
-      saveCustomerDetails({
-        name: name.trim() || 'Guest',
-        phone: phone.trim() || '',
-        email: email.trim() || '',
+      const { orderId, trackingToken } = await submitQrOrder({
+        apiBase: API,
+        token,
+        restaurantId: restaurant.id,
+        isHotel,
+        location: tableNumber,
+        cart,
+        notes,
+        coords,
       });
 
-      onSuccess(tableNumber, createdOrderId, createdTrackingToken);
+      if (orderId) {
+        saveOrder(restaurant.id, { id: orderId, tracking_token: trackingToken ?? undefined });
+      }
+
+      onSuccess(tableNumber, orderId, trackingToken);
     } catch (err: unknown) {
       setError(getCleanErrorMessage(err));
     } finally {
@@ -772,13 +750,13 @@ function OrderDrawer({
                       <div className="flex items-center gap-1 flex-shrink-0">
                         <button
                           onClick={() => onUpdateQty(cartKeyOf(c), -1)}
-                          className="w-5 h-5 sm:w-7 sm:h-7 rounded-lg flex items-center justify-center font-bold text-xs sm:text-sm"
+                          className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center font-bold text-base sm:text-lg"
                           style={{ background: 'transparent', color: '#513012', border: '1px solid rgba(184,147,106,0.4)', cursor: 'pointer' }}
                         >−</button>
-                        <span className="w-4 text-center font-bold text-xs sm:text-sm" style={{ color: '#513012' }}>{c.quantity}</span>
+                        <span className="w-5 text-center font-bold text-sm sm:text-base" style={{ color: '#513012' }}>{c.quantity}</span>
                         <button
                           onClick={() => onUpdateQty(cartKeyOf(c), 1)}
-                          className="w-5 h-5 sm:w-7 sm:h-7 rounded-lg flex items-center justify-center font-bold text-xs sm:text-sm"
+                          className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center font-bold text-base sm:text-lg"
                           style={{ background: 'transparent', color: '#513012', border: '1px solid rgba(184,147,106,0.4)', cursor: 'pointer' }}
                         >+</button>
                       </div>
@@ -845,7 +823,7 @@ function OrderDrawer({
               </p>
 
               <label htmlFor="order-table-number" className="text-xs sm:text-sm font-semibold mb-1.5 block" style={{ color: '#513012' }}>
-                {locationLabel} number <span style={{ color: '#c0392b' }}>*</span>
+                Choose your {locationLabel.toLowerCase()} <span style={{ color: '#c0392b' }}>*</span>
               </label>
 
               {presetTableNumber ? (
@@ -858,6 +836,12 @@ function OrderDrawer({
                     Ordering from <strong>{locationLabel} {presetTableNumber}</strong>
                   </span>
                 </div>
+              ) : dineLocations.length > 0 ? (
+                <TableCardPicker
+                  labels={dineLocations}
+                  selected={tableNumber}
+                  onSelect={setTableNumber}
+                />
               ) : isHotel ? (
                 <div className="relative">
                   <span className="absolute left-3 sm:left-4 top-1/2 -translate-y-1/2" style={{ color: '#b8936a' }}>🏨</span>
@@ -873,112 +857,17 @@ function OrderDrawer({
                     style={inputStyle}
                   />
                 </div>
-              ) : dineLocations.length > 0 ? (
-                <LocationPicker
-                  labels={dineLocations}
-                  selected={tableNumber}
-                  onSelect={setTableNumber}
-                />
               ) : (
                 <p className="text-xs sm:text-sm text-center py-2 sm:py-3" style={{ color: '#9a7458' }}>
                   No {locationLabel.toLowerCase()}s configured. Please ask staff for help.
                 </p>
               )}
 
+              <p className="text-[10px] sm:text-xs mt-2" style={{ color: '#9a7458' }}>
+                No name or phone needed — tap a {locationLabel.toLowerCase()}, then place your order.
+              </p>
+
               <div className="my-3 sm:my-5" style={{ borderTop: '1px solid rgba(184,147,106,0.2)' }} />
-
-              {isLoggedIn && (email.trim() || phone.trim()) ? (
-                /* ── Logged-in with contact on file: skip the form ── */
-                <div>
-                  <div className="flex items-center gap-2 p-3 rounded-xl" style={{ background: '#f0faf4', border: '1px solid rgba(34,197,94,0.3)' }}>
-                    <span style={{ fontSize: 14 }}>✅</span>
-                    <div>
-                      <p className="text-xs font-semibold" style={{ color: '#065f46' }}>Logged in as</p>
-                      <p className="text-xs" style={{ color: '#065f46' }}>{userEmail}</p>
-                    </div>
-                  </div>
-                </div>
-              ) : (
-                /* ── Not logged in: show guest details form ── */
-                <>
-                  <p
-                    className="text-[11px] sm:text-[13px] font-bold uppercase tracking-widest mb-1 flex items-center gap-1.5"
-                    style={{ color: '#513012' }}
-                  >
-                    🙍 GUEST DETAILS
-                  </p>
-                  <p className="text-[10px] sm:text-xs mb-3 sm:mb-4" style={{ color: '#9a7458' }}>Your name is required. Phone or email is needed to track your order.</p>
-
-                  <div className="mb-3 sm:mb-4">
-                    <label htmlFor="order-name" className="text-xs sm:text-sm font-semibold mb-1.5 block" style={{ color: '#513012' }}>Name <span style={{ color: '#c0392b' }}>*</span></label>
-                    <div className="relative">
-                      <span className="absolute left-3 sm:left-4 top-1/2 -translate-y-1/2" style={{ color: '#b8936a' }}>👤</span>
-                      <input
-                        id="order-name"
-                        name="name"
-                        type="text"
-                        value={name}
-                        onChange={(e) => setName(e.target.value)}
-                        placeholder="Your name"
-                        required
-                        className="w-full pl-8 sm:pl-11 pr-3 sm:pr-4 py-2 sm:py-3 rounded-xl text-xs sm:text-sm outline-none"
-                        style={inputStyle}
-                      />
-                    </div>
-                  </div>
-
-                  <div className="mb-3 sm:mb-4">
-                    <label htmlFor="order-phone" className="text-xs sm:text-sm font-semibold mb-1.5 block" style={{ color: '#513012' }}>Phone Number</label>
-                    <div className="flex gap-2">
-                      <select
-                        value={countryCode}
-                        onChange={(e) => setCountryCode(e.target.value)}
-                        className="shrink-0 rounded-xl text-xs sm:text-sm outline-none px-2 sm:px-3 py-2 sm:py-3"
-                        style={{ ...inputStyle, minWidth: 90 }}
-                      >
-                        {COUNTRY_CODES.map((c) => (
-                          <option key={c.code} value={c.code}>{c.label} {c.code}</option>
-                        ))}
-                      </select>
-                      <div className="relative flex-1">
-                        <span className="absolute left-3 sm:left-4 top-1/2 -translate-y-1/2" style={{ color: '#b8936a' }}>📞</span>
-                        <input
-                          id="order-phone"
-                          name="phone"
-                          type="tel"
-                          value={phoneNum}
-                          onChange={(e) => {
-                            const val = e.target.value.replace(/[^0-9\s-]/g, '');
-                            if (val.length <= 15) setPhoneNum(val);
-                          }}
-                          placeholder="98XXXXXXXX"
-                          className="w-full pl-8 sm:pl-11 pr-3 sm:pr-4 py-2 sm:py-3 rounded-xl text-xs sm:text-sm outline-none"
-                          style={inputStyle}
-                        />
-                      </div>
-                    </div>
-                  </div>
-                </>
-              )}
-
-              {(!isLoggedIn || (!email.trim() && !phone.trim())) && (
-                <div className="mb-3 sm:mb-4">
-                  <label htmlFor="order-email" className="text-xs sm:text-sm font-semibold mb-1.5 block" style={{ color: '#513012' }}>Email</label>
-                  <div className="relative">
-                    <span className="absolute left-3 sm:left-4 top-1/2 -translate-y-1/2" style={{ color: '#b8936a' }}>✉️</span>
-                    <input
-                      id="order-email"
-                      name="email"
-                      type="email"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      placeholder="you@email.com"
-                      className="w-full pl-8 sm:pl-11 pr-3 sm:pr-4 py-2 sm:py-3 rounded-xl text-xs sm:text-sm outline-none"
-                      style={inputStyle}
-                    />
-                  </div>
-                </div>
-              )}
 
               <div className="mb-2">
                 <label htmlFor="order-notes" className="text-xs sm:text-sm font-semibold mb-1.5 block" style={{ color: '#513012' }}>Special requests</label>
@@ -1090,6 +979,125 @@ function OrderDrawer({
         }
       `}</style>
     </>
+  );
+}
+
+/**
+ * Direct-order overlay for a **table QR** (the table is already known).
+ *
+ * Tapping "Order" does not open a form — the guest has nothing to fill in. The
+ * overlay shows what is happening and mounts the Cloudflare Turnstile widget:
+ * if the challenge clears on its own the order is placed automatically, and if
+ * the guest has to tick the "verify you are human" box the moment they do, the
+ * order is submitted for them. No "Your Order" page, no typing.
+ */
+function DirectOrderOverlay({
+  restaurant, token, cart, location, isHotel, cachedCoords, onCoordsCached, onClose, onSuccess,
+}: {
+  restaurant: Restaurant;
+  token: string;
+  cart: CartItem[];
+  location: string | number;
+  isHotel: boolean;
+  cachedCoords?: CustomerCoords | null;
+  onCoordsCached?: (coords: CustomerCoords) => void;
+  onClose: () => void;
+  onSuccess: (orderId: number | null, trackingToken: string | null) => void;
+}) {
+  const [attempt, setAttempt] = useState(0);
+  const [stage, setStage] = useState<'verifying' | 'placing' | 'error'>('verifying');
+  const [error, setError] = useState('');
+  const API = process.env.NEXT_PUBLIC_API_URL;
+  const locationLabel = isHotel ? 'Room' : 'Table';
+  const totalPrice = cartTotals(cart).total;
+
+  useEffect(() => {
+    let cancelled = false;
+    setStage('verifying');
+    setError('');
+    (async () => {
+      try {
+        // GPS runs before the Cloudflare check so the widget never waits on a
+        // slow location prompt.
+        let coords: CustomerCoords | null = cachedCoords ?? null;
+        if (restaurant.qr_geo_enabled !== false) {
+          if (!coords || coords.latitude == null || coords.longitude == null) {
+            coords = await getCustomerCoords();
+            onCoordsCached?.(coords);
+          }
+        }
+        if (cancelled) return;
+        const { orderId, trackingToken } = await submitQrOrder({
+          apiBase: API,
+          token,
+          restaurantId: restaurant.id,
+          isHotel,
+          location,
+          cart,
+          coords,
+          onStage: (s) => { if (!cancelled) setStage(s); },
+        });
+        if (cancelled) return;
+        onSuccess(orderId, trackingToken);
+      } catch (err) {
+        if (cancelled) return;
+        setStage('error');
+        setError(getCleanErrorMessage(err));
+      }
+    })();
+    return () => { cancelled = true; };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [attempt]);
+
+  return (
+    <div
+      className="fixed inset-0 z-[70] flex items-center justify-center p-4"
+      style={{ background: 'rgba(20,10,2,0.92)', backdropFilter: 'blur(6px)' }}
+    >
+      <div className="w-full max-w-sm rounded-3xl shadow-2xl px-6 py-7 text-center" style={{ background: '#fffdf8' }}>
+        {stage === 'error' ? (
+          <>
+            <div className="text-4xl mb-3">⚠️</div>
+            <h2 className="font-bold text-lg mb-1" style={{ color: '#513012', fontFamily: 'var(--font-serif), serif' }}>
+              We couldn&apos;t place your order
+            </h2>
+            <p className="text-sm mb-5" style={{ color: '#9a7458' }}>{error}</p>
+            <div className="flex flex-col gap-2">
+              <button
+                onClick={() => setAttempt((a) => a + 1)}
+                className="w-full py-3 rounded-2xl font-bold"
+                style={{ background: '#513012', color: '#fdf6ec', border: 'none', cursor: 'pointer' }}
+              >
+                Try again
+              </button>
+              <button
+                onClick={onClose}
+                className="w-full py-2.5 rounded-2xl font-bold text-sm"
+                style={{ background: 'transparent', color: '#8a6040', border: 'none', cursor: 'pointer' }}
+              >
+                Back to menu
+              </button>
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="w-12 h-12 mx-auto mb-4 rounded-full border-4 animate-spin" style={{ borderColor: '#b8936a', borderTopColor: 'transparent' }} />
+            <h2 className="font-bold text-lg mb-1" style={{ color: '#513012', fontFamily: 'var(--font-serif), serif' }}>
+              {stage === 'placing' ? 'Placing your order…' : 'Verifying you are human…'}
+            </h2>
+            <p className="text-sm mb-4" style={{ color: '#9a7458' }}>
+              {locationLabel} {location} · Rs. {totalPrice.toFixed(0)}
+            </p>
+            <div className="flex justify-center">
+              <CaptchaField action="order" />
+            </div>
+            <p className="text-[11px] mt-3" style={{ color: '#b09080' }}>
+              🛡️ Cloudflare is checking your browser. Tick the box above if asked.
+            </p>
+          </>
+        )}
+      </div>
+    </div>
   );
 }
 
@@ -1333,12 +1341,12 @@ function MenuItemCard({ item, categoryName, qty, onAdd, onUpdate }: {
 
       <div className="menu-row-action">
         {qty === 0 ? (
-          <button onClick={onAdd} className="qty-btn add-btn">+</button>
+          <button onClick={onAdd} className="qty-btn add-btn" aria-label={`Add ${item.name}`}>+</button>
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3 }}>
-            <button onClick={() => onUpdate(1)} className="qty-btn add-btn">+</button>
-            <span style={{ fontWeight: 700, fontSize: 12, color: '#513012' }}>{qty}</span>
-            <button onClick={() => onUpdate(-1)} className="qty-btn sub-btn">−</button>
+          <div className="qty-stepper">
+            <button onClick={() => onUpdate(-1)} className="qty-btn sub-btn" aria-label={`Remove one ${item.name}`}>−</button>
+            <span className="qty-value">{qty}</span>
+            <button onClick={() => onUpdate(1)} className="qty-btn add-btn" aria-label={`Add one more ${item.name}`}>+</button>
           </div>
         )}
       </div>
@@ -1389,6 +1397,9 @@ function PublicMenuPageContent() {
   const [activeCategory, setActiveCategory] = useState('');
   const [cart, setCart] = useState<CartItem[]>([]);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  // Table QR → "Order" places the order straight away (no form); whole-menu QR
+  // → the "Your Order" drawer opens so the guest can pick a table first.
+  const [directOrderOpen, setDirectOrderOpen] = useState(false);
   // Option-group picker state (items with variants like Half/Full, 1pc/2pc).
   const [pickerItem, setPickerItem] = useState<MenuItem | null>(null);
   const [pickerCategory, setPickerCategory] = useState('');
@@ -1795,20 +1806,41 @@ function PublicMenuPageContent() {
         .menu-row-action { flex-shrink: 0; }
 
         .qty-btn {
-          width: 24px; height: 24px; border-radius: 50%;
+          width: 34px; height: 34px; border-radius: 50%;
           display: flex; align-items: center; justify-content: center;
-          font-weight: 700; font-size: 14px; transition: all 0.15s;
+          font-weight: 700; font-size: 20px; line-height: 1;
+          transition: transform 0.15s, background 0.15s;
           cursor: pointer; border: none; flex-shrink: 0;
+          touch-action: manipulation;
         }
         .add-btn { background: #513012; color: #fdf6ec; }
         .add-btn:hover { background: #7a4820; }
+        .add-btn:active { transform: scale(0.92); }
         .sub-btn { background: #f0e6d3; color: #513012; }
         .sub-btn:hover { background: #e8d5be; }
+        .sub-btn:active { transform: scale(0.92); }
+        .qty-stepper { display: flex; align-items: center; gap: 6px; }
+        .qty-value { min-width: 18px; text-align: center; font-weight: 700; font-size: 15px; color: #513012; }
+
+        /* The "Order" bar gently pulses so a guest notices it is the button
+           to tap — colour and glow both change, not just opacity. */
+        .order-cta-btn { animation: orderCtaGlow 1.6s ease-in-out infinite; }
+        @keyframes orderCtaGlow {
+          0%, 100% { box-shadow: 0 10px 25px rgba(81, 48, 18, 0.35); }
+          50% { box-shadow: 0 10px 32px rgba(184, 147, 106, 0.95); }
+        }
+        .order-cta-text { display: inline-block; animation: orderCtaColor 1.1s ease-in-out infinite; }
+        @keyframes orderCtaColor {
+          0%, 100% { color: #fdf6ec; transform: scale(1); }
+          50% { color: #ffd166; transform: scale(1.12); }
+        }
 
         @media (min-width: 640px) {
           .menu-row { gap: 12px; padding: 10px 4px; }
           .menu-row-thumb { width: 72px; height: 72px; border-radius: 14px; }
-          .qty-btn { width: 26px; height: 26px; font-size: 15px; }
+          .qty-btn { width: 40px; height: 40px; font-size: 24px; }
+          .qty-stepper { gap: 8px; }
+          .qty-value { min-width: 20px; font-size: 16px; }
         }
       `}</style>
 
@@ -2031,9 +2063,15 @@ function PublicMenuPageContent() {
         </div>
       </div>
 
-      <CartBar cart={cart} onOpen={() => setDrawerOpen(true)} />
+      <CartBar
+        cart={cart}
+        onOpen={() => {
+          if (locationFromQR) setDirectOrderOpen(true);
+          else setDrawerOpen(true);
+        }}
+      />
 
-      {restaurant && token && !drawerOpen && !pickerItem && (
+      {restaurant && token && !drawerOpen && !directOrderOpen && !pickerItem && (
         <WaiterCallFab
           tableLabel={waiterLocation}
           onCall={handleCallWaiter}
@@ -2058,17 +2096,36 @@ function PublicMenuPageContent() {
           isHotel={restaurant.venue_type === 'hotel'}
           cachedCoords={cachedCoordsRef.current}
           onCoordsCached={(coords) => { cachedCoordsRef.current = coords; }}
-          onSuccess={(tableNum, orderId, token) => {
+          onSuccess={(tableNum, orderId, trackingToken) => {
             setOrderedTable(tableNum);
             setDrawerOpen(false);
             setOrderSuccess(true);
             setSuccessOrderId(orderId ?? null);
-            setSuccessTrackingToken(token ?? null);
-            // trackingToken is passed through onSuccess below
+            setSuccessTrackingToken(trackingToken ?? null);
             if (restaurant?.id) setRecentOrders(getRecentOrders(restaurant.id));
           }}
         />
       )}
+
+      {directOrderOpen && locationFromQR &&
+        <DirectOrderOverlay
+          restaurant={restaurant}
+          token={token}
+          cart={cart}
+          location={locationFromQR}
+          isHotel={restaurant.venue_type === 'hotel'}
+          cachedCoords={cachedCoordsRef.current}
+          onCoordsCached={(coords) => { cachedCoordsRef.current = coords; }}
+          onClose={() => setDirectOrderOpen(false)}
+          onSuccess={(orderId, trackingToken) => {
+            setOrderedTable(locationFromQR);
+            setDirectOrderOpen(false);
+            setOrderSuccess(true);
+            setSuccessOrderId(orderId ?? null);
+            setSuccessTrackingToken(trackingToken ?? null);
+            if (restaurant?.id) setRecentOrders(getRecentOrders(restaurant.id));
+          }}
+        />}
 
       {pickerItem && (
         <OptionPickerModal
