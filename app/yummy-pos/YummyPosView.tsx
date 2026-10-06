@@ -6,7 +6,7 @@ import { Fraunces, Inter } from 'next/font/google';
 import {
   QrCode, Smartphone, ChefHat, ConciergeBell, LayoutDashboard, BarChart3, Users,
   Wallet, Boxes, Globe, ShieldCheck, Printer, Clock, BadgePercent, MonitorSmartphone,
-  Headset, ArrowRight, Phone, Check, Bell, Maximize2, X, type LucideIcon,
+  Headset, ArrowRight, Phone, Check, Maximize2, X, type LucideIcon,
 } from 'lucide-react';
 
 const display = Fraunces({ subsets: ['latin'], weight: ['400', '600'], style: ['normal', 'italic'], variable: '--font-display' });
@@ -123,9 +123,7 @@ export default function YummyPosView() {
 
         <div className="relative mx-auto grid max-w-6xl items-center gap-12 px-6 pb-32 pt-16 sm:px-8 lg:grid-cols-[1fr_1.05fr] lg:pt-24">
           <div>
-            <p className="mb-4 inline-flex items-center gap-2 rounded-full border border-white/15 px-3 py-1 text-xs text-white/70">
-              <span className="h-1.5 w-1.5 rounded-full bg-[#C98A2E]" /> Restaurant management software
-            </p>
+            
             <h1 className="font-[family-name:var(--font-display)] text-4xl font-semibold leading-[1.1] sm:text-5xl lg:text-6xl">
               One dashboard to run your <span className="italic text-[#C98A2E]">whole restaurant.</span>
             </h1>
@@ -141,21 +139,8 @@ export default function YummyPosView() {
               </a>
             </div>
           </div>
-
-          {/* dashboard visual with floating chips */}
           <div className="relative">
-            <div className={`${chip} -left-6 top-10 yn-float`}>
-              <span className="grid h-7 w-7 place-items-center rounded-full bg-[#C98A2E]/20"><Bell size={14} className="text-[#C98A2E]" /></span>
-              New order · Table 5
-            </div>
-            <div className={`${chip} -right-4 top-1/2 yn-float2`}>
-              <span className="grid h-7 w-7 place-items-center rounded-full bg-[#8C3B2E]/15"><Printer size={14} className="text-[#8C3B2E]" /></span>
-              Kitchen ticket printed
-            </div>
-            <div className={`${chip} -bottom-5 left-10 yn-float2`}>
-              <span className="grid h-7 w-7 place-items-center rounded-full bg-green-600/15"><Boxes size={14} className="text-green-700" /></span>
-              Low stock alert
-            </div>
+  
 
             <button
               type="button"
