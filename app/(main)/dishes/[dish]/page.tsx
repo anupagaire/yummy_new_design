@@ -88,7 +88,7 @@ export default async function DishPage({ params }: PageProps) {
     <div className="min-h-screen bg-[#fafafa] py-8 sm:py-12">
       {itemList && <JsonLd data={itemList} />}
 
-      <div className="max-w-4xl mx-auto px-4 sm:px-6">
+      <div className="max-w-4xl mx-auto px-4 sm:px-6  py-17 md:py-10">
         <nav aria-label="Breadcrumb" className="mb-6 text-xs text-primary/50">
           <ol className="flex flex-wrap items-center gap-1.5">
             <li>

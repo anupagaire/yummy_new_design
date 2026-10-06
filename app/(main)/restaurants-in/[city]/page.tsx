@@ -80,7 +80,7 @@ export default async function CityPage({ params }: PageProps) {
     <div className="min-h-screen bg-[#fafafa] py-8 sm:py-12">
       {itemList && <JsonLd data={itemList} />}
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-17 md:py-10">
         {/* Breadcrumb */}
         <nav aria-label="Breadcrumb" className="mb-6 text-xs text-primary/50">
           <ol className="flex flex-wrap items-center gap-1.5">
@@ -120,7 +120,7 @@ export default async function CityPage({ params }: PageProps) {
             </p>
           </div>
         ) : (
-          <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+          <ul className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-5 gap-5">
             {restaurants.map((restaurant) => {
               const href = `/restaurants/${toSlug(restaurant.name)}`;
               return (

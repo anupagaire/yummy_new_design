@@ -12,53 +12,202 @@ const ITEMS_PER_PAGE = 12;
 const RADIUS_OPTIONS = [2, 5, 10, 25, 50];
 
 const CITY_ALIASES: Record<string, string> = {
+  // Kathmandu
   ktm: 'Kathmandu',
   kathmandu: 'Kathmandu',
   kathmandhu: 'Kathmandu',
   ktmcity: 'Kathmandu',
+  kathmand: 'Kathmandu',
 
+  // Bhaktapur
   bkt: 'Bhaktapur',
   bhaktapur: 'Bhaktapur',
   bhaktpur: 'Bhaktapur',
   baktapur: 'Bhaktapur',
 
+  // Lalitpur
   ltp: 'Lalitpur',
   lalitpur: 'Lalitpur',
   patan: 'Lalitpur',
 
+  // Pokhara
   pkr: 'Pokhara',
   pokhara: 'Pokhara',
   pokhra: 'Pokhara',
 
+  // Bharatpur / Chitwan
   brt: 'Bharatpur',
   bharatpur: 'Bharatpur',
   chitwan: 'Chitwan',
 
+  // Biratnagar
   brn: 'Biratnagar',
   biratnagar: 'Biratnagar',
 
+  // Birgunj
   brj: 'Birgunj',
   birgunj: 'Birgunj',
   birganj: 'Birgunj',
 
+  // Dharan
   dhr: 'Dharan',
   dharan: 'Dharan',
 
+  // Butwal
   btl: 'Butwal',
   butwal: 'Butwal',
 
+  // Nepalgunj
   npj: 'Nepalgunj',
   nepalgunj: 'Nepalgunj',
+  nepalganj: 'Nepalgunj',
 
+  // Itahari
   itr: 'Itahari',
   itahari: 'Itahari',
+  itahri: 'Itahari',
+
+  // Hetauda
   htd: 'Hetauda',
   hetauda: 'Hetauda',
 
+  // Janakpur
   jnk: 'Janakpur',
   janakpur: 'Janakpur',
+  janakpurdham: 'Janakpur',
 
+  // Dhangadhi
+  dhg: 'Dhangadhi',
+  dhangadhi: 'Dhangadhi',
+  dhanagadhi: 'Dhangadhi',
+  dngadhi: 'Dhangadhi',
+
+  // Mahendranagar
+  mnr: 'Mahendranagar',
+  mahendranagar: 'Mahendranagar',
+  kanchanpur: 'Mahendranagar',
+
+  // Tikapur
+  tikapur: 'Tikapur',
+
+  // Damak
+  damak: 'Damak',
+  damakcity: 'Damak',
+
+  // Birendranagar / Surkhet
+  birendranagar: 'Birendranagar',
+  surkhet: 'Birendranagar',
+
+  // Ghorahi / Dang
+  ghorahi: 'Ghorahi',
+  dang: 'Ghorahi',
+
+  // Tulsipur
+  tulsipur: 'Tulsipur',
+
+  // Rajbiraj
+  rajbiraj: 'Rajbiraj',
+
+  // Bhairahawa / Siddharthanagar
+  bhairahawa: 'Siddharthanagar',
+  siddharthanagar: 'Siddharthanagar',
+
+  // Dhulikhel
+  dhulikhel: 'Dhulikhel',
+
+  // Banepa
+  banepa: 'Banepa',
+
+  // Panauti
+  panauti: 'Panauti',
+
+  // Gorkha
+  gorkha: 'Gorkha',
+  gorkhabazaar: 'Gorkha',
+  gorkhabazar: 'Gorkha',
+
+  // Besisahar
+  besisahar: 'Besisahar',
+  lamjung: 'Besisahar',
+
+  // Tansen
+  tansen: 'Tansen',
+  palpa: 'Tansen',
+
+  // Putalibazar
+  putalibazar: 'Putalibazar',
+  syangja: 'Putalibazar',
+
+  // Baglung
+  baglung: 'Baglung',
+  baglungbazaar: 'Baglung',
+
+  // Kusma
+  kusma: 'Kusma',
+  parbat: 'Kusma',
+
+  // Jaleshwar
+  jaleshwar: 'Jaleshwar',
+  mahottari: 'Jaleshwar',
+
+  // Gaur
+  gaur: 'Gaur',
+  rautahat: 'Gaur',
+
+  // Malangwa
+  malangwa: 'Malangwa',
+  sarlahi: 'Malangwa',
+
+  // Dhankuta
+  dhankuta: 'Dhankuta',
+
+  // Ilam
+  ilam: 'Ilam',
+
+  // Phidim
+  phidim: 'Phidim',
+
+  // Mechinagar / Kakarbhitta
+  mechinagar: 'Mechinagar',
+  kakarbhitta: 'Kakarbhitta',
+  kankarbhitta: 'Kakarbhitta',
+
+  // Taplejung
+  taplejung: 'Taplejung',
+
+  // Okhaldhunga
+  okhaldhunga: 'Okhaldhunga',
+
+  // Salleri / Solukhumbu
+  salleri: 'Salleri',
+  solukhumbu: 'Salleri',
+
+  // Namche
+  namche: 'Namche Bazaar',
+  namchebazaar: 'Namche Bazaar',
+
+  // Lukla
+  lukla: 'Lukla',
+
+  // Jiri
+  jiri: 'Jiri',
+
+  // Manthali
+  manthali: 'Manthali',
+  ramechhap: 'Manthali',
+
+  // Sindhulimadhi
+  sindhulimadhi: 'Sindhulimadhi',
+  kamalamai: 'Sindhulimadhi',
+
+  // Tamghas
+  tamghas: 'Tamghas',
+  gulmi: 'Tamghas',
+
+  // Burtibang
+  burtibang: 'Burtibang',
 };
+
 interface Restaurant {
   id: number;
   name: string;
@@ -170,35 +319,33 @@ function RestaurantCard({ restaurant }: { restaurant: Restaurant }) {
     </Link>
   );
 }
-/**
- * Normalize a raw city string for dedup / comparison.
- * - trims
- * - lowercases
- * - removes spaces, dots, hyphens
- */
+
 function normalizeCity(raw: string): string {
-  return raw.trim().toLowerCase().replace(/[\s.\-_]/g, '');
+  return raw
+    .trim()
+    .toLowerCase()
+    .replace(/[\s._-]/g, '');
 }
 
-/**
- * Resolve a user-entered or DB city string to its canonical name.
- * "bkt" → "Bhaktapur"
- * "Bhaktapur" → "Bhaktapur"
- * "bhaktapur" → "Bhaktapur"
- * "SomeRandomCity" → "SomeRandomCity" (title-cased fallback)
- */
+
 function canonicalCity(raw: string): string {
   if (!raw) return '';
+
   const key = normalizeCity(raw);
-  if (CITY_ALIASES[key]) return CITY_ALIASES[key];
-  
-  // Fallback: Title Case (each word capitalized)
+
+  if (CITY_ALIASES[key]) {
+    return CITY_ALIASES[key];
+  }
+
   return raw
     .trim()
     .split(/\s+/)
-    .map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
+    .map(
+      w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()
+    )
     .join(' ');
 }
+
 export function SearchPageSkeleton() {
   return (
     <div className="min-h-screen bg-[#FAF9F6]">
@@ -327,14 +474,19 @@ function SearchPageContent() {
   try {
     const params = new URLSearchParams({ status: 'true', page_size: '100' });
     
-    if (query.trim()) {
-      // ✅ Resolve alias before sending to backend
-      const canonicalQuery = canonicalCity(query.trim());
-      // If it looks like a city alias, search by the canonical name;
-      // otherwise send as-is (could be a restaurant name or cuisine).
-      const isAlias = CITY_ALIASES[normalizeCity(query.trim())] !== undefined;
-      params.set('search', isAlias ? canonicalQuery : query.trim());
-    }
+if (query.trim()) {
+  const normalizedQuery = normalizeCity(query.trim());
+  const isCity = CITY_ALIASES[normalizedQuery] !== undefined;
+
+  if (isCity) {
+    // City alias/name → exact city filter
+    params.set('city', CITY_ALIASES[normalizedQuery]);
+  } else {
+    // Restaurant name, cuisine, etc. → general search
+    params.set('search', query.trim());
+  }
+}
+
     
     if (hasProximity) {
       params.set('lat', String(userLat));
@@ -384,13 +536,18 @@ function SearchPageContent() {
     inputRef.current?.focus();
   };
 
-  const selectCity = (city: string) => {
-    setNearMeActive(false);
-    setUserLat(null);
-    setUserLng(null);
-    setSelectedCity(city);
-    setCurrentPage(1);
-  };
+const selectCity = (city: string) => {
+  setNearMeActive(false);
+  setUserLat(null);
+  setUserLng(null);
+
+  setQuery('');
+  setInputValue('');
+
+  setSelectedCity(city);
+  setCurrentPage(1);
+};
+
 
   const clearCity = () => {
     setSelectedCity('');
