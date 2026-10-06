@@ -176,7 +176,6 @@ export default function About({ promos, ads, aboutContent, whyMultiCuisineSlot }
 
             {/* text */}
             <div className="yn-in order-1 min-w-0 lg:order-2" style={{ animationDelay: ".1s" }}>
-              <Eyebrow>The modern way to dine</Eyebrow>
               <h1 className="text-4xl font-bold leading-[1.05] text-gray-900 sm:text-5xl lg:text-6xl">
                 About <span className="italic text-red-500">Us</span>
               </h1>
@@ -227,10 +226,10 @@ export default function About({ promos, ads, aboutContent, whyMultiCuisineSlot }
       </section>
 
       {/* ============ PLATFORM (toggle) ============ */}
-      <section className="py-10 sm:py-14">
+      <section className="py-1 sm:py-1">
         <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
           <div className="mb-8 text-center">
-            <Eyebrow>Our platform</Eyebrow>
+           
             <h2 className="text-3xl font-bold text-gray-900 sm:text-5xl">
               The <span className="italic text-red-500">digital dining</span> experience
             </h2>

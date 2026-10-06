@@ -5,20 +5,7 @@ import SectionHeader from '@/components/layout/SectionHeader';
 import { DISHES } from '@/lib/dishes';
 import { getCityList } from '@/lib/directory';
 
-/**
- * Homepage entry point for the two demand-driven landing pages:
- *
- *   /dishes/[dish]          — "momo near me" / "best chowmein"
- *   /restaurants-in/[city]  — "restaurants in Kathmandu"
- *
- * Those pages were only reachable from the sitemap and by bouncing between
- * each other, so regular visitors could not discover them. This section links
- * both directly from the homepage with real, server-rendered anchors (no client
- * fetch), which also feeds the internal-link graph the landing pages rely on.
- *
- * Dishes are the curated, static list (so the wording stays controlled); cities
- * come from real restaurant data, ranked by how many venues each has.
- */
+
 
 const MAX_CITIES = 10;
 
@@ -111,7 +98,7 @@ export default async function ExploreDirectory() {
             <h3 className="mb-3 text-xs font-bold uppercase tracking-[0.2em] text-primary/60">
               Browse by city
             </h3>
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 sm:gap-3 lg:grid-cols-3 xl:grid-cols-4">
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 sm:gap-3 lg:grid-cols-4 xl:grid-cols-5">
               {cities.map((city) => (
                 <CityCard key={city.slug} city={city} />
               ))}
