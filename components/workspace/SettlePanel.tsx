@@ -17,7 +17,7 @@
  * order to start a shift.
  */
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   ArrowLeftRight,
@@ -57,16 +57,36 @@ interface SettlePanelProps {
   restaurantId?: number;
   onDone: () => void | Promise<void>;
   onError: (message: string) => void;
-  onClose: () => void;
+  /** Absent when the parent keeps the panel pinned open (the billing console). */
+  onClose?: () => void;
+  /**
+   * Called right after a successful settle. The board normally advances to the
+   * next order before this panel's own notice could be read, so the confirmation
+   * has to live with the parent.
+   */
+  onSettled?: (info: { printed: boolean }) => void;
 }
 
 const chipBase =
   'rounded-lg px-2.5 py-1.5 text-xs font-bold transition disabled:opacity-50';
 const inputClass =
-  'h-9 w-full rounded-lg border border-primary/15 bg-white px-2.5 text-sm text-primary outline-none focus:border-primary/40';
+  'h-9 w-full rounded-lg border border-primary/15 bg-white px-2.5 text-sm text-primary outline-none focus:border-primary/40 dark:border-white/15 dark:bg-white/5 dark:text-white';
 
 const round2 = (value: number) => Math.round(value * 100) / 100;
 const roundUpTo5 = (value: number) => Math.ceil(value / 5) * 5;
+
+/**
+ * Remember the cashier's usual payment method. A busy till takes the same kind
+ * of money all evening, and re-picking that chip for every bill is a wasted
+ * click. Stored per browser; the server never sees it.
+ */
+const LAST_METHOD_KEY = 'printing.settle.method';
+
+/**
+ * Round tender amounts offered as one-tap chips: the exact bill, then these
+ * notes above it, so the usual "guest hands over a 500" is a single click.
+ */
+const QUICK_TENDER_NOTES = [500, 1000, 2000];
 
 /**
  * Payable total once a discount is applied — a client mirror of
@@ -96,6 +116,7 @@ export default function SettlePanel({
   onDone,
   onError,
   onClose,
+  onSettled,
 }: SettlePanelProps) {
   const { currentUser } = useAuth();
   const [method, setMethod] = useState('cash');
@@ -125,6 +146,9 @@ export default function SettlePanel({
   const [base, setBase] = useState<{ subtotal: number; vatRate: number } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState('');
+  // Caret target for the cash field: a cash sale should be typeable the moment
+  // the panel opens, without reaching for the mouse.
+  const cashInputRef = useRef<HTMLInputElement>(null);
 
   const [drawer, setDrawer] = useState<DrawerCurrent | null>(null);
   const [cap, setCap] = useState<string | null>(null);
@@ -170,6 +194,27 @@ export default function SettlePanel({
     loadContext();
   }, [loadContext]);
 
+  // Restore the method this browser used last — a till tends to take the same
+  // method all evening — and put the caret in the cash field at once, so the
+  // common cash sale is typeable without a click.
+  useEffect(() => {
+    let saved = 'cash';
+    try {
+      const stored = window.localStorage.getItem(LAST_METHOD_KEY);
+      if (stored && PAYMENT_METHODS.some((option) => option.value === stored)) {
+        saved = stored;
+      }
+    } catch {
+      /* localStorage can be blocked; cash stays the default */
+    }
+    setMethod(saved);
+    const timer =
+      saved === 'cash' ? window.setTimeout(() => cashInputRef.current?.focus(), 0) : 0;
+    return () => {
+      if (timer) window.clearTimeout(timer);
+    };
+  }, []);
+
   // Best-effort: without the breakdown the panel falls back to the order total,
   // which is still correct whenever no discount is entered.
   useEffect(() => {
@@ -206,6 +251,13 @@ export default function SettlePanel({
         })
       : total;
   const paidValue = parseFloat(paid || '0');
+  // One-tap tender amounts: the exact bill first, then the notes above it.
+  const quickTenders: number[] = [];
+  if (payableTotal > 0) {
+    for (const amount of [payableTotal, ...QUICK_TENDER_NOTES]) {
+      if (amount >= payableTotal && !quickTenders.includes(amount)) quickTenders.push(amount);
+    }
+  }
   const change =
     paid.trim() !== '' && paidValue > payableTotal ? paidValue - payableTotal : 0;
 
@@ -342,6 +394,16 @@ export default function SettlePanel({
     }
   };
 
+  /** Remember the chosen method for the next bill in this browser. */
+  const chooseMethod = (value: string) => {
+    setMethod(value);
+    try {
+      window.localStorage.setItem(LAST_METHOD_KEY, value);
+    } catch {
+      /* ignore */
+    }
+  };
+
   const doSettle = async (withPrint: boolean) => {
     if (splitInvalid) {
       onError(
@@ -432,8 +494,11 @@ export default function SettlePanel({
       }
 
       setNotice(withPrint ? 'Bill settled and printed.' : 'Order settled.');
+      // Tell the parent too: the board swaps to the next order immediately, so a
+      // notice kept only in this panel would never be seen.
+      onSettled?.({ printed: withPrint });
       await onDone();
-      onClose();
+      onClose?.();
     } catch (err) {
       onError(err instanceof Error ? err.message : 'Could not settle the order.');
     } finally {
@@ -460,22 +525,42 @@ export default function SettlePanel({
   };
 
   return (
-    <div className="@container space-y-3 rounded-xl border border-primary/15 bg-primary/[0.02] p-3">
+    <div
+      className="@container space-y-3 rounded-xl border border-primary/15 bg-primary/[0.02] p-3"
+      onKeyDown={(event) => {
+        // Esc closes and Enter settles & prints — the two keys a cashier reaches
+        // for. A focused button keeps its own Enter, so nothing fires twice.
+        if (event.key === 'Escape') {
+          if (!onClose) return;
+          event.preventDefault();
+          onClose();
+          return;
+        }
+        if (event.key !== 'Enter' || event.shiftKey) return;
+        const target = event.target as HTMLElement | null;
+        if (target && target.tagName === 'BUTTON') return;
+        if (busy !== null) return;
+        event.preventDefault();
+        void doSettle(true);
+      }}
+    >
       <div className="flex items-center gap-2">
         <Receipt className="h-4 w-4 text-primary/60" />
         <p className="text-xs font-bold text-primary">Settle this order</p>
-        <button
-          type="button"
-          onClick={onClose}
-          className="ml-auto text-[11px] font-bold text-primary/50 hover:text-primary"
-        >
-          Close
-        </button>
+        {onClose && (
+          <button
+            type="button"
+            onClick={onClose}
+            className="ml-auto text-[11px] font-bold text-primary/50 hover:text-primary"
+          >
+            Close
+          </button>
+        )}
       </div>
 
       {/* Live amount due — the figure the cashier reads out. It moves the moment
           a discount is typed, so nobody has to work out the new total by hand. */}
-      <div className="flex flex-wrap items-baseline justify-between gap-2 rounded-lg border border-primary/10 bg-white px-3 py-2">
+      <div className="flex flex-wrap items-baseline justify-between gap-2 rounded-lg border border-primary/10 bg-white px-3 py-2 dark:border-white/10 dark:bg-card">
         <span className="text-[11px] font-bold uppercase tracking-wide text-primary/50">
           Amount due
         </span>
@@ -514,8 +599,8 @@ export default function SettlePanel({
               }}
               className={`${chipBase} ${
                 !splitOpen
-                  ? 'bg-primary text-white'
-                  : 'bg-primary/5 text-primary/70 hover:bg-primary/10'
+                  ? 'bg-primary text-primary-foreground'
+                  : 'bg-primary/5 text-primary/70 hover:bg-primary/15'
               }`}
             >
               Single method
@@ -528,8 +613,8 @@ export default function SettlePanel({
               title="Two methods on one bill — part cash, or split between card / online / wallet"
               className={`${chipBase} ${
                 splitOpen
-                  ? 'bg-primary text-white'
-                  : 'bg-primary/5 text-primary/70 hover:bg-primary/10'
+                  ? 'bg-primary text-primary-foreground'
+                  : 'bg-primary/5 text-primary/70 hover:bg-primary/15'
               }`}
             >
               Split payment
@@ -544,11 +629,11 @@ export default function SettlePanel({
                 key={option.value}
                 type="button"
                 title={option.hint}
-                onClick={() => setMethod(option.value)}
+                onClick={() => chooseMethod(option.value)}
                 className={`${chipBase} ${
                   method === option.value
-                    ? 'bg-primary text-white'
-                    : 'bg-primary/5 text-primary/70 hover:bg-primary/10'
+                    ? 'bg-primary text-primary-foreground'
+                    : 'bg-primary/5 text-primary/70 hover:bg-primary/15'
                 }`}
               >
                 {option.label}
@@ -559,7 +644,7 @@ export default function SettlePanel({
       </div>
 
       {splitOpen && (
-        <div className="space-y-2.5 rounded-lg border border-primary/15 bg-white p-2.5">
+        <div className="space-y-2.5 rounded-lg border border-primary/15 bg-white p-2.5 dark:border-white/15 dark:bg-card">
           <p className="text-[11px] font-semibold text-primary/70">
             Split this bill in two. Type one half — the other is worked out as the
             remainder, so the two always add up to the bill and there is no change
@@ -575,7 +660,7 @@ export default function SettlePanel({
               <div
                 key={side}
                 className={`space-y-1.5 rounded-lg border p-2 ${
-                  typed ? 'border-primary/30 bg-primary/[0.03]' : 'border-primary/10'
+                  typed ? 'border-primary/30 bg-primary/[0.03]' : 'border-primary/10 dark:border-white/10'
                 }`}
               >
                 <span className="text-[11px] font-bold text-primary/70">
@@ -593,8 +678,8 @@ export default function SettlePanel({
                       onClick={() => chooseSplitMethod(side, option.value)}
                       className={`${chipBase} ${
                         sideMethod === option.value
-                          ? 'bg-primary text-white'
-                          : 'bg-primary/5 text-primary/70 hover:bg-primary/10'
+                          ? 'bg-primary text-primary-foreground'
+                          : 'bg-primary/5 text-primary/70 hover:bg-primary/15'
                       }`}
                     >
                       {option.label}
@@ -660,7 +745,7 @@ export default function SettlePanel({
                 }
                 setSplitTyped(next);
               }}
-              className={`${chipBase} border border-primary/15 bg-white text-primary/70 hover:bg-primary/5`}
+              className={`${chipBase} border border-primary/15 bg-white text-primary/70 hover:bg-primary/10 dark:border-white/15 dark:bg-card dark:text-white/70 dark:hover:bg-white/10`}
             >
               <ArrowLeftRight className="mr-1 inline h-3.5 w-3.5" />
               Type the other half
@@ -672,7 +757,7 @@ export default function SettlePanel({
           </div>
 
           {splitInvalid && splitAmountEntered && (
-            <p className="text-[10px] font-semibold text-rose-600">
+            <p className="text-[10px] font-semibold text-rose-600 dark:text-rose-400">
               {splitTypedValue <= 0
                 ? `Enter the amount for the ${
                     splitTyped === 'A' ? splitMethodALabel : splitMethodBLabel
@@ -692,6 +777,7 @@ export default function SettlePanel({
               inputMode="decimal"
               // The bill is the floor — this is the same rule the server
               // enforces, offered to the cashier before they press Settle.
+              ref={cashInputRef}
               min={payableTotal}
               step="0.01"
               value={paid}
@@ -701,7 +787,7 @@ export default function SettlePanel({
               className={`${inputClass} ${cashShort ? 'border-rose-400' : ''}`}
             />
             {cashShort && (
-              <p className="text-[10px] font-semibold text-rose-600">
+              <p className="text-[10px] font-semibold text-rose-600 dark:text-rose-400">
                 Short by Rs. {formatMoney(payableTotal - paidValue)} — cash must
                 cover the bill of Rs. {formatMoney(payableTotal)}.
               </p>
@@ -709,10 +795,29 @@ export default function SettlePanel({
           </label>
           <div className="space-y-1">
             <span className="text-[11px] font-semibold text-primary/60">Change to return</span>
-            <p className="flex h-9 items-center rounded-lg bg-white px-2.5 text-sm font-bold text-emerald-700">
+            <p className="flex h-9 items-center rounded-lg bg-white px-2.5 text-sm font-bold text-emerald-700 dark:bg-card dark:text-emerald-400">
               Rs. {formatMoney(change)}
             </p>
           </div>
+        </div>
+      )}
+
+      {/* One-tap tender amounts, so a cash sale is a click, not a type. */}
+      {method === 'cash' && !splitOpen && quickTenders.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="text-[11px] font-semibold text-primary/50">Tendered</span>
+          {quickTenders.map((amount, index) => (
+            <button
+              key={amount}
+              type="button"
+              onClick={() => setPaid(String(amount))}
+              className={`${chipBase} border border-primary/15 bg-white text-primary/70 hover:bg-primary/10 dark:border-white/15 dark:bg-card dark:text-white/70 dark:hover:bg-white/10 ${
+                paidValue === amount ? 'border-primary/40 text-primary' : ''
+              }`}
+            >
+              {index === 0 ? `Exact ${formatMoney(amount)}` : formatMoney(amount)}
+            </button>
+          ))}
         </div>
       )}
 
@@ -732,12 +837,12 @@ export default function SettlePanel({
 
       {/* Credit (pay later) — whose tab is this order going on? */}
       {method === 'credit' && (
-        <div className="space-y-2 rounded-lg border border-amber-300/70 bg-amber-50/60 p-2.5">
-          <p className="text-[11px] font-semibold text-amber-900">
+        <div className="space-y-2 rounded-lg border border-amber-300/70 bg-amber-50/60 p-2.5 dark:border-amber-500/40 dark:bg-amber-500/10">
+          <p className="text-[11px] font-semibold text-amber-900 dark:text-amber-200">
             Pay later — Rs. {formatMoney(payableTotal)} is added to a customer&apos;s credit
             account. No money is collected now and the slip does not enter the drawer.
           </p>
-          <p className="text-[10px] text-amber-800">
+          <p className="text-[10px] text-amber-800 dark:text-amber-300">
             {/* The ledger is an admin page; a covering counter or a staff member
                 would only be bounced out of /restaurant-admin by the middleware,
                 so they get the instruction without a dead link. */}
@@ -758,7 +863,7 @@ export default function SettlePanel({
           </p>
 
           {creditPicked ? (
-            <div className="rounded-lg bg-white p-2.5">
+            <div className="rounded-lg bg-white p-2.5 dark:bg-card">
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <p className="text-xs font-bold text-primary">{creditPicked.name}</p>
@@ -801,7 +906,7 @@ export default function SettlePanel({
                   <Loader2 className="h-3 w-3 animate-spin" /> Searching…
                 </p>
               ) : creditError ? (
-                <p className="text-[11px] font-semibold text-rose-600">{creditError}</p>
+                <p className="text-[11px] font-semibold text-rose-600 dark:text-rose-400">{creditError}</p>
               ) : creditResults.length > 0 ? (
                 <ul className="max-h-40 space-y-1 overflow-y-auto">
                   {creditResults.map((account) => (
@@ -812,7 +917,7 @@ export default function SettlePanel({
                           setCreditPicked(account);
                           setCreditResults([]);
                         }}
-                        className="w-full rounded-lg bg-white px-2.5 py-1.5 text-left transition hover:bg-primary/5"
+                        className="w-full rounded-lg bg-white px-2.5 py-1.5 text-left transition hover:bg-primary/10 dark:bg-card dark:hover:bg-white/10"
                       >
                         <span className="block text-xs font-bold text-primary">
                           {account.name}
@@ -856,12 +961,12 @@ export default function SettlePanel({
                 </label>
               </div>
               {creditPhoneDigits.length > 0 && creditPhoneDigits.length < 7 && (
-                <p className="text-[10px] font-semibold text-rose-600">
+                <p className="text-[10px] font-semibold text-rose-600 dark:text-rose-400">
                   Enter at least 7 digits so this tab can be traced back to them.
                 </p>
               )}
               {creditBlocked && creditPhoneDigits.length === 0 && creditName.trim() === '' && (
-                <p className="text-[10px] font-semibold text-amber-800">
+                <p className="text-[10px] font-semibold text-amber-800 dark:text-amber-300">
                   Pick a customer or fill in the name and phone to settle on credit.
                 </p>
               )}
@@ -875,7 +980,7 @@ export default function SettlePanel({
       <div className="space-y-3">
       {/* Cash drawer state */}
       {usesCash && (
-        <div className="rounded-lg border border-primary/10 bg-white p-2.5">
+        <div className="rounded-lg border border-primary/10 bg-white p-2.5 dark:border-white/10 dark:bg-card">
           {drawer?.session ? (
             <p className="text-[11px] text-primary/70">
               Drawer opened {new Date(drawer.session.opened_at).toLocaleTimeString()} by{' '}
@@ -884,7 +989,7 @@ export default function SettlePanel({
             </p>
           ) : (
             <div className="space-y-2">
-              <p className="flex items-start gap-1.5 text-[11px] font-semibold text-amber-800">
+              <p className="flex items-start gap-1.5 text-[11px] font-semibold text-amber-800 dark:text-amber-300">
                 <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                 No drawer is open. Cash cannot be recorded until a shift is started.
               </p>
@@ -892,7 +997,7 @@ export default function SettlePanel({
                 <button
                   type="button"
                   onClick={() => setShowOpenDrawer(true)}
-                  className={`${chipBase} bg-primary text-white hover:bg-primary/90`}
+                  className={`${chipBase} bg-primary text-primary-foreground hover:bg-primary/90`}
                 >
                   <Banknote className="mr-1 inline h-3.5 w-3.5" />
                   Open drawer
@@ -926,7 +1031,7 @@ export default function SettlePanel({
                     type="button"
                     disabled={busy === 'drawer'}
                     onClick={doOpenDrawer}
-                    className={`${chipBase} mb-0.5 bg-primary text-white hover:bg-primary/90`}
+                    className={`${chipBase} mb-0.5 bg-primary text-primary-foreground hover:bg-primary/90`}
                   >
                     {busy === 'drawer' ? 'Opening…' : 'Start shift'}
                   </button>
@@ -956,8 +1061,8 @@ export default function SettlePanel({
                 onClick={() => setDiscountMode(mode)}
                 className={`${chipBase} ${
                   discountMode === mode
-                    ? 'bg-primary text-white'
-                    : 'bg-primary/5 text-primary/70 hover:bg-primary/10'
+                    ? 'bg-primary text-primary-foreground'
+                    : 'bg-primary/5 text-primary/70 hover:bg-primary/15'
                 }`}
               >
                 {mode === 'percent' ? '% Percent' : 'Rs. Flat'}
@@ -997,7 +1102,7 @@ export default function SettlePanel({
               />
             )}
             {overCap && (
-              <p className="text-[10px] font-semibold text-rose-600">
+              <p className="text-[10px] font-semibold text-rose-600 dark:text-rose-400">
                 Above your limit of {cap}%. Ask the owner to approve it.
               </p>
             )}
@@ -1026,7 +1131,7 @@ export default function SettlePanel({
             busy !== null || overCap || cashNeedsDrawer || creditBlocked || cashShort || splitInvalid
           }
           onClick={() => doSettle(true)}
-          className={`${chipBase} bg-primary text-white hover:bg-primary/90`}
+          className={`${chipBase} bg-primary text-primary-foreground hover:bg-primary/90`}
         >
           {busy === 'print' ? <Loader2 className="mr-1 inline h-3.5 w-3.5 animate-spin" /> : null}
           {busy === 'print' ? 'Settling…' : 'Settle & print bill'}
@@ -1037,7 +1142,7 @@ export default function SettlePanel({
             busy !== null || overCap || cashNeedsDrawer || creditBlocked || cashShort || splitInvalid
           }
           onClick={() => doSettle(false)}
-          className={`${chipBase} border border-primary/15 bg-white text-primary/70 hover:bg-primary/5`}
+          className={`${chipBase} border border-primary/15 bg-white text-primary/70 hover:bg-primary/10 dark:border-white/15 dark:bg-card dark:text-white/70 dark:hover:bg-white/10`}
         >
           {busy === 'settle' ? 'Saving…' : 'Settle without printing'}
         </button>
@@ -1046,11 +1151,11 @@ export default function SettlePanel({
           disabled={busy !== null}
           onClick={doPrintEstimate}
           title="Print the current figure for the guest — does not settle the order"
-          className={`${chipBase} border border-primary/15 bg-white text-primary/70 hover:bg-primary/5`}
+          className={`${chipBase} border border-primary/15 bg-white text-primary/70 hover:bg-primary/10 dark:border-white/15 dark:bg-card dark:text-white/70 dark:hover:bg-white/10`}
         >
           {busy === 'estimate' ? 'Preparing…' : 'Print estimated bill'}
         </button>
-        {notice && <p className="text-[11px] font-semibold text-emerald-700">{notice}</p>}
+        {notice && <p className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">{notice}</p>}
       </div>
     </div>
   );

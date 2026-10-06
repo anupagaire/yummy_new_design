@@ -81,8 +81,8 @@ export default function BillingPage() {
                 onClick={() => setTab(key)}
                 className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
                   tab === key
-                    ? 'bg-accent text-white'
-                    : 'bg-white text-primary/70 hover:bg-primary/5 border border-primary/10'
+                    ? 'bg-accent text-accent-foreground'
+                    : 'bg-white text-primary/70 hover:bg-primary/10 border border-primary/10 dark:border-white/10 dark:bg-card dark:text-white/70 dark:hover:bg-white/10'
                 }`}
               >
                 <Icon className="h-3.5 w-3.5" />

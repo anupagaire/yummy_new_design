@@ -70,7 +70,7 @@ export default function CounterTerminal() {
   const current = agentId ? agents.find((agent) => agent.id === agentId) : undefined;
   if (agentId && !dismissed) {
     return (
-      <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-primary/10 bg-white px-3 py-1 text-[11px] font-semibold text-primary/60">
+      <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-primary/10 bg-white px-3 py-1 text-[11px] font-semibold text-primary/60 dark:border-white/10 dark:bg-card dark:text-white/70">
         <Printer className="h-3.5 w-3.5" />
         Bills print on this counter{current ? `: ${current.name}` : ''}
         <button
@@ -90,7 +90,7 @@ export default function CounterTerminal() {
   if (dismissed) return null;
 
   return (
-    <div className="mb-3 flex flex-wrap items-center gap-3 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+    <div className="mb-3 flex flex-wrap items-center gap-3 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200">
       <Printer className="h-4 w-4 shrink-0" />
       <span className="font-semibold">
         Which counter is this PC? Bills print on that counter&apos;s printer.
@@ -104,7 +104,7 @@ export default function CounterTerminal() {
             setAgentId(value);
           }
         }}
-        className="h-8 rounded-lg border border-amber-300 bg-white px-2 text-xs text-amber-900"
+        className="h-8 rounded-lg border border-amber-300 bg-white px-2 text-xs text-amber-900 dark:border-amber-500/40 dark:bg-card dark:text-amber-200"
       >
         <option value="">Choose this counter…</option>
         {agents.map((agent) => (

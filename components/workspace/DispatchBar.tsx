@@ -71,12 +71,18 @@ interface DispatchBarProps {
   onRemoveItem?: (orderId: number) => void;
   /** Hide the price suffix on the bill button label. */
   compact?: boolean;
+  /**
+   * Hide the "Bill & settle" button. The billing board renders the settle
+   * panel itself in its detail pane, so the bar must not also toggle an inline
+   * one.
+   */
+  hideBillButton?: boolean;
 }
 
 const btn =
   'inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition disabled:opacity-50';
 const btnGhost =
-  'inline-flex items-center gap-1.5 rounded-lg border border-primary/15 bg-white px-3 py-2 text-xs font-semibold text-primary/70 transition hover:bg-primary/5 disabled:opacity-50';
+  'inline-flex items-center gap-1.5 rounded-lg border border-primary/15 bg-white px-3 py-2 text-xs font-semibold text-primary/70 transition hover:bg-primary/10 disabled:opacity-50 dark:border-white/15 dark:bg-card dark:text-white/70 dark:hover:bg-white/10';
 
 /**
  * The order action row shared by every board (kitchen, waiter, billing, admin).
@@ -95,6 +101,7 @@ export default function DispatchBar({
   onAddItem,
   onRemoveItem,
   compact = false,
+  hideBillButton = false,
 }: DispatchBarProps) {
   const { currentUser } = useAuth();
   const [busy, setBusy] = useState<string | null>(null);
@@ -255,15 +262,15 @@ export default function DispatchBar({
                   onClick={() => setMinutes(String(m))}
                   className={`rounded-lg px-2.5 py-1.5 text-xs font-bold transition ${
                     minutes === String(m)
-                      ? 'bg-accent text-white'
-                      : 'bg-primary/5 text-primary/70 hover:bg-primary/10'
+                      ? 'bg-accent text-accent-foreground'
+                      : 'bg-primary/5 text-primary/70 hover:bg-primary/15'
                   }`}
                 >
                   {m}m
                 </button>
               ))}
               <label
-                className="flex items-center gap-1 rounded-lg border border-primary/15 bg-white px-2 py-1 text-xs font-bold text-primary/70"
+                className="flex items-center gap-1 rounded-lg border border-primary/15 bg-white px-2 py-1 text-xs font-bold text-primary/70 dark:border-white/15 dark:bg-card dark:text-white/70"
                 title={`Or type a custom prep time (1–${MAX_PREP_MINUTES} minutes)`}
               >
                 <input
@@ -283,7 +290,7 @@ export default function DispatchBar({
               type="button"
               disabled={busy === 'accept'}
               onClick={doAccept}
-              className={`${btn} bg-accent text-white hover:bg-accent/90`}
+              className={`${btn} bg-accent text-accent-foreground hover:bg-accent/90`}
             >
               <AlarmClock className="h-3.5 w-3.5" />
               {busy === 'accept' ? 'Accepting…' : 'Accept & start'}
@@ -367,7 +374,7 @@ export default function DispatchBar({
             type="button"
             disabled={busy === 'claim'}
             onClick={() => run('claim', () => claimOrder(order.id))}
-            className={`${btn} bg-primary text-white hover:bg-primary/90`}
+            className={`${btn} bg-primary text-primary-foreground hover:bg-primary/90`}
             title="Take this order as yours"
           >
             <UserPlus className="h-3.5 w-3.5" />
@@ -401,11 +408,11 @@ export default function DispatchBar({
                 : 'Assign waiter'}
             </button>
             {waiterMenuOpen && (
-              <div className="absolute left-0 z-30 mt-1 w-60 rounded-xl border border-primary/10 bg-white p-1.5 shadow-xl">
+              <div className="absolute left-0 z-30 mt-1 w-60 rounded-xl border border-primary/10 bg-white p-1.5 shadow-xl dark:border-white/10 dark:bg-card">
                 <button
                   type="button"
                   onClick={() => doAssign(undefined)}
-                  className="w-full rounded-lg px-2.5 py-2 text-left text-xs font-semibold text-primary hover:bg-primary/5"
+                  className="w-full rounded-lg px-2.5 py-2 text-left text-xs font-semibold text-primary hover:bg-primary/10"
                 >
                   Least busy (auto)
                 </button>
@@ -419,7 +426,7 @@ export default function DispatchBar({
                       key={waiter.id}
                       type="button"
                       onClick={() => doAssign(waiter.id)}
-                      className="flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-semibold text-primary hover:bg-primary/5"
+                      className="flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-semibold text-primary hover:bg-primary/10"
                     >
                       <span className="truncate">{waiter.name}</span>
                       <span className="shrink-0 text-[10px] text-primary/50">
@@ -431,7 +438,7 @@ export default function DispatchBar({
                 <button
                   type="button"
                   onClick={() => doDispatch('waiter')}
-                  className="mt-0.5 w-full rounded-lg border-t border-primary/10 px-2.5 py-2 text-left text-xs font-semibold text-accent hover:bg-accent/5"
+                  className="mt-0.5 w-full rounded-lg border-t border-primary/10 px-2.5 py-2 text-left text-xs font-semibold text-accent hover:bg-accent/20"
                 >
                   Broadcast to all waiters (even offline)
                 </button>
@@ -440,11 +447,11 @@ export default function DispatchBar({
           </div>
         )}
 
-        {canBill && (
+        {canBill && !hideBillButton && (
           <button
             type="button"
             onClick={() => setSettleOpen((open) => !open)}
-            className={`${btn} bg-primary text-white hover:bg-primary/90`}
+            className={`${btn} bg-primary text-primary-foreground hover:bg-primary/90`}
             aria-expanded={settleOpen}
             title="Choose the payment method, apply a discount, then print"
           >
@@ -458,7 +465,7 @@ export default function DispatchBar({
             type="button"
             disabled={busy === 'print'}
             onClick={doPrint}
-            className={`${btn} bg-primary text-white hover:bg-primary/90`}
+            className={`${btn} bg-primary text-primary-foreground hover:bg-primary/90`}
           >
             <Printer className="h-3.5 w-3.5" />
             {busy === 'print' ? 'Preparing…' : 'Reprint bill'}
@@ -470,7 +477,7 @@ export default function DispatchBar({
             type="button"
             disabled={busy === 'cancel'}
             onClick={doCancel}
-            className={`${btnGhost} border-rose-200 text-rose-600 hover:bg-rose-50`}
+            className={`${btnGhost} border-rose-200 text-rose-600 hover:bg-rose-50 dark:border-rose-500/40 dark:text-rose-400 dark:hover:bg-rose-500/10`}
             title={
               isBilled
                 ? 'Cancel this already-settled order (use only for a bill raised in error)'

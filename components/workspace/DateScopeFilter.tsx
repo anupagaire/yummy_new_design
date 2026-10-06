@@ -38,8 +38,8 @@ export default function DateScopeFilter({
             aria-pressed={value === s.key}
             className={`rounded-full px-3 py-1.5 text-[11px] font-bold transition ${
               value === s.key
-                ? 'bg-primary text-white'
-                : 'bg-white text-primary/70 border border-primary/10 hover:bg-primary/5'
+                ? 'bg-primary text-primary-foreground'
+                : 'bg-white text-primary/70 border border-primary/10 hover:bg-primary/10 dark:border-white/10 dark:bg-card dark:text-white/70 dark:hover:bg-white/10'
             }`}
           >
             {s.label}

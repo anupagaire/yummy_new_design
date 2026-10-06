@@ -483,6 +483,16 @@
   [role="button"]:not([class*="hover:"]):not([aria-disabled="true"]):not([aria-haspopup]):not([aria-expanded]):hover {
     filter: brightness(0.94);
   }
+
+  /*
+   * Dark theme: darkening an already-dark control reads as "nothing happened" —
+   * or as the button vanishing. Brighten instead, so the safety-net hover is
+   * visible wherever the palette is inverted.
+   */
+  .dark button:not([class*="hover:"]):not(:disabled):not([aria-haspopup]):not([aria-expanded]):hover,
+  .dark [role="button"]:not([class*="hover:"]):not([aria-disabled="true"]):not([aria-haspopup]):not([aria-expanded]):hover {
+    filter: brightness(1.15);
+  }
 }
 
 .cinzel {

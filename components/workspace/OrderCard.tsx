@@ -6,7 +6,7 @@ import OrderPrintButtons from '@/components/printing/OrderPrintButtons';
 import OrderCountdown from './OrderCountdown';
 import StatusPill from './StatusPill';
 
-function locationLabel(order: WorkflowOrder): string {
+export function locationLabel(order: WorkflowOrder): string {
   if (order.table_number) return `Table ${order.table_number}`;
   if (order.room_number) return `Room ${order.room_number}`;
   return 'Online order';
@@ -30,7 +30,7 @@ const TERMINAL = new Set(['delivered', 'cancelled', 'abandoned']);
  */
 function CustomRateTag() {
   return (
-    <span className="ml-1.5 inline-block rounded-full bg-amber-100 px-1.5 py-0.5 align-middle text-[10px] font-bold text-amber-800">
+    <span className="ml-1.5 inline-block rounded-full bg-amber-100 px-1.5 py-0.5 align-middle text-[10px] font-bold text-amber-800 dark:bg-amber-500/20 dark:text-amber-300">
       CUSTOM
     </span>
   );
@@ -42,7 +42,7 @@ function CustomRateTag() {
  * Nothing is highlighted for terminal orders, and the severity only exists to
  * give the operator a chance to act *before* the stale-order sweep closes it.
  */
-function orderAge(order: WorkflowOrder): { label: string; tone: 'warn' | 'danger' } | null {
+export function orderAge(order: WorkflowOrder): { label: string; tone: 'warn' | 'danger' } | null {
   if (TERMINAL.has(order.status)) return null;
   const diff = Math.max(0, Date.now() - new Date(order.created_on).getTime());
   const mins = Math.floor(diff / 60000);
@@ -83,8 +83,8 @@ export default function OrderCard({
   return (
     <article
       id={`order-${order.id}`}
-      className={`rounded-2xl border bg-white p-3 sm:p-4 shadow-sm transition ${
-        ringed ? 'border-accent ring-2 ring-accent/25' : 'border-primary/10'
+      className={`rounded-2xl border bg-white p-3 sm:p-4 shadow-sm transition dark:bg-card ${
+        ringed ? 'border-accent ring-2 ring-accent/25' : 'border-primary/10 dark:border-white/10'
       }`}
     >
       <header className="flex flex-wrap items-start justify-between gap-2">
@@ -98,8 +98,8 @@ export default function OrderCard({
               <span
                 className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${
                   age.tone === 'danger'
-                    ? 'bg-rose-100 text-rose-700'
-                    : 'bg-amber-100 text-amber-700'
+                    ? 'bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300'
+                    : 'bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300'
                 }`}
               >
                 {age.label}
@@ -172,7 +172,7 @@ export default function OrderCard({
       </ul>
 
       {order.notes ? (
-        <p className="mt-2 rounded-lg bg-amber-50 px-2.5 py-1.5 text-xs text-amber-900">
+        <p className="mt-2 rounded-lg bg-amber-50 px-2.5 py-1.5 text-xs text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">
           Note: {order.notes}
         </p>
       ) : null}
