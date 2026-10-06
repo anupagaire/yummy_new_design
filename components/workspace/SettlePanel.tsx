@@ -32,7 +32,7 @@ import {
 import { useAuth } from '@/context/AuthContext';
 import { canOpenAdminArea } from '@/lib/roles';
 import { fetchBill, settleBill } from '@/lib/orderWorkflow';
-import { printBillSmart, printEstimatedBillSmart } from '@/lib/printing';
+import { getTerminalAgentId, printBillSmart, printEstimatedBillSmart } from '@/lib/printing';
 import {
   PAYMENT_METHODS,
   fetchCreditAccounts,
@@ -417,6 +417,9 @@ export default function SettlePanel({
           method === 'credit' && !creditPicked ? creditName.trim() : undefined,
         credit_customer_phone:
           method === 'credit' && !creditPicked ? creditPhone.trim() : undefined,
+        // Which counter this PC is, so an automatic bill copy prints at the
+        // counter that actually took the payment (see Printers → This counter PC).
+        terminal_agent: getTerminalAgentId() ?? undefined,
       };
 
       // Settle first, then render: the discount and payment method only appear

@@ -6,6 +6,7 @@ import { ReceiptText } from 'lucide-react';
 import AddItemModal from '@/components/restaurant-admin/AddItemModal';
 import RemoveItemModal from '@/components/restaurant-admin/RemoveItemModal';
 import CameraPanel from '@/components/workspace/CameraPanel';
+import CounterTerminal from '@/components/printing/CounterTerminal';
 import CoverageBanner from '@/components/workspace/CoverageBanner';
 import DateScopeFilter from '@/components/workspace/DateScopeFilter';
 import DispatchBar from '@/components/workspace/DispatchBar';
@@ -60,6 +61,10 @@ export default function BillingBoard() {
   return (
     <>
       <CoverageBanner duty="billing" state={billingState} coverage={coverage} loading={coverageLoading} />
+
+      {/* Which counter this PC is: auto-detected from the local Print Bridge, or
+          asked once. Makes an automatic bill copy print at the right counter. */}
+      <CounterTerminal />
 
       {/* Counter cameras (entrance / till) — rendered only when configured. */}
       <CameraPanel surface="billing" title="Counter cameras" className="mb-4" />

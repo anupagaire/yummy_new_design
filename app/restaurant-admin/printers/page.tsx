@@ -19,11 +19,13 @@ import { useRealtimeStream } from '@/components/restaurant-admin/RealtimeProvide
 import { useRequirePermission } from '@/hooks/usePermission';
 import {
   ackBrowserJob, cancelPrintJob, createAgent, createPrinter, deletePrinter, DRIVER_META,
-  fetchAgents, fetchPrinters, fetchPrintJobs, fetchPrintSettings, previewPrinter,
+  fetchAgents, fetchItemRouting, fetchPrinters, fetchPrintJobs, fetchPrintSettings, previewPrinter,
   printTicketHtml, purgeAgent, requestAgentStatus, restartAgent, retryPrintJob, revokeAgent,
-  rotateAgentToken, testPrinter, updateAgent, updatePrinter, updatePrintSettings, PRINT_MODE_META,
-  type PrintAgent, PrintJob, PrintMode, PrintPolicy, Printer, PrinterDriver, PrinterStation,
-  type TicketPayload,
+  rotateAgentToken, saveItemRouting, testPrinter, updateAgent, updatePrinter, updatePrintSettings,
+  getTerminalAgentId, setTerminalAgentId,
+  PRINT_MODE_META,
+  type ItemRouting, ItemRoutingPatch, PrintAgent, PrintJob, PrintMode, PrintPolicy, Printer,
+  PrinterDriver, PrinterStation, RoutingStation, type TicketPayload,
 } from '@/lib/printing';
 
 // The API base URL the Print Bridge agent authenticates against. In production
@@ -42,7 +44,30 @@ const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL ?? '').replace(/\/+$/, '')
  */
 const FALLBACK_POLL_MS = 60000;
 
-type Tab = 'printers' | 'agents' | 'rules' | 'queue' | 'history';
+type Tab = 'printers' | 'agents' | 'routing' | 'rules' | 'queue' | 'history';
+
+/**
+ * Apply a routing patch locally so a dropdown does not snap back while the save
+ * is in flight (the server response is then re-fetched for `effective_station`).
+ */
+function applyRoutingLocally(current: ItemRouting, patch: ItemRoutingPatch): ItemRouting {
+  const categories = current.categories.map((category) => {
+    const categoryChange = patch.categories?.find((entry) => entry.id === category.id);
+    const items = category.items.map((item) => {
+      const itemChange = patch.items?.find((entry) => entry.id === item.id);
+      return itemChange ? { ...item, print_station: itemChange.print_station } : item;
+    });
+    return categoryChange
+      ? { ...category, print_station: categoryChange.print_station, items }
+      : { ...category, items };
+  });
+  return {
+    ...current,
+    fallback_unrouted_to_kitchen:
+      patch.fallback_unrouted_to_kitchen ?? current.fallback_unrouted_to_kitchen,
+    categories,
+  };
+}
 
 /** One entry per job status the history can be filtered to. */
 const JOB_STATUS_FILTERS: { value: string; label: string }[] = [
@@ -105,16 +130,19 @@ const STATUS_META: Record<string, { label: string; cls: string }> = {
   unknown: { label: 'Not tested', cls: 'bg-gray-100 text-gray-700' },
 };
 
-const POLICY_TOGGLES: { key: keyof PrintPolicy; label: string; help: string }[] = [
-  {
-    key: 'printing_enabled',
-    label: 'Enable automatic printing',
-    help: 'Off means this outlet behaves exactly as before: print manually from the order screen.',
-  },
+/**
+ * One *event* that fires while automatic printing is on.
+ *
+ * The master switch (``printing_enabled``) is deliberately **not** in this list
+ * and is rendered on its own: it turns the whole feature on or off, so sitting it
+ * beside "print on arrival" made the two read as the same option. Everything here
+ * only has an effect while the master switch is on.
+ */
+const EVENT_TOGGLES: { key: keyof PrintPolicy; label: string; help: string }[] = [
   {
     key: 'print_kot_on_new_order',
-    label: 'Print a kitchen ticket when an order arrives',
-    help: 'Covers QR table orders and walk-in orders taken at the counter — the kitchen no longer has to watch a screen.',
+    label: 'Fire the kitchen ticket the moment a new order arrives',
+    help: 'A QR table order or a walk-in taken at the counter prints as soon as it is placed, so the kitchen never has to watch a screen. Off, the kitchen only gets it when somebody presses Send to kitchen.',
   },
   {
     key: 'hold_online_kot_until_approval',
@@ -153,6 +181,27 @@ function printModeFor(printer: Printer): PrintMode {
     (printer.driver_options as Record<string, unknown> | null)?.print_mode ?? '',
   ).trim().toLowerCase();
   return value === 'raw' || value === 'text' ? value : 'auto';
+}
+
+/**
+ * A short "where does it point" label for a printer card.
+ *
+ * Two billing counters may share the name "Billing," so the target (IP:port,
+ * Windows printer name, CUPS queue, …) is what actually tells them apart on
+ * screen. Empty for a browser printer, which prints to whatever the counter PC
+ * has as its OS default.
+ */
+function describePrinterTarget(printer: Printer): string {
+  if (printer.driver === 'browser_print') return 'OS default printer';
+  const meta = DRIVER_META[printer.driver];
+  const target = (printer.target ?? {}) as Record<string, unknown>;
+  const key = meta?.targetKey;
+  const value = key ? String(target[key] ?? '').trim() : '';
+  if (!value) return '';
+  if (printer.driver === 'network_raw' || printer.driver === 'direct_network') {
+    return target.port ? `${value}:${target.port}` : value;
+  }
+  return value;
 }
 
 /** "40 s ago" / "3 min ago" — how old the agent's status report is. */
@@ -211,8 +260,17 @@ export default function PrintersPage() {
   const [tab, setTab] = useState<Tab>('printers');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [routing, setRouting] = useState<ItemRouting | null>(null);
+  const [routingBusy, setRoutingBusy] = useState(false);
+  const [expandedCategory, setExpandedCategory] = useState<number | null>(null);
 
   const [draft, setDraft] = useState<PrinterDraft | null>(null);
+  // Save errors belong *inside* the dialog: the page-level banner sits behind
+  // the modal overlay, so a 400 there would look like nothing happened.
+  const [draftError, setDraftError] = useState('');
+  // Which counter PC this browser is. Read after mount (localStorage is not
+  // available during SSR), and written back whenever the operator changes it.
+  const [terminalAgentId, setTerminalAgentIdState] = useState<number | null>(null);
   const [newToken, setNewToken] = useState<{ name: string; token: string } | null>(null);
   const [preview, setPreview] = useState<{ printer: string; ticket: TicketPayload } | null>(null);
 
@@ -239,6 +297,10 @@ export default function PrintersPage() {
   useEffect(() => {
     load();
   }, [load]);
+
+  useEffect(() => {
+    setTerminalAgentIdState(getTerminalAgentId());
+  }, []);
 
   /**
    * Live board: the unprinted queue ("did it actually come out of the printer?"),
@@ -308,6 +370,42 @@ export default function PrintersPage() {
     if (tab === 'history') loadHistory();
   }, [tab, loadHistory]);
 
+  /**
+   * Which printer each item goes to, loaded on first open of the tab.
+   *
+   * Deliberately not part of `load()`: a menu can be a hundred rows, and this
+   * screen is only opened when routing is actually being changed.
+   */
+  const loadRouting = useCallback(async () => {
+    try {
+      setRouting(await fetchItemRouting());
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to load item routing.');
+    }
+  }, []);
+
+  useEffect(() => {
+    if (tab === 'routing' && routing === null) loadRouting();
+  }, [tab, routing, loadRouting]);
+
+  /** Save a routing change, updating the screen immediately and on success. */
+  const applyRouting = async (patch: ItemRoutingPatch) => {
+    if (!routing) return;
+    const previous = routing;
+    setRouting(applyRoutingLocally(routing, patch));
+    setRoutingBusy(true);
+    try {
+      await saveItemRouting(patch);
+      await loadRouting();
+      flash('Routing saved.');
+    } catch (err) {
+      setRouting(previous);
+      setError(err instanceof Error ? err.message : 'Could not save the routing.');
+    } finally {
+      setRoutingBusy(false);
+    }
+  };
+
   // A ticket appeared, was printed or dropped, or a printer's health moved.
   useEffect(() => {
     if (!realtime) return;
@@ -362,11 +460,13 @@ export default function PrintersPage() {
 
   const openNewPrinter = () => {
     setError('');
+    setDraftError('');
     setDraft({ ...EMPTY_DRAFT, agent: activeAgents[0]?.id ?? null });
   };
 
   const openEditPrinter = (printer: Printer) => {
     setError('');
+    setDraftError('');
     const driver = printer.driver;
     const key = targetKeyFor(driver);
     setDraft({
@@ -399,6 +499,7 @@ export default function PrintersPage() {
 
     setBusy(true);
     setError('');
+    setDraftError('');
     try {
       const payload = {
         name: draft.name.trim(),
@@ -426,7 +527,7 @@ export default function PrintersPage() {
       setDraft(null);
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not save the printer.');
+      setDraftError(err instanceof Error ? err.message : 'Could not save the printer.');
     } finally {
       setBusy(false);
     }
@@ -671,8 +772,10 @@ export default function PrintersPage() {
           </h1>
           <p className="mt-0.5 max-w-2xl text-xs leading-relaxed text-gray-500">
             Kitchen tickets print by themselves when an order arrives or is approved, so nobody has
-            to watch the dashboard. Configure one printer per station and print a test ticket before
-            service — whichever account is signed in on the counter PC, printing behaves the same.
+            to watch the dashboard. Add one printer per machine at each station — an outlet with two
+            billing counters configures both, and the one marked <em>default</em> is the one that
+            prints automatically. Send a test ticket before service: whichever account is signed in
+            on the counter PC, printing behaves the same.
           </p>
         </div>
         {tab === 'printers' && (
@@ -728,6 +831,7 @@ export default function PrintersPage() {
           [
             ['printers', `Printers (${printers.length})`],
             ['agents', `Print Bridge agents (${activeAgents.length})`],
+            ['routing', 'Item routing'],
             ['rules', 'When to print'],
             ['queue', `Queue (${jobs.length})`],
             ['history', 'History'],
@@ -756,6 +860,50 @@ export default function PrintersPage() {
       {/* ── Printers ───────────────────────────────────────────────────── */}
       {tab === 'printers' && (
         <section className="space-y-3">
+          {/*
+            Each counter PC says which counter it is, once. Two counters share
+            the `counter` station, so without this a bill could come out at the
+            other counter; with it the receipt follows the cashier. Stored in
+            this browser only, because the same login may be used at either
+            counter while a machine never moves.
+          */}
+          <div className="rounded-2xl border border-gray-200/80 bg-white p-4 shadow-sm">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="max-w-2xl">
+                <p className="text-sm font-bold text-[#513012]">This counter PC</p>
+                <p className="mt-0.5 text-[11px] leading-relaxed text-gray-500">
+                  Which counter is this computer? Set it once on each counter PC. Bills and receipts
+                  then print on <strong>this counter&apos;s</strong> printer, so a customer can pay at
+                  either counter and get the slip where they queued. Saved on this computer only —
+                  not on the login.
+                </p>
+                {activeAgents.length === 0 && (
+                  <p className="mt-1 text-[11px] text-amber-800">
+                    Pair a Print Bridge agent first (the <strong>agents</strong> tab below), then come
+                    back and point this PC at it.
+                  </p>
+                )}
+              </div>
+              <select
+                value={terminalAgentId ?? ''}
+                onChange={(e) => {
+                  const value = e.target.value ? Number(e.target.value) : null;
+                  setTerminalAgentId(value);
+                  setTerminalAgentIdState(value);
+                }}
+                className="h-9 max-w-full rounded-xl border border-gray-200 bg-white px-3 text-sm focus:border-[#513012] focus:outline-none"
+              >
+                <option value="">Not set — use the default counter printer</option>
+                {activeAgents.map((agent) => (
+                  <option key={agent.id} value={agent.id}>
+                    {agent.name}
+                    {agent.is_online ? ' (online)' : ' (offline)'}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
           {kitchenPrinters.length === 0 && (
             <div className="rounded-xl border border-dashed border-amber-300 bg-amber-50/60 p-4 text-xs text-amber-900">
               <p className="font-bold">No kitchen printer yet</p>
@@ -767,8 +915,35 @@ export default function PrintersPage() {
             </div>
           )}
 
-          {printers.map((printer) => {
+          {STATION_META.map((stationMeta) => {
+            const stationPrinters = printers.filter(
+              (printer) => printer.station === stationMeta.value,
+            );
+            if (stationPrinters.length === 0) return null;
+            // With more than one printer at a station and none marked default,
+            // every one of them auto-prints — say so, because that is how two
+            // billing counters end up printing the same bill twice.
+            const noDefault =
+              stationPrinters.length > 1 &&
+              !stationPrinters.some((printer) => printer.is_default_for_station);
+            return (
+              <div key={stationMeta.value} className="space-y-2">
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <h2 className="text-xs font-bold uppercase tracking-wide text-gray-500">
+                    {stationMeta.label}
+                  </h2>
+                  <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-bold text-gray-600">
+                    {stationPrinters.length}
+                  </span>
+                  {noDefault && (
+                    <span className="text-[11px] text-amber-700">
+                      No default set — every printer here prints automatically.
+                    </span>
+                  )}
+                </div>
+                {stationPrinters.map((printer) => {
             const status = STATUS_META[printer.status] ?? STATUS_META.unknown;
+            const targetLabel = describePrinterTarget(printer);
             return (
               <article
                 key={printer.id}
@@ -801,7 +976,9 @@ export default function PrintersPage() {
                       )}
                     </div>
                     <p className="mt-1 text-[11px] text-gray-500">
-                      {printer.driver_label} · {printer.paper_width} · {printer.copies} cop
+                      {printer.driver_label}
+                      {targetLabel ? ` · ${targetLabel}` : ''}
+                      {' · '}{printer.paper_width} · {printer.copies} cop
                       {printer.copies > 1 ? 'ies' : 'y'}
                       {printer.agent_name ? ` · via ${printer.agent_name}` : ''}
                     </p>
@@ -836,6 +1013,9 @@ export default function PrintersPage() {
                 </div>
               </article>
             );
+                })}
+              </div>
+            );
           })}
 
           {/*
@@ -858,9 +1038,16 @@ export default function PrintersPage() {
                     <p className="mt-0.5 text-[11px] leading-relaxed text-gray-500">
                       {draft.id
                         ? 'Saved changes apply from the next ticket — send a test print to confirm.'
-                        : 'One printer per station. Send a test print before service.'}
+                        : 'Add one printer per machine at this station — a second billing counter is fine. Send a test print before service.'}
                     </p>
                   </div>
+
+                  {draftError && (
+                    <div className="mx-5 mt-3 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-2.5 text-xs text-red-700">
+                      <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                      <span className="flex-1">{draftError}</span>
+                    </div>
+                  )}
 
                   <div className="max-h-[62vh] overflow-y-auto px-5 py-4">
                     <div className="grid gap-4 sm:grid-cols-2">
@@ -1068,9 +1255,14 @@ export default function PrintersPage() {
 
                 <div className="flex items-start justify-between gap-4 rounded-xl border border-gray-100 bg-white p-3">
                   <div>
-                    <p className="text-sm font-semibold text-gray-800">Default printer for this station</p>
+                    <p className="text-sm font-semibold text-gray-800">
+                      Default printer for this station (the one that prints automatically)
+                    </p>
                     <p className="mt-0.5 text-[11px] text-gray-500">
-                      Used when a station has several printers and one ticket must be sent.
+                      When a station has more than one printer, only the default prints tickets by
+                      itself — the others stay for manual reprints and test prints. Leave this off
+                      on a single printer; if none is marked here, every printer at the station
+                      prints.
                     </p>
                   </div>
                   <Switch
@@ -1460,10 +1652,198 @@ export default function PrintersPage() {
       )}
 
       {/* ── Rules ──────────────────────────────────────────────────────── */}
-      {tab === 'rules' && policy && (
+      {/* ── Item routing ───────────────────────────────────────────────── */}
+      {tab === 'routing' && (
         <section className="space-y-3">
-          <div className="space-y-3">
-            {POLICY_TOGGLES.map((toggle) => (
+          {routing === null ? (
+            <div className="rounded-xl border border-dashed border-gray-300 bg-white p-4 text-xs text-gray-500">
+              Loading item routing…
+            </div>
+          ) : (
+            <>
+              <div className="rounded-2xl border border-gray-200/80 bg-white p-4 text-xs leading-relaxed text-gray-600 shadow-sm">
+                <p className="font-bold text-[#513012]">Which printer gets which item</p>
+                <p className="mt-1">
+                  Each item prints on the station chosen here — a momo to the kitchen, a beer to
+                  the bar, a water bottle nowhere. An item follows its category unless you override
+                  it. Choose <strong>Do not print</strong> to never send an item to a kitchen
+                  printer; bills still print at the billing counter.
+                </p>
+              </div>
+
+              <div className="flex items-start justify-between gap-4 rounded-2xl border border-gray-200/80 bg-white p-4 shadow-sm">
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-gray-800">
+                    Send unrouted items to the kitchen
+                  </p>
+                  <p className="mt-0.5 text-[11px] leading-relaxed text-gray-500">
+                    If a station has no printer (for example no bar printer yet), its items are
+                    not printed. Turn this on to print them on the kitchen ticket instead.
+                  </p>
+                </div>
+                <Switch
+                  checked={routing.fallback_unrouted_to_kitchen}
+                  onCheckedChange={(checked) =>
+                    applyRouting({ fallback_unrouted_to_kitchen: checked })
+                  }
+                  aria-label="Send unrouted items to the kitchen"
+                />
+              </div>
+
+              {routing.categories.length === 0 && (
+                <div className="rounded-xl border border-dashed border-gray-300 bg-white p-4 text-xs text-gray-500">
+                  No menu categories yet. Add menu items first, then set where they print.
+                </div>
+              )}
+
+              {routing.categories.map((category) => {
+                const open = expandedCategory === category.id;
+                const categoryLabel =
+                  routing.stations.find((station) => station.value === category.print_station)
+                    ?.label ?? 'Kitchen';
+                return (
+                  <article
+                    key={category.id}
+                    className="rounded-2xl border border-gray-200/80 bg-white p-4 shadow-sm"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="text-sm font-bold text-[#513012]">{category.name}</p>
+                        <p className="mt-0.5 text-[11px] text-gray-500">
+                          {category.items.length} item
+                          {category.items.length === 1 ? '' : 's'}
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <select
+                          value={category.print_station}
+                          disabled={routingBusy}
+                          onChange={(e) =>
+                            applyRouting({
+                              categories: [
+                                {
+                                  id: category.id,
+                                  print_station: e.target.value as RoutingStation,
+                                },
+                              ],
+                            })
+                          }
+                          className="h-9 rounded-xl border border-gray-200 bg-white px-3 text-sm focus:border-[#513012] focus:outline-none"
+                        >
+                          {routing.stations.map((station) => (
+                            <option key={station.value || 'default'} value={station.value}>
+                              {station.value === '' ? 'Default (Kitchen)' : station.label}
+                            </option>
+                          ))}
+                        </select>
+                        {category.items.length > 0 && (
+                          <Button
+                            variant="outline"
+                            className="text-xs"
+                            onClick={() => setExpandedCategory(open ? null : category.id)}
+                          >
+                            {open ? 'Hide items' : 'Set items'}
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+
+                    {open && (
+                      <div className="mt-3 space-y-2 border-t border-gray-100 pt-3">
+                        {category.items.map((item) => (
+                          <div
+                            key={item.id}
+                            className="flex flex-wrap items-center justify-between gap-3"
+                          >
+                            <div className="min-w-0">
+                              <p className="truncate text-sm text-gray-800">{item.name}</p>
+                              <p className="text-[11px] text-gray-400">
+                                {item.print_station === ''
+                                  ? `Follows category (${categoryLabel})`
+                                  : item.print_station === 'none'
+                                    ? 'Never prints automatically'
+                                    : `Prints at ${
+                                        routing.stations.find(
+                                          (station) => station.value === item.print_station,
+                                        )?.label ?? item.print_station
+                                      }`}
+                              </p>
+                            </div>
+                            <select
+                              value={item.print_station}
+                              disabled={routingBusy}
+                              onChange={(e) =>
+                                applyRouting({
+                                  items: [
+                                    {
+                                      id: item.id,
+                                      print_station: e.target.value as RoutingStation,
+                                    },
+                                  ],
+                                })
+                              }
+                              className="h-8 rounded-lg border border-gray-200 bg-white px-2 text-xs focus:border-[#513012] focus:outline-none"
+                            >
+                              <option value="">Use category default</option>
+                              {routing.stations
+                                .filter((station) => station.value !== '')
+                                .map((station) => (
+                                  <option key={station.value} value={station.value}>
+                                    {station.label}
+                                  </option>
+                                ))}
+                            </select>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </article>
+                );
+              })}
+            </>
+          )}
+        </section>
+      )}
+
+      {tab === 'rules' && policy && (
+        <section className="space-y-4">
+          {/*
+            The master switch, shown on its own rather than as the first row of
+            the rule list. It governs the whole feature; every row below is one
+            *event*. In a single flat list the first two rows read as the same
+            setting, which is exactly what made this tab confusing.
+          */}
+          <div className="rounded-2xl border border-gray-200/80 bg-white p-4 shadow-sm">
+            <div className="flex items-start justify-between gap-4">
+              <div className="min-w-0">
+                <p className="text-sm font-semibold text-gray-800">
+                  Automatic printing for this outlet
+                </p>
+                <p className="mt-0.5 text-[11px] leading-relaxed text-gray-500">
+                  Master switch. On, the printers you configured receive tickets by themselves. Off,
+                  nothing prints automatically — this outlet behaves exactly as it did before, with
+                  every ticket printed by hand from the order screen.
+                </p>
+              </div>
+              <Switch
+                checked={policy.printing_enabled}
+                onCheckedChange={(checked) => savePolicy({ printing_enabled: checked })}
+                aria-label="Automatic printing for this outlet"
+              />
+            </div>
+            {!policy.printing_enabled && (
+              <p className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-2.5 text-[11px] leading-relaxed text-amber-900">
+                Automatic printing is off, so the rules below have no effect yet. Turn this on to use
+                them — sending a ticket to the kitchen by hand works either way.
+              </p>
+            )}
+          </div>
+
+          <div className={policy.printing_enabled ? 'space-y-3' : 'space-y-3 opacity-60'}>
+            <p className="text-[11px] font-bold uppercase tracking-wide text-gray-500">
+              Which tickets print by themselves
+            </p>
+            {EVENT_TOGGLES.map((toggle) => (
               <div
                 key={toggle.key}
                 className="flex items-start justify-between gap-4 rounded-2xl border border-gray-200/80 bg-white p-4 shadow-sm"
@@ -1475,6 +1855,7 @@ export default function PrintersPage() {
                 <Switch
                   checked={Boolean(policy[toggle.key])}
                   onCheckedChange={(checked) => savePolicy({ [toggle.key]: checked } as Partial<PrintPolicy>)}
+                  disabled={!policy.printing_enabled}
                   aria-label={toggle.label}
                 />
               </div>

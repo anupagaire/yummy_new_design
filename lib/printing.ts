@@ -25,6 +25,40 @@ export type PrinterDriver =
 
 export type PrinterStatus = 'online' | 'offline' | 'error' | 'unconfigured' | 'browser' | 'unknown';
 
+/**
+ * Where an item prints. An empty string means "use the category default", and
+ * `'none'` means it never auto-prints.
+ */
+export type RoutingStation = '' | PrinterStation | 'none';
+
+export interface RoutingItem {
+  id: number;
+  name: string;
+  print_station: RoutingStation;
+  /** What it resolves to right now (item override → category → kitchen). */
+  effective_station: string;
+}
+
+export interface RoutingCategory {
+  id: number;
+  name: string;
+  print_station: RoutingStation;
+  items: RoutingItem[];
+}
+
+export interface ItemRouting {
+  fallback_unrouted_to_kitchen: boolean;
+  /** The selectable destinations, labels included, straight from the server. */
+  stations: { value: RoutingStation; label: string }[];
+  categories: RoutingCategory[];
+}
+
+export interface ItemRoutingPatch {
+  fallback_unrouted_to_kitchen?: boolean;
+  categories?: { id: number; print_station: RoutingStation }[];
+  items?: { id: number; print_station: RoutingStation }[];
+}
+
 export interface Printer {
   id: number;
   name: string;
@@ -211,6 +245,10 @@ export interface PrintStatus {
     price_visible: boolean;
     last_error: string;
     last_seen_ok: boolean | null;
+    /** The counter PC (Print Bridge agent) that drives this printer, if any. */
+    agent: number | null;
+    /** The fallback pick when this terminal has not identified its own printer. */
+    is_default_for_station: boolean;
   }[];
   kitchen: { configured: boolean; online: boolean; count: number };
   unprinted: { count: number; oldest_created_on: string | null; oldest_age_minutes: number | null };
@@ -319,6 +357,15 @@ async function errorMessage(res: Response, fallback: string): Promise<string> {
   const data = await res.json().catch(() => null);
   if (!data) return fallback;
   if (typeof data.detail === 'string') return data.detail;
+  // The API wraps DRF field errors as { success: false, errors: { field: [..] } }.
+  // Without this the operator would see the generic "Request failed." wrapper
+  // instead of the real reason ("that name already prints to the same target").
+  if (data.errors && typeof data.errors === 'object') {
+    const first = Object.values(data.errors as Record<string, unknown>)
+      .flat()
+      .find((value) => typeof value === 'string' && value);
+    if (first) return String(first);
+  }
   if (typeof data === 'object') {
     const first = Object.entries(data as Record<string, unknown>).find(([, value]) => value);
     if (first) {
@@ -349,6 +396,32 @@ export async function updatePrintSettings(
     body: JSON.stringify(body),
   });
   if (!res.ok) throw new Error(await errorMessage(res, 'Failed to save printing settings.'));
+  return res.json();
+}
+
+export async function fetchItemRouting(restaurantId?: number): Promise<ItemRouting> {
+  const qs = restaurantId ? `?restaurant=${restaurantId}` : '';
+  const res = await apiFetch(`/api/v1/printing/routing/${qs}`);
+  if (!res.ok) throw new Error(await errorMessage(res, 'Failed to load item routing.'));
+  return res.json();
+}
+
+/**
+ * Save one or more destination changes.
+ *
+ * Only the rows passed are touched, so changing a single dropdown does not
+ * rewrite the whole menu — the response says how many rows were updated.
+ */
+export async function saveItemRouting(
+  patch: ItemRoutingPatch,
+  restaurantId?: number,
+): Promise<{ updated: number }> {
+  const body = restaurantId ? { ...patch, restaurant: restaurantId } : patch;
+  const res = await apiFetch('/api/v1/printing/routing/', {
+    method: 'PATCH',
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) throw new Error(await errorMessage(res, 'Could not save the routing.'));
   return res.json();
 }
 
@@ -602,6 +675,99 @@ function directCounterPrinters(status: PrintStatus) {
   );
 }
 
+// ── terminal identity ──────────────────────────────────────────────────────
+
+/**
+ * Which counter PC this browser is.
+ *
+ * Two billing counters share the `counter` station, so "print the bill" is
+ * ambiguous until a machine knows which counter it is. The choice is stored per
+ * browser — each counter PC is set once under Printers → "This counter PC" —
+ * and sent with every settle and bill print, so the receipt comes out where the
+ * cashier is standing. localStorage rather than the account on purpose: the
+ * same login can be used at either counter, but a PC never moves.
+ */
+const TERMINAL_AGENT_KEY = 'printing.terminal.agentId';
+
+export function getTerminalAgentId(): number | null {
+  if (typeof window === 'undefined') return null;
+  const raw = window.localStorage.getItem(TERMINAL_AGENT_KEY);
+  const value = Number(raw);
+  return raw && Number.isFinite(value) && value > 0 ? value : null;
+}
+
+export function setTerminalAgentId(agentId: number | null): void {
+  if (typeof window === 'undefined') return;
+  if (agentId) window.localStorage.setItem(TERMINAL_AGENT_KEY, String(agentId));
+  else window.localStorage.removeItem(TERMINAL_AGENT_KEY);
+}
+
+/**
+ * Where the locally-installed Print Bridge answers "which terminal am I?".
+ *
+ * Must match `DEFAULT_PORT` in `print_bridge/src/terminal.js`. The agent binds
+ * this to 127.0.0.1 only, so it is reachable from this counter PC and nowhere
+ * else. `http://127.0.0.1` is a potentially-trustworthy origin, so an HTTPS page
+ * calling it is not treated as mixed content.
+ */
+const TERMINAL_PROBE_URL = 'http://127.0.0.1:17390/';
+
+/**
+ * Ask the local Print Bridge which counter this PC is.
+ *
+ * Returns the agent id, or null when no agent is running here, the port is
+ * blocked, or the browser declines the call. Never throws and never waits long:
+ * this is a shortcut for the operator, not a dependency of the counter.
+ */
+export async function detectTerminalAgentId(timeoutMs = 1200): Promise<number | null> {
+  if (typeof window === 'undefined') return null;
+  try {
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), timeoutMs);
+    const res = await fetch(TERMINAL_PROBE_URL, {
+      method: 'GET',
+      cache: 'no-store',
+      signal: controller.signal,
+    });
+    window.clearTimeout(timer);
+    if (!res.ok) return null;
+    const data = (await res.json()) as { print_bridge?: boolean; agent_id?: number | null };
+    const id = Number(data?.agent_id);
+    return data?.print_bridge && Number.isFinite(id) && id > 0 ? id : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The terminal this browser should bill from: the saved choice, else whatever
+ * the local agent reports, else null so the caller can ask once.
+ *
+ * A saved id that is no longer among the outlet's agents (the machine was
+ * re-paired or purged) is forgotten and re-detected, so a stale binding can
+ * never keep sending bills to a printer that no longer exists.
+ */
+export async function resolveTerminalAgentId(
+  knownAgentIds?: number[],
+): Promise<number | null> {
+  const isValid = (id: number | null): id is number =>
+    !!id && (!knownAgentIds || knownAgentIds.includes(id));
+
+  let saved = getTerminalAgentId();
+  if (saved && knownAgentIds && !isValid(saved)) {
+    setTerminalAgentId(null);
+    saved = null;
+  }
+  if (saved) return saved;
+
+  const detected = await detectTerminalAgentId();
+  if (isValid(detected)) {
+    setTerminalAgentId(detected);
+    return detected;
+  }
+  return null;
+}
+
 /**
  * A manual "print bill" / "print estimated bill" press always prefers the
  * configured counter printer over the OS print dialog.
@@ -619,7 +785,19 @@ async function printOnCounterPrinter(
   try {
     const status = await fetchPrintStatus();
     const printers = directCounterPrinters(status);
-    const target = printers.find((printer) => printer.status === 'online') ?? printers[0];
+    // This PC's own counter printer first: the bill belongs at the counter the
+    // cashier is standing at, not whichever counter is listed first. Then the
+    // station default, then any online counter, then anything — so a counter
+    // that has not been told which PC it is still gets its bill.
+    const terminalAgent = getTerminalAgentId();
+    const terminalPrinter = terminalAgent
+      ? printers.find((printer) => printer.agent === terminalAgent)
+      : undefined;
+    const target =
+      terminalPrinter ??
+      printers.find((printer) => printer.is_default_for_station) ??
+      printers.find((printer) => printer.status === 'online') ??
+      printers[0];
     if (target) {
       await printOrderTicket(orderId, kind, target.id);
       return true;

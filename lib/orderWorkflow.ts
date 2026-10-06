@@ -353,6 +353,12 @@ export interface SettleOptions {
   /** Or open/reuse a tab for this customer (used when no account id is picked). */
   credit_customer_name?: string;
   credit_customer_phone?: string;
+  /**
+   * The counter PC (Print Bridge agent) this settlement was taken at. Two
+   * billing counters share a station, so this is what routes an automatic bill
+   * copy to the right counter. Optional: without it the station default is used.
+   */
+  terminal_agent?: number;
 }
 
 /** Settle an order: marks it billed and records who did it (idempotent). */
@@ -385,6 +391,7 @@ export async function settleBill(
   if (options.credit_account) body.credit_account = options.credit_account;
   if (options.credit_customer_name) body.credit_customer_name = options.credit_customer_name;
   if (options.credit_customer_phone) body.credit_customer_phone = options.credit_customer_phone;
+  if (options.terminal_agent) body.terminal_agent = options.terminal_agent;
 
   const data = await requestJson(`/api/v1/admin/orders/${orderId}/bill/`, {
     method: 'POST',
