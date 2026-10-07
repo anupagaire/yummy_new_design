@@ -261,7 +261,6 @@ export async function getPromoData(): Promise<PromoData[]> {
   return raw.filter((p) => new Date(p.valid_until) >= new Date());
 }
 
-// ── How it works ───────────────────────────────────────────────────
 export interface HowItWorksStep {
   id: number;
   icon: string;

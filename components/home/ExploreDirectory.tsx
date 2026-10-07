@@ -29,6 +29,7 @@ function DishCard({ dish }: { dish: (typeof DISHES)[number] }) {
           {dish.blurb}
         </div>
       </div>
+     
       <ArrowRight
         aria-hidden
         className="mt-1 hidden h-4 w-4 shrink-0 text-primary/20 transition-all duration-300 group-hover:translate-x-0.5 group-hover:text-secondary sm:block"

@@ -723,7 +723,7 @@ export default function CustomDomainPage() {
         </div>
       )}
 
-      {/* How it works */}
+
       {step === 'idle' && !changingDomain && (
         <div className="bg-white rounded-2xl border border-gray-100 p-5">
           <h3 className="font-semibold text-gray-700 text-sm mb-4">How it works</h3>

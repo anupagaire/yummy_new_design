@@ -35,18 +35,7 @@ const DEFAULT_LINKS: NavLink[] = [
   { name: 'Contact', url: '/contact' },
 ];
 
-/**
- * The navbar's dropdowns used to be `AnimatePresence` + `motion.div`. Because the
- * navbar is mounted in the root layout, that pulled framer-motion (~170 KB) into
- * *every* route's initial bundle — so the first interaction on any page (typing
- * the login email, tapping a sidebar link) waited on parsing and hydrating it.
- * The animations here are 180–250 ms fades/slides, which CSS does for free, so
- * the panels now stay mounted and toggle classes instead.
- *
- * While closed the panel is `invisible`, which also takes it out of the tab
- * order and the accessibility tree, plus `pointer-events-none` so it can never
- * swallow a click meant for the page behind it.
- */
+
 function Panel({
   open,
   duration = 180,

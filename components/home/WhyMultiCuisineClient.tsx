@@ -35,16 +35,8 @@ export interface AboutSectionsData {
 }
 
 const FALLBACK_IMAGES = ['/2.jpg', '/4.jpg', '/3.jpg', '/1.jpg'];
-const COMMITMENT_ILLUSTRATION = '/illu.png';
 
-const STORE_IMAGE = '/cafe4.png';
 const LEAF_IMAGE = '/leaff.png';
-const BENEFIT_IMAGES = [
-  '/order_confirmed.png',  
-  '/globe.png',      
-  '/couple.png',    
-  '/star.jpg',     
-];
 
 interface Props {
   initialData: AboutSectionsData;
@@ -377,110 +369,6 @@ const images = Array.from({ length: 4 }, (_, i) =>
         </div>
       </section>
 
-      {/* ============ WHY CHOOSE US ============ */}
-<section className="relative overflow-hidden py-3 sm:py-6 lg:py-4 bg-[#FDF8F0]">
-      <div className="relative z-10 max-w-7xl mx-auto px-6 lg:px-12">
-<div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-8 lg:gap-10 mb-3 sm:mb-4 lg:mb-6 items-center">
-          <motion.div
-  className="relative order-first lg:order-2 w-full max-w-sm mx-auto lg:max-w-none h-75 lg:h-80"
->
-  <Image
-  src={STORE_IMAGE}
-  alt="Restaurant illustration"
-  fill
-  sizes="(min-width: 1024px) 50vw, 384px"
-  className="object-contain"
-  priority
-/>
-</motion.div>
-            <div className="min-w-0 lg:order-1">
-              <motion.p
-                initial={{ opacity: 0, y: 10 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ duration: 0.6 }}
-                className="text-secondary text-xs tracking-[0.3em] uppercase font-semibold mb-3"
-              >
-                Why Choose Us
-              </motion.p>
-              <motion.h2
-                initial={{ opacity: 0, y: 40 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ duration: 0.8 }}
-className="text-2xl sm:text-4xl lg:text-5xl font-bold text-primary tracking-tight leading-tight wrap-break-word mb-2 sm:mb-4"              >
-                {w.title}
-              </motion.h2>
-              <span className="block h-1 w-14 bg-accent rounded-full mb-2" />
-              <motion.div
-                initial={{ opacity: 0, y: 20 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ duration: 0.8, delay: 0.2 }}
-className="text-sm sm:text-base text-primary/70 font-light leading-relaxed ql-content wrap-break-word"                dangerouslySetInnerHTML={{ __html: sanitizeHTML(w.description) }}
-              />
-            </div>
-          </div>
-
-<div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-4 gap-2 sm:gap-4">
-            {w.benefits.map((benefit, index) => {
-              const isGlobe = benefit.icon === 'globe';
-              const Icon = iconMap[benefit.icon] ?? Star;
-              
-              return (
-                <motion.div
-                  key={benefit.id}
-                  initial={{ opacity: 0, y: 30 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true }}
-                  transition={{ duration: 0.6, delay: index * 0.1 }}
-                 className="group relative p-3 sm:p-5 lg:p-6 bg-white rounded-2xl border border-primary/5 hover:border-accent/50 hover:shadow-2xl hover:shadow-accent/10 transition-all duration-500 overflow-hidden"
-                >
-                  <div className="relative z-10">
-                    <div className="w-12 h-12 rounded-full bg-[#FFF4DC] border border-accent/30 flex items-center justify-center mb-5 overflow-hidden group-hover:bg-secondary group-hover:border-secondary transition-all duration-300 group-hover:scale-110">
-                      <Icon className="w-6 h-6 text-secondary group-hover:text-white transition-colors duration-300" />
-                    </div>
-
-               
-                      <p className="text-primary font-light text-xs sm:text-base lg:text-lg leading-relaxed wrap-break-word">
-                      {benefit.text}
-                    </p>
-
-                    <div className="mt-6 flex justify-center">
-                      <Image
-                        src={BENEFIT_IMAGES[index] || '/placeholder.png'}
-                        alt="why_yummy_nepal"
-                         width={200}
-                         height={200}
-                        aria-hidden="true"
-                        className="w-full max-w-45 h-auto object-contain opacity-80 group-hover:opacity-100 transition-opacity duration-300"
-                      />
-                    </div>
-                  </div>
-                </motion.div>
-              );
-            })}
-          </div>
-
-          {/* Bottom highlighted quote strip */}
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            transition={{ duration: 0.8, delay: 0.4 }}
-            className="relative mt-10 lg:mt-4 flex items-center gap-5 bg-white rounded-2xl border border-primary/10 px-6 py-6 lg:px-10 lg:py-8 overflow-hidden"
-          >
-            <div className="shrink-0 w-8 h-8 sm:w-11 sm:h-11 rounded-full bg-secondary flex items-center justify-center z-10">
-<Heart className="w-3.5 h-3.5 sm:w-5 sm:h-5 text-white" fill="white" />
-            </div>
-            <div
-               className="min-w-0 z-10 text-xs sm:text-sm lg:text-base font-light text-primary/70 leading-relaxed ql-content wrap-break-word [&_em]:text-secondary [&_em]:italic [&_em]:font-medium"
-              dangerouslySetInnerHTML={{ __html: sanitizeHTML(w.bottom_text) }}
-            />
-            <Leaf className="absolute -right-2 -bottom-3 w-10 sm:w-14 lg:w-16 rotate-[-10deg] opacity-30" />
-          </motion.div>
-        </div>
-      </section>
-    </>
+   </>
   );
 }

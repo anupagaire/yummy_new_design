@@ -70,8 +70,9 @@ async function HomeSections() {
 
   return (
     <>
-      <FeatureShowcase />
+   
       <FeaturedRestaurants restaurants={homeData.featured} />
+         <FeatureShowcase />
       <ExploreDirectory />
       <PromoMarquee promos={homeData.promos} />
       <MoodCollections moods={homeData.moods} />

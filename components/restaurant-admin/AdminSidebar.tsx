@@ -18,12 +18,8 @@ import {
 } from '@/lib/adminNav';
 import { usePlanLimits } from '@/lib/planFeatures';
 
-// ── Persisted nav fold state ────────────────────────────────────────────────
-// Kept in localStorage so the sidebar opens the way the user left it.
 
-/** Where the fold state of every group is stored. */
 const OPEN_GROUPS_KEY = 'admin_sidebar_open_groups';
-/** Same-tab change signal — the native `storage` event only fires in *other* tabs. */
 const OPEN_GROUPS_EVENT = 'admin-sidebar-open-groups';
 const EMPTY_OPEN_GROUPS = '{}';
 
@@ -86,8 +82,6 @@ export default function AdminSidebar({ isOpen, onClose, collapsed = false }: Adm
   const pathname = usePathname();
   const { currentUser, logout, isBrandOwner, isLoading } = useAuth();
 
-  // Subscription plan limits — cached across mounts. The dashboard hub reads the
-  // same cache, so the sidebar and the hub can never disagree about the plan.
   const { limits: planLimits } = usePlanLimits();
 
   // Real-time unread notification count from NotificationContext
@@ -107,8 +101,7 @@ export default function AdminSidebar({ isOpen, onClose, collapsed = false }: Adm
       const [ordersRes, paymentsRes, liveRes] = await Promise.all([
         fetch(`${base}/api/v1/admin/orders/?status=pending&page_size=1${branchSuffix}`, { headers }),
         fetch(`${base}/api/v1/subscription/payments/?status=pending&page_size=1`, { headers }),
-        // Live "on shift" count for the Workforce badge. Users without the
-        // manageStaff permission get a 403 here, which we treat as "no badge".
+        
         fetch(
           `${base}/api/v1/attendance/live/${branchId && branchId !== 'null' ? `?branch=${branchId}` : ''}`,
           { headers },
@@ -139,11 +132,7 @@ export default function AdminSidebar({ isOpen, onClose, collapsed = false }: Adm
   const realtime = useRealtimeStream();
   useEffect(() => {
     if (!realtime) return;
-    // One order usually produces a *burst* of events (a status change per
-    // batch, item edits, dispatch + coverage in the same second), and badges
-    // cost three requests. Firing them per event hammered the API during a rush
-    // for information nobody reads that precisely — coalesce each burst into a
-    // single refresh, which is still well within "the badge is right".
+   
     let timer: ReturnType<typeof setTimeout> | null = null;
     const refresh = () => {
       if (timer) clearTimeout(timer);
@@ -164,18 +153,6 @@ export default function AdminSidebar({ isOpen, onClose, collapsed = false }: Adm
     };
   }, [realtime, fetchBadges]);
 
-  /**
-   * Manual fold state per group title.
-   *
-   * `undefined` means "follow the route": an untouched group shows its items
-   * only while the current page lives inside it — a folded sidebar by default,
-   * with the group you are in expanded. An explicit value is the user's choice,
-   * saved across reloads.
-   *
-   * Read through `useSyncExternalStore` rather than an effect: the server renders
-   * the default snapshot while the client reads the saved one, so there is no
-   * hydration mismatch, and another tab's change is picked up for free.
-   */
   const openGroupsRaw = useSyncExternalStore(
     subscribeOpenGroups,
     readOpenGroups,
@@ -183,12 +160,6 @@ export default function AdminSidebar({ isOpen, onClose, collapsed = false }: Adm
   );
   const openGroups = useMemo(() => parseOpenGroups(openGroupsRaw), [openGroupsRaw]);
 
-  // The items, sections and role/plan rules live in lib/adminNav, so the
-  // dashboard hub lists exactly the same pages this sidebar does.
-  //
-  // Both derivations build maps/arrays over the whole nav, and the sidebar
-  // re-renders on every badge/notification/fold change — memoize them so an
-  // unrelated re-render does not re-walk the nav on the interaction path.
   const { visible } = useMemo(
     () => resolveAdminNav({ currentUser, isBrandOwner, isLoading, planLimits }),
     [currentUser, isBrandOwner, isLoading, planLimits],
@@ -199,10 +170,6 @@ export default function AdminSidebar({ isOpen, onClose, collapsed = false }: Adm
     await logout();
   };
 
-  // These builders walk the whole nav — ~60 rows of `Link` + icon. They ran on
-  // *every* sidebar render, including each badge fetch, notification-count tick
-  // and mobile-drawer toggle, so they are `useCallback`d and the finished tree is
-  // memoized against their real inputs.
   const renderNavItem = useCallback((item: AdminNavItem, compact = false) => {
     const isActive = isAdminNavItemActive(pathname, item);
     // Show Pro tag when: (a) item is marked premium AND
@@ -244,8 +211,6 @@ export default function AdminSidebar({ isOpen, onClose, collapsed = false }: Adm
           {!collapsed && item.badgeKey && (() => {
             const count = item.badgeKey === 'notifications' ? unreadCount : (badges[item.badgeKey] ?? 0);
             if (count <= 0 || needsUpgrade) return null;
-            // The attendance badge is informational (who is working right now),
-            // not a call to action, so it reads green instead of alarm-red.
             if (item.badgeKey === 'attendance') {
               return (
                 <span className="shrink-0 rounded-full bg-emerald-100 px-1.5 py-0.5 text-[9px] font-bold text-emerald-700">
@@ -316,13 +281,7 @@ export default function AdminSidebar({ isOpen, onClose, collapsed = false }: Adm
     );
   }, [openGroups, pathname, renderNavItem]);
 
-  /**
-   * A nav group: a bordered card whose header toggles its items, matching the
-   * super-admin sidebar so the two consoles read the same.
-   *
-   * The icon rail has no room for a header, so there the items always show —
-   * folding them would leave those pages unreachable.
-   */
+ 
   const renderSection = useCallback((title: string, items: AdminNavItem[], groups?: InventoryGroup[]) => {
     if (items.length === 0) return null;
 
