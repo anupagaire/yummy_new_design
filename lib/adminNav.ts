@@ -39,15 +39,7 @@ import {
   Wallet,
 } from 'lucide-react';
 
-/**
- * The restaurant-admin navigation model.
- *
- * The sidebar and the dashboard hub both render from this one list. Keeping it
- * in a single module means a page can never be reachable from the sidebar and
- * missing from the hub (or the reverse — the Credit page was added to the item
- * list but never filed into a section, so it silently never rendered), and the
- * role/plan rules are written once instead of drifting between two copies.
- */
+
 
 /** Permission flags the API hands back with the user profile. */
 export type AdminPermissionKey =
@@ -85,36 +77,19 @@ export interface AdminNavItem {
   /** When true, only the brand owner (user on the brand row) sees this item.
    *  Branch managers and staff never see brand-only pages. */
   brandOnly?: boolean;
-  /**
-   * Owner and admin only — narrower than the permission key it sits beside.
-   *
-   * The permission keys are outlet-policy keys, and a branch manager passes
-   * every one of them. CCTV is the exception the shop asked for: the camera
-   * wall shows the counter, the till and the safe, so it stays with the owner
-   * and the admins they appoint. The API enforces the same rule.
-   */
+
   adminOnly?: boolean;
   /** Subscription plan feature key — the item is hidden when the current plan
    *  doesn't include this feature, and shows a Pro tag when it's premium. */
   featureKey?: string;
   /** Badge key for pending count display */
   badgeKey?: string;
-  /**
-   * One short line shown on the dashboard hub tile. The sidebar never renders
-   * these (a 40-item nav has no room), so they exist purely to make the hub
-   * scannable without opening every page.
-   */
+ 
   description?: string;
 }
 
-/**
- * Roles the admin console belongs to. Anyone else must not be here at all —
- * `middleware.ts` keeps the operational roles out, and the filter below fails
- * closed for anything unexpected.
- */
 export const ADMIN_FAMILY_ROLES = ['owner', 'admin', 'super_admin', 'branch_manager'];
 
-/** Every inventory page lives under this prefix (the paid inventory module). */
 export const INVENTORY_HREF_PREFIX = '/restaurant-admin/inventory';
 
 export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
@@ -131,6 +106,21 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
     icon: Award,
     permissionKey: null,
     description: 'Revenue, orders and trends',
+  },
+   {
+    title: 'Careers',
+    href: '/restaurant-admin/careers',
+    icon: Award,
+    permissionKey: null,
+    description: 'Add vacancy and all',
+  },
+ 
+   {
+    title: 'Applications',
+    href:  '/restaurant-admin/careers/applications',
+    icon: Award,
+    permissionKey: null,
+    description: 'Add vacancy and all',
   },
   {
     title: 'Orders',
@@ -238,8 +228,6 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
     title: 'Credit / Pay later',
     href: '/restaurant-admin/credit',
     icon: Wallet,
-    // Who owes on credit tabs, every movement, and where a shift collects a
-    // repayment. It used to be buried at the bottom of the cash-drawer page.
     permissionKey: 'operationsSettings',
     description: 'Who owes, and record repayments',
   },
@@ -247,8 +235,6 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
     title: 'Discounts',
     href: '/restaurant-admin/discounts',
     icon: Percent,
-    // Per-staff discount caps. Visible to the admin family so everyone can see
-    // their own limit; the API only lets managers change one.
     permissionKey: 'operationsSettings',
     description: 'Per-staff discount limits',
   },
@@ -286,8 +272,6 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
     title: 'Plans and Subscription',
     href: '/restaurant-admin/subscription',
     icon: Sparkles,
-    // Billing is brand-level (no branch scope on the payments API), so it is
-    // brand-only — same audience as Subscription History below.
     permissionKey: null,
     brandOnly: true,
     badgeKey: 'subscription',
@@ -319,7 +303,6 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
     featureKey: 'custom_domain_enabled',
     description: 'Your own web address',
   },
-  // ── Inventory (backend: /api/v1/inventory/*) ───────────────────────────
   {
     title: 'Inventory',
     href: INVENTORY_HREF_PREFIX,
@@ -456,17 +439,10 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
   },
 ];
 
-// ── Sections ────────────────────────────────────────────────────────────────
-
-
 export interface AdminNavSection {
   key: string;
-  /** Header text; also the sidebar fold key (stored in localStorage). */
   title: string;
-  /** One line under the heading on the dashboard hub. */
   blurb: string;
-  /** Item hrefs in display order, or null for the inventory module, which is
-   *  rendered from INVENTORY_SUB_GROUPS instead of one flat list. */
   hrefs: string[] | null;
 }
 
@@ -475,7 +451,7 @@ export const ADMIN_NAV_SECTIONS: AdminNavSection[] = [
     key: 'overview',
     title: 'Overview',
     blurb: 'Where you are and how the outlet is performing',
-    hrefs: ['/restaurant-admin', '/restaurant-admin/analytics'],
+    hrefs: ['/restaurant-admin', '/restaurant-admin/analytics','/restaurant-admin/careers','/restaurant-admin/careers/applications'],
   },
   {
     key: 'orders',
