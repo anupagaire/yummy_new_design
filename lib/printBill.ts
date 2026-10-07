@@ -15,6 +15,10 @@ export interface BillPayload {
   customer_email?: string;
   /** Staff account that took a walk-in order ("Ordered by"). */
   ordered_by?: string;
+  /** Staff account that settled the bill ("Billed by"). */
+  billed_by?: string;
+  /** When it was settled (YYYY-MM-DD HH:MM). */
+  billed_at?: string;
   items: {
     name: string;
     quantity: number;
@@ -146,6 +150,7 @@ function buildReceiptHtml(bill: BillPayload, estimate = false): string {
     ${bill.customer_name ? `<tr><td>Guest</td><td class="amount">${esc(bill.customer_name)}</td></tr>` : ''}
     ${bill.customer_phone ? `<tr><td>Phone</td><td class="amount">${esc(bill.customer_phone)}</td></tr>` : ''}
     ${bill.ordered_by ? `<tr><td>Ordered by</td><td class="amount">${esc(bill.ordered_by)}</td></tr>` : ''}
+    ${!isEstimate && bill.billed_by ? `<tr><td>Billed by</td><td class="amount">${esc(bill.billed_by)}${bill.billed_at ? ` · ${esc(bill.billed_at)}` : ''}</td></tr>` : ''}
   </table>
   <hr />
   <table>${rows}</table>

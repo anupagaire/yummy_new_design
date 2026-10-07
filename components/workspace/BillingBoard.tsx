@@ -37,6 +37,25 @@ function defaultOrderId(list: WorkflowOrder[]): number | null {
 }
 
 /**
+ * "06 Oct, 20:15" — when the order was placed.
+ *
+ * The queue list is scanned by eye, and on the history tabs (Billed / All
+ * orders) two orders for the same table are otherwise indistinguishable: only
+ * the date+time tells them apart.
+ */
+function orderDateTime(iso?: string | null): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleString('en-GB', {
+    day: '2-digit',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+/**
  * The billing counter queue, as a master–detail console.
  *
  * A counter with a queue does not read order cards one at a time: it needs the
@@ -211,6 +230,19 @@ export default function BillingBoard() {
                         <span className="text-[11px] text-primary/50">
                           {order.items.length} item(s)
                         </span>
+                      </div>
+                      {/* Date + time (and, in history, who billed it) so the
+                          list can be scanned for one specific order. */}
+                      <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] text-primary/50">
+                        {orderDateTime(order.created_on) ? (
+                          <span>{orderDateTime(order.created_on)}</span>
+                        ) : null}
+                        {order.customer_name ? (
+                          <span className="truncate">· {order.customer_name}</span>
+                        ) : null}
+                        {order.is_billed && order.billed_by_name ? (
+                          <span className="truncate">· Billed by {order.billed_by_name}</span>
+                        ) : null}
                       </div>
                     </button>
                   </li>

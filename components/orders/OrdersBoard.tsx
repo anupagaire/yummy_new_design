@@ -7,6 +7,7 @@ import Image from "next/image";
 import {
   Clock, User, RefreshCw, AlertCircle, Calendar, Search, X,
   Truck, UtensilsCrossed, ChevronDown, ChevronUp, Phone, Mail, FileText, Timer, ShoppingCart,
+  ReceiptText,
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { useRealtimeStream } from "@/components/restaurant-admin/RealtimeProvider";
@@ -88,6 +89,10 @@ interface Order {
   assigned_waiter_name?: string | null;
   is_billed?: boolean;
   bill_number?: string | null;
+  /** Staff account that settled the bill ("Billed by"). */
+  billed_by_name?: string | null;
+  /** When it was settled. */
+  billed_at?: string | null;
 }
 
 // An order that gains items is updated, so it should jump to the top of the
@@ -108,7 +113,7 @@ const localDayKey = (value: string | Date) => {
 };
 
 // REFRESH_INTERVAL removed — Go SSE handles real-time order updates.
-type TabType = "all" | "online" | "table" | "pending";
+type TabType = "all" | "online" | "table" | "pending" | "billed";
 
 const STATUS_CONFIG: Record<string, { label: string; bg: string; color: string; border: string }> = {
   pending:    { label: "Pending",     bg: "#fef9c3", color: "#854d0e", border: "rgba(133,77,14,0.3)" },
@@ -524,6 +529,11 @@ function OrderRow({
               Waiter: {order.assigned_waiter_name}
             </p>
           )}
+          {order.is_billed && (
+            <p className="mt-0.5 text-[11px] text-secondary">
+              🧾 Billed{order.billed_by_name ? ` by ${order.billed_by_name}` : ''}
+            </p>
+          )}
         </td>
 
         <td className="py-4 px-4">
@@ -743,6 +753,16 @@ function OrderDetails({
             Dine-in · Table {order.table_number}
           </div>
         )}
+        {/* Who settled it (and when) — the audit line the billing history is
+            searched by. */}
+        {order.is_billed && (
+          <div className="flex items-center gap-2 text-sm text-gray-600">
+            <ReceiptText size={13} className="shrink-0 text-secondary" />
+            Billed{order.billed_by_name ? ` by ${order.billed_by_name}` : ''}
+            {order.billed_at ? ` · ${formatTime(order.billed_at)}` : ''}
+            {order.bill_number ? ` · ${order.bill_number}` : ''}
+          </div>
+        )}
         {otherNotes && (
           <div className="flex items-start gap-2 text-sm text-secondary">
             <FileText size={13} className="shrink-0 mt-0.5 text-secondary" />
@@ -850,6 +870,13 @@ function MobileOrderCard({
         <StatusBadge status={order.status} />
         <OrderTypeBadge order={order} />
       </div>
+
+      {order.is_billed && (
+        <p className="mt-1.5 text-[11px] text-secondary">
+          🧾 Billed{order.billed_by_name ? ` by ${order.billed_by_name}` : ''}
+          {order.billed_at ? ` · ${formatTime(order.billed_at)}` : ''}
+        </p>
+      )}
 
       <div className="flex items-center justify-between gap-3 mt-2 text-xs text-secondary">
         <span className="flex items-center gap-1 shrink-0">
@@ -1293,6 +1320,7 @@ function OrdersPageContent() {
     if (activeTab === "online") return todayOrders.filter(isOnlineOrder);
     if (activeTab === "table")  return todayOrders.filter((o) => !isOnlineOrder(o));
     if (activeTab === "pending") return pendingOrders;
+    if (activeTab === "billed") return todayOrders.filter((o) => o.is_billed);
     return todayOrders;
   }, [todayOrders, activeTab, pendingOrders]);
 
@@ -1311,6 +1339,10 @@ function OrdersPageContent() {
         o.customer_phone ?? "",
         o.table_number ?? "",
         o.room_number ?? "",
+        // Who billed it and under which bill number — so "who billed order X?"
+        // (and a bill-number lookup) is answerable straight from the search box.
+        o.billed_by_name ?? "",
+        o.bill_number ?? "",
         ...(o.items ?? []).map((it) => getItemName(it)),
       ]
         .join(" ")
@@ -1324,6 +1356,7 @@ function OrdersPageContent() {
   const onlineCount   = todayOrders.filter(isOnlineOrder).length;
   const tableCount    = todayOrders.filter((o) => !isOnlineOrder(o)).length;
   const pendingCount  = pendingOrders.length;
+  const billedCount   = todayOrders.filter((o) => o.is_billed).length;
   const onlinePlacedCount = todayPlacedOrders.filter(isOnlineOrder).length;
   const tablePlacedCount  = todayPlacedOrders.filter((o) => !isOnlineOrder(o)).length;
   const revenueOrders = todayPlacedOrders.filter(countsAsRevenue);
@@ -1485,6 +1518,7 @@ if (loading) return <OrdersBoardSkeleton />;
               { key: "pending", label: "Pending",         icon: <Timer size={13} /> },
               { key: "online", label: "Online",          icon: <Truck size={13} /> },
               { key: "table",  label: "Table / Dine-in", icon: <UtensilsCrossed size={13} /> },
+              { key: "billed", label: "Billed",          icon: <ReceiptText size={13} /> },
             ] as { key: TabType; label: string; icon: React.ReactNode }[]
           ).map(({ key, label, icon }) => (
             <button
@@ -1494,7 +1528,7 @@ if (loading) return <OrdersBoardSkeleton />;
               style={
                 activeTab === key
                   ? {
-                      background: key === "pending" ? "#b45309" : key === "online" ? "#16a34a" : key === "table" ? "#b45309" : "#513012",
+                      background: key === "pending" ? "#b45309" : key === "online" ? "#16a34a" : key === "table" ? "#b45309" : key === "billed" ? "#065f46" : "#513012",
                       color: "#fff",
                       boxShadow: "0 2px 8px rgba(0,0,0,0.12)",
                     }
@@ -1509,7 +1543,15 @@ if (loading) return <OrdersBoardSkeleton />;
                   color: activeTab === key ? "#fff" : "#374151",
                 }}
               >
-                {key === "all" ? todayOrders.length : key === "pending" ? pendingCount : key === "online" ? onlineCount : tableCount}
+                {key === "all"
+                  ? todayOrders.length
+                  : key === "pending"
+                    ? pendingCount
+                    : key === "online"
+                      ? onlineCount
+                      : key === "billed"
+                        ? billedCount
+                        : tableCount}
               </span>
             </button>
           ))}
@@ -1529,7 +1571,15 @@ if (loading) return <OrdersBoardSkeleton />;
           <CardHeader>
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-semibold text-gray-800">
-                {activeTab === "all" ? "All Orders" : activeTab === "online" ? "🚚 Online Orders" : "🍽️ Table Orders"}
+                {activeTab === "all"
+                  ? "All Orders"
+                  : activeTab === "online"
+                    ? "🚚 Online Orders"
+                    : activeTab === "pending"
+                      ? "⏱️ Pending Orders"
+                      : activeTab === "billed"
+                        ? "🧾 Billed Orders"
+                        : "🍽️ Table Orders"}
                 <span className="text-sm font-normal text-secondary ml-2">({searchedOrders.length})</span>
               </h2>
               <p className="text-xs text-secondary">Click a row to expand · Change status in expanded view</p>
@@ -1539,7 +1589,7 @@ if (loading) return <OrdersBoardSkeleton />;
             {searchedOrders.length === 0 ? (
               <div className="text-center py-20 text-secondary">
                 <div className="text-5xl mb-4">
-                  {activeTab === "online" ? "🚚" : activeTab === "table" ? "🍽️" : "📋"}
+                  {activeTab === "online" ? "🚚" : activeTab === "table" ? "🍽️" : activeTab === "billed" ? "🧾" : "📋"}
                 </div>
                 <p className="font-medium">No orders found</p>
                 <p className="text-sm mt-1">
