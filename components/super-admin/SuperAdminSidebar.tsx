@@ -21,6 +21,7 @@ ChevronRight,
 Activity,
 Gauge,
 LifeBuoy,
+Store,
 } from 'lucide-react';
 
 import { apiFetch } from '@/lib/api';
@@ -32,6 +33,7 @@ items: [
 { title: 'Dashboard', href: '/super-admin', icon: LayoutDashboard },
 { title: 'Users', href: '/super-admin/users', icon: Users },
 { title: 'Applications', href: '/super-admin/restaurant-applications', icon: ClipboardList, badgeKey: 'applications' },
+{ title: 'Restaurants', href: '/super-admin/restaurants', icon: Store },
 ],
 },
 {
