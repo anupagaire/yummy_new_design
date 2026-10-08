@@ -130,6 +130,46 @@ export interface Subscription {
   updated_on: string;
 }
 
+/** One term in a restaurant's subscription history (super-admin drawer). */
+export interface AdminSubscriptionHistoryTerm {
+  id: number;
+  plan: Plan;
+  status: 'trialing' | 'active' | 'expired' | 'cancelled';
+  start_date: string;
+  end_date: string | null;
+  expired_at: string | null;
+  source: 'trial' | 'manual_payment' | 'promo' | 'admin' | string;
+  activated_by: number | null;
+  activated_by_name: string;
+  promo_code: number | null;
+  promo_code_value: string | null;
+  payment_request: number | null;
+  notes: string;
+  custom_price: string | null;
+  effective_price: string;
+  is_currently_active: boolean;
+  invoice: {
+    reference: string;
+    plan_name: string;
+    amount: string;
+    discount_amount: string;
+    final_amount: string;
+    issued_at: string;
+    paid_at: string | null;
+  } | null;
+  activation: {
+    actor: number | null;
+    actor_name: string;
+    source: string;
+    from_status: string;
+    to_status: string;
+    notes: string;
+    created_on: string;
+  } | null;
+  created_on: string;
+  updated_on: string;
+}
+
 export interface CurrentSubscription {
   is_active: boolean;
   message: string;
@@ -234,6 +274,19 @@ export const subscriptionsApi = {
 };
 
 // ─── Payments API ─────────────────────────────────────────────────────────────
+
+// ─── Superadmin restaurant subscription API ───────────────────────────────────
+
+export const adminSubscriptionsApi = {
+  /**
+   * Full subscription history (every term) for one restaurant. Superadmin only.
+   * Optional `params` is a raw query string, e.g. `"status=active&page_size=100"`.
+   */
+  history: (restaurantId: number, params?: string) =>
+    apiJSON<PaginatedResult<AdminSubscriptionHistoryTerm>>(
+      `/api/v1/subscription/admin/restaurant-subscriptions/${restaurantId}/history/${params ? '?' + params : ''}`,
+    ),
+};
 
 export const paymentsApi = {
   /** Step 1: Create payment request — JSON body */
