@@ -5,11 +5,6 @@ import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
 import { workspaceHome } from '@/lib/roles';
 
-/**
- * Client-side companion to the edge middleware: keeps a signed-in user out of
- * a workspace that is not theirs. The backend is still the enforcement point —
- * this only prevents a confusing empty screen.
- */
 export default function RoleGuard({
   allow,
   children,

@@ -42,17 +42,13 @@ interface Props {
   initialData: AboutSectionsData;
 }
 
-// ── Enhanced Skeleton Component ─────────────────────────────
 function SectionsSkeleton() {
   return (
     <div className="bg-[#FDF8F0]">
-      {/* Commitment Section Skeleton */}
       <section className="relative bg-[#FDF8F0] overflow-hidden py-14 lg:py-20">
         <div className="relative z-10 max-w-7xl mx-auto px-6 lg:px-12">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-20 items-center animate-pulse">
-            
-            {/* Text Content Skeleton */}
-            <div className="min-w-0 order-2 lg:order-1 lg:pl-8 space-y-4">
+                        <div className="min-w-0 order-2 lg:order-1 lg:pl-8 space-y-4">
               <div className="h-3 w-20 bg-gray-300 rounded-full" />
               <div className="space-y-2">
                 <div className="h-10 w-64 bg-gray-300 rounded" />

@@ -40,7 +40,6 @@ interface RestaurantLocationProps {
   isLoading?: boolean
 }
 
-/** No-API-key Google Maps embed straight from lat/long. */
 function buildEmbedUrl(lat: number, lng: number, zoom = 15) {
   return `https://www.google.com/maps?q=${lat},${lng}&z=${zoom}&output=embed`
 }

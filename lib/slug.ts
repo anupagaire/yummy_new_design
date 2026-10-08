@@ -20,10 +20,7 @@ export function toSlug(name: string): string {
     .replace(/^-+|-+$/g, '');
 }
 
-/**
- * The pre-fix algorithm, kept only so legacy indexed URLs still resolve (and
- * can be permanently redirected to the canonical slug) instead of 404ing.
- */
+
 export function toLegacySlug(name: string): string {
   return name.toLowerCase().trim().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
 }

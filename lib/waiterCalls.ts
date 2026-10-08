@@ -70,13 +70,7 @@ export async function fetchWaiterCalls(): Promise<WaiterCallBoard> {
   return res.json();
 }
 
-/**
- * Claim a call.
- *
- * A 409 is a normal, expected outcome — somebody else pressed the button first
- * — so it comes back as `claimed: false` with their name rather than as an
- * error. That message is exactly what the board shows as "already going".
- */
+
 export async function acknowledgeWaiterCall(callId: number): Promise<AcknowledgeResult> {
   const res = await apiFetch(`/api/v1/admin/waiter-calls/${callId}/acknowledge/`, {
     method: 'POST',
@@ -108,7 +102,6 @@ export async function fetchPublicWaiterCall(publicId: string): Promise<PublicWai
   return res.json();
 }
 
-/** "Table 7 · waiting 3 min" — the line every board shows for a call. */
 export function waitingLabel(call: WaiterCall, now: number = Date.now()): string {
   const started = call.created_on ? new Date(call.created_on).getTime() : now;
   const mins = Math.max(0, Math.floor((now - started) / 60000));

@@ -11,9 +11,6 @@ import type {
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "";
 const REVALIDATE = 60;
 
-// ─── Admin fetch helper ─────────────────────────────────────────────────────
-// If you already have this elsewhere (e.g. @/lib/api), delete this block
-// and import it instead. It must attach the admin JWT.
 async function api<T>(
   path: string,
   init: RequestInit = {}
@@ -117,7 +114,6 @@ export async function createApplication(
   return toApplication(body);
 }
 
-// ─── Admin: vacancies ───────────────────────────────────────────────────────
 
 export async function getAdminVacancies(): Promise<Vacancy[]> {
   const data = await api<any>(

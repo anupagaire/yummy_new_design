@@ -63,12 +63,7 @@ function toRestaurant(r: RawRestaurant): Restaurant {
   return { ...r, address: r.address ?? '', coverPhotoUrl: r.cover_photo?.photo_url ?? null };
 }
 
-/**
- * Fetch the first page on the server so `/restaurants` ships real cards in the
- * HTML. Previously the whole list was client-fetched, which forced a
- * layout-shifting skeleton (the 0.677 CLS this route reported). The fetch is
- * Data-Cache'd for a minute so the now-dynamic route stays cheap.
- */
+
 async function getInitialRestaurants(searchParams: SearchParams) {
   const params = new URLSearchParams({
     status: 'true',

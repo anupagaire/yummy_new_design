@@ -18,15 +18,7 @@ interface Props {
   isLoading?: boolean
 }
 
-/**
- * Viewport-width media query as an external store.
- *
- * The card geometry in `getCardStyle` used to read `window.innerWidth` during
- * render, which the server cannot evaluate — so the first client render
- * disagreed with the streamed HTML on narrow screens. Reading it through
- * `useSyncExternalStore` keeps the server and hydration snapshots at `false`
- * (desktop, i.e. what was rendered) and switches after hydration.
- */
+
 const NARROW_QUERY = '(max-width: 639px)';
 function subscribeNarrow(onChange: () => void) {
   const mq = window.matchMedia(NARROW_QUERY);

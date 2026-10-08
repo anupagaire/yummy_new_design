@@ -192,17 +192,14 @@ function planHighlights(plan: { features: Record<string, any> | string | null; l
       result.push(`${label}: Unlimited`);
       continue;
     }
-    // Boolean true → the feature name on its own ("Analytics Dashboard")
     if (raw === 'true') {
       result.push(label);
       continue;
     }
-    // Boolean false → skip entirely (a "Analytics: false" row is noise, and
-    // the docstring above promises falsy values are skipped)
+
     if (raw === 'false') {
       continue;
     }
-    // Numbers → format with thousands separators ("Max Tables: 1,000")
     const num = Number(raw);
     if (raw !== '' && Number.isFinite(num) && !/[a-zA-Z]/.test(raw)) {
       result.push(`${label}: ${num.toLocaleString()}`);
@@ -232,9 +229,7 @@ function ConfirmCancelModal({ onClose, onConfirm, cancelling }: {
             <Trash2 size={24} style={{ color: '#dc2626' }} />
           </div>
           <h2 className="font-bold text-xl mb-2" style={{ color: '#513012' }}>Cancel Payment Request?</h2>
-          <p className="text-sm mb-6" style={{ color: '#9a7458' }}>
-            This will cancel your payment request. You can still choose a different plan afterwards.
-          </p>
+         
           <div className="flex gap-3">
             <button onClick={onClose} disabled={cancelling}
               className="flex-1 py-3 rounded-2xl font-bold text-sm"
@@ -657,7 +652,7 @@ function PendingRequestsCard({ paymentStatus, onRefresh }: {
         ))}
         <div className="rounded-xl p-3 text-xs" 
           style={{ background: '#fef3e2', color: '#92400e', border: '1px solid rgba(180,83,9,0.1)' }}>
-          <p>⏳ These requests are waiting for admin approval. You'll receive a notification once approved.</p>
+          <p>⏳ These requests are waiting for admin approval. You&apos;ll receive a notification once approved.</p>
         </div>
       </div>
     </div>
@@ -1212,25 +1207,7 @@ const [pendingPlan, setPendingPlan] = useState<Plan | null>(null);
     setCancelConfirmId(paymentId);
   };
 
-  const confirmCancelPayment = async () => {
-    if (cancelConfirmId === null) return;
-    const paymentId = cancelConfirmId;
-    setCancelConfirmId(null);
-    setCancelling(true);
-    setCancelSuccess(false);
-    setCancelError('');
-    try {
-      await post(`/api/v1/subscription/payments/${paymentId}/cancel/`, {});
-      setCancelSuccess(true);
-      await loadData();
-      setTimeout(() => setCancelSuccess(false), 4000);
-    } catch (e: any) {
-      setCancelError(e.message || 'Failed to cancel payment request.');
-      setTimeout(() => setCancelError(''), 5000);
-    } finally {
-      setCancelling(false);
-    }
-  };
+ 
 
   const toggleExpand = (planId: number) => {
     setExpandedPlans(prev => {

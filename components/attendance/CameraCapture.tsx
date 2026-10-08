@@ -37,17 +37,9 @@ interface CameraCaptureProps {
   autoCapture?: boolean;
   /** Allow the file picker when there is no usable camera. */
   allowUploadFallback?: boolean;
-  /**
-   * Liveness challenge name (`nod`, `tilt`, `move_closer`, `move_away`). When
-   * set, the sheet shows an animated demonstration of the motion instead of a
-   * text prompt.
-   */
+
   motion?: string | null;
-  /**
-   * Per-prompt motion names, one entry per `prompts` item. Face enrolment uses
-   * these to animate each pose (`front`, `turn_left`, `turn_right`) while it
-   * fills that pose's ring. Ignored when `motion` is set.
-   */
+  
   motions?: (string | null)[];
 }
 
@@ -57,48 +49,21 @@ const JPEG_QUALITY = 0.85;
 const PREVIEW_QUALITY = 0.6;
 
 const DEFAULT_PROMPTS = ['Look at the camera'];
-
-/**
- * How long each guided pose takes to fill before its frame is captured. There
- * is no countdown number to time a spoofing attempt against, and a slow, even
- * fill is calmer to follow than "3, 2, 1" — five seconds gives someone time to
- * settle into the pose without making the setup drag.
- */
 const POSE_HOLD_MS = 2000;
-/** The liveness burst gets a single, slightly shorter get-ready fill. */
 const BURST_ARM_MS = 3500;
-
-/**
- * The face-placement guide oval. The progress stroke traces this *identical*
- * geometry, so the outline and the progress can never drift into different
- * shapes.
- */
 const GUIDE_CX = 50;
 const GUIDE_CY = 60;
 const GUIDE_RX = 49;
 const GUIDE_RY = 59;
 
-/**
- * The guide ellipse as a path that starts at 12 o'clock and sweeps clockwise.
- *
- * Both strokes use this exact `d`, so the dashed outline and the progress fill
- * are literally the same shape. A `<ellipse>` with `transform="rotate(-90 …)"`
- * (the obvious way to start at the top) rotates the geometry too, swapping
- * rx/ry — which is what made the progress look like a wider oval than the round
- * guide it was supposed to trace.
- */
+
 const GUIDE_PATH = [
   `M ${GUIDE_CX} ${GUIDE_CY - GUIDE_RY}`,
   `A ${GUIDE_RX} ${GUIDE_RY} 0 0 1 ${GUIDE_CX} ${GUIDE_CY + GUIDE_RY}`,
   `A ${GUIDE_RX} ${GUIDE_RY} 0 0 1 ${GUIDE_CX} ${GUIDE_CY - GUIDE_RY}`,
 ].join(' ');
 
-/**
- * Perimeter of the guide ellipse (Ramanujan's approximation). Feeding the real
- * perimeter into `strokeDasharray` keeps the fill exact in every browser — the
- * `pathLength={1}` shortcut is ignored for `ellipse` by some engines, which made
- * the progress read as a dotted circle instead of the oval outline.
- */
+
 const GUIDE_PERIMETER = (() => {
   const a = GUIDE_RX;
   const b = GUIDE_RY;
@@ -106,12 +71,6 @@ const GUIDE_PERIMETER = (() => {
   return Math.PI * (a + b) * (1 + (3 * h) / (10 + Math.sqrt(4 - 3 * h)));
 })();
 
-/**
- * Face-placement oval that doubles as the capture-progress ring.
- *
- * A dashed track and a solid green fill share one path, so the shape the person
- * aims with is exactly the shape the progress travels along.
- */
 function FramingGuide({ progress, durationMs = 0 }: { progress: number; durationMs?: number }) {
   const clamped = Math.max(0, Math.min(1, progress));
   return (
@@ -258,7 +217,6 @@ export default function CameraCapture({
     };
   }, [open, stopStream]);
 
-  /** Grabs the current video frame as a downscaled JPEG. */
   const grabFrame = useCallback(async (label: string): Promise<CapturedFrame | null> => {
     const video = videoRef.current;
     if (!video || !video.videoWidth || !video.videoHeight) return null;

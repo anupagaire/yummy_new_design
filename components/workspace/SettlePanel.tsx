@@ -1,22 +1,4 @@
 'use client';
-
-/**
- * Settlement panel for the billing counter.
- *
- * This is where the money decisions happen, so it collects all three in one
- * place and in the right order:
- *
- * 1. **Discount** — capped per account by the outlet (shown live, so nobody
- *    discovers the limit by being refused),
- * 2. **Payment method** — cash vs online/card/wallet/credit; cash needs an open
- *    drawer or the shift could not be reconciled, and credit (pay later) needs
- *    the customer whose tab the total goes on,
- * 3. **Print** — the bill copy, then settle (or settle without printing).
- *
- * Opening the drawer is offered inline: a cashier should not have to leave the
- * order to start a shift.
- */
-
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
@@ -48,22 +30,13 @@ interface SettlePanelProps {
   orderId: number;
   /** Order total, used only for the client-side change preview. */
   totalPrice?: number | string;
-  /**
-   * Outlet the order belongs to. Accounts without an outlet of their own (a
-   * super admin) have nothing for the server to scope the tab search to, so it
-   * must be named explicitly — otherwise the lookup 403s and no customer is
-   * ever found.
-   */
+
   restaurantId?: number;
   onDone: () => void | Promise<void>;
   onError: (message: string) => void;
   /** Absent when the parent keeps the panel pinned open (the billing console). */
   onClose?: () => void;
-  /**
-   * Called right after a successful settle. The board normally advances to the
-   * next order before this panel's own notice could be read, so the confirmation
-   * has to live with the parent.
-   */
+  
   onSettled?: (info: { printed: boolean }) => void;
 }
 
@@ -74,28 +47,12 @@ const inputClass =
 
 const round2 = (value: number) => Math.round(value * 100) / 100;
 const roundUpTo5 = (value: number) => Math.ceil(value / 5) * 5;
-
-/**
- * Remember the cashier's usual payment method. A busy till takes the same kind
- * of money all evening, and re-picking that chip for every bill is a wasted
- * click. Stored per browser; the server never sees it.
- */
 const LAST_METHOD_KEY = 'printing.settle.method';
 
-/**
- * Round tender amounts offered as one-tap chips: the exact bill, then these
- * notes above it, so the usual "guest hands over a 500" is a single click.
- */
+
 const QUICK_TENDER_NOTES = [500, 1000, 2000];
 
-/**
- * Payable total once a discount is applied — a client mirror of
- * `Order.calculate_total`, so the panel shows the same money the server will
- * record. VAT is charged on the full subtotal, the discount comes off the
- * VAT-inclusive amount (after VAT), and only the final payable is rounded up to
- * the next Rs. 5. That way a Rs. 50 discount always takes exactly Rs. 50 off
- * what the cashier collects.
- */
+
 function payableTotalAfterDiscount(
   subtotal: number,
   vatRate: number,
@@ -161,15 +118,11 @@ export default function SettlePanel({
   const [openingFloat, setOpeningFloat] = useState('');
   const [showOpenDrawer, setShowOpenDrawer] = useState(false);
 
-  // Credit (pay later): the slip closes now and the money is collected later, so
-  // the panel must record *whose* tab it goes on — an unattributed credit sale
-  // is money nobody can ever chase.
   const [creditQuery, setCreditQuery] = useState('');
   const [creditResults, setCreditResults] = useState<CreditAccountRow[]>([]);
   const [creditSearching, setCreditSearching] = useState(false);
   // A failed search must not masquerade as "no such customer": the endpoint is
-  // gated by role, so a 403 here reads as "find by phone is broken" unless the
-  // reason is shown.
+
   const [creditError, setCreditError] = useState('');
   const [creditPicked, setCreditPicked] = useState<CreditAccountRow | null>(null);
   const [creditName, setCreditName] = useState('');

@@ -204,7 +204,6 @@ function describePrinterTarget(printer: Printer): string {
   return value;
 }
 
-/** "40 s ago" / "3 min ago" — how old the agent's status report is. */
 function agoLabel(iso: string | null): string {
   if (!iso) return 'never';
   const seconds = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 1000));
@@ -213,7 +212,6 @@ function agoLabel(iso: string | null): string {
   return `${Math.round(seconds / 3600)} h ago`;
 }
 
-/** "2 h 5 min" — how long that agent process has been up. */
 function uptimeLabel(seconds?: number): string {
   if (seconds == null) return '—';
   if (seconds < 60) return `${seconds} s`;
@@ -222,13 +220,11 @@ function uptimeLabel(seconds?: number): string {
   return `${Math.floor(seconds / 3600)} h ${minutes} min`;
 }
 
-/** A local date + time for a history row. */
 function whenLabel(iso: string): string {
   const date = new Date(iso);
   return Number.isNaN(date.getTime()) ? '—' : date.toLocaleString();
 }
 
-/** Colour a job's status pill: printed is good, failed is loud, the rest wait. */
 function jobStatusTone(status: PrintJob['status']): string {
   switch (status) {
     case 'done':
@@ -370,12 +366,7 @@ export default function PrintersPage() {
     if (tab === 'history') loadHistory();
   }, [tab, loadHistory]);
 
-  /**
-   * Which printer each item goes to, loaded on first open of the tab.
-   *
-   * Deliberately not part of `load()`: a menu can be a hundred rows, and this
-   * screen is only opened when routing is actually being changed.
-   */
+ 
   const loadRouting = useCallback(async () => {
     try {
       setRouting(await fetchItemRouting());
@@ -419,7 +410,6 @@ export default function PrintersPage() {
     };
   }, [realtime, refreshLive]);
 
-  // "This ticket never printed" arrives as a notification, not a status change.
   useEffect(() => {
     if (!realtime) return;
     const unsubscribe = realtime.subscribe(
@@ -625,24 +615,7 @@ export default function PrintersPage() {
       setError(err instanceof Error ? err.message : 'Could not revoke the agent.');
     }
   };
-
-  /**
-   * Delete a revoked agent for good.
-   *
-   * Revoking stops its token working, which is what you want while you check
-   * that printing really stopped — so the row stays until you say otherwise.
-   * Without this step a machine that was repaired or replaced leaves a dead
-   * agent in this list forever.
-   */
-  /**
-   * Ask a counter PC to reload itself.
-   *
-   * There is no remote control here: the agent only makes outbound calls, so the
-   * request waits on the server and is handed over on the agent's next heartbeat
-   * (~30 s). That is also why the button is honest about a machine that is
-   * switched off — nothing can reach it, and it will pick the request up when it
-   * comes back, however long that is.
-   */
+  
   const restartAgentNow = async (agent: PrintAgent) => {
     setBusy(true);
     setError('');

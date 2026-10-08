@@ -8,12 +8,12 @@ import {
   updateVacancy,
   updateVacancyStatus,
 } from "@/lib/career/api";
-import { Vacancy, VacancyStatus } from "@/lib/career/types";
+import { Vacancy} from "@/lib/career/types";
 import {
   Plus, Pencil, Check, Briefcase, MapPin, Clock, Users, Search, X, Loader2,
   Trash2, Power, RotateCcw, Building2, Calendar,
   CheckCircle2, AlertCircle, Wallet, FileText, BadgePercent,
-  ChevronLeft, ChevronRight,   // ← ADDED
+  ChevronLeft, ChevronRight,   
 } from "lucide-react";
 import Swal from "sweetalert2";
 
@@ -490,7 +490,7 @@ export default function AdminCareers() {
                     }
                     className="w-4 h-4 rounded border-gray-300 text-[#513012] focus:ring-[#513012]/30"
                   />
-                  Negotiable / don't show
+                  Negotiable / don&apos;t show
                 </label>
               </div>
 
@@ -522,7 +522,7 @@ export default function AdminCareers() {
               {form.salaryNegotiable && (
                 <p className="text-xs text-gray-400 flex items-center gap-1.5 -mt-2">
                   <BadgePercent className="w-3.5 h-3.5" />
-                  Salary will show as "Negotiable" on the public listing.
+                  Salary will show as &quot;Negotiable&quot; on the public listing.
                 </p>
               )}
 

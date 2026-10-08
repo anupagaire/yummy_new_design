@@ -30,11 +30,6 @@ export default function HelpCard({
 }: HelpCardProps) {
   const isCompact = variant === 'compact'
   const [videoOpen, setVideoOpen] = useState(false)
-
-  // Replaces framer-motion's `whileInView` (once, amount: 0.4): reveal when the
-  // card first scrolls into view, then stop observing. Same pattern as
-  // `AnimatedNumber` in FeatureShowcase. The styles live in globals.css under
-  // `.help-reveal`.
   const revealRef = useRef<HTMLDivElement>(null)
   const [revealed, setRevealed] = useState(false)
 

@@ -190,9 +190,7 @@ async function apiUploadPhoto(
   }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// UTILS
-// ─────────────────────────────────────────────────────────────────────────────
+
 function calcAvg(reviews: MenuReview[]): number | null {
   const top = reviews.filter(r => r.parent === null || r.parent === undefined);
   if (!top.length) return null;
@@ -209,8 +207,7 @@ function getDisplayName(review: MenuReview): string {
   if (review.user?.first_name) {
     return `${review.user.first_name} ${review.user.last_name ?? ''}`.trim();
   }
-  // Public API never sends the reviewer's full email — it sends the
-  // email_alias (local part) instead, preserving this display convention.
+
   return review.user?.email_alias || review.user?.email?.split('@')[0] || 'Guest';
 }
 
@@ -225,9 +222,7 @@ function resolvePhotoUrl(url: string): string {
   return url.startsWith('http') ? url : `${BASE_URL}${url}`;
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// STAR DISPLAY
-// ─────────────────────────────────────────────────────────────────────────────
+
 function StarDisplay({ rating, size = 14 }: { rating: number; size?: number }) {
   return (
     <span className="inline-flex gap-0.5">
@@ -290,9 +285,7 @@ function Avatar({ review, size = 38 }: { review: MenuReview; size?: number }) {
   );
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// AUTH GATE
-// ─────────────────────────────────────────────────────────────────────────────
+
 interface AuthGateProps {
   restaurantId: number;
   onAuthenticated: (auth: AuthData) => void;
@@ -451,9 +444,7 @@ function AuthGate({ restaurantId, onAuthenticated }: AuthGateProps) {
   );
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// REVIEW CARD (with nested replies)
-// ─────────────────────────────────────────────────────────────────────────────
+
 function MenuReviewCard({
   review, allReviews, menuId, restaurantId, depth, auth, onReplyPosted,
 }: {
@@ -620,9 +611,6 @@ function MenuReviewCard({
   );
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// MAIN EXPORT
-// ─────────────────────────────────────────────────────────────────────────────
 export default function MenuReviewSection({
   menuId, menuName, restaurantId, onClose,
 }: MenuReviewSectionProps) {

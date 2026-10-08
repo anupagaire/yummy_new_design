@@ -62,10 +62,7 @@ async function getBranchMenu(restaurantId: number) {
   }
 }
 
-async function getBranchPhotos(restaurantId: number) {
-  // Photos come from the public-branch-detail response; return empty here
-  return [];
-}
+
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { slug, branchId } = await params;

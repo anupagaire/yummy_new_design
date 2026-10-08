@@ -170,22 +170,12 @@ export default function BulkMenuOcrModal({
     );
   };
 
-  /**
-   * Ask the server to find a photo for each row.
-   *
-   * This **queues** the search: the batch runs on the server's own pool and
-   * reports one `menu_image_found` per dish over the realtime stream, so photos
-   * appear one by one instead of a spinner sitting still for the better part of
-   * a minute (50 dish names, two provider requests at a time). Rate limits
-   * still report "paused" and never an error, so the import always proceeds.
-   */
+
   const searchImagesForRows = async (targets: { id: string; name: string }[]) => {
     const names = Array.from(new Set(targets.map((t) => t.name.trim()).filter(Boolean)));
     if (!names.length) return;
 
-    // Registered *before* the request: a result can land on the stream before
-    // this POST's response arrives, and the dish name is the only thing known
-    // up front. Gating on a batch id here would lose those early results.
+
     names.forEach((name) => pendingNamesRef.current.add(name));
 
     setRows((prev) =>

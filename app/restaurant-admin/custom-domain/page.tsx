@@ -60,14 +60,12 @@ export default function CustomDomainPage() {
   const [step, setStep] = useState<Step>('idle')
   const [changingDomain, setChangingDomain] = useState(false)
 
-  // NEW: whether the restaurant's current plan includes custom domain support.
   const [planSupportsCustomDomain, setPlanSupportsCustomDomain] = useState(true)
 
   const [showVerifyConfirm, setShowVerifyConfirm] = useState(false)
   const [showChangeWarning, setShowChangeWarning] = useState(false)
   const [showRemoveConfirm, setShowRemoveConfirm] = useState(false)
   
-  // Cloudflare DNS records and status
   const [cloudflareRecords, setCloudflareRecords] = useState<DomainData['cloudflare_dns_records']>(null)
   const [cloudflareStatus, setCloudflareStatus] = useState<string | null>(null)
   const [cloudflareError, setCloudflareError] = useState<string | null>(null)
@@ -89,7 +87,7 @@ export default function CustomDomainPage() {
         if (res.data.cloudflare_dns_records) {
           setCloudflareRecords(res.data.cloudflare_dns_records)
         }
-        // Set Cloudflare status
+
         if (res.data.cloudflare_status) {
           setCloudflareStatus(res.data.cloudflare_status.active ? 'active' : 'initializing')
         }
@@ -103,9 +101,6 @@ export default function CustomDomainPage() {
       setDomain(null)
     }
 
-    // Check whether the current plan supports custom domains via the
-    // plan's limits JSON (custom_domain_enabled). Falls back to true
-    // so a network hiccup never wrongly blocks someone.
     try {
       const subRes = await apiFetch('/api/v1/subscription/subscriptions/current/')
       const rawLimits = subRes.data?.current_subscription?.plan?.limits

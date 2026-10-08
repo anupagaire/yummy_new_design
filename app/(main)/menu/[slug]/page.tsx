@@ -980,15 +980,7 @@ function OrderDrawer({
   );
 }
 
-/**
- * Direct-order overlay for a **table QR** (the table is already known).
- *
- * Tapping "Order" does not open a form — the guest has nothing to fill in. The
- * overlay shows what is happening and mounts the Cloudflare Turnstile widget:
- * if the challenge clears on its own the order is placed automatically, and if
- * the guest has to tick the "verify you are human" box the moment they do, the
- * order is submitted for them. No "Your Order" page, no typing.
- */
+
 function DirectOrderOverlay({
   restaurant, token, cart, location, isHotel, cachedCoords, onCoordsCached, onClose, onSuccess,
 }: {

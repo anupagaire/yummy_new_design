@@ -85,9 +85,7 @@ interface Illustration {
   updated_on?: string;
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Toast
-// ─────────────────────────────────────────────────────────────────────────────
+
 function Toast({
   message,
   type,
@@ -115,9 +113,6 @@ function Toast({
   );
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Modal
-// ─────────────────────────────────────────────────────────────────────────────
 function Modal({
   title,
   onClose,
@@ -151,9 +146,6 @@ function Modal({
   );
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Toggle Switch
-// ─────────────────────────────────────────────────────────────────────────────
 function ToggleSwitch({
   checked,
   onChange,
@@ -184,9 +176,6 @@ function ToggleSwitch({
   );
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Illustration Form
-// ─────────────────────────────────────────────────────────────────────────────
 function IllustrationForm({
   initial,
   advertisers,
@@ -258,7 +247,6 @@ function IllustrationForm({
       formData.append("external_link", externalLink);
       formData.append("advertiser", advertiserId);
 
-      // ✅ NEW: Enabled by default on create; preserve on edit
       if (initial) {
         formData.append("enabled", String(initial.enabled ?? true));
       } else {
@@ -378,7 +366,7 @@ function IllustrationForm({
         />
       </div>
 
-      <div className="mb-[18px]">
+      <div className="mb-4.5">
         <label className={labelClass}>External Link URL</label>
         <input
           className={inputClass}

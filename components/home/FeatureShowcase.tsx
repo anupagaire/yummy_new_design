@@ -102,9 +102,6 @@ function AnimatedNumber({ target, suffix = '' }: { target: number; suffix?: stri
   );
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// PHONE SCREEN
-// ─────────────────────────────────────────────────────────────────────────────
 function PhoneScreen() {
   const [loaded, setLoaded] = useState(false);
   return (
@@ -129,15 +126,10 @@ function PhoneScreen() {
   );
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// MAIN COMPONENT
-// ─────────────────────────────────────────────────────────────────────────────
 export default function RestaurantOSFeatures() {
   return (
     <>
-      {/* ─────────────────────────────────────────────────────────────── */}
-      {/* WHY CHOOSE US SECTION */}
-      {/* ─────────────────────────────────────────────────────────────── */}
+  
       <section className="relative overflow-hidden py-3 sm:py-6 lg:py-4 bg-[#FDF8F0]">
         <div className="relative z-10 max-w-7xl mx-auto px-6 lg:px-12">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-8 lg:gap-10 mb-3 sm:mb-4 lg:mb-6 items-center">

@@ -17,7 +17,6 @@ interface PageProps {
   params: Promise<{ slug: string }>;
 }
 
-/** Shape of the menu rows this page maps for the client + Menu schema. */
 interface MenuItemLite {
   id: number;
   name: string;

@@ -16,7 +16,6 @@ import Swal from "sweetalert2";
 
 const ITEMS_PER_PAGE = 10;
 
-// ─── Status Config ───
 const STATUS_CONFIG: Record<
   ApplicationStatus,
   { label: string; color: string; bg: string; border: string; icon: any }
@@ -85,8 +84,7 @@ export default function Applications() {
     load();
   }, []);
 
-  // ─── Derived Data ───
-  // Use vacancy id (not title) so duplicates across branches don't collide
+  
   const vacancies = useMemo(() => {
     const map = new Map<number, { id: number; title: string; count: number }>();
     apps.forEach((a) => {
@@ -133,7 +131,7 @@ export default function Applications() {
         .includes(q);
     });
 
-    // Sort
+
     if (sortBy === "newest") {
       list.sort(
         (a, b) =>
@@ -151,7 +149,6 @@ export default function Applications() {
     return list;
   }, [apps, vacancy, status, search, sortBy]);
 
-  // ─── Pagination ───
   const totalPages = Math.max(1, Math.ceil(filtered.length / ITEMS_PER_PAGE));
   const startIdx = (currentPage - 1) * ITEMS_PER_PAGE;
   const paginated = filtered.slice(startIdx, startIdx + ITEMS_PER_PAGE);
@@ -179,7 +176,6 @@ export default function Applications() {
     setSortBy("newest");
   };
 
-  // ─── Status Update ───
   const handleStatusChange = async (
     app: Application,
     newStatus: ApplicationStatus
@@ -462,7 +458,6 @@ export default function Applications() {
   );
 }
 
-// ─── Stat Card ───
 function StatCard({
   icon: Icon,
   label,
@@ -509,7 +504,6 @@ function StatCard({
   );
 }
 
-// ─── Application Card ───
 function ApplicationCard({
   app,
   formatDate,
@@ -526,7 +520,6 @@ function ApplicationCard({
   const cfg = STATUS_CONFIG[app.status];
   const StatusIcon = cfg.icon;
 
-  // Prefer backend's status_label if present, fall back to config
   const statusLabel = app.statusLabel || cfg.label;
 
   return (
@@ -694,7 +687,6 @@ function ApplicationCard({
   );
 }
 
-// ─── Pagination ───
 function Pagination({
   currentPage,
   totalPages,
@@ -777,7 +769,7 @@ function Pagination({
   );
 }
 
-// ─── Empty State ───
+
 function EmptyState({
   hasFilters,
   onClear,
@@ -808,7 +800,6 @@ function EmptyState({
   );
 }
 
-// ─── Skeleton Card ───
 function SkeletonCard() {
   return (
     <div className="bg-white rounded-2xl border border-gray-100 p-5 animate-pulse">

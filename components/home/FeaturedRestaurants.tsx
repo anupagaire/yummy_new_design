@@ -34,13 +34,6 @@ function resolvePhoto(url: string | null | undefined): string | null {
   return `${cleanBase}${url.startsWith('/') ? '' : '/'}${url}`;
 }
 
-// ── Star Rating ──────────────────────────────────────────────
-// Data comes pre-rendered from the server; this only handles the user's
-// own quick-rating interaction (no per-restaurant review fetches on load).
-//
-// Picking a star opens the rating dialog rather than submitting on the spot:
-// the dialog is where the visible CAPTCHA widget lives, because a card in a
-// 4–5 column grid is nowhere near the ~300px a Turnstile box needs.
 function StarRating({
   existingRating,
   onPick,
@@ -87,10 +80,6 @@ function StarRating({
   );
 }
 
-// ── Rating dialog ────────────────────────────────────────────
-// One dialog for the whole section, so exactly one `quick_rating` widget is
-// mounted at a time (the captcha service keys widgets by action). Solving the
-// widget hands its token to the `getCaptchaToken('quick_rating')` call below.
 interface RatingTarget {
   id: number;
   name: string;

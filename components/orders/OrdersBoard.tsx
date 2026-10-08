@@ -1298,21 +1298,13 @@ function OrdersPageContent() {
     return orders.filter((o) => localDayKey(o.updated_on ?? o.created_on) === today);
   }, [orders, showTodayOnly]);
 
-  // Every "today" figure on the board is counted by the day the order was
-  // *placed*, not the last time it was touched. `todayOrders` above follows
-  // edits so the list stays useful, but reusing it for the stat cards made an
-  // order created last month but edited today inflate the counts and revenue
-  // (and pushed "Today Revenue" above "Monthly Revenue"). This single set is
-  // also independent of the Today/All toggle, so the cards always mean today.
   const todayPlacedOrders = useMemo(() => {
     const today = localDayKey(new Date());
     return orders.filter((o) => localDayKey(o.created_on) === today);
   }, [orders]);
 
   const pendingOrders = useMemo(() => {
-    // Open work is never date-hidden — the same rule the kitchen/waiter/billing
-    // boards follow. A pending order from a previous day must still surface
-    // here instead of only on the dashboard's wide-window counter.
+
     return orders.filter(o => ['pending', 'confirmed', 'preparing'].includes(o.status));
   }, [orders]);
 
@@ -1486,7 +1478,6 @@ if (loading) return <OrdersBoardSkeleton />;
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
               {branches.map(branch => {
                 const branchOrders = orders.filter(o => {
-                  // Match by restaurant FK id (reliable) or fallback to name match
                   if (typeof o.restaurant === 'number') return o.restaurant === branch.id;
                   const name = o.restaurant_name || '';
                   return name.toLowerCase() === branch.name.toLowerCase();

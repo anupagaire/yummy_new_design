@@ -63,14 +63,6 @@ function nameVariants(name: string): string[] {
   return [...variants].filter(Boolean);
 }
 
-/**
- * Build a
- * [schema.org/Restaurant](https://schema.org/Restaurant) entity for a
- * restaurant page, from real restaurant data only.
- *
- * `aggregateRating` is emitted *only* when the restaurant actually has
- * published reviews — the page must never claim a rating it doesn't have.
- */
 export function restaurantJsonLd(opts: RestaurantJsonLdOptions): Record<string, unknown> {
   const base = opts.base && typeof opts.base === 'object' ? opts.base : {};
   const jsonLd: Record<string, unknown> = {
@@ -130,11 +122,7 @@ export function restaurantJsonLd(opts: RestaurantJsonLdOptions): Record<string, 
   return jsonLd;
 }
 
-/**
- * Generic schema.org `ItemList` for a page that lists other entities
- * (city pages, dish pages). Returns null when there is nothing to list so
- * callers can inline it unconditionally.
- */
+
 export function itemListJsonLd(opts: {
   url: string;
   name: string;
@@ -157,11 +145,7 @@ export function itemListJsonLd(opts: {
   };
 }
 
-/**
- * Dish list: an `ItemList` whose elements are `MenuItem`s. Used by the
- * `/dishes/[dish]` landing pages where each row is a real dish sold by a
- * real restaurant, with its price and canonical menu URL.
- */
+
 export function dishListJsonLd(opts: {
   url: string;
   name: string;
@@ -200,11 +184,6 @@ export function dishListJsonLd(opts: {
   };
 }
 
-/**
- * schema.org `Menu` for a restaurant's menu page, grouped into `MenuSection`s
- * with priced `MenuItem`s. This is what lets a restaurant's dishes surface for
- * dish-name queries independently of the free-text page copy.
- */
 export interface MenuSectionInput {
   name: string;
   items: {
@@ -258,10 +237,7 @@ export function menuJsonLd(opts: {
   };
 }
 
-/**
- * Restaurant review graph: `aggregateRating` plus individual `Review` nodes for
- * the reviews page. Only ever emits a rating the restaurant actually has.
- */
+
 export interface ReviewInput {
   rating: number;
   text?: string | null;
@@ -329,10 +305,7 @@ export interface BreadcrumbItem {
   url: string;
 }
 
-/**
- * URL of the restaurant home page for a restaurant route, e.g.
- * https://site/restaurants/some-slug/menu → https://site/restaurants/some-slug
- */
+
 function restaurantHomeUrl(frontendUrl: string): string {
   try {
     const url = new URL(frontendUrl);
@@ -347,17 +320,6 @@ function restaurantHomeUrl(frontendUrl: string): string {
   return frontendUrl;
 }
 
-/**
- * Build a schema.org BreadcrumbList from the backend `seo.breadcrumbs`
- * ([{name,url}] — names only are used) for the *frontend* site.
- *
- * Backend breadcrumb URLs are built from the API request host with the old
- * `/{id}-{slug}/` path format, so they are deliberately ignored here: the
- * items are re-keyed against the real frontend routes (Home → Restaurants →
- * current page) so crawlers only ever see URLs on the page's own domain.
- * Returns null when there is nothing to render, so pages can inline it
- * unconditionally.
- */
 export function breadcrumbsJsonLd(
   breadcrumbs: BreadcrumbItem[] | null | undefined,
   frontendUrl: string

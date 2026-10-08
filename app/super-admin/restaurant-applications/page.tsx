@@ -62,12 +62,8 @@ const STATUS_STYLES: Record<Status, { badge: string; label: string }> = {
   },
 };
 
-// Mobile Card Component
 function ApplicationMobileCard({ 
   app, 
-  index, 
-  page, 
-  pageSize, 
   onView, 
   onDelete 
 }: { 

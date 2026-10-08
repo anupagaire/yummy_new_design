@@ -790,9 +790,7 @@ const handleUpdateCategory = async () => {
         body: JSON.stringify({ price: newPrice }),
       });
       if (res.ok) {
-        // Use the server's recalculated values so the VAT-inclusive line (and
-        // anything else derived from the price) stays in step with the base
-        // price instead of holding the pre-edit amount until a refetch.
+
         const updated = await res.json().catch(() => null);
         setMenuItems(prev => prev.map(m => m.id === item.id ? {
           ...m,
