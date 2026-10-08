@@ -711,22 +711,15 @@ const executeDeleteLocation = async (location: DineLocation) => {
     setQrError(`Failed to remove ${locationLabel}.`);
   }
 };
-
-// ── Step 2: table QR generation (explicit, multi-select) ─────────────────
 const toggleTableSelected = (id: number) =>
   setSelectedTableIds((prev) =>
     prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
   );
 
-// Search keeps the picker usable for restaurants with many tables/rooms.
 const visibleTables = dineLocations.filter((l) =>
   l.label.toLowerCase().includes(tableSearch.trim().toLowerCase()),
 );
 
-// The generated-QR grid below mounts only a window of cards: each card renders
-// a QR SVG (plus a hidden 400px one), and remounting every table's poster on a
-// tab switch was the click cost.
-/** Generated-table QR cards are heavy (a QR SVG each); mount only a window. */
 const QR_GRID_PAGE_SIZE = 8;
 const generatedTables = visibleTables.filter(hasGeneratedTableQr);
 const generatedTableCount = dineLocations.filter(hasGeneratedTableQr).length;
@@ -779,9 +772,7 @@ const generateSelectedTableQrs = async () => {
           const type = getQrType(`${locationLabelCap} ${l.label}`);
           try {
             await generateQRForLabel(l.label, base);
-            // Read the poster back so the card can render it. Retry briefly —
-            // a null here used to be swallowed and looked like nothing
-            // happened, so a persistent miss is now reported as a failure.
+
             let url: string | null = null;
             for (let attempt = 0; attempt < 3 && !url; attempt += 1) {
               if (attempt > 0) await new Promise((r) => setTimeout(r, 400));
@@ -802,7 +793,6 @@ const generateSelectedTableQrs = async () => {
     }
     setQrPhotoMap((prev) => ({ ...prev, ...entries }));
     await fetchTokens();
-    // Keep failed tables selected so the user can retry them quickly.
     setSelectedTableIds(failedIds);
     if (failedIds.length > 0) {
       setQrError(
@@ -816,8 +806,6 @@ const generateSelectedTableQrs = async () => {
     setGenProgress(null);
   }
 };
-
-// ── Step 1: rename a table/room (renaming changes its QR link) ─────────────
 const startRename = (location: DineLocation) => {
   setRenamingId(location.id);
   setRenameValue(location.label);

@@ -80,9 +80,6 @@ export default function StockPage() {
   const lowCount = stock.filter(b => b.is_low).length;
   const outCount = stock.filter(b => Number(b.quantity) <= 0).length;
   const totalValue = stock.reduce((s, b) => s + Number(b.stock_value || 0), 0);
-
-  // A window of rows per tab. The page is clamped so a shorter list (e.g. after
-  // a search) can never leave the table showing an empty slice.
   const stockViewPage = Math.min(stockPage, Math.max(1, Math.ceil(filteredStock.length / PAGE_SIZE)));
   const stockTotalPages = Math.max(1, Math.ceil(filteredStock.length / PAGE_SIZE));
   const stockRangeStart = filteredStock.length === 0 ? 0 : (stockViewPage - 1) * PAGE_SIZE + 1;

@@ -6,9 +6,6 @@ import TopHeader from '@/components/restaurant-admin/TopHeader';
 
 export default function RestaurantAdminLayout({ children }: { children: ReactNode }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
-
-  // Realtime/notification providers live once at the root (ClientLayout);
-  // wrapping again here duplicated every notification API call and state.
   return (
     <div className="flex h-dvh bg-gray-50 overflow-hidden">
       <AdminSidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />

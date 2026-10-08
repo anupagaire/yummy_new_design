@@ -24,11 +24,6 @@ export default function KitchenInventoryLayout({ children }: { children: ReactNo
         role="kitchen"
         title="Inventory"
         subtitle="Stock, wastage, counts and recipes — no prices."
-        // These screens only read/settle stock data, so the header counters are
-        // noise and the printing widgets would poll for tickets that this page
-        // never prints. The presence *heartbeat* still runs (the layout never
-        // disables it) so a cook counting stock stays on duty. Ticket printing
-        // keeps working on the kitchen board itself, which mounts both widgets.
         showPresence={false}
         showPrinting={false}
       >

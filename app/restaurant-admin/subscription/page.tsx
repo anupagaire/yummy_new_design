@@ -1455,19 +1455,10 @@ if (enterpriseSubmittedPlan) {
                 // Is this the plan the user is currently on?
                 const currentPlanCode = currentSub?.current_subscription?.plan?.code;
                 const isCurrentPlan = currentPlanCode === plan.code;
-
-                // Is the trial plan (shown as "Free Trial") but already used?
-                // Backend reports this explicitly via currentSub.trial_used.
-                // (Comparing current-plan codes is wrong: a brand-new restaurant
-                // sits on FREE_FOREVER and would wrongly appear as "used".)
                 const trialUsed = isTrial && !!currentSub?.trial_used && currentPlanCode !== plan.code;
 
-                // Premium/Enterprise: price=0 but not trial → custom pricing
                 const isCustomPricing = price === 0 && !isTrial && plan.code === 'premium';
-                // Free Forever: price=0, not trial, not premium → free forever plan
                 const isFreeForever = price === 0 && !isTrial && plan.code !== 'premium';
-
-                // Determine button text
                 let btnText: string;
                 let btnStyle: React.CSSProperties;
                 if (isCurrentPlan) {
@@ -1507,7 +1498,6 @@ if (enterpriseSubmittedPlan) {
                         </span>
                       </div>
                     )}
-                    {/* Trial badge */}
                     {isTrial && !isCurrentPlan && (
                       <div className="absolute top-3 right-3 z-10">
                         <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold"

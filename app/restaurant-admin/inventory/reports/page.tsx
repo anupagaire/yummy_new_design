@@ -86,8 +86,7 @@ export default function ReportsPage() {
     if (summary.gross_profit !== undefined) cards.push({ label: 'Gross profit', value: fmtMoney(summary.gross_profit), hint: summary.gross_margin_pct !== undefined ? `${Number(summary.gross_margin_pct).toFixed(1)}% margin` : undefined });
     if (summary.wastage_cost !== undefined) cards.push({ label: 'Wastage cost', value: fmtMoney(summary.wastage_cost) });
     if (summary.profit_after_waste !== undefined) cards.push({ label: 'Profit after wastage', value: fmtMoney(summary.profit_after_waste) });
-    // Only present when no consumption was recorded at all — a recipe-priced
-    // estimate, kept visibly apart from the actuals above.
+
     if (summary.estimated_cogs !== null && summary.estimated_cogs !== undefined) {
       cards.push({ label: 'Estimated cost of goods', value: fmtMoney(summary.estimated_cogs), hint: 'from recipes' });
     }

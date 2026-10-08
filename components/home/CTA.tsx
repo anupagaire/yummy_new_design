@@ -55,7 +55,6 @@ const CHECKLIST = [
   { icon: '⚡', text: 'Setup in under 10 minutes' },
 ];
 
-// ── Skeleton Loaders ────────────────────────────────────────
 function SkeletonHeader() {
   return (
     <div className="text-center mb-8 sm:mb-14 space-y-3 sm:space-y-4">

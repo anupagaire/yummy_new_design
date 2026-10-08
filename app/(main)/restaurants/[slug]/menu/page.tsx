@@ -38,14 +38,10 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
   const seo = restaurant.seo;
   const coverPhoto = seo?.open_graph?.['og:image'] ?? resolveUrl(restaurant.photos?.[0]?.photo_url);
-  // Canonical slug, not the raw URL segment, so a legacy slug never declares
-  // itself canonical over the URL we actually want indexed.
+
   const pageUrl = siteUrl(`/restaurants/${toSlug(restaurant.name)}/menu`);
 
-  // The menu page must not reuse the restaurant page's <title> (the backend
-  // `seo.title` does exactly that) — two pages sharing a title compete for the
-  // same query and neither ranks. Compose a menu-specific title, and only fall
-  // back to backend copy for the description.
+
   const title = `${restaurant.name} Menu — Prices & Dishes | Yummy Nepal`;
   const description =
     seo?.meta_description ??
@@ -129,8 +125,7 @@ export default async function MenuPage({ params }: PageProps) {
   const canonicalSlug = toSlug(restaurant.name);
   const pageUrl = siteUrl(`/restaurants/${canonicalSlug}/menu`);
 
-  // Menu schema grouped by the real categories, so each dish is a priced
-  // MenuItem Google can surface for dish-name queries.
+
   const sectionsByCategory: Record<string, MenuItemLite[]> = {};
   for (const item of menuItems as MenuItemLite[]) {
     const key = item.category || 'Menu';

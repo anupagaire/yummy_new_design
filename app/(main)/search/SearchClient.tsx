@@ -12,20 +12,17 @@ const ITEMS_PER_PAGE = 12;
 const RADIUS_OPTIONS = [2, 5, 10, 25, 50];
 
 const CITY_ALIASES: Record<string, string> = {
-  // Kathmandu
   ktm: 'Kathmandu',
   kathmandu: 'Kathmandu',
   kathmandhu: 'Kathmandu',
   ktmcity: 'Kathmandu',
   kathmand: 'Kathmandu',
 
-  // Bhaktapur
   bkt: 'Bhaktapur',
   bhaktapur: 'Bhaktapur',
   bhaktpur: 'Bhaktapur',
   baktapur: 'Bhaktapur',
 
-  // Lalitpur
   ltp: 'Lalitpur',
   lalitpur: 'Lalitpur',
   patan: 'Lalitpur',

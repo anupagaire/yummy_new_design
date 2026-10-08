@@ -57,11 +57,9 @@ async function postRating(restaurantId: number, rating: number): Promise<boolean
   };
 
   try {
-    // 1. Get captcha token
     let token = await getCaptchaToken('quick_rating');
     let res = await executeRequest(token);
 
-    // 2. If 403 (Token expired), clear cache and retry once with a fresh token
     if (res.status === 403) {
       clearCaptchaSession();
       token = await getCaptchaToken('quick_rating');
@@ -90,9 +88,7 @@ function InlineStarRating({ restaurantId, initialRating }: { restaurantId: numbe
   const [avg, setAvg] = useState(initialRating?.avg ?? 0);
   const [count, setCount] = useState(initialRating?.count ?? 0);
 
-  // Use the rating cached by the parent when available; otherwise fetch once.
   const loadAvg = useCallback(() => {
-    // Ratings arrive pre-computed on the restaurant object — no review fetches.
     if (initialRating) { setAvg(initialRating.avg); setCount(initialRating.count); }
   }, [initialRating]);
 

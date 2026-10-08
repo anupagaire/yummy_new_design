@@ -8,13 +8,13 @@ import {
 import { Application, ApplicationStatus } from "@/lib/career/types";
 import {
   Search, X, Users, Briefcase, Phone, Mail, FileText,
-  Calendar, ChevronDown,  Sparkles, CheckCircle2, UserCheck, UserX, Loader2, 
-  MessageSquare, TrendingUp,
+  Calendar, ChevronDown, ChevronLeft, ChevronRight,
+  Sparkles, CheckCircle2, UserCheck, UserX, Loader2,
+  MessageSquare, TrendingUp, Building2, ArrowUpDown, UserCircle2,
 } from "lucide-react";
 import Swal from "sweetalert2";
 
-// Demo: login bhayeko restaurant. Pachhi auth/session bata aaunchha.
-const CURRENT = { slug: "himalayan-kitchen" };
+const ITEMS_PER_PAGE = 10;
 
 // ─── Status Config ───
 const STATUS_CONFIG: Record<
@@ -58,19 +58,21 @@ const ALL_STATUSES: ApplicationStatus[] = [
   "rejected",
 ];
 
+type SortKey = "newest" | "oldest" | "name";
+
 export default function Applications() {
   const [apps, setApps] = useState<Application[]>([]);
   const [loading, setLoading] = useState(true);
   const [vacancy, setVacancy] = useState("all");
   const [status, setStatus] = useState<"all" | ApplicationStatus>("all");
   const [search, setSearch] = useState("");
-  const [showFilters, setShowFilters] = useState(false);
-//   const [updatingId, setUpdatingId] = useState<number | null>(null);
-  const [updatingId, setUpdatingId] = useState<string | null>(null);
+  const [sortBy, setSortBy] = useState<SortKey>("newest");
+  const [updatingId, setUpdatingId] = useState<number | null>(null);
+  const [currentPage, setCurrentPage] = useState(1);
 
   const load = async () => {
     try {
-      const data = await getApplicationsByRestaurant(CURRENT.slug);
+      const data = await getApplicationsByRestaurant();
       setApps(data);
     } catch (err) {
       console.error(err);
@@ -84,10 +86,21 @@ export default function Applications() {
   }, []);
 
   // ─── Derived Data ───
-  const titles = useMemo(
-    () => Array.from(new Set(apps.map((a) => a.vacancyTitle))).sort(),
-    [apps]
-  );
+  // Use vacancy id (not title) so duplicates across branches don't collide
+  const vacancies = useMemo(() => {
+    const map = new Map<number, { id: number; title: string; count: number }>();
+    apps.forEach((a) => {
+      const cur = map.get(a.vacancyId);
+      map.set(a.vacancyId, {
+        id: a.vacancyId,
+        title: a.vacancyTitle,
+        count: (cur?.count ?? 0) + 1,
+      });
+    });
+    return Array.from(map.values()).sort((a, b) =>
+      a.title.localeCompare(b.title)
+    );
+  }, [apps]);
 
   const stats = useMemo(
     () => ({
@@ -102,8 +115,8 @@ export default function Applications() {
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return apps.filter((a) => {
-      if (vacancy !== "all" && a.vacancyTitle !== vacancy) return false;
+    const list = apps.filter((a) => {
+      if (vacancy !== "all" && String(a.vacancyId) !== vacancy) return false;
       if (status !== "all" && a.status !== status) return false;
       if (!q) return true;
       return [
@@ -112,20 +125,58 @@ export default function Applications() {
         a.email,
         a.phone,
         a.coverNote,
+        a.restaurantName,
       ]
         .filter(Boolean)
         .join(" ")
         .toLowerCase()
         .includes(q);
     });
-  }, [apps, vacancy, status, search]);
 
-  const hasFilters = search !== "" || vacancy !== "all" || status !== "all";
+    // Sort
+    if (sortBy === "newest") {
+      list.sort(
+        (a, b) =>
+          new Date(b.appliedAt).getTime() - new Date(a.appliedAt).getTime()
+      );
+    } else if (sortBy === "oldest") {
+      list.sort(
+        (a, b) =>
+          new Date(a.appliedAt).getTime() - new Date(b.appliedAt).getTime()
+      );
+    } else {
+      list.sort((a, b) => a.fullName.localeCompare(b.fullName));
+    }
+
+    return list;
+  }, [apps, vacancy, status, search, sortBy]);
+
+  // ─── Pagination ───
+  const totalPages = Math.max(1, Math.ceil(filtered.length / ITEMS_PER_PAGE));
+  const startIdx = (currentPage - 1) * ITEMS_PER_PAGE;
+  const paginated = filtered.slice(startIdx, startIdx + ITEMS_PER_PAGE);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [search, vacancy, status, sortBy]);
+
+  useEffect(() => {
+    if (currentPage > totalPages) setCurrentPage(totalPages);
+  }, [totalPages, currentPage]);
+
+  const goToPage = (page: number) => {
+    setCurrentPage(page);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const hasFilters =
+    search !== "" || vacancy !== "all" || status !== "all";
 
   const resetFilters = () => {
     setSearch("");
     setVacancy("all");
     setStatus("all");
+    setSortBy("newest");
   };
 
   // ─── Status Update ───
@@ -135,7 +186,6 @@ export default function Applications() {
   ) => {
     if (app.status === newStatus) return;
 
-    // Confirmation for destructive actions
     if (newStatus === "rejected" || newStatus === "hired") {
       const result = await Swal.fire({
         title:
@@ -174,11 +224,11 @@ export default function Applications() {
         showConfirmButton: false,
         customClass: { popup: "rounded-2xl" },
       });
-    } catch {
+    } catch (err: any) {
       Swal.fire({
         icon: "error",
         title: "Oops...",
-        text: "Failed to update status. Please try again.",
+        text: err?.message ?? "Failed to update status. Please try again.",
         confirmButtonColor: "#513012",
         customClass: { popup: "rounded-2xl" },
       });
@@ -187,16 +237,29 @@ export default function Applications() {
     }
   };
 
-  const formatDate = (date: string) =>
-    new Date(date).toLocaleDateString("en-US", {
+  const formatDate = (date?: string | null) => {
+    if (!date) return "—";
+    return new Date(date).toLocaleDateString("en-US", {
       month: "short",
       day: "numeric",
       year: "numeric",
     });
+  };
+
+  const formatDateTime = (date?: string | null) => {
+    if (!date) return "—";
+    return new Date(date).toLocaleString("en-US", {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+    });
+  };
 
   return (
     <div className="min-h-screen bg-[#FAF9F6] px-4 sm:px-6 py-6 sm:py-8">
-      <div className="mx-auto max-w-7xl space-y-6">
+      <div className="mx-auto max-w-6xl space-y-6">
         {/* ─── Header ─── */}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
@@ -290,12 +353,27 @@ export default function Applications() {
                 onChange={(e) => setVacancy(e.target.value)}
                 className="appearance-none w-full pl-10 pr-10 py-3 border border-gray-200 rounded-xl text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#513012]/20 focus:border-[#513012]/40 font-medium text-gray-700 cursor-pointer"
               >
-                <option value="all">All vacancies ({titles.length})</option>
-                {titles.map((t) => (
-                  <option key={t} value={t}>
-                    {t}
+                <option value="all">All vacancies ({vacancies.length})</option>
+                {vacancies.map((v) => (
+                  <option key={v.id} value={String(v.id)}>
+                    {v.title} ({v.count})
                   </option>
                 ))}
+              </select>
+              <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
+            </div>
+
+            {/* Sort */}
+            <div className="relative lg:w-48">
+              <ArrowUpDown className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
+              <select
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value as SortKey)}
+                className="appearance-none w-full pl-10 pr-10 py-3 border border-gray-200 rounded-xl text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#513012]/20 focus:border-[#513012]/40 font-medium text-gray-700 cursor-pointer"
+              >
+                <option value="newest">Newest first</option>
+                <option value="oldest">Oldest first</option>
+                <option value="name">Name (A–Z)</option>
               </select>
               <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
             </div>
@@ -314,30 +392,41 @@ export default function Applications() {
         </div>
 
         {/* ─── Results Count ─── */}
-        <div className="flex items-center justify-between">
-          <p className="text-sm text-gray-600">
-            Showing{" "}
-            <span className="font-bold text-[#513012]">{filtered.length}</span>{" "}
-            of{" "}
-            <span className="font-bold text-[#513012]">{apps.length}</span>{" "}
-            application{apps.length !== 1 ? "s" : ""}
-          </p>
-          {status !== "all" && (
-            <span
-              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold"
-              style={{
-                background: STATUS_CONFIG[status as ApplicationStatus].bg,
-                color: STATUS_CONFIG[status as ApplicationStatus].color,
-              }}
-            >
-              Filtered: {STATUS_CONFIG[status as ApplicationStatus].label}
-            </span>
-          )}
-        </div>
+        {!loading && filtered.length > 0 && (
+          <div className="flex items-center justify-between">
+            <p className="text-sm text-gray-600">
+              Showing{" "}
+              <span className="font-bold text-[#513012]">
+                {startIdx + 1}–{Math.min(startIdx + ITEMS_PER_PAGE, filtered.length)}
+              </span>{" "}
+              of{" "}
+              <span className="font-bold text-[#513012]">{filtered.length}</span>{" "}
+              application{filtered.length !== 1 ? "s" : ""}
+            </p>
+            <div className="flex items-center gap-3">
+              {status !== "all" && (
+                <span
+                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold"
+                  style={{
+                    background: STATUS_CONFIG[status as ApplicationStatus].bg,
+                    color: STATUS_CONFIG[status as ApplicationStatus].color,
+                  }}
+                >
+                  Filtered: {STATUS_CONFIG[status as ApplicationStatus].label}
+                </span>
+              )}
+              {totalPages > 1 && (
+                <span className="text-xs text-gray-400 hidden sm:block">
+                  Page {currentPage} of {totalPages}
+                </span>
+              )}
+            </div>
+          </div>
+        )}
 
-        {/* ─── Applications ─── */}
+        {/* ─── Applications Grid ─── */}
         {loading ? (
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-2">
             {[0, 1, 2, 3, 4, 5].map((i) => (
               <SkeletonCard key={i} />
             ))}
@@ -345,17 +434,28 @@ export default function Applications() {
         ) : filtered.length === 0 ? (
           <EmptyState hasFilters={hasFilters} onClear={resetFilters} />
         ) : (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {filtered.map((a) => (
-              <ApplicationCard
-                key={a.id}
-                app={a}
-                formatDate={formatDate}
-                onStatusChange={handleStatusChange}
-                isUpdating={updatingId === a.id}
+          <>
+            <div className="grid gap-4 sm:grid-cols-2">
+              {paginated.map((a) => (
+                <ApplicationCard
+                  key={a.id}
+                  app={a}
+                  formatDate={formatDate}
+                  formatDateTime={formatDateTime}
+                  onStatusChange={handleStatusChange}
+                  isUpdating={updatingId === a.id}
+                />
+              ))}
+            </div>
+
+            {totalPages > 1 && (
+              <Pagination
+                currentPage={currentPage}
+                totalPages={totalPages}
+                onPageChange={goToPage}
               />
-            ))}
-          </div>
+            )}
+          </>
         )}
       </div>
     </div>
@@ -413,23 +513,27 @@ function StatCard({
 function ApplicationCard({
   app,
   formatDate,
+  formatDateTime,
   onStatusChange,
   isUpdating,
 }: {
   app: Application;
-  formatDate: (d: string) => string;
+  formatDate: (d?: string | null) => string;
+  formatDateTime: (d?: string | null) => string;
   onStatusChange: (app: Application, status: ApplicationStatus) => void;
   isUpdating: boolean;
 }) {
   const cfg = STATUS_CONFIG[app.status];
   const StatusIcon = cfg.icon;
 
+  // Prefer backend's status_label if present, fall back to config
+  const statusLabel = app.statusLabel || cfg.label;
+
   return (
     <div className="bg-white rounded-2xl border border-gray-100 p-5 hover:shadow-lg hover:border-gray-200 transition-all flex flex-col">
       {/* Header */}
       <div className="flex items-start justify-between gap-3 mb-3">
         <div className="flex items-start gap-3 min-w-0 flex-1">
-          {/* Avatar */}
           <div
             className="w-11 h-11 rounded-xl flex items-center justify-center shrink-0 font-bold text-sm"
             style={{ background: cfg.bg, color: cfg.color }}
@@ -449,10 +553,15 @@ function ApplicationCard({
               <Briefcase className="w-3 h-3 shrink-0" />
               {app.vacancyTitle}
             </p>
+            {app.restaurantName && (
+              <p className="text-[11px] text-gray-400 truncate flex items-center gap-1 mt-0.5">
+                <Building2 className="w-3 h-3 shrink-0" />
+                {app.restaurantName}
+              </p>
+            )}
           </div>
         </div>
 
-        {/* Status badge */}
         <span
           className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider border"
           style={{
@@ -462,7 +571,7 @@ function ApplicationCard({
           }}
         >
           <StatusIcon className="w-3 h-3" />
-          {cfg.label}
+          {statusLabel}
         </span>
       </div>
 
@@ -500,14 +609,19 @@ function ApplicationCard({
         </div>
 
         {app.cvFileName && (
-          <div className="flex items-center gap-2 text-gray-600">
-            <div className="w-7 h-7 rounded-lg bg-gray-50 flex items-center justify-center shrink-0">
-              <FileText className="w-3.5 h-3.5 text-gray-500" />
+          <a
+            href={app.cvUrl ?? "#"}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center gap-2 text-gray-600 hover:text-[#513012] transition-colors group"
+          >
+            <div className="w-7 h-7 rounded-lg bg-gray-50 flex items-center justify-center shrink-0 group-hover:bg-[#513012]/10 transition-colors">
+              <FileText className="w-3.5 h-3.5 text-gray-500 group-hover:text-[#513012]" />
             </div>
-            <span className="truncate font-medium text-xs">
+            <span className="truncate font-medium text-xs underline decoration-dotted">
               {app.cvFileName}
             </span>
-          </div>
+          </a>
         )}
       </div>
 
@@ -523,12 +637,28 @@ function ApplicationCard({
         </div>
       )}
 
+      {/* Reviewer attribution — only when reviewed */}
+      {app.reviewedAt && (
+        <div className="mb-3 px-3 py-2 rounded-lg bg-blue-50 border border-blue-100 flex items-center gap-2">
+          <UserCircle2 className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+          <p className="text-[11px] text-blue-800">
+            Reviewed by{" "}
+            <span className="font-semibold">
+              {app.reviewedByName || "team"}
+            </span>{" "}
+            on {formatDateTime(app.reviewedAt)}
+          </p>
+        </div>
+      )}
+
       {/* Footer */}
       <div className="mt-auto pt-3 border-t border-gray-100 flex items-center justify-between gap-3">
-        <span className="text-xs text-gray-400 flex items-center gap-1 shrink-0">
-          <Calendar className="w-3.5 h-3.5" />
-          {formatDate(app.appliedAt)}
-        </span>
+        <div className="flex flex-col gap-0.5 shrink-0">
+          <span className="text-xs text-gray-400 flex items-center gap-1">
+            <Calendar className="w-3.5 h-3.5" />
+            Applied {formatDate(app.appliedAt)}
+          </span>
+        </div>
 
         <div className="relative flex-1 max-w-[140px]">
           {isUpdating ? (
@@ -564,6 +694,89 @@ function ApplicationCard({
   );
 }
 
+// ─── Pagination ───
+function Pagination({
+  currentPage,
+  totalPages,
+  onPageChange,
+}: {
+  currentPage: number;
+  totalPages: number;
+  onPageChange: (page: number) => void;
+}) {
+  const pages = useMemo(() => {
+    const result: (number | "...")[] = [];
+    const maxVisible = 5;
+
+    if (totalPages <= maxVisible + 2) {
+      for (let i = 1; i <= totalPages; i++) result.push(i);
+      return result;
+    }
+
+    result.push(1);
+    let start = Math.max(2, currentPage - 1);
+    let end = Math.min(totalPages - 1, currentPage + 1);
+
+    if (currentPage <= 3) {
+      start = 2;
+      end = Math.min(maxVisible, totalPages - 1);
+    }
+    if (currentPage >= totalPages - 2) {
+      start = Math.max(2, totalPages - maxVisible + 1);
+      end = totalPages - 1;
+    }
+
+    if (start > 2) result.push("...");
+    for (let i = start; i <= end; i++) result.push(i);
+    if (end < totalPages - 1) result.push("...");
+
+    result.push(totalPages);
+    return result;
+  }, [currentPage, totalPages]);
+
+  return (
+    <div className="flex items-center justify-center gap-1.5 pt-6">
+      <button
+        onClick={() => onPageChange(currentPage - 1)}
+        disabled={currentPage === 1}
+        className="inline-flex items-center justify-center w-10 h-10 rounded-xl border border-gray-200 bg-white text-gray-600 hover:bg-gray-50 hover:border-gray-300 disabled:opacity-40 disabled:cursor-not-allowed transition-all"
+        aria-label="Previous page"
+      >
+        <ChevronLeft className="w-4 h-4" />
+      </button>
+
+      {pages.map((p, i) =>
+        p === "..." ? (
+          <span key={`ellipsis-${i}`} className="px-2 text-gray-400 select-none">
+            …
+          </span>
+        ) : (
+          <button
+            key={p}
+            onClick={() => onPageChange(p)}
+            className={`inline-flex items-center justify-center min-w-[40px] h-10 px-3 rounded-xl text-sm font-semibold transition-all ${
+              currentPage === p
+                ? "bg-[#513012] text-white shadow-md"
+                : "bg-white text-gray-700 border border-gray-200 hover:bg-gray-50 hover:border-gray-300"
+            }`}
+          >
+            {p}
+          </button>
+        )
+      )}
+
+      <button
+        onClick={() => onPageChange(currentPage + 1)}
+        disabled={currentPage === totalPages}
+        className="inline-flex items-center justify-center w-10 h-10 rounded-xl border border-gray-200 bg-white text-gray-600 hover:bg-gray-50 hover:border-gray-300 disabled:opacity-40 disabled:cursor-not-allowed transition-all"
+        aria-label="Next page"
+      >
+        <ChevronRight className="w-4 h-4" />
+      </button>
+    </div>
+  );
+}
+
 // ─── Empty State ───
 function EmptyState({
   hasFilters,
@@ -574,7 +787,6 @@ function EmptyState({
 }) {
   return (
     <div className="bg-white rounded-2xl border border-dashed border-gray-200 p-12 sm:p-16 text-center">
-      
       <h3 className="text-lg sm:text-xl font-bold text-gray-700 mb-2">
         {hasFilters ? "No matching applications" : "No applications yet"}
       </h3>

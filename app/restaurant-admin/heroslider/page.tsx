@@ -26,7 +26,6 @@ function resolveUrl(url: string): string {
   if (url.startsWith('http')) return url
   return `${API}${url.startsWith('/') ? '' : '/'}${url}`
 }
-// --- add this above the component, or in a separate utils file and import it ---
 async function compressImage(
   file: File,
   targetSizeKB = 300,

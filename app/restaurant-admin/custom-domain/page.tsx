@@ -356,7 +356,6 @@ export default function CustomDomainPage() {
           const isDone =
             (s.key === 'idle' && (step === 'dns' || step === 'done')) ||
             (s.key === 'dns' && step === 'done')
-          // When DNS is not resolving, the "Live!" step should not appear green
           const liveStepBroken = s.key === 'done' && step === 'done' && dnsOk === false
           return (
             <div key={s.key} className="flex items-center flex-1">

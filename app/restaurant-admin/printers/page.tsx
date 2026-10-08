@@ -920,9 +920,6 @@ export default function PrintersPage() {
               (printer) => printer.station === stationMeta.value,
             );
             if (stationPrinters.length === 0) return null;
-            // With more than one printer at a station and none marked default,
-            // every one of them auto-prints — say so, because that is how two
-            // billing counters end up printing the same bill twice.
             const noDefault =
               stationPrinters.length > 1 &&
               !stationPrinters.some((printer) => printer.is_default_for_station);

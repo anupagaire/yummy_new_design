@@ -40,8 +40,6 @@ export default function PurchaseOrdersPage() {
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState({ supplier: '', notes: '', expected_date: '' });
   const [lines, setLines] = useState<LineDraft[]>([{ item: '', quantity: '', unit_cost: '', note: '' }]);
-
-  // Pagination
   const [page, setPage] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
 

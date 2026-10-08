@@ -68,8 +68,7 @@ export default function DiscountsPage() {
 
   const saveRow = async (row: StaffDiscountRow) => {
     const raw = drafts[row.id];
-    // An empty box means "inherit the outlet default", which is a real choice,
-    // not an ignored edit.
+
     const value = raw === undefined ? null : raw.trim() === '' ? null : raw.trim();
     setBusy(`row-${row.id}`);
     setError('');

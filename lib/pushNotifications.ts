@@ -148,32 +148,23 @@ export async function initPushNotifications() {
         subscription = null;
       }
     }
-
-    // Skip the network round-trip when this exact subscription was already
-    // synced to the backend recently (re-sync at most once per day). This
-    // removes a redundant VAPID + POST pair on every full page load.
     const sig = subscription ? subscriptionSignature(subscription) : null;
     if (sig && !shouldResendSubscription(sig)) {
-      devLog('[Push] Subscription already synced — skipping re-register');
       return;
     }
 
     if (subscription) {
       try {
-        // Re-sync the existing subscription with the backend (endpoint may
-        // have changed or the server may have dropped it).
+ 
         await sendSubscriptionToBackend(subscription);
         if (sig) rememberSubscriptionSent(sig);
         return;
       } catch (e) {
-        // Backend rejected the old subscription (e.g. 410 Gone / stale
-        // endpoint) — drop it and subscribe fresh instead of re-registering
-        // the same dead endpoint forever.
+      
         console.warn('[Push] Existing subscription rejected — re-subscribing', e);
         try {
           await subscription.unsubscribe();
         } catch {
-          // ignore — already dead
         }
       }
     }

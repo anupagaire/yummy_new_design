@@ -18,15 +18,19 @@ const jobTypeLabel: Record<Vacancy["jobType"], string> = {
   internship: "Internship",
 };
 
-const isNew = (createdAt: string) =>
-  Date.now() - new Date(createdAt).getTime() < 7 * 24 * 60 * 60 * 1000;
+const isNew = (createdAt?: string | null) => {
+  if (!createdAt) return false;
+  return Date.now() - new Date(createdAt).getTime() < 7 * 24 * 60 * 60 * 1000;
+};
 
-const formatDate = (iso: string) =>
-  new Date(iso).toLocaleDateString("en-US", {
+const formatDate = (iso?: string | null) => {
+  if (!iso) return "—";
+  return new Date(iso).toLocaleDateString("en-US", {
     month: "short",
     day: "numeric",
     year: "numeric",
   });
+};
 
 export default function VacancyCard({
   vacancy,
@@ -37,11 +41,25 @@ export default function VacancyCard({
 }) {
   const [open, setOpen] = useState(false);
 
-  const expired = new Date(`${vacancy.deadline}T23:59:59`) < new Date();
+  // Prefer the backend's isExpired (timezone-correct); fall back to computing it.
+  const expired =
+    typeof vacancy.isExpired === "boolean"
+      ? vacancy.isExpired
+      : vacancy.deadline
+      ? new Date(`${vacancy.deadline}T23:59:59`) < new Date()
+      : false;
 
-  const pay = vacancy.salaryMin
-    ? `Rs. ${vacancy.salaryMin.toLocaleString()} – ${vacancy.salaryMax?.toLocaleString()}`
-    : "Stipend provided";
+  // Prefer the backend's preformatted salary range.
+  const pay =
+    vacancy.salaryRange && vacancy.salaryRange.length > 0
+      ? vacancy.salaryRange
+      : vacancy.salaryMin || vacancy.salaryMax
+      ? `Rs. ${(vacancy.salaryMin ?? 0).toLocaleString()}${
+          vacancy.salaryMax ? ` – ${vacancy.salaryMax.toLocaleString()}` : ""
+        }`
+      : "Stipend provided";
+
+  const requirements = vacancy.requirements ?? [];
 
   return (
     <article className="flex flex-col rounded-2xl border border-stone-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md dark:border-stone-800 dark:bg-stone-900">
@@ -82,18 +100,19 @@ export default function VacancyCard({
 
       <p className="mt-3 text-base font-bold text-primary">
         {pay}
-        {vacancy.salaryMin && (
-          <span className="text-xs font-normal text-stone-400"> /month</span>
-        )}
+        {!vacancy.salaryRange &&
+          (vacancy.salaryMin || vacancy.salaryMax) && (
+            <span className="text-xs font-normal text-stone-400"> /month</span>
+          )}
       </p>
 
       <p className="mt-2 text-sm text-stone-600 dark:text-stone-300">
         {vacancy.description}
       </p>
 
-      {vacancy.requirements.length > 0 && (
+      {requirements.length > 0 && (
         <ul className="mt-3 space-y-1 text-sm text-stone-600 dark:text-stone-300">
-          {vacancy.requirements.map((r) => (
+          {requirements.map((r) => (
             <li key={r} className="flex gap-2">
               <span className="text-secondary">✓</span>
               {r}

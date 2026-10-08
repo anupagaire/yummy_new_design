@@ -242,9 +242,7 @@ function StarDisplay({ rating, size = 14 }: { rating: number; size?: number }) {
   );
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// STAR PICKER
-// ─────────────────────────────────────────────────────────────────────────────
+
 function StarPicker({ value, onChange }: { value: number; onChange: (v: number) => void }) {
   const [hovered, setHovered] = useState(0);
   return (

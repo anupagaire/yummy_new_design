@@ -60,12 +60,8 @@ export default function FaceEnrollModal({ open, onClose, onEnrolled }: FaceEnrol
         onClose={() => setCameraOpen(false)}
         onCapture={submit}
         prompts={STEPS.map((step) => step.prompt)}
-        // Each pose is demonstrated with an animated face rather than only text,
-        // so setup reads like a phone's face lock.
         motions={STEPS.map((step) => step.motion)}
         title="Set up face lock"
-        // Enrolment is three guided captures: the camera fills the face outline
-        // and shoots each angle on its own, so there is no shutter button to tap.
         autoCapture
         allowUploadFallback={false}
       />

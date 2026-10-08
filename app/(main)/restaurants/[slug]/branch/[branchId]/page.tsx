@@ -105,7 +105,6 @@ export default async function BranchDetailPage({ params }: PageProps) {
   if (!branch) return notFound();
 
   let menuItems = await getBranchMenu(Number(branchId));
-  // If branch has no menu items, fall back to the brand's menu
   if (menuItems.length === 0 && brand?.id) {
     menuItems = await getBranchMenu(Number(brand.id));
   }

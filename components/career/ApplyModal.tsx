@@ -9,6 +9,14 @@ import {
   CheckCircle2, Loader2, AlertCircle, Building2, MapPin,
 } from "lucide-react";
 
+// ─── File validation constants ───
+const ACCEPTED_TYPES = [
+  "application/pdf",
+  "application/msword",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+];
+const MAX_SIZE = 5 * 1024 * 1024; // 5 MB
+
 const input =
   "w-full rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm outline-none transition focus:border-[#513012] focus:ring-2 focus:ring-[#513012]/20";
 
@@ -47,27 +55,27 @@ export default function ApplyModal({
     if (!/^9[78]\d{8}$/.test(phone)) {
       return setError("Please enter a valid Nepali mobile number (98XXXXXXXX).");
     }
-    if (cv && cv.size > 5 * 1024 * 1024) {
+    if (cv && cv.size > MAX_SIZE) {
       return setError("CV must be smaller than 5MB.");
+    }
+    if (cv && !ACCEPTED_TYPES.includes(cv.type)) {
+      return setError("Only PDF, DOC, or DOCX files are allowed.");
     }
 
     setLoading(true);
     try {
       await createApplication({
         vacancyId: vacancy.id,
-        vacancyTitle: vacancy.title,
-        restaurantSlug: vacancy.restaurantSlug,
-        restaurantName: vacancy.restaurantName,
         fullName: fullName.trim(),
         phone,
         email: email.trim() || undefined,
         experienceYears: Number(experience),
         coverNote: note.trim() || undefined,
-        cvFileName: cv?.name,
+        cvFile: cv,
       });
       setDone(true);
-    } catch {
-      setError("Something went wrong. Please try again.");
+    } catch (err: any) {
+      setError(err?.message ?? "Something went wrong. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -289,8 +297,26 @@ export default function ApplyModal({
                     </span>
                     <input
                       type="file"
-                      accept=".pdf,.doc,.docx"
-                      onChange={(e) => setCv(e.target.files?.[0] ?? null)}
+                      accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                      onChange={(e) => {
+                        const f = e.target.files?.[0] ?? null;
+                        if (!f) {
+                          setCv(null);
+                          return;
+                        }
+                        if (f.size > MAX_SIZE) {
+                          setError("CV must be smaller than 5MB.");
+                          setCv(null);
+                          return;
+                        }
+                        if (!ACCEPTED_TYPES.includes(f.type)) {
+                          setError("Only PDF, DOC, or DOCX files are allowed.");
+                          setCv(null);
+                          return;
+                        }
+                        setError("");
+                        setCv(f);
+                      }}
                       className="hidden"
                     />
                   </label>

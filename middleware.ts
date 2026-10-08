@@ -1,22 +1,10 @@
-// NOTE: keep this file as `middleware.ts`, NOT `proxy.ts`.
-// Next 16's `proxy.ts` convention forces the Node.js runtime and the runtime
-// cannot be overridden, but @opennextjs/cloudflare does not support Node.js
-// middleware yet — the Cloudflare Pages build fails with "Node.js middleware
-// is not currently supported". The deprecated `middleware.ts` convention runs
-// on Edge and builds fine on both Vercel and Cloudflare Pages.
+
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-
-// Route → allowed roles, shared with `RoleGuard` so the edge rule and the client
-// rule can never drift (they used to disagree, which is how a covering role ended
-// up bounced out of the board that exists for them).
 import { WORKSPACE_ROUTE_ROLES, rolesForPath } from "./lib/roles";
 import { matchesSlug, toSlug } from "./lib/slug";
 
-// The main domain is normally derived from NEXT_PUBLIC_SITE_URL (which already
-// contains it, e.g. https://yummynepal.com → yummynepal.com), so
-// NEXT_PUBLIC_DOMAIN is optional — it only exists to override the derived value
-// (e.g. when the site URL includes a path).
+
 function mainDomain(): string {
   const explicit = process.env.NEXT_PUBLIC_DOMAIN;
   if (explicit) return explicit;

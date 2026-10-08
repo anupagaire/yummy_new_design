@@ -86,8 +86,7 @@ function TicketListInner() {
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [detail, setDetail] = useState<TicketDto | null>(null);
   const openedFocusRef = useRef(false);
-  // Id of the currently-open thread drawer — lets SSE-triggered refetches
-  // refresh the open conversation, not just the list behind it.
+
   const detailIdRef = useRef<number | null>(null);
 
   const loadTickets = useCallback(async (
@@ -407,8 +406,6 @@ function ConnectionDot({ connected, ping }: { connected: boolean; ping: boolean 
     </span>
   );
 }
-
-// ── Create ticket dialog ─────────────────────────────────────────────────────
 
 function CreateTicketDialog({ meta, onClose, onCreated }: {
   meta: MetaDto | null;

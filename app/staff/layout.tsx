@@ -20,7 +20,6 @@ export default function StaffLayout({ children }: { children: ReactNode }) {
         role="staff"
         title="Orders"
         subtitle="Update order status, add items and print bills."
-        // Staff have no presence counter in the header, so skip the polling.
         showPresence={false}
       >
         {children}

@@ -5,15 +5,10 @@ import Image from 'next/image';
 import { motion } from 'framer-motion';
 import {
   Globe, Search, BarChart3, Package, Users, Printer, Cctv,
-  Smartphone, Check, ArrowRight, TrendingUp,
-  LayoutDashboard, Zap, Play, Rocket, ShieldCheck, Clock, Heart, Sparkles,
+  Smartphone, 
+  LayoutDashboard, Zap,  Rocket, ShieldCheck, Clock, Heart, Sparkles,
   Star, Leaf,
 } from 'lucide-react';
-import SectionHeader from '@/components/layout/SectionHeader';
-
-// ─────────────────────────────────────────────────────────────────────────────
-// STATIC DATA
-// ─────────────────────────────────────────────────────────────────────────────
 
 const STORE_IMAGE = '/cafe4.png';
 
@@ -54,7 +49,6 @@ function sanitizeHTML(html: string): string {
     .replace(/on\w+='[^']*'/g, '');
 }
 
-// Content object — replace with API data or props as needed
 const w = {
   title: 'Why Choose Yummy Nepal',
   description:
@@ -69,84 +63,7 @@ const w = {
     'This diversity ensures every guest finds something enjoyable, regardless of taste preference.',
 };
 
-const FEATURES = [
-  {
-    icon: Smartphone,
-    title: 'QR Ordering',
-    desc: 'Guests scan, browse, order from their phone. Zero app download, zero friction.',
-  },
-  {
-    icon: Globe,
-    title: 'Your Own Website',
-    desc: 'Branded site on your custom domain. No code, no designer needed.',
-  },
-  {
-    icon: LayoutDashboard,
-    title: 'Live Dashboard',
-    desc: 'Sales, orders, occupancy — real-time numbers at a glance.',
-  },
-  {
-    icon: Search,
-    title: 'SEO Optimized',
-    desc: 'Rank higher on Google. Fast, mobile-first, structured data ready.',
-  },
-  {
-    icon: Package,
-    title: 'Smart Inventory',
-    desc: 'Track every ingredient. Auto-deduct with recipes. Never run out.',
-  },
-  {
-    icon: BarChart3,
-    title: 'Deep Analytics',
-    desc: 'Item performance, peak hours, profit — insights that matter.',
-  },
-  {
-    icon: Users,
-    title: 'Staff Management',
-    desc: 'Roles, permissions, shifts — full team control in one place.',
-  },
-  {
-    icon: Printer,
-    title: 'Kitchen Printers',
-    desc: 'Auto-print tickets to KOT, bar, cashier — instantly.',
-  },
-  {
-    icon: Cctv,
-    title: 'CCTV Integration',
-    desc: 'Watch live camera feeds and playback from your dashboard.',
-  },
-];
 
-const WHY_CHOOSE_US = [
-  {
-    icon: Rocket,
-    title: 'Live in 30 minutes',
-    desc: 'No IT team, no long onboarding — import your menu and start taking orders the same day.',
-    image: '/30.png',
-  },
-  {
-    icon: ShieldCheck,
-    title: 'Your data, protected',
-    desc: 'Bank-grade encryption and daily backups. Your sales and customer data never leave your control.',
-    image: '/globe.png',
-  },
-  {
-    icon: Clock,
-    title: '24/7 human support',
-    desc: 'Real people on call, in Nepali or English — never stuck waiting on a chatbot.',
-    image: '/couple.png',
-  },
-  {
-    icon: Heart,
-    title: 'Built for Nepali restaurants',
-    desc: 'Local payment methods, local pricing, and a support team who understands your service.',
-    image: '/nepali.png',
-  },
-];
-
-// ─────────────────────────────────────────────────────────────────────────────
-// ANIMATED NUMBER
-// ─────────────────────────────────────────────────────────────────────────────
 function AnimatedNumber({ target, suffix = '' }: { target: number; suffix?: string }) {
   const [count, setCount] = useState(0);
   const ref = useRef<HTMLSpanElement>(null);

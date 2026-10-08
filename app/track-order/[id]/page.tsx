@@ -151,14 +151,11 @@ export default function TrackOrderPage() {
         setError(`Could not load order (${res.status}). Retrying…`);
       }
     } catch {
-      // transient network error — next poll tick retries
     } finally {
       setLoading(false);
     }
   }, [orderId]);
 
-  // Customer cancellation for anonymous QR orders — the signed tracking token
-  // in the URL proves ownership.
   const handleCancel = useCallback(async () => {
     if (!trackingToken) {
       setCancelError('Please use the tracking link from your order confirmation to cancel.');

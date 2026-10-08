@@ -61,8 +61,6 @@ export default function RecipesPage() {
   const [saving, setSaving] = useState(false);
   const [menu, setMenu] = useState('');
   const [lines, setLines] = useState<IngredientLine[]>([{ item: '', quantity: '' }]);
-
-  // Pagination
   const [page, setPage] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
 
