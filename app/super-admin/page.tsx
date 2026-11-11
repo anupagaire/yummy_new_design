@@ -293,7 +293,7 @@ const fetchPendingApplications = async () => {
         </Button>
 
         <Button asChild variant="outline" size="sm" className="text-xs sm:text-sm">
-          <Link href="/super-admin/subscription-info">
+          <Link href="/super-admin/restaurants">
             <AlertTriangle className="mr-1.5 sm:mr-2 h-4 w-4 sm:h-5 sm:w-5" />
             View All Subs
           </Link>
@@ -485,7 +485,7 @@ const fetchPendingApplications = async () => {
               </CardTitle>
             </div>
             <Button variant="ghost" size="sm" asChild className="text-xs sm:text-sm">
-              <Link href="/super-admin/subscription-info" className="flex items-center gap-1">
+              <Link href="/super-admin/restaurants" className="flex items-center gap-1">
                 View All <ChevronRight className="h-3 w-3 sm:h-4 sm:w-4" />
               </Link>
             </Button>

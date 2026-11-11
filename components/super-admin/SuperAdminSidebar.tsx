@@ -40,7 +40,6 @@ items: [
 title: 'Subscriptions',
 items: [
 { title: 'Subscriptions', href: '/super-admin/payments', icon: CreditCard, badgeKey: 'payments' },
-{ title: 'Subscriptions Info', href: '/super-admin/subscription-info', icon: CreditCard },
 { title: 'Limit Hits', href: '/super-admin/limit-hits', icon: Gauge },
 
 { title: 'Invoices', href: '/super-admin/subscriptions/invoices', icon: FileText },

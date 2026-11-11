@@ -24,6 +24,8 @@ export interface StaffDiscountRow {
   max_discount_percent: string | null;
   /** What actually applies (own cap, else the outlet default). */
   effective_max_discount_percent: string;
+  /** May this account settle a bill as credit (pay later)? */
+  can_settle_on_credit: boolean;
   is_self: boolean;
 }
 
@@ -33,6 +35,8 @@ export interface DiscountPolicy {
   default_max_discount_percent: string;
   is_manager: boolean;
   can_apply_discounts: boolean;
+  /** Whether *this* account may settle on credit (pay later). */
+  can_settle_on_credit: boolean;
   my_max_discount_percent: string;
   staff: StaffDiscountRow[];
 }
@@ -41,6 +45,18 @@ export interface DiscountPolicy {
 export async function fetchStaffDiscounts(): Promise<DiscountPolicy> {
   const data = await requestJson('/api/v1/staff-discounts/');
   return unwrap<DiscountPolicy>(data);
+}
+
+/** Allow or block credit (pay later) settlement for one account. */
+export async function setStaffCreditAccess(
+  userId: number,
+  allowed: boolean,
+): Promise<{ can_settle_on_credit: boolean }> {
+  const data = await requestJson('/api/v1/staff-discounts/', {
+    method: 'PATCH',
+    body: JSON.stringify({ user: userId, can_settle_on_credit: allowed }),
+  });
+  return unwrap(data);
 }
 
 /** Set one account's personal cap. Pass null to fall back to the default. */

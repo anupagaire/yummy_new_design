@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
-  fetchStaffDiscounts, setOutletDefaultDiscount, setStaffDiscount,
+  fetchStaffDiscounts, setOutletDefaultDiscount, setStaffCreditAccess, setStaffDiscount,
   type DiscountPolicy, type StaffDiscountRow,
 } from '@/lib/billing';
 
@@ -84,6 +84,20 @@ export default function DiscountsPage() {
     }
   };
 
+  const saveCredit = async (row: StaffDiscountRow, allowed: boolean) => {
+    setBusy(`credit-${row.id}`);
+    setError('');
+    try {
+      await setStaffCreditAccess(row.id, allowed);
+      flash(`Credit (pay later) ${allowed ? 'enabled' : 'disabled'} for ${row.name}.`);
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not save credit access.');
+    } finally {
+      setBusy(null);
+    }
+  };
+
   if (loading) {
     return (
       <div className="flex items-center gap-2 p-6 text-sm text-gray-500">
@@ -99,9 +113,11 @@ export default function DiscountsPage() {
           <BadgePercent className="h-5 w-5" /> Discounts
         </h1>
         <p className="mt-0.5 max-w-2xl text-xs leading-relaxed text-gray-500">
-          Set how much each person may discount at the billing counter. The limit is enforced on
-          the server when the bill is settled, so it applies no matter which screen or device is
-          used. A blank cap means the staff member follows the outlet default.
+          Set how much each person may discount at the billing counter, and whether they may settle
+          a bill as credit (pay later). Both are enforced on the server when the bill is settled, so
+          they apply no matter which screen or device is used. A blank cap means the staff member
+          follows the outlet default; credit is off for everyone except admins until you switch it on
+          here.
         </p>
       </header>
 
@@ -194,6 +210,32 @@ export default function DiscountsPage() {
   Applies: {capLabel(row)}
 </p>
                     </div>
+                    {row.roles.includes('Admin') ? (
+                      <span
+                        className="rounded-full bg-[#f0faf4] px-2.5 py-1 text-[11px] font-bold text-[#16a34a]"
+                        title="Admins may always settle on credit."
+                      >
+                        Credit: always on
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={busy === `credit-${row.id}`}
+                        onClick={() => saveCredit(row, !row.can_settle_on_credit)}
+                        title="Allow this account to settle a bill as credit (pay later). Off by default."
+                        className={`rounded-full px-2.5 py-1 text-[11px] font-bold transition ${
+                          row.can_settle_on_credit
+                            ? 'bg-[#f0faf4] text-[#16a34a]'
+                            : 'bg-gray-100 text-gray-500'
+                        }`}
+                      >
+                        {busy === `credit-${row.id}`
+                          ? 'Saving…'
+                          : row.can_settle_on_credit
+                            ? 'Credit: on'
+                            : 'Credit: off'}
+                      </button>
+                    )}
                     <div className="flex items-center gap-2">
                       <Input
                         type="number"

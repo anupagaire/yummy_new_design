@@ -158,6 +158,9 @@ export default function SettlePanel({
   const [drawer, setDrawer] = useState<DrawerCurrent | null>(null);
   const [cap, setCap] = useState<string | null>(null);
   const [canDiscount, setCanDiscount] = useState(false);
+  // Credit (pay later) is admin-only by default; it appears once the server
+  // says this account may use it (the Discounts page switch).
+  const [canCredit, setCanCredit] = useState(false);
   const [openingFloat, setOpeningFloat] = useState('');
   const [showOpenDrawer, setShowOpenDrawer] = useState(false);
 
@@ -189,9 +192,12 @@ export default function SettlePanel({
       const policy = await fetchStaffDiscounts();
       setCap(policy.my_max_discount_percent);
       setCanDiscount(policy.can_apply_discounts);
+      setCanCredit(policy.can_settle_on_credit === true);
     } catch {
       setCap('0');
       setCanDiscount(false);
+      // Fail closed: without a confirmed answer, credit stays hidden.
+      setCanCredit(false);
     }
   }, []);
 
@@ -219,6 +225,20 @@ export default function SettlePanel({
       if (timer) window.clearTimeout(timer);
     };
   }, []);
+
+  // A stored "credit" choice survives a policy change; drop it the moment the
+  // account is not allowed to use credit, so the hidden method can never be
+  // left selected.
+  useEffect(() => {
+    if (!canCredit && method === 'credit') {
+      setMethod('cash');
+      try {
+        window.localStorage.setItem(LAST_METHOD_KEY, 'cash');
+      } catch {
+        /* ignore */
+      }
+    }
+  }, [canCredit, method]);
 
   // Best-effort: without the breakdown the panel falls back to the order total,
   // which is still correct whenever no discount is entered.
@@ -631,7 +651,9 @@ export default function SettlePanel({
 
         {!splitOpen && (
           <div className="flex flex-wrap gap-1.5">
-            {PAYMENT_METHODS.map((option) => (
+            {PAYMENT_METHODS.filter(
+              (option) => canCredit || option.value !== 'credit',
+            ).map((option) => (
               <button
                 key={option.value}
                 type="button"
@@ -842,8 +864,9 @@ export default function SettlePanel({
         </label>
       )}
 
-      {/* Credit (pay later) — whose tab is this order going on? */}
-      {method === 'credit' && (
+      {/* Credit (pay later) — whose tab is this order going on? Only reachable
+          when the account is allowed to use it. */}
+      {canCredit && method === 'credit' && (
         <div className="space-y-2 rounded-lg border border-amber-300/70 bg-amber-50/60 p-2.5 dark:border-amber-500/40 dark:bg-amber-500/10">
           <p className="text-[11px] font-semibold text-amber-900 dark:text-amber-200">
             Pay later — Rs. {formatMoney(payableTotal)} is added to a customer&apos;s credit
