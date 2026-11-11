@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  AlertTriangle, CheckCircle2, ChevronDown, ChevronUp,
+  AlertTriangle, Archive, ArchiveRestore, CheckCircle2, ChevronDown, ChevronUp,
   Clock, History, Loader2, RefreshCw, Search, Store, Trash2, X, XCircle,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -132,7 +132,7 @@ function getPageNumbers(current: number, total: number): (number | '…')[] {
 }
 
 /** Pull the most useful message out of a DRF error body. */
-function readError(data: unknown): string {
+function readError(data: unknown, fallback = 'Request failed.'): string {
   const asText = (v: unknown): string | null => {
     if (typeof v === 'string') return v;
     if (Array.isArray(v) && v.length) return String(v[0]);
@@ -146,10 +146,10 @@ function readError(data: unknown): string {
       asText(body.detail) ??
       asText(nested?.detail) ??
       asText(body.message) ??
-      'Failed to delete restaurant.'
+      fallback
     );
   }
-  return 'Failed to delete restaurant.';
+  return fallback;
 }
 
 // ─── Skeletons ────────────────────────────────────────────────────────────────
@@ -192,10 +192,12 @@ function SubscriptionRow({
   detail,
   onOpenHistory,
   onDelete,
+  onToggleArchive,
 }: {
   detail: RestaurantSubscriptionDetail;
   onOpenHistory: (detail: RestaurantSubscriptionDetail) => void;
   onDelete: (detail: RestaurantSubscriptionDetail) => void;
+  onToggleArchive: (detail: RestaurantSubscriptionDetail) => void;
 }) {
   const [expanded, setExpanded] = useState(false);
   const end = getEndDate(detail);
@@ -212,6 +214,12 @@ function SubscriptionRow({
         <td className="py-4 px-4">
           <p className="font-semibold text-sm text-gray-800 flex items-center gap-2 flex-wrap">
             {detail.name}
+            {!detail.status && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide"
+                style={{ background: '#f3f4f6', color: '#6b7280', border: '1px solid #e5e7eb' }}>
+                <Archive size={10} /> Archived
+              </span>
+            )}
             {limitHit && (
               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold"
                 style={{ background: '#fef2f2', color: '#dc2626', border: '1px solid rgba(220,38,38,0.25)' }}>
@@ -293,6 +301,14 @@ function SubscriptionRow({
               </button>
               <button
                 type="button"
+                onClick={(e) => { e.stopPropagation(); onToggleArchive(detail); }}
+                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold text-white"
+                style={{ background: detail.status ? '#4b5563' : '#16a34a' }}>
+                {detail.status ? <Archive size={13} /> : <ArchiveRestore size={13} />}
+                {detail.status ? 'Archive restaurant' : 'Restore restaurant'}
+              </button>
+              <button
+                type="button"
                 onClick={(e) => { e.stopPropagation(); onDelete(detail); }}
                 className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold text-white"
                 style={{ background: '#dc2626' }}>
@@ -326,6 +342,10 @@ export default function SuperAdminRestaurantsPage() {
   const [target,   setTarget]   = useState<RestaurantSubscriptionDetail | null>(null);
   const [typed,    setTyped]    = useState('');
   const [deleting, setDeleting] = useState(false);
+
+  // Archive / restore flow
+  const [archiveTarget, setArchiveTarget] = useState<RestaurantSubscriptionDetail | null>(null);
+  const [archiving,     setArchiving]     = useState(false);
 
   const PAGE_SIZE = 20;
 
@@ -405,7 +425,7 @@ export default function SuperAdminRestaurantsPage() {
         Toast.fire({ icon: 'success', title: 'Restaurant permanently deleted' });
       } else {
         const data = await res.json().catch(() => ({}));
-        Toast.fire({ icon: 'error', title: readError(data) });
+        Toast.fire({ icon: 'error', title: readError(data, 'Failed to delete restaurant.') });
       }
     } catch (err) {
       console.error(err);
@@ -416,6 +436,39 @@ export default function SuperAdminRestaurantsPage() {
   };
 
   const exactMatch = !!target && typed === target.name;
+
+  // ── Archive / restore ──
+  const openArchive = (detail: RestaurantSubscriptionDetail) => setArchiveTarget(detail);
+  const closeArchive = () => setArchiveTarget(null);
+
+  const confirmArchive = async () => {
+    if (!archiveTarget || archiving) return;
+    const id = archiveTarget.id;
+    const nextStatus = !archiveTarget.status;
+    setArchiving(true);
+    try {
+      const res = await apiFetch(
+        `/api/v1/restaurant/${id}/${nextStatus ? 'restore' : 'archive'}/`,
+        { method: 'POST' },
+      );
+      if (res.ok) {
+        setDetails((prev) => prev.map((d) => (d.id === id ? { ...d, status: nextStatus } : d)));
+        closeArchive();
+        Toast.fire({
+          icon: 'success',
+          title: nextStatus ? 'Restaurant restored' : 'Restaurant archived',
+        });
+      } else {
+        const data = await res.json().catch(() => ({}));
+        Toast.fire({ icon: 'error', title: readError(data) });
+      }
+    } catch (err) {
+      console.error(err);
+      Toast.fire({ icon: 'error', title: 'Network error while updating the restaurant' });
+    } finally {
+      setArchiving(false);
+    }
+  };
 
   return (
     <div className="px-2 sm:px-6 lg:px-8 py-4 sm:py-6 space-y-6 max-w-7xl mx-auto">
@@ -428,8 +481,9 @@ export default function SuperAdminRestaurantsPage() {
             Restaurants
           </h1>
           <p className="text-gray-500 text-sm mt-1">
-            Every restaurant with its subscription state. Deleting a restaurant is permanent and removes
-            its menu, orders, QR codes, reviews, subscriptions, inventory and user accounts.
+            Every restaurant with its subscription state. Archive a restaurant to retire it — its menu,
+            orders, subscriptions and inventory are kept and nothing is deleted. Deleting is permanent and
+            removes all of that plus its user accounts.
           </p>
         </div>
         <button onClick={() => load(true)} disabled={refreshing}
@@ -538,6 +592,7 @@ export default function SuperAdminRestaurantsPage() {
                     detail={d}
                     onOpenHistory={(item) => setHistoryFor({ id: item.id, name: item.name })}
                     onDelete={openDelete}
+                    onToggleArchive={openArchive}
                   />
                 ))
               )}
@@ -579,6 +634,58 @@ export default function SuperAdminRestaurantsPage() {
         restaurant={historyFor}
         onClose={() => setHistoryFor(null)}
       />
+
+      {/* Archive / restore confirmation */}
+      <Dialog open={!!archiveTarget} onOpenChange={(open) => { if (!open && !archiving) closeArchive(); }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              {archiveTarget?.status ? (
+                <><Archive className="w-5 h-5 text-gray-600" /> Archive restaurant</>
+              ) : (
+                <><ArchiveRestore className="w-5 h-5 text-green-600" /> Restore restaurant</>
+              )}
+            </DialogTitle>
+            <DialogDescription>
+              {archiveTarget?.status ? (
+                <>
+                  <span className="font-semibold text-gray-900">{archiveTarget?.name}</span>{' '}
+                  will be retired: it disappears from public listings and menu pages, and its QR codes
+                  stop working. Nothing is deleted — its menu, orders, subscriptions, inventory and user
+                  accounts are kept, and you can restore it at any time. If this is a brand, its branches
+                  are archived with it.
+                </>
+              ) : (
+                <>
+                  <span className="font-semibold text-gray-900">{archiveTarget?.name}</span>{' '}
+                  will be active again — it reappears in public listings and its QR codes work again.
+                  Branches archived with a brand stay archived until you restore each one.
+                </>
+              )}
+            </DialogDescription>
+          </DialogHeader>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={closeArchive} disabled={archiving}>
+              Cancel
+            </Button>
+            <Button
+              onClick={confirmArchive}
+              disabled={archiving}
+              className={archiveTarget?.status ? 'bg-gray-700 hover:bg-gray-800' : 'bg-green-600 hover:bg-green-700'}
+            >
+              {archiving ? (
+                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+              ) : archiveTarget?.status ? (
+                <Archive className="w-4 h-4 mr-2" />
+              ) : (
+                <ArchiveRestore className="w-4 h-4 mr-2" />
+              )}
+              {archiveTarget?.status ? 'Archive' : 'Restore'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Delete confirmation */}
       <Dialog open={!!target} onOpenChange={(open) => { if (!open && !deleting) closeDelete(); }}>
