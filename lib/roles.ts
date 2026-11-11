@@ -31,15 +31,7 @@ export function isWorkforceRole(role: string | undefined | null): role is Workfo
   return WORKFORCE_ROLES.includes((role ?? '').toLowerCase() as WorkforceRole);
 }
 
-/**
- * Board names for the four workspaces.
- *
- * `own` is what a role reads for *its own* board — a waiter's queue is "Orders",
- * not a board name. `board` is the neutral name used when somebody else covers
- * it, so the counter reads "Waiter Display" instead of a personal "My Orders"
- * that would always be empty for them. Shared by `WorkforceSidebar` and the
- * workspace page headers so the two can never label one board differently.
- */
+
 export const WORKSPACE_BOARD_LABEL: Record<WorkforceRole, { own: string; board: string }> = {
   kitchen: { own: 'Kitchen Display', board: 'Kitchen Display' },
   waiter: { own: 'Orders', board: 'Waiter Display' },
@@ -47,22 +39,10 @@ export const WORKSPACE_BOARD_LABEL: Record<WorkforceRole, { own: string; board: 
   staff: { own: 'Orders', board: 'Orders' },
 };
 
-/**
- * Lifetime of the `role` cookie, in seconds.
- *
- * It must never be shorter than the session it describes: `middleware.ts`
- * derives the caller's role from this cookie, and when it is missing every
- * role rule is silently skipped. It used to be written only at login while the
- * access token kept refreshing, so a kitchen/waiter/billing user was handed the
- * admin panel a day later (`role` read as `undefined`).
- */
+
 export const ROLE_COOKIE_MAX_AGE = 86400;
 
-/**
- * Re-assert the `role` cookie from a `/api/v1/user/me/` payload (or the cached
- * profile in localStorage). Call it anywhere the session is refreshed, so the
- * cookie can never expire under a live session.
- */
+
 export function persistRoleCookie(me: unknown): void {
   if (typeof document === 'undefined') return;
   const profile = me as
@@ -98,10 +78,7 @@ export const WORKSPACE_GROUP = {
   billing: 'Billing Counter',
 } as const;
 
-/**
- * Derive the primary role from the backend's `roles[].name` list.
- * `hasRestaurant` distinguishes orphaned/enterprise accounts.
- */
+
 export function resolvePrimaryRole(roleNames: string[], hasRestaurant = true): AppRole {
   const names = (roleNames || []).map((n) => (n ?? '').toLowerCase());
   const has = (needle: string) => names.some((n) => n.includes(needle));
@@ -146,18 +123,7 @@ export const WORKSPACE_ROUTES: Record<string, AppRole[]> = {
   '/staff': ['staff'],
 };
 
-/**
- * Which roles may open each workspace route, including *coverage* access.
- *
- * Operational outlets are not always staffed the way the role model assumes:
- * the kitchen staff may have no device at all, so the billing counter (and the
- * owner, and legacy Staff) must be able to open the kitchen and waiter boards.
- * The backend enforces the same rules with permissions and audits every covered
- * action, so this only decides what a user can *see*.
- *
- * `middleware.ts` and `RoleGuard` both read this map — they used to duplicate
- * the rule, which is how the two drifted apart.
- */
+
 export const WORKSPACE_ROUTE_ROLES: Record<string, AppRole[]> = {
   '/kitchen': ['kitchen', 'billing', 'admin', 'branch_manager', 'staff'],
   '/waiter': ['waiter', 'billing', 'admin', 'branch_manager', 'staff'],

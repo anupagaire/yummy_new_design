@@ -61,7 +61,6 @@ function StatusBadge({ verified, hasDomain }: { verified: boolean; hasDomain: bo
   )
 }
 
-// Mobile Card Component
 function DomainMobileCard({
   entry,
   verifying,

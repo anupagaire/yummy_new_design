@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useState, useCallback } from 'react';
-import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { RefreshCw, LayoutDashboard, Cpu, HardDrive, Database, Server, AlertTriangle, ChevronDown, X } from 'lucide-react';
@@ -145,9 +144,7 @@ export default function MonitoringDashboard() {
 
   useEffect(() => {
     fetchAll();
-    // Auto-refresh realtime data every 10s, history every 30s — but ONLY while
-    // the tab is visible. Monitoring fires 11 realtime + 5 history requests per
-    // cycle, so leaving this page backgrounded must not keep hammering the API.
+
     let rtInterval: ReturnType<typeof setInterval> | null = null;
     let histInterval: ReturnType<typeof setInterval> | null = null;
 
@@ -166,7 +163,6 @@ export default function MonitoringDashboard() {
     };
     const onVisibility = () => {
       if (document.visibilityState === 'visible') {
-        // Catch up immediately, then resume polling.
         fetchRealtime();
         fetchHistory();
         start();

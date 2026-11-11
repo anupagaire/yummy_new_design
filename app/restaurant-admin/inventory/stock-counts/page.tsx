@@ -19,9 +19,6 @@ import { useAuth } from '@/context/AuthContext';
 import toast from 'react-hot-toast';
 import { getList, postJson, fmtQty, fmtDate, statusColor, STOCK_COUNT_STATUS, StockCount, StockCountItem, InventoryItem } from '@/lib/inventory';
 
-// Statuses a count can still be worked on in. The same item must not sit on two
-// of these at once (the API enforces it too), so the new-count dialog flags and
-// disables items already being counted rather than letting the save fail.
 const OPEN_STATUSES = ['draft', 'counting', 'submitted', 'review'];
 
 const PAGE_SIZE = 30;

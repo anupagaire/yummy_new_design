@@ -85,9 +85,7 @@ interface Illustration {
   updated_on?: string;
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Toast
-// ─────────────────────────────────────────────────────────────────────────────
+
 function Toast({
   message,
   type,
@@ -115,9 +113,6 @@ function Toast({
   );
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Modal
-// ─────────────────────────────────────────────────────────────────────────────
 function Modal({
   title,
   onClose,
@@ -151,9 +146,6 @@ function Modal({
   );
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Toggle Switch
-// ─────────────────────────────────────────────────────────────────────────────
 function ToggleSwitch({
   checked,
   onChange,
@@ -184,9 +176,6 @@ function ToggleSwitch({
   );
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Illustration Form
-// ─────────────────────────────────────────────────────────────────────────────
 function IllustrationForm({
   initial,
   advertisers,
@@ -258,7 +247,6 @@ function IllustrationForm({
       formData.append("external_link", externalLink);
       formData.append("advertiser", advertiserId);
 
-      // ✅ NEW: Enabled by default on create; preserve on edit
       if (initial) {
         formData.append("enabled", String(initial.enabled ?? true));
       } else {
@@ -378,7 +366,7 @@ function IllustrationForm({
         />
       </div>
 
-      <div className="mb-[18px]">
+      <div className="mb-4.5">
         <label className={labelClass}>External Link URL</label>
         <input
           className={inputClass}
@@ -412,9 +400,7 @@ function IllustrationForm({
   );
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Advertiser Form
-// ─────────────────────────────────────────────────────────────────────────────
+
 function AdvertiserForm({
   initial,
   onSave,
@@ -512,9 +498,6 @@ function AdvertiserForm({
   );
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Main Page
-// ─────────────────────────────────────────────────────────────────────────────
 export default function AdminIllustrationsPage() {
   const [tab, setTab] = useState<"banners" | "advertisers">("banners");
 
@@ -553,7 +536,6 @@ export default function AdminIllustrationsPage() {
 const loadAdvertisers = async () => {
   setAdvertisersLoading(true);
   try {
-    // ✅ page_size हटाऊ — default backend pagination use गर
     const data = await apiFetch(`${ADVERTISER_ENDPOINT}`);
     const list = Array.isArray(data) ? data : data?.results || [];
     setAdvertisers(list);
@@ -597,14 +579,12 @@ const loadAdvertisers = async () => {
     }
   };
 
-  // ✅ NEW: Toggle enabled state inline
   const handleToggleEnabled = async (item: Illustration) => {
     try {
       await apiFetch(`${ILLUSTRATION_ENDPOINT}${item.id}/`, {
         method: "PATCH",
         body: JSON.stringify({ enabled: !item.enabled }),
       });
-      // Optimistic update
       setIllustrations((prev) =>
         prev.map((x) => (x.id === item.id ? { ...x, enabled: !x.enabled } : x))
       );

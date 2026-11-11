@@ -32,8 +32,6 @@ export default function ItemsPage() {
   const [adjustItem, setAdjustItem] = useState<InventoryItem | null>(null);
   const [editing, setEditing] = useState<InventoryItem | null>(null);
   const [saving, setSaving] = useState(false);
-
-  // Pagination
   const [page, setPage] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
 

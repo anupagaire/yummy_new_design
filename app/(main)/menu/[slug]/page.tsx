@@ -598,9 +598,7 @@ function OrderDrawer({
     setError('');
 
     try {
-      // Coordinates are reused from the early pre-check when we can. GPS runs
-      // before the Cloudflare check inside `submitQrOrder` so the widget never
-      // waits on a slow location prompt.
+      
       let coords: CustomerCoords | null = cachedCoords ?? null;
       if (restaurant.qr_geo_enabled !== false) {
         if (!coords || coords.latitude == null || coords.longitude == null) {
@@ -982,15 +980,7 @@ function OrderDrawer({
   );
 }
 
-/**
- * Direct-order overlay for a **table QR** (the table is already known).
- *
- * Tapping "Order" does not open a form — the guest has nothing to fill in. The
- * overlay shows what is happening and mounts the Cloudflare Turnstile widget:
- * if the challenge clears on its own the order is placed automatically, and if
- * the guest has to tick the "verify you are human" box the moment they do, the
- * order is submitted for them. No "Your Order" page, no typing.
- */
+
 function DirectOrderOverlay({
   restaurant, token, cart, location, isHotel, cachedCoords, onCoordsCached, onClose, onSuccess,
 }: {
@@ -1017,8 +1007,7 @@ function DirectOrderOverlay({
     setError('');
     (async () => {
       try {
-        // GPS runs before the Cloudflare check so the widget never waits on a
-        // slow location prompt.
+        
         let coords: CustomerCoords | null = cachedCoords ?? null;
         if (restaurant.qr_geo_enabled !== false) {
           if (!coords || coords.latitude == null || coords.longitude == null) {
@@ -1397,10 +1386,8 @@ function PublicMenuPageContent() {
   const [activeCategory, setActiveCategory] = useState('');
   const [cart, setCart] = useState<CartItem[]>([]);
   const [drawerOpen, setDrawerOpen] = useState(false);
-  // Table QR → "Order" places the order straight away (no form); whole-menu QR
-  // → the "Your Order" drawer opens so the guest can pick a table first.
+
   const [directOrderOpen, setDirectOrderOpen] = useState(false);
-  // Option-group picker state (items with variants like Half/Full, 1pc/2pc).
   const [pickerItem, setPickerItem] = useState<MenuItem | null>(null);
   const [pickerCategory, setPickerCategory] = useState('');
   const [pickerSelection, setPickerSelection] = useState<Record<number, number[]>>({});
@@ -1412,22 +1399,17 @@ function PublicMenuPageContent() {
   const [recentOrders, setRecentOrders] = useState<TrackedOrder[]>([]);
   const [visibleCount, setVisibleCount] = useState(50);
   const [searchQuery, setSearchQuery] = useState('');
-
-  // Table-level "Call a Waiter" — available even before the guest orders.
   const [waiterCalling, setWaiterCalling] = useState(false);
   const [waiterNotice, setWaiterNotice] = useState('');
   const [waiterError, setWaiterError] = useState('');
-  // The guest's own waiter call, followed until the team answers it. This is
-  // what turns "A waiter is on the way." from a one-off sentence into the real
-  // answer — the boards claim the call, and the name shows up here.
+
   const [waiterCall, setWaiterCall] = useState<PublicWaiterCall | null>(null);
   const waiterCallStatus = waiterCall?.status ?? '';
 
   useEffect(() => {
     if (!waiterCall?.id || waiterCallStatus !== 'open') return;
     let disposed = false;
-    // Poll only while nobody has taken the call. Once it is answered there is
-    // nothing left to change, so the timer stops instead of running forever.
+
     const poll = window.setInterval(async () => {
       try {
         const fresh = await fetchPublicWaiterCall(waiterCall.id);
@@ -1442,26 +1424,19 @@ function PublicMenuPageContent() {
     };
   }, [waiterCall?.id, waiterCallStatus]);
 
-  // The table/room this device ordered from last time. When the QR is
-  // whole-restaurant (no table param) the order drawer pre-selects it so a
-  // refresh — or a new scan — does not start with a blank location. Read from
-  // localStorage in an effect (not the initializer) to keep server and client
-  // renders identical.
+
   const [rememberedLocation, setRememberedLocation] = useState<string | number | null>(null);
 
   useEffect(() => {
     if (locationFromQR) return;
     const cached = slug ? getLastLocation(slug) : null;
     if (cached) setRememberedLocation(cached);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [slug]);
 
-  // Cache customer coordinates to avoid fetching GPS/IP twice (pre-check + submit).
   const cachedCoordsRef = useRef<CustomerCoords | null>(null);
   const API = process.env.NEXT_PUBLIC_API_URL;
 
-  // Where the waiter should come to. Prefer the QR's table/room, then the one
-  // this device last used.
+
   const waiterLocation: string | null = locationFromQR
     ?? (rememberedLocation !== null && rememberedLocation !== '' ? String(rememberedLocation) : null);
   const waiterIsRoom = Boolean(roomFromUrl) && !tableFromUrl;

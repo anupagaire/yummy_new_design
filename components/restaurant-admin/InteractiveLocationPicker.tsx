@@ -3,8 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { MapPin, Loader2 } from 'lucide-react';
 
-// Import Leaflet styles via <link> tags to avoid Turbopack PostCSS panic
-// with leaflet's CSS files. JS-only import:
+
 import L from 'leaflet';
 import 'leaflet-control-geocoder';
 

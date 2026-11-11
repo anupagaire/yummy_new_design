@@ -650,24 +650,6 @@ export async function ackBrowserJob(id: number, ok = true, error = ''): Promise<
   return res.json();
 }
 
-/**
- * Print a bill the right way for this outlet.
- *
- * Once automatic printing is configured, pressing "Print Bill" should use the
- * configured counter printer instead of the browser's print dialog — otherwise
- * the counter still has to pick a printer by hand, which is exactly the chore
- * this feature exists to remove. When printing is off, a printer is missing or
- * the counter printer is not reachable, this falls back to the original browser
- * printing so nothing is ever blocked.
- *
- * @returns how the bill was printed, so the caller can tell the operator.
- */
-/**
- * Counter printers that can be sent a job directly.
- *
- * `browser_print` is excluded on purpose: that driver *means* "the counter page
- * prints this one", so routing a job to it would strand the ticket.
- */
 function directCounterPrinters(status: PrintStatus) {
   return (status.printers ?? []).filter(
     (printer) =>
@@ -702,23 +684,10 @@ export function setTerminalAgentId(agentId: number | null): void {
   else window.localStorage.removeItem(TERMINAL_AGENT_KEY);
 }
 
-/**
- * Where the locally-installed Print Bridge answers "which terminal am I?".
- *
- * Must match `DEFAULT_PORT` in `print_bridge/src/terminal.js`. The agent binds
- * this to 127.0.0.1 only, so it is reachable from this counter PC and nowhere
- * else. `http://127.0.0.1` is a potentially-trustworthy origin, so an HTTPS page
- * calling it is not treated as mixed content.
- */
+
 const TERMINAL_PROBE_URL = 'http://127.0.0.1:17390/';
 
-/**
- * Ask the local Print Bridge which counter this PC is.
- *
- * Returns the agent id, or null when no agent is running here, the port is
- * blocked, or the browser declines the call. Never throws and never waits long:
- * this is a shortcut for the operator, not a dependency of the counter.
- */
+
 export async function detectTerminalAgentId(timeoutMs = 1200): Promise<number | null> {
   if (typeof window === 'undefined') return null;
   try {

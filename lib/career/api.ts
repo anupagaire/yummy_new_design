@@ -1,116 +1,205 @@
-import { vacancies } from "./data";
-import {
+import { toApplication, toVacancy } from "./map";
+import type {
   Application,
   ApplicationStatus,
   CreateApplicationInput,
   CreateVacancyInput,
   Vacancy,
+  VacancyStatus,
 } from "./types";
 
-// Demo only: in-memory copy of the static data. Resets on refresh.
-let store: Vacancy[] = [...vacancies];
+const BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "";
+const REVALIDATE = 60;
 
-const delay = (ms = 300) => new Promise((r) => setTimeout(r, ms));
+async function api<T>(
+  path: string,
+  init: RequestInit = {}
+): Promise<T> {
+  const token =
+    typeof window !== "undefined"
+      ? localStorage.getItem("access_token") // adapt to your key
+      : null;
 
-// ---------------------------------------------------------------------------
-// Vacancies
-// ---------------------------------------------------------------------------
-
-// Main site: open vacancies from all restaurants
-export async function getAllVacancies(): Promise<Vacancy[]> {
-  await delay();
-  return store.filter((v) => v.status === "open");
-}
-
-// Restaurant careers page: open vacancies of one restaurant
-export async function getVacanciesByRestaurant(slug: string): Promise<Vacancy[]> {
-  await delay();
-  return store.filter((v) => v.restaurantSlug === slug && v.status === "open");
-}
-
-// Admin: all vacancies of one restaurant, including draft and closed
-export async function getAdminVacancies(slug: string): Promise<Vacancy[]> {
-  await delay();
-  return store.filter((v) => v.restaurantSlug === slug);
-}
-
-export async function getVacancy(id: string): Promise<Vacancy | undefined> {
-  await delay();
-  return store.find((v) => v.id === id);
-}
-
-export async function createVacancy(
-  input: CreateVacancyInput & { restaurantName: string }
-): Promise<Vacancy> {
-  await delay();
-  const vacancy: Vacancy = {
-    ...input,
-    id: crypto.randomUUID(),
-    createdAt: new Date().toISOString(),
-  };
-  store = [vacancy, ...store];
-  return vacancy;
-}
-
-export async function updateVacancyStatus(id: string, status: Vacancy["status"]) {
-  await delay();
-  store = store.map((v) => (v.id === id ? { ...v, status } : v));
-}
-
-export async function deleteVacancy(id: string) {
-  await delay();
-  store = store.filter((v) => v.id !== id);
-}
-
-// ---------------------------------------------------------------------------
-// Applications
-// Demo only: saved in localStorage so they survive a page refresh.
-// ---------------------------------------------------------------------------
-
-const APPLICATIONS_KEY = "yn_applications";
-
-function readApplications(): Application[] {
-  if (typeof window === "undefined") return [];
-  try {
-    return JSON.parse(localStorage.getItem(APPLICATIONS_KEY) || "[]");
-  } catch {
-    return [];
+  const headers = new Headers(init.headers);
+  if (!headers.has("Content-Type") && !(init.body instanceof FormData)) {
+    headers.set("Content-Type", "application/json");
   }
+  if (token) headers.set("Authorization", `Bearer ${token}`);
+
+  const res = await fetch(`${BASE_URL}${path}`, { ...init, headers });
+
+  if (res.status === 204) return undefined as T;
+
+  const body = await res.json().catch(() => null);
+
+  if (!res.ok) {
+    // Backend envelope: { success, message, errors }
+    const message =
+      body?.message ??
+      body?.errors?.detail ??
+      (Array.isArray(body?.errors)
+        ? body.errors[0]
+        : "Request failed.");
+    const err: any = new Error(message);
+    err.status = res.status;
+    err.errors = body?.errors ?? {};
+    throw err;
+  }
+
+  return body as T;
 }
 
-function writeApplications(applications: Application[]) {
-  localStorage.setItem(APPLICATIONS_KEY, JSON.stringify(applications));
+
+async function fetchVacanciesServer(
+  params: URLSearchParams
+): Promise<Vacancy[]> {
+  const res = await fetch(
+    `${BASE_URL}/api/v1/careers/vacancies/?${params}`,
+    { next: { revalidate: REVALIDATE } }
+  );
+  if (!res.ok) return [];
+  const data = await res.json();
+  return (data.results ?? []).map(toVacancy);
 }
 
-// Public: a candidate applies for a vacancy
+export async function getAllVacancies(): Promise<Vacancy[]> {
+  return fetchVacanciesServer(new URLSearchParams({ page_size: "100" }));
+}
+
+export async function getVacanciesByRestaurant(
+  slug: string
+): Promise<Vacancy[]> {
+  return fetchVacanciesServer(
+    new URLSearchParams({ restaurant: slug, page_size: "100" })
+  );
+}
+
+export async function getVacancy(id: number): Promise<Vacancy | undefined> {
+  const res = await fetch(`${BASE_URL}/api/v1/careers/vacancies/${id}/`, {
+    next: { revalidate: REVALIDATE },
+  });
+  if (!res.ok) return undefined;
+  return toVacancy(await res.json());
+}
+
 export async function createApplication(
   input: CreateApplicationInput
 ): Promise<Application> {
-  await delay(600);
-  const application: Application = {
-    ...input,
-    id: crypto.randomUUID(),
-    status: "new",
-    appliedAt: new Date().toISOString(),
-  };
-  writeApplications([application, ...readApplications()]);
-  return application;
+  const form = new FormData();
+  form.append("vacancy", String(input.vacancyId));
+  form.append("full_name", input.fullName.trim());
+  form.append("phone", input.phone);
+  if (input.email?.trim()) form.append("email", input.email.trim());
+  form.append("experience_years", String(input.experienceYears ?? 0));
+  if (input.coverNote?.trim()) form.append("cover_note", input.coverNote.trim());
+  if (input.cvFile) form.append("cv", input.cvFile);   // ← the file itself
+
+  const res = await fetch(`${BASE_URL}/api/v1/careers/applications/`, {
+    method: "POST",
+    body: form,
+    // Do NOT set Content-Type — the browser adds the multipart boundary
+  });
+
+  const body = await res.json().catch(() => null);
+  if (!res.ok) {
+    const message =
+      body?.message ??
+      body?.errors?.detail ??
+      body?.errors?.phone?.[0] ??
+      body?.errors?.cv?.[0] ??
+      body?.errors?.full_name?.[0] ??
+      "Failed to submit application.";
+    throw new Error(message);
+  }
+  return toApplication(body);
 }
 
-// Admin: applications that belong to one restaurant only
-export async function getApplicationsByRestaurant(
-  slug: string
-): Promise<Application[]> {
-  await delay();
-  return readApplications().filter((a) => a.restaurantSlug === slug);
+
+export async function getAdminVacancies(): Promise<Vacancy[]> {
+  const data = await api<any>(
+    "/api/v1/admin/careers/vacancies/?page_size=100"
+  );
+  return (data.results ?? []).map(toVacancy);
+}
+
+export async function createVacancy(
+  input: CreateVacancyInput
+): Promise<Vacancy> {
+  const payload = {
+    title: input.title,
+    department: input.department,
+    description: input.description,
+    job_type: input.jobType,
+    location: input.location,
+    requirements: input.requirements,
+    openings: input.openings,
+    deadline: input.deadline,
+    salary_min: input.salaryMin ?? null,
+    salary_max: input.salaryMax ?? null,
+    status: input.status,
+  };
+  const data = await api<any>("/api/v1/admin/careers/vacancies/", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+  return toVacancy(data);
+}
+
+export async function updateVacancy(
+  id: number,
+  input: CreateVacancyInput
+): Promise<Vacancy> {
+  const payload = {
+    title: input.title,
+    department: input.department,
+    description: input.description,
+    job_type: input.jobType,
+    location: input.location,
+    requirements: input.requirements,
+    openings: input.openings,
+    deadline: input.deadline,
+    salary_min: input.salaryMin ?? null,
+    salary_max: input.salaryMax ?? null,
+    status: input.status,
+  };
+  const data = await api<any>(`/api/v1/admin/careers/vacancies/${id}/`, {
+    method: "PATCH",              
+    body: JSON.stringify(payload),
+  });
+  return toVacancy(data);
+}
+export async function updateVacancyStatus(
+  id: number,
+  status: VacancyStatus
+): Promise<Vacancy> {
+  const data = await api<any>(
+    `/api/v1/admin/careers/vacancies/${id}/status/`,
+    { method: "POST", body: JSON.stringify({ status }) }
+  );
+  return toVacancy(data);
+}
+
+export async function deleteVacancy(id: number): Promise<void> {
+  await api<void>(`/api/v1/admin/careers/vacancies/${id}/`, {
+    method: "DELETE",
+  });
+}
+
+
+export async function getApplicationsByRestaurant(): Promise<Application[]> {
+  const data = await api<any>(
+    "/api/v1/admin/careers/applications/?page_size=100"
+  );
+  return (data.results ?? []).map(toApplication);
 }
 
 export async function updateApplicationStatus(
-  id: string,
+  id: number,
   status: ApplicationStatus
-) {
-  await delay(150);
-  writeApplications(
-    readApplications().map((a) => (a.id === id ? { ...a, status } : a))
+): Promise<Application> {
+  const data = await api<any>(
+    `/api/v1/admin/careers/applications/${id}/`,
+    { method: "PATCH", body: JSON.stringify({ status }) }
   );
+  return toApplication(data);
 }

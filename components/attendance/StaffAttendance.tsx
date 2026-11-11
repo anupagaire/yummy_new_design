@@ -501,15 +501,8 @@ export default function StaffAttendance() {
 
   const onShift = Boolean(today?.check_in_at && !today?.check_out_at);
   const summary = history?.summary;
-  // Memoised so the month-calendar `useMemo` below does not re-run on every
-  // render just because `?? []` produced a fresh array each time.
   const records = useMemo(() => history?.results ?? [], [history]);
 
-  // ── Month calendar ──────────────────────────────────────────────────
-  // The same attendance records are shown in either the English (AD) or the
-  // Nepali (Bikram Sambat) calendar. A BS month has its own length (29–32 days)
-  // and start weekday, so each cell carries the AD ISO date it maps to — that is
-  // what the records are keyed by.
   const calendar = useMemo(() => {
     const byAdDate = new Map(records.map((r) => [r.date, r]));
     const cells: { day: number | null; record?: AttendanceRecord; adIso?: string }[] = [];

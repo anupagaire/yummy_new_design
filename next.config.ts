@@ -23,7 +23,6 @@ const nextConfig = {
         port: '8000',
         pathname: '/**',
       },
-      // CDN / stock images
       {
         protocol: 'https',
         hostname: 'picsum.photos',

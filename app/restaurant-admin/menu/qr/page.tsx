@@ -10,8 +10,7 @@ import QRCode from 'react-qr-code';
 import SubscriptionGuard from '@/components/restaurant-admin/SubscriptionGuard';
 import { useAuth } from '@/context/AuthContext';
 import { buildMenuUrl, menuUrlForToken, menuUrlWithLocation } from '@/lib/menuUrl';
-// Print-poster canvas size for generated QR images (px).
-import Swal from 'sweetalert2';
+
 
 const QR_POSTER_W = 600;
 const QR_POSTER_H = 840;
@@ -48,9 +47,6 @@ interface MenuToken {
   expires_at: string | null;
   created_on: string;
 }
-
-
-type TabKey = 'restaurant' | 'table';
 
 function GenerateConfirmDialog({
   tokenCount,
@@ -260,15 +256,12 @@ function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
   ctx.closePath();
 }
 
-const LOCAL_TABLE_QRS_KEY = (restaurantId: number) => `local_table_qrs_${restaurantId}`;
-
 export default function QRMenuPage() {
   const [restaurantId, setRestaurantId] = useState<number | null>(null);
   const [restaurantName, setRestaurantName] = useState<string>('');
   const [tokens, setTokens] = useState<MenuToken[]>([]);
   const [generating, setGenerating] = useState(false);
-  // QR type tabs: tables come first (they are the prerequisite), then the
-  // single whole-restaurant code.
+
   const [qrTab, setQrTab] = useState<'restaurant' | 'tables'>('tables');
   const [qrGridPage, setQrGridPage] = useState(1);
   // Your-QR-Codes (step 2) tab + table-QR generation controls.
@@ -711,22 +704,15 @@ const executeDeleteLocation = async (location: DineLocation) => {
     setQrError(`Failed to remove ${locationLabel}.`);
   }
 };
-
-// ── Step 2: table QR generation (explicit, multi-select) ─────────────────
 const toggleTableSelected = (id: number) =>
   setSelectedTableIds((prev) =>
     prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
   );
 
-// Search keeps the picker usable for restaurants with many tables/rooms.
 const visibleTables = dineLocations.filter((l) =>
   l.label.toLowerCase().includes(tableSearch.trim().toLowerCase()),
 );
 
-// The generated-QR grid below mounts only a window of cards: each card renders
-// a QR SVG (plus a hidden 400px one), and remounting every table's poster on a
-// tab switch was the click cost.
-/** Generated-table QR cards are heavy (a QR SVG each); mount only a window. */
 const QR_GRID_PAGE_SIZE = 8;
 const generatedTables = visibleTables.filter(hasGeneratedTableQr);
 const generatedTableCount = dineLocations.filter(hasGeneratedTableQr).length;
@@ -779,9 +765,7 @@ const generateSelectedTableQrs = async () => {
           const type = getQrType(`${locationLabelCap} ${l.label}`);
           try {
             await generateQRForLabel(l.label, base);
-            // Read the poster back so the card can render it. Retry briefly —
-            // a null here used to be swallowed and looked like nothing
-            // happened, so a persistent miss is now reported as a failure.
+
             let url: string | null = null;
             for (let attempt = 0; attempt < 3 && !url; attempt += 1) {
               if (attempt > 0) await new Promise((r) => setTimeout(r, 400));
@@ -802,7 +786,6 @@ const generateSelectedTableQrs = async () => {
     }
     setQrPhotoMap((prev) => ({ ...prev, ...entries }));
     await fetchTokens();
-    // Keep failed tables selected so the user can retry them quickly.
     setSelectedTableIds(failedIds);
     if (failedIds.length > 0) {
       setQrError(
@@ -816,8 +799,6 @@ const generateSelectedTableQrs = async () => {
     setGenProgress(null);
   }
 };
-
-// ── Step 1: rename a table/room (renaming changes its QR link) ─────────────
 const startRename = (location: DineLocation) => {
   setRenamingId(location.id);
   setRenameValue(location.label);
@@ -1784,7 +1765,7 @@ const renderTableQRCard = (location: DineLocation) => {
           <strong className="font-semibold">Restaurant QR</strong> is your main menu QR code. You can <strong>print it and place it on any table</strong> — the same QR code will work everywhere.
         </p>
         <p>
-          However, if you create a <strong>Table-wise QR</strong>, it is <strong>only for that specific table</strong>. (For example: Do NOT place the "Table 1" QR on Table 2.)
+          However, if you create a <strong>Table-wise QR</strong>, it is <strong>only for that specific table</strong>. (For example: Do NOT place the &quot;Table 1&quot; QR on Table 2.)
         </p>
         <p className="pt-1 border-t border-yellow-200 mt-1">
           <strong className="font-semibold">Important:</strong> Even if you only generate a <strong>Restaurant QR</strong>, you must <strong>add your table names/numbers (e.g., Table 1, Table 2) beforehand</strong>. This allows customers to easily select and fix their table number when ordering.

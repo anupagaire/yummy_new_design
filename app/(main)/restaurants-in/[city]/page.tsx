@@ -34,7 +34,6 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     title,
     description,
     alternates: { canonical: url },
-    // An empty list is a thin page — let it render, but keep it out of the index.
     robots: count > 0 ? 'index,follow' : { index: false, follow: true },
     openGraph: {
       title,
@@ -55,8 +54,6 @@ export default async function CityPage({ params }: PageProps) {
   const { city } = await params;
   const entry = await resolveCitySlug(city);
   if (!entry) notFound();
-
-  // Legacy/odd-cased slug → canonical slug, permanently.
   if (entry.slug !== city) permanentRedirect(`/restaurants-in/${entry.slug}`);
 
   const [restaurants, allCities] = await Promise.all([

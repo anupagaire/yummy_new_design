@@ -1,10 +1,3 @@
-/**
- * Single source of truth for customer-facing menu URLs.
- *
- * QR codes must ALWAYS encode the frontend menu page
- * (`{SITE_URL}/menu/{restaurantId}?token=…`), never a backend/API URL.
- * All menu-URL construction across the app should go through these helpers.
- */
 
 export const MENU_SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || 'https://yummynepal.com').replace(
   /\/+$/,
@@ -61,11 +54,7 @@ export function buildMenuUrl(
   return `${MENU_SITE_URL}/menu/${restaurantId}?${params.toString()}`;
 }
 
-/**
- * Resolve a menu token (from the API or localStorage) to an absolute
- * frontend URL. Prefers `raw_token` + `restaurantId`; otherwise falls back
- * to a caller-supplied URL and finally the token's stored `menu_url`.
- */
+
 export function menuUrlForToken(
   token: { raw_token?: string | null; menu_url?: string | null },
   restaurantId: number | string | null | undefined,
@@ -77,10 +66,7 @@ export function menuUrlForToken(
   return toFrontendMenuUrl(fallbackUrl) ?? toFrontendMenuUrl(token.menu_url);
 }
 
-/**
- * Append/replace the table or room param on an existing menu URL, so a
- * per-table QR always carries exactly one location value.
- */
+
 export function menuUrlWithLocation(
   baseUrl: string | null | undefined,
   isHotel: boolean,

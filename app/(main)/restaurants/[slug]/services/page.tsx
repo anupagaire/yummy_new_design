@@ -54,8 +54,6 @@ async function getServicesPage(restaurantId: number): Promise<ServicesData | nul
     );
     if (!res.ok) return null;
     const data = await res.json();
-
-    // Fetch photos if service exists
     let photos: Photo[] = [];
     if (data.id) {
       try {

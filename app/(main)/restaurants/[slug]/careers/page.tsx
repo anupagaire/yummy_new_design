@@ -3,7 +3,6 @@ import VacancyList from "@/components/career/VacancyList";
 import type { Metadata } from "next";
 import Link from "next/link";
 
-// ─── SEO Metadata (dynamic per restaurant) ───
 export async function generateMetadata({
   params,
 }: {
@@ -212,7 +211,6 @@ export default async function RestaurantCareers({
   );
 }
 
-// ─── Stat Item ───
 function StatItem({ value, label }: { value: number; label: string }) {
   return (
     <div>
@@ -227,29 +225,23 @@ function StatItem({ value, label }: { value: number; label: string }) {
   );
 }
 
-// ─── Divider ───
 function Divider() {
   return <div className="hidden sm:block w-px h-10 bg-white/25" />;
 }
 
-// ─── Circular Openings Badge ───
 function OpeningsBadge({ count }: { count: number }) {
   const size = 180;
   const strokeWidth = 8;
   const radius = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
-  // 20+ openings = full ring
   const progress = Math.min(count / 20, 1);
   const dashOffset = circumference * (1 - progress);
 
   return (
     <div className="relative shrink-0 flex items-center justify-center">
-      {/* Outer glow */}
       <div className="absolute inset-0 rounded-full bg-yellow-300/30 blur-3xl animate-pulse" />
 
-      {/* Main circle */}
       <div className="relative w-44 h-44 sm:w-52 sm:h-52 lg:w-60 lg:h-60">
-        {/* Rotating dashed outer ring */}
         <svg
           className="absolute inset-0 w-full h-full animate-[spin_20s_linear_infinite]"
           viewBox="0 0 200 200"
@@ -265,7 +257,6 @@ function OpeningsBadge({ count }: { count: number }) {
           />
         </svg>
 
-        {/* Progress ring */}
         <svg
           className="absolute inset-0 w-full h-full -rotate-90"
           viewBox="0 0 200 200"
@@ -308,7 +299,6 @@ function OpeningsBadge({ count }: { count: number }) {
           </div>
         </div>
 
-        {/* Pulsing live dot */}
         <div className="absolute top-2 right-3 sm:top-3 sm:right-4">
           <span className="relative flex h-2.5 w-2.5">
             <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-300 opacity-75" />

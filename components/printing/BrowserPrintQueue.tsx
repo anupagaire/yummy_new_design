@@ -77,10 +77,7 @@ export default function BrowserPrintQueue({ enabled = true }: { enabled?: boolea
             started = false;
           }
           if (!started) {
-            // Nothing was handed to the printer — a payload with no rendered
-            // HTML, or a browser that refused the iframe. Acknowledging this as
-            // printed would lose the ticket silently, so hand the claim back
-            // (the queue stays visible below) instead of leaving it stuck.
+
             notPrinted.push(job);
             try {
               await retryPrintJob(job.id);

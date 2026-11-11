@@ -151,14 +151,11 @@ export default function TrackOrderPage() {
         setError(`Could not load order (${res.status}). Retrying…`);
       }
     } catch {
-      // transient network error — next poll tick retries
     } finally {
       setLoading(false);
     }
   }, [orderId]);
 
-  // Customer cancellation for anonymous QR orders — the signed tracking token
-  // in the URL proves ownership.
   const handleCancel = useCallback(async () => {
     if (!trackingToken) {
       setCancelError('Please use the tracking link from your order confirmation to cancel.');
@@ -309,8 +306,7 @@ export default function TrackOrderPage() {
       };
 
       source.addEventListener('order_updated', () => {
-        // Re-fetch full order data to get complete batches from the serializer.
-        // The SSE payload may not include all fields the UI needs.
+
         if (!disposed) fetchStatus(trackingToken);
       });
 
@@ -319,13 +315,11 @@ export default function TrackOrderPage() {
         if (!disposed) fetchStatus(trackingToken);
       });
 
-      // NOTE: EventSource auto-reconnects on its own. We only intercept
-      // to switch from Go → Django after multiple consecutive failures.
+
       source.onerror = () => {
         if (disposed) return;
         connectedRef.current = false;
-        // EventSource is already attempting to reconnect — do NOT close it.
-        // Track consecutive failures to decide when to switch servers.
+
         failCount++;
         if (failCount >= 3 && activeUrl === goSSEUrl) {
           // Go SSE failed 3+ times — switch to Django SSE
@@ -348,22 +342,17 @@ export default function TrackOrderPage() {
     setReviewName(getCustomerDetails().name);
   }, []);
 
-  // Fetch active menu token when order loads so "Order More" can link to the menu
   useEffect(() => {
     if (!order?.restaurant) return;
     const restaurantId = typeof order.restaurant === 'number' ? order.restaurant : order.restaurant?.id;
     if (!restaurantId) return;
-    // The QR menu URL this device used to place the order is the most reliable
-    // fallback — the backend only stores menu_url for QR codes generated after
-    // the field was added, so older tokens return no URL at all.
+ 
     const cached = getMenuUrl(restaurantId);
     fetch(`${API}/api/v1/qr-menu/active_token/?restaurant_id=${restaurantId}&order_id=${orderId}`)
       .then(r => r.ok ? r.json() : null)
       .then(data => {
-        // Prefer the backend URL (authoritative, includes the order's table);
-        // fall back to the URL this device used to open the menu.
+
         setMenuUrl(data?.menu_url || cached || '');
-        // NOTE: data.token is the hashed token and cannot be used in URLs.
       })
       .catch(() => { if (cached) setMenuUrl(cached); });
   }, [order?.restaurant, API, orderId]);
@@ -449,15 +438,12 @@ export default function TrackOrderPage() {
   };
 
   const showCallWaiter = Boolean(order?.can_call_waiter);
-  // The answer to "did anybody see my call?" — the server tracks the call the
-  // boards claim, so this page can name whoever is on their way.
+
   const liveCall = order?.waiter_call ?? null;
   const waiterWaiting = liveCall?.status === 'open';
   const waiterGoing = liveCall?.status === 'acknowledged';
 
-  // While the call is still unclaimed, poll it faster than the 30s fallback
-  // above — somebody may take it any second, and the point of the whole queue
-  // is that the guest learns who is coming.
+
   useEffect(() => {
     if (!waiterWaiting) return;
     const id = window.setInterval(() => {
@@ -469,9 +455,7 @@ export default function TrackOrderPage() {
   const showCancel = Boolean(order?.can_cancel);
   const hasActions = showCallWaiter || showOrderMore || showCancel;
 
-  // The call's live state, shown with the actions so the guest sees the answer
-  // wherever they pressed the button from (rail on desktop, bottom bar on
-  // mobile), and never twice.
+
   const callStatusLine = (waiterWaiting || waiterGoing) && (
     <p
       className="text-[11px] text-center font-bold"
@@ -483,11 +467,7 @@ export default function TrackOrderPage() {
     </p>
   );
 
-  /**
-   * One action set rendered twice: a sticky bottom bar below `lg` (phone +
-   * tablet) and a sticky right-hand rail on `lg+`. Keeping both variants in a
-   * single function means the two layouts can never drift apart.
-   */
+
   const renderActions = (variant: 'rail' | 'bar') => {
     if (!hasActions) return null;
     const compact = variant === 'bar';

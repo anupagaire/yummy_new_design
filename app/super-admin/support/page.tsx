@@ -72,8 +72,7 @@ function QueueInner() {
   const [totalCount, setTotalCount] = useState(0);
   const [selected, setSelected] = useState<TicketDto | null>(null);
   const openedFocusRef = useRef(false);
-  // Id of the currently-open thread drawer — lets SSE-triggered refetches
-  // refresh the open conversation, not just the list behind it.
+
   const detailIdRef = useRef<number | null>(null);
 
   const buildQuery = useCallback((status: string, cat: string, page: number) => {
@@ -100,8 +99,7 @@ function QueueInner() {
       setTickets(data.results ?? []);
       setTotalCount(data.count ?? 0);
       setCurrentPage(page);
-      // A live refetch (SSE/poll) refreshes the open thread drawer too, with a
-      // full detail fetch (replies/status_events) — never with list rows.
+
       if (refetchOpenDetail && detailIdRef.current != null) {
         const dres = await apiFetch(`/api/v1/support/tickets/${detailIdRef.current}/`);
         if (dres.ok) setSelected(await dres.json());
@@ -113,8 +111,6 @@ function QueueInner() {
     }
   }, [buildQuery, tab, categoryFilter]);
 
-  // Queue stats: status counts + SLA breaches + escalations — one aggregate
-  // request replaces the per-status ?page_size=1 fan-out.
   const loadCounts = useCallback(async () => {
     const next: Record<string, number> = {};
     try {
@@ -129,9 +125,7 @@ function QueueInner() {
 
   const refreshAll = useCallback((silent = true, focus = false) => {
     loadCounts();
-    // `focus` additionally refetches the open thread drawer so new messages,
-    // status pills and SLA changes land in realtime while the user is
-    // reading the conversation (loadTickets refetches via retrieve endpoint).
+
     loadTickets(currentPage, tab, categoryFilter, silent, focus);
   }, [loadTickets, loadCounts, currentPage, tab, categoryFilter]);
 

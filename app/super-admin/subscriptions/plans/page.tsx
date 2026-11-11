@@ -80,7 +80,6 @@ const EMPTY_FORM: PlanFormData = {
   ordering: 0,
 };
 
-// ✅ FIX: Extract KeyValueInput as a separate component outside PlanFormModal
 function KeyValueInput({ 
   items, 
   onAdd, 

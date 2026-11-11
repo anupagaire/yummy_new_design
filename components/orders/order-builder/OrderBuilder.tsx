@@ -512,9 +512,7 @@ export default function OrderBuilder({
     setError('');
     try {
       if (addToOrderId != null) {
-        // Append the basket to an order already serving at this table. The
-        // endpoint adds one line at a time, so post in order and stop at the
-        // first failure (a partial add is still visible to the staff).
+
         for (const line of lines) {
           const res = await apiFetch(`/api/v1/admin/orders/${addToOrderId}/add-item/`, {
             method: 'POST',

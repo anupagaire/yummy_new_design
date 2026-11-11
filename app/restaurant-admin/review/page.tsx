@@ -51,11 +51,8 @@ function RestaurantReviewsContent() {
   const [menuLoading, setMenuLoading] = useState(false);
   const [menuTotalPages, setMenuTotalPages] = useState(1);
   const [selectedMenuReview, setSelectedMenuReview] = useState<MenuReview | null>(null);
-
-  // Mark review notifications as read when visiting this page
   useMarkNotificationsRead(['new_review']);
 
-  // Pagination
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [totalReviewCount, setTotalReviewCount] = useState(0);

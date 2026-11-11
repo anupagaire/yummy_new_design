@@ -331,40 +331,21 @@ export interface SettleOptions {
   payment_reference?: string;
   /** Percentage discount. Mutually exclusive with `discount_amount`. */
   discount_percent?: number | string;
-  /**
-   * Flat discount in Rs. Mutually exclusive with `discount_percent` — send one
-   * or the other. Capped server-side against the account's percentage limit
-   * converted to money, so a Rs. figure cannot bypass the cap.
-   */
+  
   discount_amount?: number | string;
   discount_reason?: string;
-  /**
-   * Real customer name to print on the bill. A QR guest orders as "Customer",
-   * so the counter can put the guest's actual name here at settle time.
-   */
+ 
   customer_name?: string;
-  /** Real customer phone to print on the bill. */
   customer_phone?: string;
-  /**
-   * Split settlement (part cash, part online/card/wallet). Set the **second**
-   * method and its amount; the first portion is the bill remainder and is
-   * derived server-side. Cash on either side still needs an open drawer, and a
-   * split cannot include credit.
-   */
+
   split_payment_method?: 'cash' | 'online' | 'wallet' | 'card';
   /** Amount paid by `split_payment_method`. */
   split_payment_amount?: number | string;
   split_payment_reference?: string;
-  /** Existing credit (pay later) tab the total is added to. */
   credit_account?: number;
-  /** Or open/reuse a tab for this customer (used when no account id is picked). */
   credit_customer_name?: string;
   credit_customer_phone?: string;
-  /**
-   * The counter PC (Print Bridge agent) this settlement was taken at. Two
-   * billing counters share a station, so this is what routes an automatic bill
-   * copy to the right counter. Optional: without it the station default is used.
-   */
+ 
   terminal_agent?: number;
 }
 

@@ -22,16 +22,7 @@ interface PeakHourWindow {
   end?: string | null
 }
 
-/**
- * The single-line label for the peak-hours badge.
- *
- * The API sends the configured windows twice: `peak_hours` as the raw list and
- * `peak_hours_summary` as a ready-formatted string. That raw list used to be
- * dropped straight into JSX, which throws "Objects are not valid as a React
- * child" the moment a manager saves opening hours in Settings — and the crash
- * takes the whole public restaurant page down. Always return a string or null
- * from here, whatever shape the API hands us.
- */
+
 function peakHoursLabel(restaurant: RestaurantHeroProps['restaurant']): string | null {
   const summary = restaurant.peak_hours_summary
   if (typeof summary === 'string' && summary.trim()) return summary.trim()

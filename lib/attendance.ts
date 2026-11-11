@@ -60,7 +60,6 @@ export type FaceVerificationState =
   | 'exempt'
   | 'unavailable';
 
-/** A staff member's own face-lock state. Never carries biometric data. */
 export interface FaceStatus {
   mode: FaceLockMode;
   required: boolean;

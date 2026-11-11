@@ -4,10 +4,21 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Vacancy } from "@/lib/career/types";
 import { createApplication } from "@/lib/career/api";
+import { getCaptchaToken, clearCaptchaSession } from "@/lib/captcha";
+import CaptchaField from "@/components/captcha/CaptchaField";
+import { getErrorMessage } from "@/lib/errors";
 import {
   X, User, Phone, Mail, Briefcase, FileText, Upload,
   CheckCircle2, Loader2, AlertCircle, Building2, MapPin,
 } from "lucide-react";
+
+// ─── File validation constants ───
+const ACCEPTED_TYPES = [
+  "application/pdf",
+  "application/msword",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+];
+const MAX_SIZE = 5 * 1024 * 1024; // 5 MB
 
 const input =
   "w-full rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm outline-none transition focus:border-[#513012] focus:ring-2 focus:ring-[#513012]/20";
@@ -47,27 +58,78 @@ export default function ApplyModal({
     if (!/^9[78]\d{8}$/.test(phone)) {
       return setError("Please enter a valid Nepali mobile number (98XXXXXXXX).");
     }
-    if (cv && cv.size > 5 * 1024 * 1024) {
+    if (cv && cv.size > MAX_SIZE) {
       return setError("CV must be smaller than 5MB.");
+    }
+    if (cv && !ACCEPTED_TYPES.includes(cv.type)) {
+      return setError("Only PDF, DOC, or DOCX files are allowed.");
     }
 
     setLoading(true);
-    try {
-      await createApplication({
-        vacancyId: vacancy.id,
-        vacancyTitle: vacancy.title,
-        restaurantSlug: vacancy.restaurantSlug,
-        restaurantName: vacancy.restaurantName,
-        fullName: fullName.trim(),
-        phone,
-        email: email.trim() || undefined,
-        experienceYears: Number(experience),
-        coverNote: note.trim() || undefined,
-        cvFileName: cv?.name,
+
+    // ─── CAPTCHA flow ───
+    const submitApplication = async (captchaToken: string) => {
+      // Attach the token as a header (matches the register page pattern).
+      // The api layer builds FormData internally; we override headers via a
+      // small wrapper: fetch here directly so we can set the captcha header.
+      const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "";
+
+      const form = new FormData();
+      form.append("vacancy", String(vacancy.id));
+      form.append("full_name", fullName.trim());
+      form.append("phone", phone);
+      if (email.trim()) form.append("email", email.trim());
+      form.append("experience_years", String(Number(experience)));
+      if (note.trim()) form.append("cover_note", note.trim());
+      if (cv) form.append("cv", cv);
+
+      const res = await fetch(`${API_BASE}/api/v1/careers/applications/`, {
+        method: "POST",
+        headers: {
+          "X-Captcha-Token": captchaToken, // sent via header, same as register
+        },
+        body: form,
+        // Do NOT set Content-Type — the browser adds the multipart boundary
       });
+
+      if (res.status === 403) {
+        clearCaptchaSession();
+        throw new Error("Captcha expired");
+      }
+
+      if (!res.ok) {
+        let errBody: any = null;
+        try {
+          errBody = await res.json();
+        } catch {
+          throw new Error("Failed to submit application. Please try again.");
+        }
+        throw new Error(
+          getErrorMessage(errBody) ||
+            "Failed to submit application. Please try again."
+        );
+      }
+    };
+
+    try {
+      const captchaToken = await getCaptchaToken("apply");
+      await submitApplication(captchaToken);
       setDone(true);
-    } catch {
-      setError("Something went wrong. Please try again.");
+    } catch (err: unknown) {
+      const msg = getErrorMessage(err) ?? "";
+      if (msg === "Captcha expired" || msg.includes("expired")) {
+        try {
+          const freshToken = await getCaptchaToken("apply");
+          await submitApplication(freshToken);
+          setDone(true);
+        } catch (retryErr: unknown) {
+          setError(
+            getErrorMessage(retryErr) || "Something went wrong. Please try again."
+          );
+        }
+      } else {
+        setError(msg || "Something went wrong. Please try again.");
+      }
     } finally {
       setLoading(false);
     }
@@ -289,13 +351,57 @@ export default function ApplyModal({
                     </span>
                     <input
                       type="file"
-                      accept=".pdf,.doc,.docx"
-                      onChange={(e) => setCv(e.target.files?.[0] ?? null)}
+                      accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                      onChange={(e) => {
+                        const f = e.target.files?.[0] ?? null;
+                        if (!f) {
+                          setCv(null);
+                          return;
+                        }
+                        if (f.size > MAX_SIZE) {
+                          setError("CV must be smaller than 5MB.");
+                          setCv(null);
+                          return;
+                        }
+                        if (!ACCEPTED_TYPES.includes(f.type)) {
+                          setError("Only PDF, DOC, or DOCX files are allowed.");
+                          setCv(null);
+                          return;
+                        }
+                        setError("");
+                        setCv(f);
+                      }}
                       className="hidden"
                     />
                   </label>
                 )}
               </div>
+
+              {/* reCAPTCHA notice — same wording as the register page */}
+              <p className="text-[11px] text-gray-500 mt-1 mb-1 text-center leading-relaxed">
+                Protected by reCAPTCHA —{" "}
+                <a
+                  href="https://policies.google.com/privacy"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="underline hover:text-gray-700"
+                >
+                  Privacy
+                </a>{" "}
+                &amp;{" "}
+                <a
+                  href="https://policies.google.com/terms"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="underline hover:text-gray-700"
+                >
+                  Terms
+                </a>{" "}
+                apply.
+              </p>
+
+              {/* Captcha widget — visible so users can solve it before submit */}
+              <CaptchaField action="apply" className="items-center" />
 
               {/* Error */}
               {error && (

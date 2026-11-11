@@ -29,8 +29,7 @@ export default function BranchSwitcher() {
       setBranches(list);
     }
   } catch {
-    // Branches unavailable (free plan, no branches, or API error) —
-    // silently hide the switcher instead of showing an error.
+
     setBranchesEnabled(false);
   } finally {
     setLoading(false);
@@ -41,9 +40,7 @@ export default function BranchSwitcher() {
     load();
   }, [load]);
 
-  // Don't render anything when branches aren't supported, loading, or no branches exist
   if (loading || !branchesEnabled || branches.length === 0) return null;
-  // Brand owner: dropdown with branches + "All (Brand)" option
   if (isBrandOwner) {
     return (
       <div className="relative">

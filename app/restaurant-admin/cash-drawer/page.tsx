@@ -55,10 +55,6 @@ export default function CashDrawerPage() {
 
   const [dateFrom, setDateFrom] = useState(today());
   const [dateTo, setDateTo] = useState(today());
-  // First paint only: point the report window at the day the open shift started,
-  // so an open shift is never hidden behind an empty "today". The check runs off
-  // a ref so a later date change (or a StrictMode remount) cannot clobber dates
-  // the user picked themselves.
   const bootstrappedWindow = useRef(false);
   const [openingFloat, setOpeningFloat] = useState('');
   const [counted, setCounted] = useState('');
@@ -110,8 +106,7 @@ export default function CashDrawerPage() {
     return () => {
       cancelled = true;
     };
-    // dateFrom is read only for the one-time bootstrap above.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+
   }, [load]);
 
   const flash = (message: string) => {

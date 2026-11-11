@@ -11,9 +11,7 @@ declare global {
         opts: {
           sitekey: string;
           callback(token: string): void;
-          /** Fired when the token expires (Turnstile tokens last 5 minutes). */
           'expired-callback'?: () => void;
-          /** Fired when the challenge cannot be completed. */
           'error-callback'?: () => void;
           theme?: 'light' | 'dark' | 'auto';
           size?: 'normal' | 'compact' | 'flexible';

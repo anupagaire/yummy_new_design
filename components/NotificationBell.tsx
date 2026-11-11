@@ -19,9 +19,6 @@ export default function NotificationBell() {
 
   const [showDropdown, setShowDropdown] = useState(false);
 
-  // grace-period related types get an accent color + (for
-  // grace_period_ending) a prominent inline "Renew Now" action button,
-  // instead of relying on the whole row being clickable.
   const GRACE_NOTIFICATION_STYLES: Record<string, { accent: string; bg: string }> = {
     grace_period_ending: { accent: '#b45309', bg: 'rgba(180,83,9,0.06)' },   // amber
     subscription_restricted: { accent: '#c2410c', bg: 'rgba(234,88,12,0.06)' }, // orange

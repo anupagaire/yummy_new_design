@@ -22,11 +22,7 @@ const ACTION_TONE: Record<string, string> = {
   cancelled: 'bg-rose-100 text-rose-700',
 };
 
-/**
- * Audit trail for one order: who did what, when, and who was standing in for
- * which duty. This is what makes "the counter covered the kitchen" checkable
- * instead of folklore.
- */
+
 export default function OrderTimeline({
   orderId,
   defaultOpen = false,

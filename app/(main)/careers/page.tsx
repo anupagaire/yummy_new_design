@@ -63,6 +63,7 @@ export const metadata: Metadata = {
 
 export default async function Careers() {
   const vacancies = await getAllVacancies();
+
   const restaurantCount = new Set(vacancies.map((v) => v.restaurantSlug)).size;
   const openCount = vacancies.filter((v) => v.status === "open").length;
   const departments = Array.from(
@@ -72,47 +73,68 @@ export default async function Careers() {
     new Set(vacancies.map((v) => v.location))
   ).filter(Boolean);
 
+  // ─── Structured data for Google Jobs ───
+  // Only include postings that can be fully described.
+  const jobPostings = vacancies
+    .filter((v) => v.status === "open" && !!v.deadline)
+    .slice(0, 20)
+    .map((v, i) => ({
+      "@type": "ListItem",
+      position: i + 1,
+      item: {
+        "@type": "JobPosting",
+        title: v.title,
+        description: v.description,
+        datePosted: v.createdAt || new Date().toISOString(),
+        validThrough: v.deadline!,
+        employmentType: normalizeEmploymentType(v.jobType),
+        hiringOrganization: {
+          "@type": "Organization",
+          name: v.restaurantName,
+        },
+        jobLocation: {
+          "@type": "Place",
+          address: {
+            "@type": "PostalAddress",
+            addressLocality: v.location || "Kathmandu",
+            addressCountry: "NP",
+          },
+        },
+        ...(v.salaryMin || v.salaryMax
+          ? {
+              baseSalary: {
+                "@type": "MonetaryAmount",
+                currency: "NPR",
+                value: {
+                  "@type": "QuantitativeValue",
+                  minValue: v.salaryMin ?? undefined,
+                  maxValue: v.salaryMax ?? undefined,
+                  unitText: "MONTH",
+                },
+              },
+            }
+          : {}),
+      },
+    }));
+
   return (
     <>
       {/* ─── Structured Data for Google Jobs ─── */}
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{
-          __html: JSON.stringify({
-            "@context": "https://schema.org",
-            "@type": "ItemList",
-            name: "Restaurant Jobs in Nepal",
-            description: "Open positions at top restaurants across Nepal",
-            numberOfItems: vacancies.length,
-            itemListElement: vacancies.slice(0, 20).map((v, i) => ({
-              "@type": "ListItem",
-              position: i + 1,
-              item: {
-                "@type": "JobPosting",
-                title: v.title,
-                description: v.description,
-                datePosted: v.createdAt || new Date().toISOString(),
-                validThrough: v.deadline,
-                employmentType: (v.jobType || "FULL_TIME")
-                  .toUpperCase()
-                  .replace("-", "_"),
-                hiringOrganization: {
-                  "@type": "Organization",
-                  name: v.restaurantName,
-                },
-                jobLocation: {
-                  "@type": "Place",
-                  address: {
-                    "@type": "PostalAddress",
-                    addressLocality: v.location || "Kathmandu",
-                    addressCountry: "NP",
-                  },
-                },
-              },
-            })),
-          }),
-        }}
-      />
+      {jobPostings.length > 0 && (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify({
+              "@context": "https://schema.org",
+              "@type": "ItemList",
+              name: "Restaurant Jobs in Nepal",
+              description: "Open positions at top restaurants across Nepal",
+              numberOfItems: jobPostings.length,
+              itemListElement: jobPostings,
+            }),
+          }}
+        />
+      )}
 
       {/* ─── Hero ─── */}
       <header className="relative bg-primary text-white overflow-hidden">
@@ -181,6 +203,22 @@ export default async function Careers() {
   );
 }
 
+// ─── Helpers ───
+function normalizeEmploymentType(jobType: string | undefined): string {
+  switch (jobType) {
+    case "full-time":
+      return "FULL_TIME";
+    case "part-time":
+      return "PART_TIME";
+    case "contract":
+      return "CONTRACTOR";
+    case "internship":
+      return "INTERN";
+    default:
+      return "FULL_TIME";
+  }
+}
+
 // ─── Stat Item ───
 function StatItem({ value, label }: { value: number; label: string }) {
   return (
@@ -196,12 +234,10 @@ function StatItem({ value, label }: { value: number; label: string }) {
   );
 }
 
-// ─── Divider ───
 function Divider() {
   return <div className="hidden sm:block w-px h-10 bg-white/15" />;
 }
 
-// ─── Circular Openings Badge ───
 function OpeningsBadge({ count }: { count: number }) {
   const size = 180;
   const strokeWidth = 8;
@@ -213,12 +249,9 @@ function OpeningsBadge({ count }: { count: number }) {
 
   return (
     <div className="relative shrink-0 flex items-center justify-center">
-      {/* Outer glow */}
       <div className="absolute inset-0 rounded-full bg-amber-400/20 blur-3xl animate-pulse" />
 
-      {/* Main circle */}
       <div className="relative w-44 h-44 sm:w-52 sm:h-52 lg:w-60 lg:h-60">
-        {/* Rotating dashed outer ring */}
         <svg
           className="absolute inset-0 w-full h-full animate-[spin_20s_linear_infinite]"
           viewBox="0 0 200 200"

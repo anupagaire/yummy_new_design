@@ -296,7 +296,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
       dispatchAuthTokensChanged();
 
-      // ✅ Retry /me/ with new token
       res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1/user/me/`, {
         headers: { Authorization: `Bearer ${newAccess}` },
       });
@@ -309,9 +308,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const raw = await res.json();
     const data = raw.data ?? raw;
-
-    // Keep the middleware's role cookie in step with the live session — it is
-    // what every role rule on protected routes reads.
     persistRoleCookie(data);
 
     setProfile({
@@ -343,7 +339,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         );
         if (restRes.ok) {
           const restData = await restRes.json();
-          devLog('[Auth] isBrandOwner check:', { restaurantId: data.restaurant, parent: restData.parent, isBrandOwner: !restData.parent });
           setIsBrandOwner(!restData.parent);
         } else {
           devLog('[Auth] Restaurant fetch failed:', restRes.status);
@@ -429,9 +424,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             JSON.parse(localStorage.getItem('currentUser') ?? localStorage.getItem('user') ?? 'null'),
           );
         } catch {
-          /* malformed cache — the next profile fetch re-issues it */
         }
-        devLog('✅ Token proactively refreshed!');
       }
     } catch (e) {
       devLog('Token check error:', e);
