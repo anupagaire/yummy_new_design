@@ -1,23 +1,9 @@
 "use client";
 
-import React, { useRef, useState, useEffect } from "react";
+import React, { useRef, useState } from "react";
 import Image from "next/image";
-import { Star, Heart, BarChart3, Users, ShieldCheck } from "lucide-react";
-import { motion, Variants } from "framer-motion";
-
-const cardVariants: Variants = {
-  hidden: { opacity: 0, y: 32 },
-  show: {
-    opacity: 1,
-    y: 0,
-    transition: { duration: 0.65, ease: [0.25, 0.1, 0.25, 1] },
-  },
-};
-
-const containerVariants = {
-  hidden: {},
-  show: { transition: { staggerChildren: 0.12 } },
-};
+import { Star, Heart, BarChart3, Users, ShieldCheck, Quote } from "lucide-react";
+import { motion } from "framer-motion";
 
 interface Restaurant {
   id: number;
@@ -33,33 +19,14 @@ interface Props {
 }
 
 const trustStats = [
-  {
-    icon: Heart,
-    title: "Trusted by 120+",
-    subtitle: "Restaurants across Nepal",
-  },
-  {
-    icon: BarChart3,
-    title: "Smarter Operations",
-    subtitle: "Save time & reduce errors",
-  },
-  {
-    icon: Users,
-    title: "Happy Customers",
-    subtitle: "Better experience every time",
-  },
-  {
-    icon: ShieldCheck,
-    title: "Secure & Reliable",
-    subtitle: "Your data is always safe",
-  },
+  { icon: Heart, title: "Trusted by 120+", subtitle: "Restaurants across Nepal" },
+  { icon: BarChart3, title: "Smarter operations", subtitle: "Save time, reduce errors" },
+  { icon: Users, title: "Happy customers", subtitle: "Better experience every time" },
+  { icon: ShieldCheck, title: "Secure and reliable", subtitle: "Your data is always safe" },
 ];
 
-// ✅ Helper function that doesn't use document (safe for SSR)
-const stripHtml = (html: string) => {
-  if (!html) return '';
-  return html.replace(/<[^>]*>/g, '').trim();
-};
+// SSR-safe HTML strip
+const stripHtml = (html: string) => (html ? html.replace(/<[^>]*>/g, "").trim() : "");
 
 const Testimonials = ({ data }: Props) => {
   const scrollerRef = useRef<HTMLDivElement>(null);
@@ -68,8 +35,8 @@ const Testimonials = ({ data }: Props) => {
   if (!data) return null;
 
   const section = data.testimonials_section || data;
-  const title = section.title || "Testimonials";
-  const badge = section.badge || "Guest Stories";
+  const title = section.title || "Loved by restaurants";
+  const badge = section.badge || "Guest stories";
   const description =
     section.subtitle ||
     section.description ||
@@ -78,158 +45,152 @@ const Testimonials = ({ data }: Props) => {
   let restaurants: Restaurant[] = section.restaurants || section.testimonials || [];
 
   if (data.testimonial && Array.isArray(data.testimonial) && restaurants.length > 0) {
-    restaurants = restaurants.map((restaurant: Restaurant, index: number) => ({
-      ...restaurant,
-      image: data.testimonial[index] || restaurant.image || "/placeholder.png",
+    restaurants = restaurants.map((r: Restaurant, i: number) => ({
+      ...r,
+      image: data.testimonial[i] || r.image || "/placeholder.png",
     }));
   }
 
-  const avatarPreview = restaurants.slice(0, 3);
+  const avatarPreview = restaurants.slice(0, 4);
+  const avgRating = restaurants.length
+    ? restaurants.reduce((sum, r) => sum + (r.rating || 5), 0) / restaurants.length
+    : 5;
+
+  // Split into two columns for the marquee; pad so each column feels full
+  let pool = [...restaurants];
+  while (pool.length > 0 && pool.length < 6) pool = [...pool, ...restaurants];
+  const colA = pool.filter((_, i) => i % 2 === 0);
+  const colB = pool.filter((_, i) => i % 2 === 1);
 
   const handleScroll = () => {
     const el = scrollerRef.current;
     if (!el) return;
-    const cardWidth = el.firstElementChild
-      ? (el.firstElementChild as HTMLElement).offsetWidth + 16
-      : el.clientWidth;
-    const index = Math.round(el.scrollLeft / cardWidth);
-    setActiveIndex(index);
+    const first = el.firstElementChild as HTMLElement | null;
+    const cardWidth = first ? first.offsetWidth + 12 : el.clientWidth;
+    setActiveIndex(Math.round(el.scrollLeft / cardWidth));
   };
 
   const scrollToIndex = (index: number) => {
     const el = scrollerRef.current;
-    if (!el) return;
-    const card = el.children[index] as HTMLElement | undefined;
-    if (card) {
-      el.scrollTo({ left: card.offsetLeft - 24, behavior: "smooth" });
-    }
+    const card = el?.children[index] as HTMLElement | undefined;
+    if (el && card) el.scrollTo({ left: card.offsetLeft - 16, behavior: "smooth" });
     setActiveIndex(index);
   };
 
   return (
-    <section className="relative bg-cream py-4 sm:py-6 md:py-2 overflow-hidden">
-      {/* Giant ghost quote mark watermark */}
+    <section className="relative bg-[#FDF8F0] overflow-hidden py-4 ">
+      {/* ── Background layers ── */}
       <div
         aria-hidden="true"
-        className="absolute -top-8 -left-4 text-[28vw] font-primary leading-none select-none pointer-events-none"
-        style={{ color: "rgba(0,0,0,0.04)", fontFamily: "Georgia, serif", lineHeight: 1 }}
-      >
-        &quot;
-      </div>
+        className="pointer-events-none absolute -top-32 -left-32 w-[420px] h-[420px] rounded-full"
+        style={{ background: "radial-gradient(circle, rgba(234,179,8,0.12) 0%, transparent 70%)" }}
+      />
       <div
         aria-hidden="true"
-        className="absolute -bottom-8 -right-4 text-[28vw] font-primary leading-none select-none pointer-events-none rotate-180"
-        style={{ color: "rgba(0,0,0,0.04)", fontFamily: "Georgia, serif", lineHeight: 1 }}
-      >
-        &quot;
-      </div>
+        className="pointer-events-none absolute -bottom-40 -right-32 w-[480px] h-[480px] rounded-full"
+        style={{ background: "radial-gradient(circle, rgba(220,38,38,0.08) 0%, transparent 70%)" }}
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 opacity-40"
+        style={{
+          backgroundImage: "radial-gradient(circle, rgba(180,130,40,0.2) 1px, transparent 1px)",
+          backgroundSize: "22px 22px",
+          maskImage: "radial-gradient(ellipse 70% 60% at 30% 40%, black 10%, transparent 100%)",
+          WebkitMaskImage: "radial-gradient(ellipse 70% 60% at 30% 40%, black 10%, transparent 100%)",
+        }}
+      />
 
-      <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 overflow-hidden">
-        <div className="grid grid-cols-1 lg:grid-cols-[280px_1fr] xl:grid-cols-[340px_1fr] gap-6 sm:gap-8 lg:gap-12 xl:gap-16 items-start">
+      <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] gap-10 lg:gap-14 items-center">
+          {/* ── LEFT: heading ── */}
           <motion.div
-            initial={{ opacity: 0, y: 30 }}
+            initial={{ opacity: 0, y: 24 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
-            transition={{ duration: 0.8 }}
-            className="relative lg:sticky lg:top-24"
+            transition={{ duration: 0.7 }}
           >
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-black/10 text-black text-[10px] sm:text-xs font-medium tracking-wide px-3 sm:px-4 py-1 sm:py-1.5 mb-4 sm:mb-6">
-              <Star size={10} className="sm:w-[12px] sm:h-[12px] fill-black" />
+            <span className="inline-flex items-center gap-1.5 bg-red-50 text-red-600 border border-red-100 text-xs font-medium px-3 py-1 rounded-full mb-5">
+              <Star size={12} className="fill-red-500 text-red-500" />
               {badge}
             </span>
 
-            <h2 className="font-primary text-2xl sm:text-4xl lg:text-5xl leading-[1.05] mb-3 sm:mb-4 text-black break-words">
+            <h2 className="font-primary text-3xl sm:text-4xl lg:text-5xl font-bold leading-[1.1] text-gray-900 mb-4 break-words">
               {title}
             </h2>
 
-            <div className="w-10 sm:w-14 h-0.5 bg-black/20 mb-4 sm:mb-6" />
-
-            <div 
-              className="text-xs sm:text-sm lg:text-base font-light leading-relaxed text-black/60 mb-6 sm:mb-8 max-w-sm prose prose-sm break-words"
+            <div
+              className="text-sm sm:text-base font-light leading-relaxed text-neutral-500 mb-8 max-w-md break-words"
               dangerouslySetInnerHTML={{ __html: description }}
             />
 
-            {/* Avatar stack */}
-            <div className="flex items-center gap-2 sm:gap-3">
-              <div className="flex -space-x-2 sm:-space-x-3">
+            {/* Rating summary card */}
+            <div className="inline-flex items-center gap-4 rounded-2xl bg-white/80 backdrop-blur border border-black/5 shadow-sm px-4 py-3">
+              <div className="flex -space-x-3">
                 {avatarPreview.map((r, i) => (
-                  <div
-                    key={r.id ?? i}
-                    className="relative w-8 h-8 sm:w-10 sm:h-11 rounded-full ring-2 ring-white overflow-hidden"
-                  >
-                    <Image
-                      src={r.image || "/placeholder.png"}
-                      alt={r.name || "Guest"}
-                      fill
-                      className="object-cover"
-                    />
+                  <div key={r.id ?? i} className="relative w-10 h-10 rounded-full ring-2 ring-white overflow-hidden">
+                    <Image src={r.image || "/placeholder.png"} alt={r.name || "Guest"} fill className="object-cover" />
                   </div>
                 ))}
-                <div className="w-8 h-8 sm:w-10 sm:h-11 rounded-full ring-2 ring-white bg-black text-white flex items-center justify-center text-[8px] sm:text-xs font-medium">
+                <div className="w-10 h-10 rounded-full ring-2 ring-white bg-gray-900 text-white flex items-center justify-center text-[10px] font-medium">
                   120+
                 </div>
               </div>
-              <span className="text-[10px] sm:text-sm font-light leading-tight text-black/70 break-words">
-                Happy
-                <br />
-                Partners
-              </span>
+              <div className="h-8 w-px bg-black/10" />
+              <div>
+                <div className="flex items-center gap-1">
+                  <span className="text-lg font-bold text-gray-900">{avgRating.toFixed(1)}</span>
+                  <div className="flex">
+                    {[...Array(5)].map((_, i) => (
+                      <Star key={i} size={12} className="text-amber-400 fill-amber-400" />
+                    ))}
+                  </div>
+                </div>
+                <p className="text-[11px] text-neutral-500 leading-tight">from happy partners</p>
+              </div>
             </div>
-
-            {/* Decorative dot grid */}
-            <div
-              aria-hidden="true"
-              className="hidden lg:block absolute -bottom-16 -left-2 w-32 h-24 opacity-40"
-              style={{
-                backgroundImage:
-                  "radial-gradient(circle, rgba(0,0,0,0.15) 1.5px, transparent 1.5px)",
-                backgroundSize: "14px 14px",
-              }}
-            />
           </motion.div>
 
-          {/* ── RIGHT: CARDS ── */}
+          {/* ── RIGHT: cards ── */}
           <div className="min-w-0">
             {restaurants.length > 0 ? (
               <>
-                {/* Desktop / tablet grid */}
-                <motion.div
-                  variants={containerVariants}
-                  initial="hidden"
-                  whileInView="show"
-                  viewport={{ once: true }}
-                  className="hidden sm:grid grid-cols-1 md:grid-cols-2 lg:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-5"
+                {/* Desktop / tablet: two vertical marquee columns */}
+                <div
+                  className="hidden sm:grid grid-cols-2 gap-4 h-[520px] overflow-hidden group/marquee"
+                  style={{
+                    maskImage: "linear-gradient(to bottom, transparent, black 12%, black 88%, transparent)",
+                    WebkitMaskImage: "linear-gradient(to bottom, transparent, black 12%, black 88%, transparent)",
+                  }}
                 >
-                  {restaurants.map((item, index) => (
-                    <TestimonialCard key={item.id ?? index} item={item} index={index} />
-                  ))}
-                </motion.div>
+                  <MarqueeColumn items={colA} duration={32} />
+                  <MarqueeColumn items={colB.length ? colB : colA} duration={40} reverse />
+                </div>
 
-                {/* Mobile carousel */}
+                {/* Mobile: swipe carousel */}
                 <div className="sm:hidden">
                   <div
                     ref={scrollerRef}
                     onScroll={handleScroll}
-                    className="flex gap-3 overflow-x-auto snap-x snap-mandatory pb-2 -mx-4 px-4 no-scrollbar"
+                    className="flex gap-3 overflow-x-auto snap-x snap-mandatory pb-2 -mx-4 px-4"
                     style={{ scrollbarWidth: "none" }}
                   >
                     {restaurants.map((item, index) => (
                       <div key={item.id ?? index} className="snap-start shrink-0 w-[85%]">
-                        <TestimonialCard item={item} index={index} />
+                        <TestimonialCard item={item} />
                       </div>
                     ))}
                   </div>
 
-                  {/* Dot pagination */}
                   {restaurants.length > 1 && (
-                    <div className="flex items-center justify-center gap-1.5 sm:gap-2 mt-4 sm:mt-5">
+                    <div className="flex items-center justify-center gap-1.5 mt-4">
                       {restaurants.map((_, i) => (
                         <button
                           key={i}
                           aria-label={`Go to testimonial ${i + 1}`}
                           onClick={() => scrollToIndex(i)}
                           className={`h-1.5 rounded-full transition-all duration-300 ${
-                            i === activeIndex ? "w-5 sm:w-6 bg-black" : "w-1.5 bg-black/15"
+                            i === activeIndex ? "w-6 bg-red-500" : "w-1.5 bg-black/15"
                           }`}
                         />
                       ))}
@@ -244,113 +205,109 @@ const Testimonials = ({ data }: Props) => {
         </div>
 
         {/* ── TRUST BAR ── */}
-        <div className="mt-8 sm:mt-14 md:mt-20 grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 md:gap-5 rounded-[1.5rem] border border-black/5 bg-black/[0.02] p-3 sm:p-5 md:p-6">
+        <motion.div
+          initial={{ opacity: 0, y: 16 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true }}
+          transition={{ duration: 0.6, delay: 0.1 }}
+          className="mt-12 sm:mt-16 grid grid-cols-2 md:grid-cols-4 rounded-3xl bg-white/70 backdrop-blur border border-black/5 shadow-sm overflow-hidden"
+        >
           {trustStats.map((stat, i) => {
             const Icon = stat.icon;
             return (
-              <div key={i} className="flex items-start gap-2 sm:gap-3 min-w-0">
-                <div className="shrink-0 w-7 h-7 sm:w-8 sm:h-9 rounded-full bg-black/10 text-black flex items-center justify-center">
-                  <Icon size={13} className="sm:w-[16px] sm:h-[16px]" />
+              <div
+                key={i}
+                className={`group flex items-center gap-3 p-4 sm:p-5 min-w-0 transition-colors hover:bg-red-50/50
+                  ${i % 2 === 0 ? "border-r border-black/5" : "md:border-r md:border-black/5"}
+                  ${i < 2 ? "border-b md:border-b-0 border-black/5" : ""}
+                  ${i === 3 ? "md:border-r-0" : ""}`}
+              >
+                <div className="shrink-0 w-10 h-10 rounded-xl bg-red-50 text-red-500 flex items-center justify-center transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-6">
+                  <Icon size={18} />
                 </div>
                 <div className="min-w-0">
-                  <p className="text-[11px] sm:text-sm font-medium leading-tight text-black break-words">
-                    {stat.title}
-                  </p>
-                  <p className="text-[9px] sm:text-xs font-light text-black/50 mt-0.5 leading-snug break-words">
-                    {stat.subtitle}
-                  </p>
+                  <p className="text-xs sm:text-sm font-semibold text-gray-900 leading-tight break-words">{stat.title}</p>
+                  <p className="text-[10px] sm:text-xs text-neutral-500 mt-0.5 leading-snug break-words">{stat.subtitle}</p>
                 </div>
               </div>
             );
           })}
-        </div>
+        </motion.div>
       </div>
+
+      <style>{`
+        @keyframes marqueeUp { from { transform: translateY(0); } to { transform: translateY(-50%); } }
+        @keyframes marqueeDown { from { transform: translateY(-50%); } to { transform: translateY(0); } }
+        .group\\/marquee:hover .marquee-track { animation-play-state: paused; }
+        @media (prefers-reduced-motion: reduce) { .marquee-track { animation: none !important; } }
+      `}</style>
     </section>
   );
 };
 
-function TestimonialCard({ item, index }: { item: Restaurant; index: number }) {
-  const cleanDescription = stripHtml(item.description || '');
-  
+function MarqueeColumn({
+  items,
+  duration,
+  reverse = false,
+}: {
+  items: Restaurant[];
+  duration: number;
+  reverse?: boolean;
+}) {
+  // Duplicate list so the -50% loop is seamless
+  const loop = [...items, ...items];
   return (
-    <motion.div
-      variants={cardVariants}
-      className="group relative flex flex-col h-full rounded-[1.5rem] sm:rounded-[1.75rem] border border-black/5 bg-black/[0.02] hover:bg-black/[0.05] hover:border-black/20 transition-all duration-500 overflow-hidden p-5 sm:p-8 min-w-0"
-    >
-      {/* Decorative index number */}
-      <span
-        aria-hidden="true"
-        className="absolute top-4 sm:top-6 right-5 sm:right-8 text-4xl sm:text-6xl font-primary leading-none text-black/[0.04] group-hover:text-black/10 transition-colors duration-500 select-none"
+    <div className="relative min-w-0">
+      <div
+        className="marquee-track flex flex-col gap-4"
+        style={{ animation: `${reverse ? "marqueeDown" : "marqueeUp"} ${duration}s linear infinite` }}
       >
-        {String(index + 1).padStart(2, "0")}
-      </span>
+        {loop.map((item, i) => (
+          <TestimonialCard key={`${item.id ?? "t"}-${i}`} item={item} />
+        ))}
+      </div>
+    </div>
+  );
+}
 
-      {/* Open quote */}
-      <div className="mb-3 sm:mb-5">
-        <span className="text-3xl sm:text-5xl leading-none font-serif text-black/20" aria-hidden="true">
-          &quot;
-        </span>
+function TestimonialCard({ item }: { item: Restaurant }) {
+  const text = stripHtml(item.description || "");
+  const rating = Math.round(item.rating || 5);
+
+  return (
+    <div className="group relative rounded-2xl bg-white border border-black/5 shadow-[0_2px_12px_rgba(0,0,0,0.04)] p-5 sm:p-6 transition-all duration-300 hover:shadow-[0_12px_32px_rgba(220,38,38,0.1)] hover:border-red-100 hover:-translate-y-1 min-w-0">
+      {/* Quote icon */}
+      <div className="absolute -top-3 right-5 w-8 h-8 rounded-full bg-red-500 text-white flex items-center justify-center shadow-md shadow-red-500/30 transition-transform duration-300 group-hover:rotate-12">
+        <Quote size={14} className="fill-white" />
       </div>
 
-      {/* Description - with break-words */}
-      <div 
-        className="text-sm sm:text-base font-light leading-relaxed italic flex-1 mb-6 sm:mb-8 prose prose-sm max-w-none break-words"
-        style={{ 
-          display: '-webkit-box',
-          WebkitLineClamp: 5,
-          WebkitBoxOrient: 'vertical',
-          overflow: 'hidden'
-        }}
-      >
-        <div 
-          dangerouslySetInnerHTML={{ __html: item.description || '' }}
-          className="[&>p]:mb-2 [&>p]:last:mb-0 break-words"
-        />
-      </div>
-
-      {/* Rating */}
-      <div className="flex items-center gap-0.5 sm:gap-1 mb-4 sm:mb-6 flex-wrap">
+      {/* Stars */}
+      <div className="flex items-center gap-0.5 mb-3">
         {[...Array(5)].map((_, i) => (
           <Star
             key={i}
-            size={11}
-            className={`sm:w-[13px] sm:h-[13px] ${i < Math.round(item.rating || 5) ? "text-black" : "text-black/15"}`}
-            fill={i < Math.round(item.rating || 5) ? "currentColor" : "none"}
+            size={13}
+            className={i < rating ? "text-amber-400 fill-amber-400" : "text-black/10"}
           />
         ))}
-        <span className="text-[10px] sm:text-xs text-black/30 ml-1.5 sm:ml-2 font-light">
-          {(item.rating || 5).toFixed(1)}
-        </span>
       </div>
 
-      {/* Thin separator */}
-      <div className="w-full h-px bg-black/5 mb-4 sm:mb-6" />
+      {/* Text */}
+      <p className="text-sm leading-relaxed text-neutral-700 mb-5 line-clamp-5 break-words">
+        {text}
+      </p>
 
-      {/* Author row */}
-      <div className="flex items-center gap-3 sm:gap-4 min-w-0">
-        <div className="relative w-9 h-9 sm:w-11 sm:h-11 shrink-0">
-          <Image
-            src={item.image || "/placeholder.png"}
-            alt={item.name || "Guest"}
-            fill
-            className="rounded-full object-cover ring-1 ring-black/10 group-hover:ring-black/30 transition-all duration-500"
-          />
+      {/* Author */}
+      <div className="flex items-center gap-3 pt-4 border-t border-dashed border-black/10 min-w-0">
+        <div className="relative w-10 h-10 shrink-0 rounded-full overflow-hidden ring-2 ring-red-100 group-hover:ring-red-300 transition-all">
+          <Image src={item.image || "/placeholder.png"} alt={item.name || "Guest"} fill className="object-cover" />
         </div>
         <div className="min-w-0">
-          <p className="font-medium text-sm sm:text-base leading-tight text-black break-words">
-            {item.name || "Happy Guest"}
-          </p>
-          {item.status && (
-            <p className="text-[8px] sm:text-[10px] uppercase tracking-[0.2em] sm:tracking-[0.25em] font-light mt-0.5 text-black/50 break-words">
-              {item.status}
-            </p>
-          )}
+          <p className="text-sm font-semibold text-gray-900 leading-tight truncate">{item.name || "Happy guest"}</p>
+          {item.status && <p className="text-xs text-neutral-500 mt-0.5 truncate">{item.status}</p>}
         </div>
       </div>
-
-      {/* Bottom animated line */}
-      <div className="absolute bottom-0 left-0 h-0.5 w-0 group-hover:w-full bg-black/30 transition-all duration-500 ease-out rounded-b-[1.5rem] sm:rounded-b-[1.75rem]" />
-    </motion.div>
+    </div>
   );
 }
 
