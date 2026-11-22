@@ -1,8 +1,18 @@
 'use client';
-import { sanitizeHTML } from "@/lib/sanitize";
-import { QrCode, Menu, UtensilsCrossed, LucideIcon, ShieldCheck, Leaf, Heart, Sparkles } from 'lucide-react';
-import { motion } from 'framer-motion';
-import Image from "next/image"
+
+import { sanitizeHTML } from '@/lib/sanitize';
+import {
+  QrCode,
+  Menu,
+  UtensilsCrossed,
+  LucideIcon,
+  ShieldCheck,
+  Leaf,
+  Heart,
+  Sparkles,
+} from 'lucide-react';
+import { motion, Variants } from 'framer-motion';
+import Image from 'next/image';
 import type { HowItWorksData } from '@/lib/homeData';
 
 const iconMap: Record<string, LucideIcon> = {
@@ -11,15 +21,24 @@ const iconMap: Record<string, LucideIcon> = {
   utensils_crossed: UtensilsCrossed,
 };
 
-// Static supporting highlights — purely decorative, not part of the API payload.
+// Static supporting highlights — decorative, not part of the API payload.
 const highlights: { icon: LucideIcon; title: string; description: string }[] = [
-  { icon: ShieldCheck, title: 'Quick & Easy', description: 'Save time and skip the wait' },
-  { icon: Leaf, title: 'Contactless', description: 'Safe, hygienic & modern' },
-  { icon: Heart, title: 'Delicious Experience', description: 'Focus on what matters most' },
-  { icon: Sparkles, title: 'Made for You', description: 'Personalized & convenient' },
+  { icon: ShieldCheck, title: 'Quick and easy', description: 'Skip the wait' },
+  { icon: Leaf, title: 'Contactless', description: 'Safe and hygienic' },
+  { icon: Heart, title: 'Delicious experience', description: 'Focus on the food' },
+  { icon: Sparkles, title: 'Made for you', description: 'Personal and convenient' },
 ];
 
-// Server component fetches how-it-works content (ISR-cached) and passes it in.
+const fadeUp: Variants = {
+  hidden: { opacity: 0, y: 24 },
+  show: { opacity: 1, y: 0, transition: { duration: 0.6, ease: [0.25, 0.1, 0.25, 1] } },
+};
+
+const stagger: Variants = {
+  hidden: {},
+  show: { transition: { staggerChildren: 0.15 } },
+};
+
 export default function HowItWorks({ data }: { data: HowItWorksData | null }) {
   const steps = data?.how_it_works_section?.steps ?? [];
   const title = data?.how_it_works_section?.title;
@@ -28,160 +47,160 @@ export default function HowItWorks({ data }: { data: HowItWorksData | null }) {
   return (
     <section
       aria-label="How to find and order from restaurants in Nepal"
-      className="relative py-3 sm:py-6 lg:py-2 bg-cream overflow-hidden"
+      className="relative overflow-hidden bg-[#FDF8F0] py-14 sm:py-5"
     >
-      {/* Ambient background sketch lines */}
-      <svg
-        aria-hidden="true"
-        className="hidden lg:block absolute top-6 left-6 w-48 h-48 text-primary/[0.06]"
-        viewBox="0 0 200 200"
-        fill="none"
-      >
-        <path d="M20 160 L20 60 M20 60 L60 40 L100 60 L100 160" stroke="currentColor" strokeWidth="1.5" />
-        <circle cx="140" cy="30" r="18" stroke="currentColor" strokeWidth="1.5" />
-      </svg>
-
-      {/* Right-side warm dining photograph (desktop only), matching reference layout */}
+      {/* ── Background layers ── */}
       <div
         aria-hidden="true"
-        className="hidden lg:block absolute top-0 right-0 h-full w-[30%] pointer-events-none"
+        className="pointer-events-none absolute -top-40 left-1/2 -translate-x-1/2 w-[600px] h-[400px] rounded-full"
+        style={{ background: 'radial-gradient(ellipse, rgba(249,115,22,0.1) 0%, transparent 70%)' }}
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 opacity-40"
+        style={{
+          backgroundImage: 'radial-gradient(circle, rgba(180,130,40,0.2) 1px, transparent 1px)',
+          backgroundSize: '22px 22px',
+          maskImage: 'radial-gradient(ellipse 60% 50% at 50% 55%, black 10%, transparent 100%)',
+          WebkitMaskImage: 'radial-gradient(ellipse 60% 50% at 50% 55%, black 10%, transparent 100%)',
+        }}
+      />
+
+      {/* Dining photo fading in from the right (desktop only) */}
+      <div
+        aria-hidden="true"
+        className="hidden xl:block pointer-events-none absolute top-0 right-0 h-full w-[26%] opacity-60"
+        style={{
+          maskImage: 'linear-gradient(to left, black 0%, transparent 100%)',
+          WebkitMaskImage: 'linear-gradient(to left, black 0%, transparent 100%)',
+        }}
       >
-        <div className="absolute inset-0 bg-gradient-to-r from-[#FDF8F0] via-[#FDF8F0]/70 to-transparent z-10" />
-        <Image
-          src="/how it work.avif"
-          alt="how_yummy_nepal_works"
-          width={200}
-          height={200}
-          className="w-full h-full object-cover opacity-80"
-        />
+        <Image src="/how it work.avif" alt="" fill sizes="26vw" className="object-cover" />
       </div>
 
-      <div className="relative z-10 max-w-6xl mx-auto px-4 sm:px-5">
+      <div className="relative z-10 max-w-6xl mx-auto px-4 sm:px-6">
+        {/* ── Header ── */}
         <motion.div
-          initial={{ opacity: 0, y: 30 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          transition={{ duration: 0.8 }}
-          className="mb-6 sm:mb-12 lg:mb-16 text-center max-w-2xl mx-auto"
+          variants={stagger}
+          initial="hidden"
+          whileInView="show"
+          viewport={{ once: true, amount: 0.4 }}
+          className="text-center max-w-2xl mx-auto mb-12 sm:mb-16"
         >
-          <h2 className="text-2xl sm:text-4xl lg:text-5xl xl:text-6xl font-bold text-gray-900 mb-2 sm:mb-4">
-            {title || 'How It '}
-            <span className="text-red-500 italic relative text-2xl sm:text-4xl lg:text-5xl xl:text-6xl">
-              Works
+          
+
+          <motion.h2
+            variants={fadeUp}
+            className="text-3xl sm:text-4xl lg:text-5xl font-bold text-gray-900 leading-[1.1] mb-4"
+          >
+            {title || 'How it '}
+            <span className="relative inline-block text-red-500 italic">
+              
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 120 12"
+                preserveAspectRatio="none"
+                className="absolute -bottom-2 left-0 w-full h-3 text-orange-300"
+              >
+                <path d="M2 8 Q 30 2, 60 7 T 118 5" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+              </svg>
             </span>
-          </h2>
+          </motion.h2>
 
-          <div
-            className="text-xs sm:text-sm lg:text-base text-primary/60 font-light leading-relaxed ql-content"
-            dangerouslySetInnerHTML={{ __html: sanitizeHTML(description || "Just 3 simple steps to enjoy your meal") }}
+          <motion.div
+            variants={fadeUp}
+            className="text-sm sm:text-base text-neutral-500 leading-relaxed ql-content"
+            dangerouslySetInnerHTML={{
+              __html: sanitizeHTML(description || 'Just 3 simple steps to enjoy your meal'),
+            }}
           />
-
-          <div className="flex items-center justify-center gap-2 mt-3 sm:mt-5">
-            <span className="h-px w-6 sm:w-8 bg-accent" />
-            <span className="w-1.5 h-1.5 rotate-45 bg-accent" />
-            <span className="h-px w-6 sm:w-8 bg-accent" />
-          </div>
         </motion.div>
 
-        <div className="relative">
-          {steps.length > 0 && (
-            <>
-              <div
-                aria-hidden="true"
-                className="hidden md:block absolute top-[3.75rem] left-[16.66%] right-[16.66%] h-px bg-primary/10 z-0"
-              />
+        {/* ── Steps ── */}
+        {steps.length > 0 && (
+          <div className="relative">
+            {/* Connector line + traveling dot (desktop) */}
+            <div
+              aria-hidden="true"
+              className="hidden md:block absolute top-8 h-0"
+              style={{
+                left: `calc(100% / ${steps.length * 2})`,
+                right: `calc(100% / ${steps.length * 2})`,
+              }}
+            >
               <motion.div
-                aria-hidden="true"
-                className="hidden md:block absolute top-[3.75rem] left-[16.66%] h-px bg-accent origin-left z-0"
                 initial={{ scaleX: 0 }}
                 whileInView={{ scaleX: 1 }}
                 viewport={{ once: true }}
                 transition={{ duration: 1.2, ease: 'easeOut', delay: 0.3 }}
-                style={{ width: '66.66%' }}
+                className="absolute inset-x-0 top-0 border-t-2 border-dashed border-red-200 origin-left"
               />
+              <span className="travel-dot absolute -top-[5px] w-2.5 h-2.5 rounded-full bg-red-500 shadow-[0_0_0_4px_rgba(239,68,68,0.15)]" />
+            </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6 md:gap-6 lg:gap-10 relative z-10">
-                {steps.map((step, index) => {
-                  const Icon = iconMap[step.icon] ?? QrCode;
+            <motion.ol
+              variants={stagger}
+              initial="hidden"
+              whileInView="show"
+              viewport={{ once: true, amount: 0.2 }}
+              className="steps-grid relative grid grid-cols-1 gap-5 sm:gap-6 md:gap-8"
+            >
+              {steps.map((step, index) => {
+                const Icon = iconMap[step.icon] ?? QrCode;
+                return (
+                  <motion.li
+                    key={step.id}
+                    variants={fadeUp}
+                    className="group relative flex md:flex-col items-start md:items-center gap-4 md:gap-0 md:text-center"
+                  >
+                    {/* Mobile vertical connector */}
+                    {index < steps.length - 1 && (
+                      <span
+                        aria-hidden="true"
+                        className="md:hidden absolute left-8 top-16 bottom-[-1.25rem] border-l-2 border-dashed border-red-200"
+                      />
+                    )}
 
-                  return (
-                    <motion.div
-                      key={step.id}
-                      initial={{ opacity: 0, y: 30 }}
-                      whileInView={{ opacity: 1, y: 0 }}
-                      viewport={{ once: true }}
-                      transition={{ duration: 0.6, delay: index * 0.15, ease: 'easeOut' }}
-                      className="group relative flex flex-col items-center text-center"
-                    >
-                      {/* Step number circle */}
-                      <div className="relative mb-3 sm:mb-5">
-                        <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-white border border-primary/10 flex items-center justify-center group-hover:border-accent/60 group-hover:shadow-lg transition-all duration-500">
-                          <div className="w-11 h-11 sm:w-14 sm:h-14 rounded-full bg-primary flex flex-col items-center justify-center transition-colors duration-500">
-                            <span className="text-[6px] sm:text-[7px] tracking-[0.2em] text-primary uppercase font-light leading-none">
-                              Step
-                            </span>
-                            <span className="text-base sm:text-lg font-semibold text-accent leading-none mt-0.5">
-                              {String(index + 1).padStart(2, '0')}
-                            </span>
-                          </div>
-                        </div>
-
-                        {/* Small icon badge */}
-                        <div className="absolute -bottom-1.5 -right-1.5 w-7 h-7 sm:w-9 sm:h-9 rounded-full bg-[#FFF4DC] border border-accent/30 flex items-center justify-center group-hover:bg-accent group-hover:border-accent transition-all duration-400 shadow-sm">
-                          <Icon className="w-3 h-3 sm:w-4 sm:h-4 text-secondary group-hover:text-white transition-colors duration-400" />
+                    {/* Icon tile */}
+                    <div className="relative shrink-0 md:mb-6">
+                      <div className="w-16 h-16 rounded-2xl bg-white border border-black/5 shadow-[0_4px_16px_rgba(0,0,0,0.06)] flex items-center justify-center rotate-[-6deg] transition-all duration-500 group-hover:rotate-0 group-hover:shadow-[0_12px_28px_rgba(220,38,38,0.18)]">
+                        <div className="w-11 h-11 rounded-xl bg-red-500 text-white flex items-center justify-center transition-transform duration-500 group-hover:scale-110">
+                          <Icon className="w-5 h-5" />
                         </div>
                       </div>
+                      <span className="absolute -top-2 -right-2 w-6 h-6 rounded-full bg-gray-900 text-white text-[11px] font-bold flex items-center justify-center ring-4 ring-[#FDF8F0]">
+                        {index + 1}
+                      </span>
+                    </div>
 
-                      {/* Compact Card */}
-                      <div className="flex-1 bg-white rounded-xl border border-primary/10 p-3 sm:p-5 hover:border-accent/40 hover:shadow-md transition-all duration-400 w-full">
-                        <h3 className="text-sm sm:text-base lg:text-lg font-bold text-primary mb-1 sm:mb-2 leading-snug">
-                          {step.title}
-                        </h3>
-                        <div
-                          className="text-[10px] sm:text-xs lg:text-sm text-primary/70 font-medium leading-relaxed ql-content"
-                          dangerouslySetInnerHTML={{ __html: sanitizeHTML(step.description) }}
-                        />
-
-                        {/* Bottom animated line */}
-                        <div className="mt-2 sm:mt-4 h-px w-6 sm:w-8 group-hover:w-full bg-accent transition-all duration-500 ease-out mx-auto" />
-                      </div>
-                    </motion.div>
-                  );
-                })}
-              </div>
-            </>
-          )}
-        </div>
-
-        {/* Supporting highlights row */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          transition={{ duration: 0.6, delay: 0.4 }}
-          className="mt-6 sm:mt-12 lg:mt-16 grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-6 border-t border-primary/10 pt-4 sm:pt-8"
-        >
-          {highlights.map((item, i) => {
-            const Icon = item.icon;
-            return (
-              <div key={item.title} className="flex items-start gap-1.5 sm:gap-2.5">
-                <Icon
-                  className="w-3 h-3 sm:w-4 sm:h-4 mt-0.5 shrink-0"
-                  style={{ color: i % 2 === 0 ? '#E63946' : '#FFB703' }}
-                />
-                <div>
-                  <p className="text-[10px] sm:text-xs lg:text-sm font-semibold text-primary leading-tight">
-                    {item.title}
-                  </p>
-                  <p className="text-[9px] sm:text-[11px] lg:text-xs text-primary/50 leading-tight mt-0.5">
-                    {item.description}
-                  </p>
-                </div>
-              </div>
-            );
-          })}
-        </motion.div>
+                    {/* Card */}
+                    <div className="flex-1 w-full rounded-2xl bg-white/80 backdrop-blur border border-black/5 p-5 sm:p-6 transition-all duration-300 group-hover:bg-white group-hover:-translate-y-1 group-hover:shadow-[0_12px_32px_rgba(220,38,38,0.08)]">
+                      <h3 className="text-base sm:text-lg font-bold text-gray-900 mb-1.5 leading-snug">
+                        {step.title}
+                      </h3>
+                      <div
+                        className="text-sm text-neutral-500 leading-relaxed ql-content"
+                        dangerouslySetInnerHTML={{ __html: sanitizeHTML(step.description) }}
+                      />
+                    </div>
+                  </motion.li>
+                );
+              })}
+            </motion.ol>
+          </div>
+        )}
       </div>
+
+      <style>{`
+        @media (min-width: 768px) {
+          .steps-grid {
+            grid-template-columns: repeat(${Math.max(steps.length, 1)}, minmax(0, 1fr));
+          }
+        }
+        @keyframes travel { 0% { left: 0%; opacity: 0; } 10% { opacity: 1; } 90% { opacity: 1; } 100% { left: 100%; opacity: 0; } }
+        .travel-dot { animation: travel 3.5s ease-in-out 1.5s infinite; }
+        @media (prefers-reduced-motion: reduce) { .travel-dot { animation: none; display: none; } }
+      `}</style>
     </section>
   );
 }

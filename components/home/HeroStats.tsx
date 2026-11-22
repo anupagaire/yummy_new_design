@@ -1,14 +1,6 @@
 import { getHeroStats, type HeroStat } from '@/lib/directory';
 
-/**
- * The homepage hero's stat row.
- *
- * This is a *server* component on purpose: `Hero` is a client component that
- * ships in the initial shell, so it receives this rendered tree as a prop and
- * wraps it in its own Suspense boundary. That way the hero still paints without
- * waiting on the API, but the counters arrive as real server-rendered markup
- * (crawlable, no client fetch) instead of a hardcoded claim.
- */
+
 
 const ROW_CLASS =
   'flex flex-wrap items-center justify-center lg:justify-start gap-x-8 gap-y-4 mt-10';
