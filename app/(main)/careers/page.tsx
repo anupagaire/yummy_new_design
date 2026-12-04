@@ -136,9 +136,7 @@ export default async function Careers() {
         />
       )}
 
-      {/* ─── Hero ─── */}
       <header className="relative bg-primary text-white overflow-hidden">
-        {/* Decorative blobs */}
         <div className="absolute inset-0 opacity-10 pointer-events-none">
           <div className="absolute -top-20 -right-20 w-80 h-80 rounded-full bg-amber-400 blur-3xl" />
           <div className="absolute -bottom-20 -left-20 w-80 h-80 rounded-full bg-amber-600 blur-3xl" />
@@ -146,7 +144,6 @@ export default async function Careers() {
 
         <div className="relative max-w-7xl mx-auto px-5 sm:px-8 lg:px-12 py-22 sm:py-24">
           <div className="grid lg:grid-cols-[1fr_auto] gap-10 lg:gap-16 items-center">
-            {/* Left: Text Content */}
             <div className="max-w-3xl">
               <h1 className="mt-5 text-4xl sm:text-5xl lg:text-6xl font-extrabold leading-tight tracking-tight">
                 Jobs at{" "}
@@ -159,7 +156,6 @@ export default async function Careers() {
                 restaurants, hotels, and cafes. Your next role is waiting for you.
               </p>
 
-              {/* Stats */}
               <div className="mt-8 flex flex-wrap items-center gap-x-8 gap-y-4">
                 <StatItem value={vacancies.length} label="Open Positions" />
                 <Divider />
@@ -171,14 +167,12 @@ export default async function Careers() {
               </div>
             </div>
 
-            {/* Right: Circular Badge */}
             <div className="flex justify-center lg:justify-end">
               <OpeningsBadge count={openCount} />
             </div>
           </div>
         </div>
 
-        {/* Wave divider */}
         <div className="absolute bottom-0 left-0 right-0 leading-none">
           <svg
             viewBox="0 0 1440 60"
@@ -193,7 +187,6 @@ export default async function Careers() {
         </div>
       </header>
 
-      {/* ─── Main ─── */}
       <main className="bg-[#faf9f6]">
         <div className="max-w-7xl mx-auto px-5 sm:px-8 lg:px-12 py-10 sm:py-14">
           <VacancyList vacancies={vacancies} showRestaurant />
@@ -203,7 +196,6 @@ export default async function Careers() {
   );
 }
 
-// ─── Helpers ───
 function normalizeEmploymentType(jobType: string | undefined): string {
   switch (jobType) {
     case "full-time":
@@ -219,7 +211,6 @@ function normalizeEmploymentType(jobType: string | undefined): string {
   }
 }
 
-// ─── Stat Item ───
 function StatItem({ value, label }: { value: number; label: string }) {
   return (
     <div>
@@ -267,7 +258,6 @@ function OpeningsBadge({ count }: { count: number }) {
           />
         </svg>
 
-        {/* Progress ring */}
         <svg
           className="absolute inset-0 w-full h-full -rotate-90"
           viewBox="0 0 200 200"
@@ -296,7 +286,6 @@ function OpeningsBadge({ count }: { count: number }) {
           />
         </svg>
 
-        {/* Inner content */}
         <div className="absolute inset-3 sm:inset-4 rounded-full bg-gradient-to-br from-white/10 to-white/5 backdrop-blur-sm border border-white/20 flex flex-col items-center justify-center text-center p-4">
           <div className="text-4xl sm:text-5xl lg:text-6xl font-extrabold text-amber-400 leading-none">
             {count}
@@ -310,7 +299,6 @@ function OpeningsBadge({ count }: { count: number }) {
           </div>
         </div>
 
-        {/* Pulsing live dot */}
         <div className="absolute top-2 right-3 sm:top-3 sm:right-4">
           <span className="relative flex h-2.5 w-2.5">
             <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75" />

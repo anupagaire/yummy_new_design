@@ -31,7 +31,6 @@ export default function ForgotPasswordPage() {
       }
 
       setSent(true);
-      // Redirect to verify page after a brief moment
       setTimeout(() => {
         router.push(`/forgot-password/verify?email=${encodeURIComponent(email.trim())}`);
       }, 1500);

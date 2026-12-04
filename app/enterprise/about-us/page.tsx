@@ -230,7 +230,6 @@ export default async function EnterpriseAboutPage() {
         </div>
       </section>
 
-      {/* CONTENT SECTION */}
       <section className="pt-6 pb-16 sm:pb-20 md:pb-28">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 md:px-12">
           <div className="flex items-center gap-3 sm:gap-4 mb-8 sm:mb-12">

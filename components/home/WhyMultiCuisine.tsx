@@ -19,6 +19,5 @@ export default async function WhyMultiCuisine() {
 
   if (!data) return null;
 
-  // Pass the fully loaded data as props to the Client Component
   return <WhyMultiCuisineClient initialData={data} />;
 }

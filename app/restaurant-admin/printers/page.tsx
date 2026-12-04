@@ -1621,8 +1621,6 @@ export default function PrintersPage() {
         </section>
       )}
 
-      {/* ── Rules ──────────────────────────────────────────────────────── */}
-      {/* ── Item routing ───────────────────────────────────────────────── */}
       {tab === 'routing' && (
         <section className="space-y-3">
           {routing === null ? (
@@ -1885,7 +1883,6 @@ export default function PrintersPage() {
         </section>
       )}
 
-      {/* ── Queue ──────────────────────────────────────────────────────── */}
       {tab === 'queue' && (
         <section className="space-y-3">
           {jobs.length === 0 ? (
@@ -1929,7 +1926,6 @@ export default function PrintersPage() {
         </section>
       )}
 
-      {/* ── History ────────────────────────────────────────────────────── */}
       {tab === 'history' && (
         <section className="space-y-3">
           <div className="flex flex-wrap items-center gap-2">
@@ -2019,7 +2015,6 @@ export default function PrintersPage() {
         </section>
       )}
 
-      {/* ── Preview ────────────────────────────────────────────────────── */}
       {preview && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"

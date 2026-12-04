@@ -160,12 +160,6 @@ function parseKeyValuePairs(val: any): { key: string; value: string }[] {
   return [];
 }
 
-/**
- * Labels for keys whose raw form is not what a customer should read.
- *
- * Every other key falls back to title-casing it (`max_tables` → "Max Tables"),
- * which is fine for a limit but turns a module gate into "Cctv Enabled".
- */
 const PLAN_LIMIT_LABELS: Record<string, string> = {
   cctv_enabled: 'CCTV cameras',
 };

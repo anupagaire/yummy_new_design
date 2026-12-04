@@ -11,15 +11,7 @@ import {
   fetchLiveAttendance, formatClock,
 } from '@/lib/attendance';
 
-/**
- * Who is at work right now, on the admin dashboard home.
- *
- * Attendance already existed but was only reachable by digging through the
- * sidebar, so managers never found it. This surfaces the headline numbers and
- * deep-links into the board.
- *
- * Users without the `manageStaff` permission get a 403 and see nothing.
- */
+
 export default function AttendanceSummaryCard() {
   const realtime = useRealtimeStream();
   const [summary, setSummary] = useState<LiveAttendanceSummary | null>(null);

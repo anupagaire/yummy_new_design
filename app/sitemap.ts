@@ -68,7 +68,7 @@ async function getEnterpriseByDomain(host: string) {
 }
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const headersList = await headers(); // Next.js 16: headers() is async
+  const headersList = await headers(); 
   const host = headersList.get("host") || "";
 
   if (host !== "yummynepal.com" && host !== "www.yummynepal.com") {
@@ -88,9 +88,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ];
   }
 
-  // No lastModified on static routes: `new Date()` here changes on every build
-  // and tells crawlers the page changed when it didn't, which erodes the trust
-  // Google puts in our real per-restaurant lastmod values.
+  
   const staticRoutes: MetadataRoute.Sitemap = DEFAULT_LINKS.map((link) => ({
     url: `${BASE_URL}${link.url}`,
     changeFrequency: link.url === "/" ? "daily" : "monthly",
@@ -117,7 +115,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const aboutUsRoutes = buildRestaurantRoutes("/about-us", 0.4);
   const servicesRoutes = buildRestaurantRoutes("/services", 0.4); 
 
-  // Demand-driven landing pages: one per real city and one per curated dish.
   const cities = await getCityList();
   const cityRoutes: MetadataRoute.Sitemap = cities.map((city) => ({
     url: `${BASE_URL}/restaurants-in/${city.slug}`,
@@ -131,7 +128,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.6,
   }));
 
-  // Branch routes — for each brand, fetch branches and add their pages
   const branchRoutes: MetadataRoute.Sitemap = [];
   for (const restaurant of restaurants) {
     const branches = await getBranches(restaurant.id);

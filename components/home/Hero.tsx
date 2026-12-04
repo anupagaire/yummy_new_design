@@ -18,8 +18,6 @@ function formatCity(city: string) {
   return city.charAt(0).toUpperCase() + city.slice(1).toLowerCase();
 }
 
-
-
 export default function HeroSection({ statsSlot }: { statsSlot?: ReactNode }) {
   const router = useRouter();
   const [query, setQuery] = useState("");
@@ -43,16 +41,12 @@ export default function HeroSection({ statsSlot }: { statsSlot?: ReactNode }) {
 
   return (
     <section className="relative min-h-screen overflow-x-hidden flex flex-col font-sans">
-      {/* ── Background image ── */}
       <div className="absolute inset-0 z-0">
        <Image
   src="/homebg.jpeg"
   fill
   priority
   quality={90}
-  // The homepage hero is the brand image, not a generic category — the old alt
-  // described the *category* ("Best Restaurants in Nepal") on the page that has
-  // to own the "Yummy Nepal" brand query.
   alt="Yummy Nepal — restaurant menus, prices and reviews across Nepal"
   className="object-cover object-[center_60%]"
   sizes="100vw"
@@ -71,28 +65,23 @@ export default function HeroSection({ statsSlot }: { statsSlot?: ReactNode }) {
     
       <div className="relative z-10 flex-1 flex flex-col items-center lg:items-start justify-center text-center lg:text-left px-5 sm:px-8 lg:px-16 pb-10 py-20">
         <div className="w-full max-w-3xl lg:max-w-2xl mx-auto lg:mx-0 flex flex-col items-center lg:items-start">
-          {/* Eyebrow / badge */}
-          {/* This is above the fold and commonly the LCP text, so it is painted
-              on first render — no client-side opacity gate. */}
+        
           <p className="inline-flex items-center gap-2 text-xs font-medium tracking-wide uppercase text-white bg-secondary rounded-full px-4 py-1.5 mb-6">
             <span aria-hidden>🍴</span> Taste the Tradition
           </p>
 
-          {/* Headline */}
           <h1 className="font-serif text-4xl sm:text-5xl lg:text-6xl font-semibold leading-[0.95] text-parchment">
             Nepal&apos;s Culinary  <span className="text-accent italic font-light"> <br /> Heritage </span>
            
            Delivered
           </h1>
 
-          {/* Subtext */}
           <p className="mt-5 max-w-xl text-sm sm:text-base font-light text-parchment/75 leading-relaxed">
             From the misty mountains to the vibrant streets of Kathmandu, explore
             authentic flavors, heritage venues, and the warm hospitality of the
             Himalayas.
           </p>
 
-          {/* ── Search card ── */}
           <div className="w-full max-w-xl mt-8">
             <form
               onSubmit={handleSearch}
@@ -131,7 +120,6 @@ export default function HeroSection({ statsSlot }: { statsSlot?: ReactNode }) {
               </button>
             </form>
 
-            {/* Popular search pills */}
             <div className="flex flex-wrap justify-center lg:justify-start gap-2 mt-4">
               {POPULAR_SEARCHES.map((tag) => (
                 <button
@@ -148,13 +136,9 @@ export default function HeroSection({ statsSlot }: { statsSlot?: ReactNode }) {
             </div>
           </div>
 
-          {/* ── Stats row ──
-              Built server-side from the live catalogue (see `HeroStats`) and
-              passed in as a slot so this component keeps no data dependency of
-              its own — the hero still paints in the initial shell. */}
+    
           {statsSlot}
 
-          {/* CTAs */}
           <div className="flex flex-wrap items-center justify-center lg:justify-start gap-4 mt-8">
             <Link
               href="/restaurants"
@@ -172,7 +156,6 @@ export default function HeroSection({ statsSlot }: { statsSlot?: ReactNode }) {
         </div>
       </div>
 
-      {/* ── Trust badges strip ── */}
       <div className="relative z-10 hidden md:flex items-center justify-center gap-10 bg-black/30 backdrop-blur-sm py-4 px-1">
         {TRUST_BADGES.map((b) => (
           <div key={b.title} className="flex items-center gap-8 text-parchment">

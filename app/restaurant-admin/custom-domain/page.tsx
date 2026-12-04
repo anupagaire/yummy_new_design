@@ -423,17 +423,13 @@ export default function CustomDomainPage() {
         </div>
       )}
 
-      {/* DNS health warning — verified domain stopped resolving */}
       {domain?.custom_domain && domain.custom_domain_verified && (
         <DnsHealthWarning customDomain={domain.custom_domain} onStatusChange={setDnsOk} />
       )}
 
-      {/* ── STEP 1 — idle or changing ── */}
       {(step === 'idle' || changingDomain) && (
         <>
-          {/* NEW: proactive block — no domain yet, and current plan doesn't support setting one up.
-              Only applies to a fresh setup (step === 'idle'), not to "changingDomain" since that
-              flow is reached from an already-grandfathered domain and handled by the warning modal. */}
+         
           {step === 'idle' && !changingDomain && !domain?.custom_domain && !planSupportsCustomDomain ? (
             <div className="rounded-2xl border border-accent-100 bg-accent-50/50 p-6 text-center space-y-2">
               <p className="text-2xl">🔒</p>
@@ -485,11 +481,9 @@ export default function CustomDomainPage() {
         </>
       )}
 
-      {/* ── STEP 2 — dns ── */}
       {step === 'dns' && !changingDomain && domain && (
         <div className="space-y-4">
 
-          {/* Current domain */}
           <div className="bg-white rounded-2xl border border-gray-100 p-5 flex items-center justify-between">
             <div>
               <p className="text-xs text-gray-400 mb-1">Connected Domain</p>
@@ -546,7 +540,6 @@ export default function CustomDomainPage() {
                 <p className="text-sm text-gray-600 leading-relaxed">
                   Proves you own this domain. Add this TXT record to your DNS provider.
                 </p>
-                {/* Table */}
                 <div className="bg-white rounded-xl border border-accent-100 overflow-hidden">
                   <div className="grid grid-cols-3 bg-accent-50/80 px-4 py-2 text-[10px] font-bold text-gray-400 uppercase tracking-wider">
                     <span>Type</span><span>Name / Host</span><span>Value</span>
@@ -663,7 +656,6 @@ export default function CustomDomainPage() {
         </div>
       )}
 
-      {/* ── STEP 3 — done ── */}
       {step === 'done' && domain?.custom_domain && !changingDomain && (
         <div className="bg-green-50 rounded-2xl border border-green-100 p-6 space-y-4">
           <div className="flex items-center gap-3">
@@ -821,10 +813,7 @@ export default function CustomDomainPage() {
         </div>
       )}
 
-      {/* ══════════════════════════════════════════
-          MODAL 2 — Change Domain Warning
-          (verify/ endpoint — NEW token generate हुन्छ ⚠️)
-      ══════════════════════════════════════════ */}
+
       {showChangeWarning && (
         <div
           className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4"
@@ -889,9 +878,6 @@ export default function CustomDomainPage() {
         </div>
       )}
 
-      {/* ══════════════════════════════════════════
-          MODAL 3 — Remove Domain Confirmation
-      ══════════════════════════════════════════ */}
       {showRemoveConfirm && (
         <div
           className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4"

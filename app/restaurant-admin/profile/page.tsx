@@ -254,7 +254,6 @@ export default function ProfilePage() {
 
   return (
     <div className="px-3 sm:px-4 md:px-6 lg:px-8 py-4 sm:py-6 space-y-4 sm:space-y-6 max-w-6xl mx-auto">
-      {/* Header */}
       <div className="space-y-1">
         <h2 className="text-xl sm:text-2xl md:text-3xl font-bold text-[#513012] flex items-center gap-2">
           <UserCircle className="w-5 h-5 sm:w-6 sm:h-6" /> Profile
@@ -262,13 +261,10 @@ export default function ProfilePage() {
         <p className="text-gray-500 text-xs sm:text-sm">Manage your personal information and account password</p>
       </div>
 
-      {/* Messages */}
       {error && <Alert type="error" msg={error} />}
       {successMsg && <Alert type="success" msg={successMsg} />}
 
-      {/* Two Column Layout */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6">
-        {/* Profile Information - Left Column (2/3) */}
         <div className="lg:col-span-2">
           <Card className="shadow-sm hover:shadow-md transition-shadow">
             <CardHeader className="px-4 sm:px-6 pt-4 sm:pt-6 pb-3 sm:pb-4">

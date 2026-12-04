@@ -133,13 +133,11 @@ export default function EnterprisePhotoGallery({
         </div>
       )}
 
-      {/* ── Lightbox ── */}
       {lightboxIndex !== null && (
         <div
           className="fixed inset-0 z-50 bg-secondary/95 flex items-center justify-center"
           onClick={closeLightbox}
         >
-          {/* Close */}
           <button
             className="absolute top-4 right-4 bg-white/10 hover:bg-white/20 text-white rounded-full p-2.5 transition z-10"
             onClick={closeLightbox}
@@ -147,12 +145,12 @@ export default function EnterprisePhotoGallery({
             <X size={20} />
           </button>
 
-          {/* Counter */}
+
           <div className="absolute top-4 left-1/2 -translate-x-1/2 bg-white/10 text-white text-sm px-4 py-1.5 rounded-full">
             {lightboxIndex + 1} / {photos.length}
           </div>
 
-          {/* Prev */}
+
           <button
             className="absolute left-4 bg-white/10 hover:bg-white/20 text-white rounded-full p-3 transition z-10"
             onClick={(e) => { e.stopPropagation(); prevPhoto() }}
@@ -160,7 +158,6 @@ export default function EnterprisePhotoGallery({
             <ChevronLeft size={24} />
           </button>
 
-          {/* Image */}
           <div
             className="relative w-[90vw] h-[85vh] max-w-5xl"
             onClick={(e) => e.stopPropagation()}

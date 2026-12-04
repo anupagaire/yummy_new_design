@@ -11,7 +11,6 @@ import { getWebsiteContent } from '@/lib/websiteContent';
 import { getAllHomeData } from '@/lib/homeData';
 // import NewArrivals from '@/components/home/NewArrivals';
 import CTA from '@/components/home/CTA';
-// import TopRatedCuisines from "@/components/home/TopRatedCuisines";
 import MoodCollections from "@/components/home/MoodCollections";
 import AdBanner from "@/components/home/AdBanner";
 import PromoMarquee from '@/components/PromoMarquee';
@@ -104,7 +103,6 @@ function HomeSectionsFallback() {
           ))}
         </div>
       </div>
-      {/* ExploreDirectory placeholder — same geometry to avoid layout shift. */}
       <div className="bg-cream py-10 sm:py-14">
         <div className="max-w-7xl mx-auto px-4 sm:px-8 lg:px-12">
           <div className="h-10 w-56 bg-black/5 rounded-full mb-8" />

@@ -204,24 +204,15 @@ export function unwrap<T>(data: unknown): T {
   return data as T;
 }
 
-// ── Order API ────────────────────────────────────────────────────────────
-
 export async function fetchAdminOrders(params: {
   status?: string;
   assignedToMe?: boolean;
-  /** Waiter "Unassigned / New" queue. */
   unassigned?: boolean;
-  /** Live work queue: open + unbilled, never date-bounded (server-side). */
   active?: boolean;
-  /** Explicit billed flag (billing history tabs). */
   isBilled?: boolean;
   pageSize?: number;
-  /**
-   * Server-resolved date window. The server applies this with the app timezone,
-   * so a device clock in another timezone cannot hide (or invent) a day.
-   */
+ 
   dateScope?: 'today' | 'yesterday' | '7d' | 'month' | 'all';
-  /** Legacy explicit bounds (YYYY-MM-DD, interpreted server-local). */
   dateFrom?: string;
   dateTo?: string;
 } = {}): Promise<WorkflowOrder[]> {

@@ -25,7 +25,6 @@ const trustStats = [
   { icon: ShieldCheck, title: "Secure and reliable", subtitle: "Your data is always safe" },
 ];
 
-// SSR-safe HTML strip
 const stripHtml = (html: string) => (html ? html.replace(/<[^>]*>/g, "").trim() : "");
 
 const Testimonials = ({ data }: Props) => {
@@ -79,7 +78,7 @@ const Testimonials = ({ data }: Props) => {
 
   return (
     <section className="relative bg-[#FDF8F0] overflow-hidden py-4 ">
-      {/* ── Background layers ── */}
+      {/* ─ Background layers ── */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute -top-32 -left-32 w-[420px] h-[420px] rounded-full"

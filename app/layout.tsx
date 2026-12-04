@@ -28,11 +28,6 @@ export const metadata: Metadata = {
   metadataBase: new URL(
     process.env.NEXT_PUBLIC_SITE_URL ?? "https://yummynepal.com"
   ),
-  // The root title/description is the default for every route that doesn't
-  // override it. It used to describe only the B2B side ("Restaurant & Hotel
-  // Management Platform"), which conflicted with the consumer-facing homepage
-  // and split the brand's entity signal. It now leads with the consumer
-  // proposition and keeps the platform angle second.
   title: "Yummy Nepal — Restaurant Menus, Prices & Reviews in Nepal",
   description:
     "Compare menus, prices and reviews from restaurants across Nepal. Scan QR menus and order online — the platform restaurants use to serve guests better.",
@@ -63,17 +58,6 @@ export const metadata: Metadata = {
 
 
 
-/**
- * The site chrome (navbar links/logo, footer columns) comes from an external
- * website-content API. Awaiting it in RootLayout itself blocked the first byte
- * of *every* route on that API — up to its 8s abort timeout when the backend
- * was slow, which is a large share of an LCP budget.
- *
- * Fetching it here, inside Suspense boundaries, lets Next stream the shell
- * immediately: the default navbar and a footer skeleton render on first paint,
- * and the API-backed version swaps in when the fetch resolves. The content is
- * cached (`revalidate: 3600`) so this is only a cold-cache concern.
- */
 async function SiteNavbar() {
   const content = await getWebsiteContent();
   return (
@@ -105,21 +89,7 @@ async function SiteFooter() {
 
 const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://yummynepal.com").replace(/\/+$/, "");
 
-/**
- * The site's `WebSite` + `Organization` graph.
- *
- * This replaces the `WebSite` block that used to live in `ClientLayout` — which
- * shipped on *every* route and told Google the site is called "Best Restaurants
- * in Nepal". `WebSite.name` is exactly what the brand query and the
- * site-name/sitelinks features read, so the name here has to be the real brand.
- * `Organization` + `sameAs` is what lets Google treat the Instagram, YouTube and
- * Facebook profiles as the *same* entity as this domain instead of competitors
- * for the brand name.
- *
- * Built from the CMS (so `sameAs` carries whatever profiles are configured) and
- * kept behind Suspense for the same reason as the navbar/footer above: awaiting
- * this endpoint in RootLayout itself blocked the first byte of every route.
- */
+
 async function SiteStructuredData() {
   const content = await getWebsiteContent();
   const sameAs: string[] = (content?.socials ?? [])
@@ -136,16 +106,13 @@ async function SiteStructuredData() {
             "@id": `${SITE_URL}/#website`,
             url: SITE_URL,
             name: "Yummy Nepal",
-            // The spellings people actually type — "yummynepal" is one word.
             alternateName: ["YummyNepal", "Yummy Nepal Restaurant Platform"],
             description:
               "Compare restaurant menus, prices and reviews across Nepal, scan QR menus and order online.",
             publisher: { "@id": `${SITE_URL}/#organization` },
             potentialAction: {
               "@type": "SearchAction",
-              // `/restaurants` reads ordering/amenities/city but NOT `q`, so the
-              // old target pointed at a page that silently ignored the query.
-              // `/search` is the route the navbar's own search box uses.
+ 
               target: `${SITE_URL}/search?q={search_term_string}`,
               "query-input": "required name=search_term_string",
             },
@@ -174,17 +141,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     className={`${playfair.variable} ${lato.variable}`}
   >
     <body className="antialiased">
-      {/* Apply the saved theme before first paint so dashboard pages never flash
-          light content before switching to dark. Keep the prefix list in step
-          with `THEMED_ROUTE_PREFIXES` in context/ThemeContext.tsx — only the
-          admin panel, the operational workspaces and their shared pages are
-          themed; the marketing site stays light. */}
       <script
         dangerouslySetInnerHTML={{
           __html: `(function(){try{var t=localStorage.getItem('yn-theme');if(t!=='dark')return;var p=location.pathname;var x=['/restaurant-admin','/super-admin','/kitchen','/waiter','/billing','/staff','/profile','/notifications'];for(var i=0;i<x.length;i++){if(p===x[i]||p.indexOf(x[i]+'/')===0){document.documentElement.classList.add('dark');break;}}}catch(e){}})();`,
         }}
       />
-      {/* Site identity for search engines — see SiteStructuredData above. */}
       <Suspense fallback={null}>
         <SiteStructuredData />
       </Suspense>
@@ -202,14 +163,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       >
         {children}
       </ClientLayout>
-
-      {/* Meta Pixel Code */}
-      {/* `beforeInteractive` injected this into the initial HTML and executed it
-          *before* any Next.js module — so the pixel's network fetch and execution
-          sat directly in front of hydration on every page. That delayed
-          interactivity (the exact window Cloudflare's INP samples land in) for
-          an analytics beacon nobody blocks on. `afterInteractive` still fires
-          the initial `PageView`, just after the app has become interactive. */}
       <Script
         id="meta-pixel"
         strategy="afterInteractive"
@@ -239,9 +192,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           alt=""
         />
       </noscript>
-      {/* End Meta Pixel Code */}
 
-      {/* Google Ads / Google Tag Code */}
       <Script
         async
         src="https://www.googletagmanager.com/gtag/js?id=AW-18433970498"
@@ -261,7 +212,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           `,
         }}
       />
-      {/* End Google Ads / Google Tag Code */}
     </body>
   </html>
 );

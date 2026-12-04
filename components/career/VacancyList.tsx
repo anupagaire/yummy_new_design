@@ -117,7 +117,6 @@ export default function VacancyList({
 
   return (
     <div className="space-y-6">
-      {/* ─── Search + Sort Bar ─── */}
       <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4 sm:p-5">
         <div className="flex flex-col lg:flex-row gap-3">
           {/* Search */}
@@ -278,7 +277,6 @@ export default function VacancyList({
         )}
       </div>
 
-      {/* ─── Vacancy Grid ─── */}
       {paginated.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-gray-200 bg-white p-12 sm:p-16 text-center">
           <div className="w-20 h-20 rounded-full bg-amber-50 flex items-center justify-center mx-auto mb-5">

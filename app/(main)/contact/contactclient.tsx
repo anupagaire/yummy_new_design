@@ -533,7 +533,6 @@ const phoneDigits = form.phone.replace(/\D/g, ''); // strip non-digits
           </div>
         </section>
 
-        {/* ── INFO STRIP ── */}
         <div className="info-strip">
           <div className="info-grid">
             {infoCards.map(({ icon: Icon, label, value, sub }) => (
@@ -549,10 +548,8 @@ const phoneDigits = form.phone.replace(/\D/g, ''); // strip non-digits
           </div>
         </div>
 
-        {/* ── MAIN ── */}
         <div className="main-section">
 
-          {/* FORM */}
           <div className="form-card">
             {success ? (
               <div className="success-state">

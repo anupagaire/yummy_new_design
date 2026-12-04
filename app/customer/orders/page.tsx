@@ -312,12 +312,10 @@ const handleCancel = async () => {
         </div>
       </div>
 
-      {/* Expanded */}
       {expanded && (
         <div className="border-t border-gray-100 px-4 py-5 bg-gray-50/50">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
 
-            {/* Items */}
             <div>
               <p className="text-xs font-bold uppercase tracking-widest mb-3 text-black/40">
                 Order Items ({order.items.length})
@@ -349,7 +347,6 @@ const handleCancel = async () => {
                 </span>
               </div>
 
-              {/* Order More button */}
               {order.status?.toLowerCase() !== 'cancelled' && order.status?.toLowerCase() !== 'abandoned' && menuUrl && (
                 <a
                   href={menuUrl}
@@ -359,8 +356,7 @@ const handleCancel = async () => {
                 </a>
               )}
 
-              {/* Call a waiter — dine-in only, and still available after delivery
-                  until the table is billed (server decides via can_call_waiter). */}
+            
               {isDineIn && (order.can_call_waiter ?? false) && (
                 <>
                   <button
@@ -391,7 +387,6 @@ const handleCancel = async () => {
                 <p className="mt-3 text-[11px] text-black/40">{order.can_cancel_reason}</p>
               )}
 
-              {/* Review button */}
               {isDelivered && (
                 <button
                   onClick={() => setShowReview(true)}
@@ -403,7 +398,6 @@ const handleCancel = async () => {
               )}
             </div>
 
-            {/* Info */}
             <div>
               <p className="text-xs font-bold uppercase tracking-widest mb-3 text-black/40">
                 {isTableOrder ? 'Table Info' : isRoomOrder ? 'Room Info' : 'Delivery Info'}
@@ -452,7 +446,7 @@ const handleCancel = async () => {
                 )}
               </div>
 
-              {/* Status timeline */}
+        
               <div className="mt-4 pt-3 border-t border-black/5">
                 <p className="text-xs font-bold uppercase tracking-widest mb-2 text-black/40">
                   Status
@@ -470,7 +464,7 @@ const handleCancel = async () => {
         </div>
       )}
 
-      {/* Review modal */}
+  
       {showReview && (
         <OrderReviewModal
           isOpen={showReview}
@@ -631,7 +625,7 @@ export default function CustomerOrdersPage() {
   return (
     <div className="space-y-5">
 
-      {/* Header */}
+
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-black">My Orders</h1>
@@ -647,7 +641,6 @@ export default function CustomerOrdersPage() {
         </button>
       </div>
 
-      {/* Error */}
       {error && (
         <div className="flex items-center gap-3 p-4 bg-red-50 border border-red-200 rounded-xl text-red-700 text-sm">
           {error}
@@ -655,7 +648,6 @@ export default function CustomerOrdersPage() {
         </div>
       )}
 
-      {/* Stats */}
       <div className="grid grid-cols-3 gap-3">
         {[
           { label: 'Total Orders', value: orders.length, color: 'black' },
@@ -669,7 +661,6 @@ export default function CustomerOrdersPage() {
         ))}
       </div>
 
-      {/* Search + Sort */}
       <div className="flex flex-col sm:flex-row gap-2">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-black/30" />
@@ -693,7 +684,6 @@ export default function CustomerOrdersPage() {
         </select>
       </div>
 
-      {/* Status filter tabs with counts */}
       <div className="flex gap-1.5 overflow-x-auto pb-1 scrollbar-hide">
         {STATUS_FILTERS.map(f => {
           const count = statusCounts[f.value] || 0;
@@ -722,7 +712,6 @@ export default function CustomerOrdersPage() {
         })}
       </div>
 
-      {/* Orders list */}
       {filteredOrders.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-16 rounded-2xl border-2 border-dashed bg-white/50"
           style={{ borderColor: 'rgba(0,0,0,0.08)' }}>

@@ -249,7 +249,6 @@ const RegisterRestaurant = () => {
               </div>
             </Section>
 
-            {/* Actions & Legal - Sticky on desktop */}
             <div className="space-y-4 lg:sticky lg:top-4">
               <p className="text-xs text-[#6f6b67] leading-relaxed">
                 Protected by reCAPTCHA —{" "}

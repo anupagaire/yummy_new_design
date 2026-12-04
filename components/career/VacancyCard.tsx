@@ -112,7 +112,6 @@ export default function VacancyCard({
           )}
         </p>
 
-        {/* ─── Truncated description ─── */}
         <p className="mt-2 text-sm text-stone-600 dark:text-stone-300 line-clamp-3">
           {vacancy.description}
         </p>

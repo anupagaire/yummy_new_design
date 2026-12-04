@@ -798,7 +798,6 @@ const handleUpdateCategory = async () => {
           price_with_vat: updated?.price_with_vat ?? m.price_with_vat,
         } : m));
       } else {
-        // e.g. the new price can't be mirrored onto the item's default options.
         const err = await res.json().catch(() => ({}));
         toast.error(err.price?.[0] || err.detail || 'Could not update price');
       }

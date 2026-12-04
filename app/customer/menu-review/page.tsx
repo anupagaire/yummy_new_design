@@ -204,7 +204,7 @@ function ReviewCard({
         </div>
       </div>
 
-      {/* Review Text */}
+
       {review.review ? (
         <div className="px-3 pb-2">
           <p className="text-sm text-black/70 leading-relaxed line-clamp-2">{review.review}</p>
@@ -215,7 +215,7 @@ function ReviewCard({
         </div>
       )}
 
-      {/* Photos */}
+
       {review.photos?.filter(p => p.photo_url).length > 0 && (
         <div className="px-3 pb-2 flex gap-1.5 flex-wrap">
           {review.photos.filter(p => p.photo_url).slice(0, 3).map(p => (
@@ -324,7 +324,7 @@ export default function CustomerReviewsPage() {
       {deleteTarget !== null && <DeleteConfirmModal reviewId={deleteTarget} onClose={() => setDeleteTarget(null)} onDeleted={handleDeleted} />}
 
       <div className="max-w-full px-4 sm:px-6 py-4 space-y-4">
-        {/* Header */}
+
         <div>
           <h1 className="text-2xl font-bold text-black">My Reviews</h1>
           <p className="text-sm text-black/50 mt-0.5">
@@ -358,7 +358,6 @@ export default function CustomerReviewsPage() {
           
           {!loading && !pageError && paged.length > 0 && (
             <>
-              {/* 2-Column Grid */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 {paged.map(r => (
                   <ReviewCard
@@ -370,7 +369,6 @@ export default function CustomerReviewsPage() {
                 ))}
               </div>
               
-              {/* Pagination */}
               {totalPages > 1 && (
                 <div className="flex items-center justify-between pt-4 border-t border-black/5 mt-4">
                   <Button 

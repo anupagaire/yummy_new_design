@@ -148,14 +148,12 @@ export default function About({ promos, ads, aboutContent, whyMultiCuisineSlot }
         @media (prefers-reduced-motion:reduce){.yn-in{animation:none}}
       `}</style>
 
-      {/* ============ HERO ============ */}
       <section className="relative overflow-hidden py-24 lg:py-22">
         <div className="absolute -right-24 top-0 h-80 w-80 rounded-full bg-amber-200/40 blur-3xl" />
         <div className="absolute -left-24 bottom-0 h-72 w-72 rounded-full bg-red-200/30 blur-3xl" />
 
         <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="grid items-center gap-10 lg:grid-cols-[0.9fr_1.1fr] lg:gap-14">
-            {/* image */}
             <div className="yn-in relative order-2 min-w-0 lg:order-1">
               <div className="absolute inset-0 translate-x-3 translate-y-3 rounded-[2rem] border-2 border-amber-300" />
               <div className="relative h-72 overflow-hidden rounded-[2rem] bg-white shadow-[0_30px_70px_rgba(60,30,20,0.15)] sm:h-96 lg:h-[30rem]">
@@ -174,7 +172,6 @@ export default function About({ promos, ads, aboutContent, whyMultiCuisineSlot }
               </div>
             </div>
 
-            {/* text */}
             <div className="yn-in order-1 min-w-0 lg:order-2" style={{ animationDelay: ".1s" }}>
               <h1 className="text-4xl font-bold leading-[1.05] text-gray-900 sm:text-5xl lg:text-6xl">
                 About <span className="italic text-red-500">Us</span>
@@ -204,7 +201,6 @@ export default function About({ promos, ads, aboutContent, whyMultiCuisineSlot }
             </div>
           </div>
 
-          {/* CTA band */}
           <div className="relative mt-14 overflow-hidden rounded-3xl bg-gray-900 px-6 py-8 sm:px-10">
             <div className="absolute -right-10 -top-10 h-40 w-40 rounded-full bg-red-500/30 blur-3xl" />
             <div className="relative flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
@@ -225,7 +221,6 @@ export default function About({ promos, ads, aboutContent, whyMultiCuisineSlot }
         </div>
       </section>
 
-      {/* ============ PLATFORM (toggle) ============ */}
       <section className="py-1 sm:py-1">
         <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
           <div className="mb-8 text-center">
@@ -341,7 +336,6 @@ export default function About({ promos, ads, aboutContent, whyMultiCuisineSlot }
 
       <AdBanner ads={ads} />
 
-      {/* ============ VIBES ============ */}
       {vibes.images && vibes.images.length > 0 && (
         <section aria-labelledby="vibes-heading" className="overflow-hidden py-10 sm:py-14">
           <div className="mx-auto mb-8 max-w-7xl px-4 sm:px-6 lg:px-8">
@@ -385,7 +379,6 @@ export default function About({ promos, ads, aboutContent, whyMultiCuisineSlot }
         helpLabel="Learn More"
       />
 
-      {/* ============ FEATURES ============ */}
       {features && features.length > 0 && (
         <section aria-labelledby="features-heading" className="bg-[#faf7f0] py-12 sm:py-16">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">

@@ -194,7 +194,6 @@ export default function PurchaseOrdersPage() {
                     key={po.id}
                     className="bg-white border border-gray-100 rounded-xl p-3.5 hover:border-[#513012]/20 transition-colors"
                   >
-                    {/* PO# + status */}
                     <div className="flex items-start justify-between gap-3 mb-2">
                       <div className="min-w-0 flex-1">
                         <p className="font-semibold text-sm text-gray-800 font-mono truncate">
@@ -550,7 +549,6 @@ export default function PurchaseOrdersPage() {
         </DialogContent>
       </Dialog>
 
-      {/* DETAIL DIALOG */}
       <Dialog open={!!detail} onOpenChange={o => !o && setDetail(null)}>
         <DialogContent
           aria-describedby={undefined}

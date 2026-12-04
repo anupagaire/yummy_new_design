@@ -77,9 +77,7 @@ export default function RestaurantAdminDashboard() {
   const isStaff = role === 'staff';
   const canViewOrders = isAdmin || currentUser?.permissions?.viewOrders;
   const canManageMenu = isAdmin || currentUser?.permissions?.menuSettings;
-  // Owner / admin / branch manager hold every permission implicitly; anyone else
-  // needs the flag. Credit reporting is management-only (the API enforces it,
-  // the fetch below swallows a 403 so an unauthorised role simply sees no card).
+ 
   const isManagerRole = ['owner', 'admin', 'super_admin', 'branch_manager'].includes(role);
   const canSeeCredit = isManagerRole || currentUser?.permissions?.operationsSettings === true;
 

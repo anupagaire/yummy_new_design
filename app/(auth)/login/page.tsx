@@ -19,22 +19,17 @@ function LoginSkeleton() {
           <div className="h-3 sm:h-4 w-28 sm:w-32 bg-primary/5 rounded-full mx-auto" />
         </div>
 
-        {/* Email Field Skeleton */}
         <div className="space-y-1.5 sm:space-y-2">
           <div className="h-3 sm:h-4 w-14 sm:w-16 bg-primary/10 rounded-full" />
           <div className="h-10 sm:h-12 w-full bg-primary/5 rounded-xl" />
         </div>
 
-        {/* Password Field Skeleton */}
         <div className="space-y-1.5 sm:space-y-2">
           <div className="h-3 sm:h-4 w-18 sm:w-20 bg-primary/10 rounded-full" />
           <div className="h-10 sm:h-12 w-full bg-primary/5 rounded-xl" />
         </div>
 
-        {/* Button Skeleton */}
         <div className="h-10 sm:h-12 w-full bg-secondary/20 rounded-xl" />
-
-        {/* Footer Skeleton */}
         <div className="h-3 sm:h-4 w-40 sm:w-48 bg-primary/5 rounded-full mx-auto" />
       </div>
     </div>
@@ -57,7 +52,6 @@ function LoginForm() {
     if (isLoading) return;
     if (!isAuthenticated) return;
 
-    // Already signed in → go straight to this role's workspace.
     router.replace(workspaceHome(currentUser?.role));
   }, [isAuthenticated, isLoading, currentUser, router]);
 
@@ -74,8 +68,7 @@ function LoginForm() {
       const res = await fetch(`${Base_URL}/api/v1/login/`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        // device_id lets the backend tell this browser apart from a new one, so
-        // the "new login" alert only fires the first time we sign in here.
+ 
         body: JSON.stringify({ email, password, device_id: getDeviceId() }),
       });
 
@@ -128,14 +121,12 @@ function LoginForm() {
         if (isSuperAdmin) primaryRole = 'super_admin';
         else if (isCustomer) primaryRole = 'customer';
         else {
-          // No restaurant and not a known role — likely an orphaned branch user.
-          // Block login instead of incorrectly granting super_admin access.
+
           setError('Your restaurant assignment has been removed. Please contact your administrator.');
           setLoading(false);
           return;
         }
       } else {
-        // Handles admin / branch manager / staff / kitchen / waiter / billing.
         primaryRole = resolvePrimaryRole(roleNames, true);
       }
       document.cookie = `role=${primaryRole}; path=/; max-age=86400; SameSite=Lax`;
@@ -178,8 +169,7 @@ function LoginForm() {
           inventorySuppliers: isAdmin,
           inventoryPurchaseOrders: isAdmin || isBranchManager,
           inventoryReceiving: isAdmin,
-          // Kitchen's narrow slice (read stock/recipes, record wastage, run
-          // counts) must match `AuthContext.buildUserFromProfile`.
+       
           inventoryRecipes: isAdmin || isKitchen,
           inventoryWastage: isAdmin || isBranchManager || isStaff || isKitchen,
           inventoryStockCounts: isAdmin || isBranchManager || isStaff || isKitchen,

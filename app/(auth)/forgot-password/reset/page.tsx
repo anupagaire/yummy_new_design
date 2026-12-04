@@ -98,7 +98,6 @@ function ResetForm() {
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-4">
-            {/* New Password */}
             <div className="space-y-1.5">
               <label htmlFor="new-password" className="text-xs sm:text-sm font-semibold text-primary/80">
                 New Password
@@ -124,7 +123,6 @@ function ResetForm() {
               </div>
             </div>
 
-            {/* Confirm Password */}
             <div className="space-y-1.5">
               <label htmlFor="confirm-password" className="text-xs sm:text-sm font-semibold text-primary/80">
                 Confirm Password

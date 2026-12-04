@@ -10,12 +10,6 @@ import { NotificationProvider } from '@/context/NotificationContext';
 import { NotificationSoundProvider } from '@/context/NotificationSoundContext';
 import NotificationToastContainer from '@/components/restaurant-admin/NotificationToastContainer';
 
-// The site's WebSite/Organization JSON-LD used to be injected here — which
-// meant it shipped on every single route and, worse, declared the site's name
-// as "Best Restaurants in Nepal". It now lives in app/layout.tsx as one
-// server-rendered graph with the real brand name and the social profiles
-// attached (`sameAs`).
-
 export default function ClientLayout({
   children,
   navbar,
@@ -27,10 +21,6 @@ export default function ClientLayout({
   footer: React.ReactNode;
 }) {
   const pathname = usePathname();
-
-  // Enterprise custom domains are rewritten to /enterprise/* by the middleware
-  // and render their own shell (EnterpriseNavbar/Footer in enterprise/layout.tsx),
-  // so the main-site chrome is skipped here entirely.
   const isEnterprisePage = pathname.startsWith('/enterprise');
   if (isEnterprisePage) return <>{children}</>;
 
@@ -73,10 +63,7 @@ export default function ClientLayout({
               {children}
               {!shouldHideFooter && footer}
               <NotificationToastContainer />
-              {/* Both toast libraries are used by feature pages (react-hot-toast in the
-                  inventory + staffs screens, sonner in the menu builder). Without a
-                  mounted <Toaster/> every toast.* call is a silent no-op, which made
-                  failed saves look like the buttons did nothing. */}
+        
               <HotToaster position="top-right" />
               <SonnerToaster position="top-right" richColors />
             </NotificationSoundProvider>

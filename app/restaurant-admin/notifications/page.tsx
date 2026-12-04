@@ -274,7 +274,6 @@ export default function NotificationsPage() {
           </div>
         </div>
 
-        {/* Notifications List */}
         {loading ? (
           <div className="space-y-2.5">
             {[...Array(5)].map((_, i) => (
@@ -298,9 +297,7 @@ export default function NotificationsPage() {
           </div>
         ) : (
           <>
-            {/* Notifications List */}
             <div className="space-y-2 sm:space-y-3">
-              {/* Desktop View */}
               <div className="hidden sm:block space-y-2.5">
                 {notifications.map((notification) => (
                   <NotificationDesktopCard

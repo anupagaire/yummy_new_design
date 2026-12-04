@@ -1913,7 +1913,6 @@ const renderTableQRCard = (location: DineLocation) => {
       </CardContent>
     </Card>
 
-    {/* RIGHT: Your Locations */}
     <Card className="h-full">
       <CardHeader>
         <CardTitle className="text-[#513012] dark:text-white">
@@ -2045,7 +2044,6 @@ const renderTableQRCard = (location: DineLocation) => {
   </div>
 </section>
 
-        {/* ── STEP 2 — YOUR QR CODES ─────────────────────────────────── */}
         <section id="your-qr-codes" className="space-y-4 scroll-mt-24">
           <div className="flex items-start gap-3">
             <div className="w-8 h-8 shrink-0 rounded-full flex items-center justify-center text-white text-sm font-bold" style={{ background: '#513012' }}>2</div>

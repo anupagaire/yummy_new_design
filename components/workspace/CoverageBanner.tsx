@@ -42,14 +42,7 @@ function toneFor(state: CoverageDutyState): Tone {
   return 'covering';
 }
 
-/**
- * Explains, on the board it affects, who is expected to do the work right now.
- *
- * A covered board is never silent: the operator has to know they are standing in
- * for an absent role — and that the action will be attributed to them as
- * "covering" in the audit trail — otherwise the counter ends up redoing work the
- * kitchen already did.
- */
+
 export default function CoverageBanner({
   duty,
   state,
@@ -61,19 +54,11 @@ export default function CoverageBanner({
   state: CoverageDutyState | undefined;
   coverage: CoverageResponse | null;
   compact?: boolean;
-  /**
-   * True only while the coverage request is genuinely in flight (`useCoverage`
-   * clears it on error). The banner sits above the work queue on every board, so
-   * appearing a second late used to shove the whole queue down — the shift
-   * Cloudflare reports on /billing and the order boards.
-   */
+ 
   loading?: boolean;
 }) {
   if (!state) {
-    // Hold exactly the space a one-line banner needs, so resolving coverage
-    // costs no layout shift. `invisible` keeps it out of the accessibility tree
-    // and the tab order, and it is only held while a response is actually
-    // coming: an error or a disabled module still renders nothing at all.
+    
     if (!loading) return null;
     return (
       <div

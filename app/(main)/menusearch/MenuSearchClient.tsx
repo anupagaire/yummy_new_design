@@ -15,16 +15,13 @@ export function MenuSearchSkeleton() {
         </div>
       </div>
 
-      {/* Content Skeleton */}
       <div className="max-w-7xl mx-auto px-6 sm:px-12 lg:px-16 py-10">
-        {/* Filters Skeleton */}
         <div className="flex flex-col sm:flex-row gap-4 mb-8">
           <div className="h-12 flex-1 bg-white rounded-xl border border-primary/5 animate-pulse" />
           <div className="h-12 w-40 bg-white rounded-xl border border-primary/5 animate-pulse" />
           <div className="h-12 w-32 bg-secondary/20 rounded-xl animate-pulse" />
         </div>
 
-        {/* Cards Grid Skeleton */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {[...Array(6)].map((_, i) => (
             <div key={i} className="bg-white rounded-2xl border border-primary/5 overflow-hidden animate-pulse">
@@ -60,16 +57,13 @@ function MenuSearchContent() {
   const cityFromUrl = searchParams.get('city') ?? '';
   const [selectedCity, setSelectedCity] = useState(cityFromUrl);
 
-  // Keep local state in sync if the URL changes (e.g. new search from hero)
   useEffect(() => {
     setSelectedCity(cityFromUrl);
   }, [cityFromUrl]);
 
   return (
     <div className="min-h-screen bg-[#FAF9F6] py-10">
-      {/* Header */}
       <div className="relative bg-gradient-to-br from-primary via-[#132842] to-primary py-14 px-4 overflow-hidden">
-        {/* Background Blobs */}
         <div className="absolute top-0 right-0 w-100 h-100 bg-accent/10 rounded-full blur-[100px] -translate-y-1/2 translate-x-1/4" />
         <div className="absolute bottom-0 left-0 w-75 h-75 bg-secondary/10 rounded-full blur-[100px] translate-y-1/2 -translate-x-1/4" />
         

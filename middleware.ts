@@ -87,10 +87,7 @@ export async function middleware(request: NextRequest) {
         const results = data.results ?? [];
         const restaurant = results.find((r: any) => matchesSlug(r.name ?? '', slug));
         if (restaurant) {
-          // Legacy URLs (pre separator-normalisation, e.g. `chhitomithotowakka`
-          // for `Chhitomitho_towakka`) must not 404 or serve duplicate content.
-          // Send a permanent 308 to the canonical slug, keeping any sub-path
-          // (/menu, /reviews, …) intact.
+      
           const canonical = toSlug(restaurant.name ?? '');
           if (canonical && canonical !== slug) {
             const url = request.nextUrl.clone();
@@ -99,9 +96,7 @@ export async function middleware(request: NextRequest) {
           }
         }
         if (restaurant?.custom_domain && restaurant.custom_domain_verified) {
-          // Domain already verified by super-admin via DNS TXT record.
-          // The move to the custom domain is intended to be permanent, so a
-          // 308 (not a 302) is what tells Google to transfer ranking signals.
+
           return NextResponse.redirect(
             `https://${restaurant.custom_domain}`,
             { status: 308 }
@@ -109,19 +104,14 @@ export async function middleware(request: NextRequest) {
         }
       }
     } catch {
-      // Silently fall through — page renders normally
     }
   }
 
   const isAdminRoute    = pathname.startsWith("/super-admin") || pathname.startsWith("/restaurant-admin");
   const isCustomerRoute = pathname.startsWith("/customer");
-  // Shared account page — any signed-in role may open it (no role restriction).
   const isProfileRoute  = pathname === "/profile" || pathname.startsWith("/profile/");
-  // Shared notification center — any signed-in role may open it.
   const isNotificationsRoute = pathname === "/notifications" || pathname.startsWith("/notifications/");
-  // Dedicated operational workspaces. Each route lists every role that may open
-  // it: the role that owns it, plus the roles that cover for it when it is
-  // offline or has no device (see `WORKSPACE_ROUTE_ROLES`).
+
   const matchedWorkspace = Object.keys(WORKSPACE_ROUTE_ROLES).find(
     (route) => pathname === route || pathname.startsWith(`${route}/`)
   );
@@ -142,12 +132,6 @@ export async function middleware(request: NextRequest) {
 
   const role = request.cookies.get("role")?.value?.toLowerCase();
 
-  // Fail closed when the cookie is gone. The role cookie lives as long as the
-  // session now (see `persistRoleCookie`), but a session established before that
-  // fix can still be holding a valid token with no role: every rule below would
-  // read `role` as undefined and let a kitchen/waiter/billing user open the
-  // admin panel. Send them back to login instead — signing in re-issues both
-  // cookies.
   if (!role) {
     const loginUrl = new URL("/login", request.url);
     loginUrl.searchParams.set("redirect", pathname);
@@ -186,14 +170,11 @@ export async function middleware(request: NextRequest) {
   }
 
   if (isProfileRoute || isNotificationsRoute) {
-    // Authenticated by the token check above; no further role rules.
     return NextResponse.next();
   }
 
   if (isAdminRoute) {
     if (isOperationalOnly) {
-      // Kitchen/Waiter/Billing work from their own boards. They can now reach the
-      // boards they cover, so nothing is hidden behind the admin panel for them.
       return NextResponse.redirect(new URL(homeForRole(role), request.url));
     }
     if (pathname.startsWith("/super-admin") && role !== "super_admin") {
@@ -202,9 +183,7 @@ export async function middleware(request: NextRequest) {
     if (pathname.startsWith("/restaurant-admin") && role === "super_admin") {
       return NextResponse.redirect(new URL("/super-admin", request.url));
     }
-    // Staff have their own workspace; the admin panel is not one of them.
-    // Keep the query string so notification deep links (?highlight=<order>)
-    // still open the order they point at.
+
     if (pathname.startsWith("/restaurant-admin") && role === "staff") {
       const staffHome = new URL("/staff", request.url);
       staffHome.search = request.nextUrl.search;

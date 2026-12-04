@@ -794,7 +794,6 @@ const loadAdvertisers = async () => {
         )}
       </div>
 
-      {/* Create/Edit Banner Modal */}
       {modalMode && (
         <Modal
           title={modalMode === "create" ? "Create New Banner" : "Edit Banner"}

@@ -639,12 +639,10 @@ function OrderDrawer({
 
   return (
     <>
-      {/* Overlay */}
       <div
         className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 md:p-6"      style={{ background: 'rgba(20,10,2,0.92)', backdropFilter: 'blur(4px)' }}
       onClick={onClose}
     >
-        {/* Card */}
         <div
           onClick={(e) => e.stopPropagation()}
           className="relative w-full overflow-y-auto rounded-2xl sm:rounded-3xl shadow-2xl"
@@ -677,7 +675,6 @@ function OrderDrawer({
               overflowY: 'auto',
             }}
           >
-            {/* ---------------- LEFT: Order Summary ---------------- */}
             <div
               className="order-modal-left"
               style={{
@@ -794,7 +791,6 @@ function OrderDrawer({
                 </p>
               </div>
 
-              {/* Mountain illustration footer - hidden on very small screens */}
               <div
                 className="hidden sm:block mt-auto -mx-7"
                 style={{
@@ -808,7 +804,6 @@ function OrderDrawer({
               />
             </div>
 
-            {/* ---------------- RIGHT: Details form ---------------- */}
             <div className="order-modal-right" style={{ padding: '16px 16px 20px' }}>
               <p
                 className="text-[11px] sm:text-[13px] font-bold uppercase tracking-widest mb-1 flex items-center gap-1.5"
@@ -909,7 +904,6 @@ function OrderDrawer({
   </div>
 )}
 
-              {/* Visible Turnstile widget for the order submit (action "order"). */}
               <div className="mt-3 sm:mt-4 flex justify-center">
                 <CaptchaField action="order" />
               </div>
@@ -1343,17 +1337,11 @@ function MenuItemCard({ item, categoryName, qty, onAdd, onUpdate }: {
   );
 }
 
-/**
- * Centered loading state shared by the Suspense fallback and the in-component
- * `loading` state. The old fallback was a bare `min-h-screen` div, so the page
- * flashed blank before the spinner/menu appeared.
- */
+
 function PublicMenuSkeleton() {
   return (
     <>
-      {/* Fonts are self-hosted via next/font in the root layout — see
-          app/layout.tsx — so this page no longer injects a Google Fonts
-          stylesheet. */}
+     
       <div className="min-h-screen flex flex-col items-center justify-center gap-4" style={{ background: '#fdf6ec' }}>
         <div className="w-12 h-12 rounded-full border-4 animate-spin" style={{ borderColor: '#b8936a', borderTopColor: 'transparent' }} />
         <p style={{ color: '#8a6040', fontSize: 15, fontFamily: 'var(--font-lato), sans-serif' }}>Loading menu...</p>
@@ -1660,9 +1648,7 @@ function PublicMenuPageContent() {
 
   if (error || !restaurant) return (
     <>
-      {/* Fonts are self-hosted via next/font in the root layout — see
-          app/layout.tsx — so this page no longer injects a Google Fonts
-          stylesheet. */}
+    
       <div className="min-h-screen flex flex-col items-center justify-center text-center px-6" style={{ background: '#fdf6ec' }}>
         <div className="text-6xl mb-6">😕</div>
         <h1 className="font-bold text-3xl mb-3" style={{ color: '#513012', fontFamily: 'var(--font-serif), serif' }}>Menu Unavailable</h1>
@@ -1674,9 +1660,7 @@ function PublicMenuPageContent() {
 
   if (orderSuccess) return (
     <>
-      {/* Fonts are self-hosted via next/font in the root layout — see
-          app/layout.tsx — so this page no longer injects a Google Fonts
-          stylesheet. */}
+   
       <OrderSuccess
         restaurantName={restaurant.name}
         tableNumber={orderedTable}
@@ -1729,9 +1713,7 @@ function PublicMenuPageContent() {
 
   return (
     <>
-      {/* Fonts are self-hosted via next/font in the root layout — see
-          app/layout.tsx — so this page no longer injects a Google Fonts
-          stylesheet. */}
+   
       <style>{`
         .menu-serif { font-family: var(--font-serif), Georgia, serif; }
         .menu-sans  { font-family: var(--font-lato), sans-serif; }
@@ -1821,7 +1803,6 @@ function PublicMenuPageContent() {
 
       <div className="paper-bg menu-sans" style={{ paddingBottom: 90 }}>
 
-        {/* HERO */}
         <div className="relative">
           {coverPhoto && (
             <div className="relative w-full overflow-hidden" style={{ height: 120 }}>
@@ -1847,7 +1828,6 @@ function PublicMenuPageContent() {
           </div>
         </div>
 
-        {/* NOTICES: peak hours + QR location binding */}
         <div className="max-w-2xl mx-auto px-3 sm:px-4 mt-3 sm:mt-4" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           {restaurant.is_peak_hour && (
             <div
@@ -1873,7 +1853,6 @@ function PublicMenuPageContent() {
           )}
         </div>
 
-        {/* SEARCH + CATEGORY NAV */}
         <div
           className="sticky top-0 z-20 border-b"
           style={{ background: 'rgba(253,246,236,0.97)', backdropFilter: 'blur(8px)', borderColor: 'rgba(184,147,106,0.25)' }}
