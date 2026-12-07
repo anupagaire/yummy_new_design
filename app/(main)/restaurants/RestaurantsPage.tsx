@@ -5,14 +5,13 @@ import Link from 'next/link';
 import Image from 'next/image';
 import SearchAndFilterBar from '@/components/SearchCityModal';
 import { useSearchParams } from 'next/navigation';
-// 👇 1. Import shared captcha service
 import { getCaptchaToken, clearCaptchaSession } from "@/lib/captcha";
 import CaptchaField from "@/components/captcha/CaptchaField";
 import { toSlug } from '@/lib/slug';
 
 const ITEMS_PER_PAGE = 20;
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL;
-
+import { getPlaceholderImage } from '@/lib/placeholderImage';
 export interface Restaurant {
   id: number;
   name: string;
@@ -595,9 +594,9 @@ export default function RestaurantsPage({
           </div>
         ) : (
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 md:gap-6 mt-6">
-            {sortedRestaurants.map((restaurant) => {
-              const photo = resolvePhoto(restaurant.coverPhotoUrl);
-              return (
+          {sortedRestaurants.map((restaurant) => {
+  const photo = resolvePhoto(restaurant.coverPhotoUrl) ?? getPlaceholderImage(restaurant.id);
+  return (
                 <Link
                   key={restaurant.id}
                   href={`/restaurants/${toSlug(restaurant.name)}`}
@@ -605,13 +604,13 @@ export default function RestaurantsPage({
                 >
                   <div className="relative h-40 bg-primary/5">
                     {photo ? (
-                      <Image
-                        src={photo}
-                        alt={restaurant.name}
-                        fill
-                        sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 20vw"
-                        className="object-cover group-hover:scale-105 transition-transform duration-500"
-                      />
+      <Image
+        src={photo}
+        alt={restaurant.name}
+        fill
+        sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 20vw"
+        className="object-cover group-hover:scale-105 transition-transform duration-500"
+      />
                     ) : (
                       <div className="w-full h-full flex items-center justify-center text-5xl text-primary/15">🍽️</div>
                     )}

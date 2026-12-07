@@ -46,29 +46,23 @@ function SectionHeaderSkeleton() {
         <div className="space-y-3">
         
           <div className="h-5 w-24 bg-accent/20 rounded-full" />
-          
-          {/* Title Skeleton */}
-          <div className="space-y-2">
+                    <div className="space-y-2">
             <div className="h-10 w-48 bg-primary/10 rounded-full" />
             <div className="h-10 w-32 bg-secondary/20 rounded-full" />
           </div>
           
-          {/* Subtitle Skeleton */}
           <div className="h-4 w-64 bg-primary/5 rounded-full" />
         </div>
 
-        {/* Link Button Skeleton */}
         <div className="h-10 w-32 bg-primary/10 rounded-xl" />
       </div>
-      
-      {/* Divider Skeleton */}
       <div className="mt-8 w-full h-px bg-primary/5" />
     </div>
   );
 }
 
 export default function SectionHeader({
-  // Content
+
   title,
   highlight,
   subtitle,
@@ -87,7 +81,6 @@ export default function SectionHeader({
   linkClassName = '',
   dividerClassName = '',
   
-  // Custom Colors (defaults to theme colors)
   titleColor = 'text-primary',
   highlightColor = 'text-secondary',
   subtitleColor = 'text-primary/60',
@@ -115,10 +108,9 @@ export default function SectionHeader({
           )}
 <h2 className={`text-2xl sm:text-4xl lg:text-5xl xl:text-6xl font-bold ${titleColor} mb-4 ${titleClassName}`}>            {title}{' '}
             {highlight && (
-              <span className={`italic  text-red-500 relative${highlightColor}`}>
-                {highlight}
-                
-              </span>
+             <span className={`italic relative ${highlightColor}`}>
+  {highlight}
+</span>
             )}
           </h2>
           
