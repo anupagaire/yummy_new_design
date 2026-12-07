@@ -5,16 +5,19 @@ import WhyMultiCuisine from '@/components/home/WhyMultiCuisine';
 import { siteUrl } from '@/lib/seo';
 
 export const metadata = {
-  title: "About Us - Nepal's Best Restaurant Platform | QR Menu & Ordering",
-  description: "Discover Nepal's top restaurant platform. We help restaurants grow while letting diners scan QR menus, order online, book tables, and rate experiences.",
+  title: "About Us | Yummy Nepal — Restaurant POS & QR Ordering Platform",
+  description:
+    "Discover Yummy Nepal — the platform that helps restaurants run smarter with our POS and management system, while letting diners scan QR menus, order online, and rate experiences.",
 
   keywords: [
+    "about Yummy Nepal",
+    "restaurant POS company Nepal",
+    "restaurant management system Nepal",
     "about restaurant platform Nepal",
     "QR menu Nepal",
     "online food ordering Nepal",
-    "restaurant booking Nepal",
-    "compare restaurant menus",
-    "best restaurants Nepal"
+    "restaurant software company Nepal",
+    "best restaurants Nepal",
   ],
 
   alternates: {
@@ -22,8 +25,9 @@ export const metadata = {
   },
 
   openGraph: {
-    title: "About Us - Nepal's Restaurant Discovery Platform",
-    description: "Discover Nepal's top restaurant platform. We help restaurants grow while letting diners scan QR menus, order online, book tables, and rate experiences.",
+    title: "About Us | Yummy Nepal — Restaurant POS & QR Ordering Platform",
+    description:
+      "Discover Yummy Nepal — the platform that helps restaurants run smarter with our POS and management system, while letting diners scan QR menus, order online, and rate experiences.",
     siteName: "Yummy Nepal",
     images: [
       {
@@ -37,10 +41,7 @@ export const metadata = {
     type: "website",
   },
 };
-
 export default async function Page() {
-  // Fetch the About copy on the server alongside the promos/ads already
-  // fetched here, so the page has real content in its initial HTML.
   const [promos, ads, aboutContent] = await Promise.all([
     getPromoData(),
     getAdBanners(),

@@ -1,17 +1,6 @@
 import type { Metadata } from 'next';
 
-/**
- * Layout for the QR menu page (`/menu/[slug]`).
- *
- * The page component is a client component (uses useParams, useSearchParams)
- * so it can't export `generateMetadata`. This server-component layout provides
- * SEO metadata that Google and social crawlers read from the initial HTML.
- *
- * The actual restaurant name isn't known at layout time (it's fetched client-side
- * from the QR token), so we use a generic title that still targets the right
- * search intent. The page's <title> tag is updated client-side via
- * document.title when the restaurant data loads.
- */
+
 export const metadata: Metadata = {
   title: 'Menu & Order Online | Yummy Nepal',
   description:

@@ -20,34 +20,42 @@ import FeaturedRestaurants from '@/components/home/FeaturedRestaurants';
 import ExploreDirectory from '@/components/home/ExploreDirectory';
 
 export const metadata: Metadata = {
-  title: 'Yummy Nepal — Compare Restaurant Menus, Prices & Reviews',
+  title: 'Yummy Nepal — Restaurant POS & QR Menu Ordering Platform',
   description:
-    'Discover the best restaurants in Nepal. Compare menus, prices, photos, and customer reviews. Scan QR menus, order online, and find your next meal.',
+    'Yummy Nepal is Nepal\'s restaurant platform — browse menus and order with QR codes as a guest, or run your restaurant with our POS and management system for billing, inventory and staff.',
   keywords: [
+    'restaurant POS system Nepal',
+    'restaurant management system Nepal',
+    'POS software for restaurants Nepal',
+    'hotel management software Nepal',
+    'billing software for restaurants Nepal',
+    'QR menu Nepal',
+    'scan and order Nepal',
+    'online ordering system for restaurants Nepal',
+    'kitchen display system Nepal',
+    'restaurant inventory management software',
+    'cafe management software Nepal',
+    'restaurant POS Kathmandu',
+    'point of sale system Nepal',
     'restaurants Nepal',
     'food delivery Nepal',
-    'QR menu Nepal',
-    'compare food prices',
-    'restaurant reviews Nepal',
-    'online food ordering',
-    'Nepal restaurant finder',
   ],
   alternates: {
     canonical: '/',
   },
   openGraph: {
-    title: 'Yummy Nepal — Compare Restaurant Menus, Prices & Reviews',
+    title: 'Yummy Nepal | QR Menus for Guests, POS for Restaurants',
     description:
-      'Discover the best restaurants in Nepal. Compare menus, prices, photos, and customer reviews.',
+      'Scan, browse and order from restaurant menus in Nepal — or run your restaurant with Yummy Nepal\'s POS and management platform.',
     type: 'website',
     url: '/',
     siteName: 'Yummy Nepal',
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Yummy Nepal — Compare Restaurant Menus, Prices & Reviews',
+    title: 'Yummy Nepal | QR Menus for Guests, POS for Restaurants',
     description:
-      'Discover the best restaurants in Nepal. Compare menus, prices, photos, and customer reviews.',
+      'Scan, browse and order from restaurant menus in Nepal — or run your restaurant with Yummy Nepal\'s POS and management platform.',
   },
   robots: 'index,follow',
 };

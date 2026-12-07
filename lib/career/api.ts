@@ -49,19 +49,25 @@ async function api<T>(
   return body as T;
 }
 
-
 async function fetchVacanciesServer(
   params: URLSearchParams
 ): Promise<Vacancy[]> {
-  const res = await fetch(
-    `${BASE_URL}/api/v1/careers/vacancies/?${params}`,
-    { next: { revalidate: REVALIDATE } }
-  );
-  if (!res.ok) return [];
-  const data = await res.json();
-  return (data.results ?? []).map(toVacancy);
+  try {
+    const res = await fetch(
+      `${BASE_URL}/api/v1/careers/vacancies/?${params}`,
+      {
+        next: { revalidate: REVALIDATE },
+        signal: AbortSignal.timeout(10000), // fail fast instead of hanging
+      }
+    );
+    if (!res.ok) return [];
+    const data = await res.json();
+    return (data.results ?? []).map(toVacancy);
+  } catch (err) {
+    console.error("Failed to fetch vacancies:", err);
+    return []; // never let a network error crash the build
+  }
 }
-
 export async function getAllVacancies(): Promise<Vacancy[]> {
   return fetchVacanciesServer(new URLSearchParams({ page_size: "100" }));
 }
@@ -75,11 +81,17 @@ export async function getVacanciesByRestaurant(
 }
 
 export async function getVacancy(id: number): Promise<Vacancy | undefined> {
-  const res = await fetch(`${BASE_URL}/api/v1/careers/vacancies/${id}/`, {
-    next: { revalidate: REVALIDATE },
-  });
-  if (!res.ok) return undefined;
-  return toVacancy(await res.json());
+  try {
+    const res = await fetch(`${BASE_URL}/api/v1/careers/vacancies/${id}/`, {
+      next: { revalidate: REVALIDATE },
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!res.ok) return undefined;
+    return toVacancy(await res.json());
+  } catch (err) {
+    console.error(`Failed to fetch vacancy ${id}:`, err);
+    return undefined;
+  }
 }
 
 export async function createApplication(

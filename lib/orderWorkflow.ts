@@ -1,12 +1,4 @@
 'use client';
-
-/**
- * Client helpers + types for the kitchen → waiter → billing order workflow.
- *
- * All price fields are optional here because the backend strips them for
- * Kitchen/Waiter accounts; the UI simply never renders what it does not get.
- */
-
 import { apiFetch } from './api';
 
 export interface WorkflowMenuSummary {
@@ -25,9 +17,7 @@ export interface WorkflowOrderItem {
   custom_name?: string | null;
   display_name?: string | null;
   options?: { option_name?: string }[];
-  /** True when staff set a one-off price for this line (shows a CUSTOM tag). */
   is_custom_price?: boolean;
-  /** Price is absent for Kitchen/Waiter payloads. */
   price_at_order?: string;
   subtotal?: string | number;
   batch_id: number;

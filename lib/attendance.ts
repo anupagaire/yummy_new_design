@@ -95,7 +95,6 @@ export interface FaceChallenge {
   notice?: string;
 }
 
-/** Manager view of an enrolment. No vectors, only metadata and audit frames. */
 export interface FaceProfileRecord {
   id: number;
   user: number;

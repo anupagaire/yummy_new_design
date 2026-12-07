@@ -28,9 +28,9 @@ export const metadata: Metadata = {
   metadataBase: new URL(
     process.env.NEXT_PUBLIC_SITE_URL ?? "https://yummynepal.com"
   ),
-  title: "Yummy Nepal — Restaurant Menus, Prices & Reviews in Nepal",
+  title: "Yummy Nepal — Restaurant POS & QR Menu Ordering Platform",
   description:
-    "Compare menus, prices and reviews from restaurants across Nepal. Scan QR menus and order online — the platform restaurants use to serve guests better.",
+    "Yummy Nepal is Nepal's restaurant platform — browse menus and order with QR codes as a guest, or run your restaurant with our POS and management system for billing, inventory and staff.",
   keywords: [
     "restaurants Nepal",
     "restaurant menus Nepal",
@@ -40,11 +40,24 @@ export const metadata: Metadata = {
     "restaurant management Nepal",
     "hotel management Nepal",
     "restaurant software Nepal",
+     "restaurant POS system Nepal",
+    "restaurant management system Nepal",
+    "POS software for restaurants Nepal",
+    "hotel management software Nepal",
+    "billing software for restaurants Nepal",
+    "QR menu Nepal",
+    "scan and order Nepal",
+    "online ordering system for restaurants Nepal",
+    "kitchen display system Nepal",
+    "restaurant inventory management software",
+    "cafe management software Nepal",
+    "restaurant POS Kathmandu",
+    "point of sale system Nepal",
   ],
   openGraph: {
-    title: "Yummy Nepal | Restaurant & Hotel Management Platform",
+    title: "Yummy Nepal | QR Menus for Guests, POS for Restaurants",
     description:
-      "Restaurant and hotel management made simple with Yummy Nepal.",
+      "Scan, browse and order from restaurant menus in Nepal — or run your restaurant with Yummy Nepal's POS and management platform.",
     images: [
       {
         url: "/logo1.jpeg",

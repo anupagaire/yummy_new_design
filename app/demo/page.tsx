@@ -1,7 +1,41 @@
 // app/demo/page.tsx
+import type { Metadata } from 'next';
 import VideoEmbed from '@/components/VideoEmbed'
 import Link from 'next/link'
 import { ArrowRight } from 'lucide-react'
+import { siteUrl } from '@/lib/seo';
+
+export const metadata: Metadata = {
+  title: 'Live Demo | See Yummy Nepal POS & Restaurant Management in Action',
+  description:
+    'Watch how restaurant owners in Nepal manage menu, QR codes, orders, kitchen and staff — all from one POS and management dashboard.',
+  keywords: [
+    'restaurant POS demo Nepal',
+    'restaurant management system demo',
+    'POS software demo Nepal',
+    'restaurant dashboard demo',
+    'Yummy Nepal demo',
+    'restaurant software video Nepal',
+  ],
+  alternates: {
+    canonical: siteUrl('/demo'),
+  },
+  openGraph: {
+    title: 'Live Demo | See Yummy Nepal POS & Restaurant Management in Action',
+    description:
+      'Watch how restaurant owners in Nepal manage menu, QR codes, orders, kitchen and staff — all from one POS and management dashboard.',
+    type: 'website',
+    url: siteUrl('/demo'),
+    siteName: 'Yummy Nepal',
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'Live Demo | See Yummy Nepal POS & Restaurant Management in Action',
+    description:
+      'Watch how restaurant owners in Nepal manage menu, QR codes, orders, kitchen and staff — all from one POS and management dashboard.',
+  },
+  robots: 'index,follow',
+};
 
 export default function DemoPage() {
   return (

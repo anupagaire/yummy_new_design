@@ -7,18 +7,18 @@ export const metadata: Metadata = {
   description:
     "Explore restaurant jobs across Nepal. Find openings for chefs, servers, managers, and more at top hotels, cafes, and restaurants. Apply online today.",
 
-  keywords: [
-    "restaurant jobs Nepal",
-    "hotel jobs Kathmandu",
-    "chef jobs Nepal",
-    "server jobs Nepal",
-    "hospitality careers Nepal",
-    "waiter jobs Kathmandu",
-    "restaurant hiring Nepal",
-    "Yummy Nepal careers",
-    "food service jobs Nepal",
-    "hotel management jobs Nepal",
-  ],
+keywords: [
+  "restaurant jobs Nepal",
+  "hotel jobs Kathmandu",
+  "chef jobs Nepal",
+  "server jobs Nepal",
+  "hospitality careers Nepal",
+  "waiter jobs Kathmandu",
+  "restaurant hiring Nepal",
+  "Yummy Nepal careers",
+  "food service jobs Nepal",
+  "restaurant manager jobs Nepal",
+],
 
   alternates: {
     canonical: "https://yummynepal.com/careers",

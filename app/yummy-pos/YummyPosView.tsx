@@ -4,8 +4,8 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { Fraunces, Inter } from 'next/font/google';
 import {
-  QrCode, Smartphone, ChefHat, ConciergeBell, LayoutDashboard, BarChart3, Users,
-  Wallet, Boxes, Globe, ShieldCheck, Printer, Clock, BadgePercent, MonitorSmartphone,
+  QrCode, Smartphone, ChefHat, ConciergeBell,  BarChart3, Users,
+  Wallet, Boxes, Globe, ShieldCheck, Clock, BadgePercent, MonitorSmartphone,
   Headset, ArrowRight, Phone, Check, Maximize2, X, type LucideIcon,
 } from 'lucide-react';
 
