@@ -742,7 +742,7 @@ function OrderDrawer({
                         <p className="text-[10px] sm:text-xs" style={{ color: '#9a7458' }}>{c.categoryName}</p>
                       </div>
 
-                      <div className="flex items-center gap-1 flex-shrink-0">
+                      <div className="flex items-center gap-1 shrink-0">
                         <button
                           onClick={() => onUpdateQty(cartKeyOf(c), -1)}
                           className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center font-bold text-base sm:text-lg"

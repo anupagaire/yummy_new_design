@@ -6,7 +6,7 @@ import Image from 'next/image';
 import { motion } from 'framer-motion';
 import { MapPin, Eye } from 'lucide-react';
 import SectionHeader from '@/components/layout/SectionHeader';
-// 👇 1. Import shared captcha service
+import { getPlaceholderImage } from '@/lib/placeholderImage';
 import { getCaptchaToken, clearCaptchaSession } from "@/lib/captcha";
 import CaptchaField from "@/components/captcha/CaptchaField";
 import type { FeaturedRestaurant } from '@/lib/homeData';
@@ -236,9 +236,9 @@ export default function FeaturedRestaurants({ restaurants }: { restaurants: Feat
           <>
             {/* Mobile - Horizontal Cards Vertical List */}
             <div className="sm:hidden flex flex-col gap-3 mt-8">
-              {restaurants.map((restaurant, index) => {
-                const photo = resolvePhoto(restaurant.coverPhotoUrl);
-                return (
+            {restaurants.map((restaurant, index) => {
+  const photo = resolvePhoto(restaurant.coverPhotoUrl) ?? getPlaceholderImage(restaurant.id);
+  return (
                   <motion.div
                     key={restaurant.id}
                     initial={{ opacity: 0, x: -20 }}
@@ -254,12 +254,12 @@ export default function FeaturedRestaurants({ restaurants }: { restaurants: Feat
                       <div className="relative w-28 h-28 shrink-0 overflow-hidden bg-primary/5">
                         {photo ? (
                           <Image
-                            src={photo}
-                            alt={restaurant.name}
-                            fill
-                            sizes="128px"
-                            className="object-cover group-hover:scale-105 transition-transform duration-500"
-                          />
+        src={photo}
+        alt={restaurant.name}
+        fill
+        sizes="128px"
+        className="object-cover group-hover:scale-105 transition-transform duration-500"
+      />
                         ) : (
                           <div className="flex items-center justify-center h-full">
                             <span className="text-3xl opacity-30">🍽️</span>
@@ -310,9 +310,9 @@ export default function FeaturedRestaurants({ restaurants }: { restaurants: Feat
               variants={{ hidden: {}, show: { transition: { staggerChildren: 0.08 } } }}
               className="hidden sm:grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 md:gap-6 mt-8"
             >
-              {restaurants.map((restaurant) => {
-                const photo = resolvePhoto(restaurant.coverPhotoUrl);
-                return (
+            {restaurants.map((restaurant) => {
+  const photo = resolvePhoto(restaurant.coverPhotoUrl) ?? getPlaceholderImage(restaurant.id);
+  return (
                   <motion.div
                     key={restaurant.id}
                     variants={{ hidden: { opacity: 0, y: 24 }, show: { opacity: 1, y: 0, transition: { duration: 0.55, ease: 'easeOut' } } }}
@@ -324,12 +324,12 @@ export default function FeaturedRestaurants({ restaurants }: { restaurants: Feat
                       <div className="relative h-44 sm:h-40 overflow-hidden bg-primary/5 shrink-0">
                         {photo ? (
                           <Image
-                            src={photo}
-                            alt={restaurant.name}
-                            fill
-                            sizes="(max-width: 768px) 50vw, (max-width: 1024px) 33vw, 25vw"
-                            className="object-cover transition-transform duration-700 group-hover:scale-105"
-                          />
+        src={photo}
+        alt={restaurant.name}
+        fill
+        sizes="(max-width: 768px) 50vw, (max-width: 1024px) 33vw, 25vw"
+        className="object-cover transition-transform duration-700 group-hover:scale-105"
+      />
                         ) : (
                           <div className="flex items-center justify-center h-full bg-gradient-to-br from-accent/10 to-secondary/10">
                             <span className="text-5xl opacity-30">🍽️</span>

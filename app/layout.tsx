@@ -8,8 +8,6 @@ import Script from "next/script";
 import ClientLayout from "./ClientLayout";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
-import WhatsAppButton from '@/components/common/WhatsAppButton';
-
 
 const playfair = Playfair_Display({
   subsets: ['latin'],
